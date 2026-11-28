@@ -348,6 +348,53 @@ thumbs[["rv-exercises"]] <- function() {
   lines(x, (3 * x^2 - x^3) / 4, lwd = 7, col = col["green"])
 }
 
+# κοινή σ.π.π. 10x²y στο τρίγωνο, με τις περιθώριες πάνω και δεξιά
+thumbs[["joint-distributions"]] <- function() {
+  blank(c(-0.05, 1.45), c(-0.05, 1.45))
+  g <- 30; pal <- colorRampPalette(c("white", col["blue"]))(100)
+  for (i in 1:g) for (j in 1:g) {
+    x <- (i - 0.5) / g; y <- (j - 0.5) / g; v <- if (y <= x) 10 * x^2 * y else 0
+    rect((i - 1) / g, (j - 1) / g, i / g, j / g, col = pal[1 + round(99 * v / 10)], border = NA)
+  }
+  rect(0, 0, 1, 1, border = ink, lwd = 3)
+  x <- seq(0, 1, length.out = 200)
+  polygon(c(0, x, 1), 1.05 + c(0, 5 * x^4, 0) * 0.075, col = a(col["blue"], 0.7), border = NA)
+  fy <- 10 / 3 * x * (1 - x^3)
+  polygon(1.05 + c(0, fy, 0) * 0.2, c(0, x, 1), col = a(col["green"], 0.7), border = NA)
+}
+
+# ανεξαρτησία: πλέγμα γινομένου (αριστερά) και πλέγμα με εξάρτηση (δεξιά)
+thumbs[["independent-random-variables"]] <- function() {
+  blank(c(0, 2.1), c(0, 1))
+  px <- c(0.3, 0.45, 0.25); py <- c(0.5, 0.2, 0.3); cs <- col[c("blue", "orange", "green")]
+  cx <- c(0, cumsum(px)); cy <- c(0, cumsum(py))
+  for (i in 1:3) for (j in 1:3)
+    rect(0.05 + 0.9 * cx[i], 0.05 + 0.9 * cy[j], 0.05 + 0.9 * cx[i + 1], 0.05 + 0.9 * cy[j + 1],
+         col = a(cs[j], 0.75), border = "white", lwd = 5)
+  cond <- list(c(0.7, 0.2, 0.1), c(0.3, 0.4, 0.3), c(0.1, 0.2, 0.7))
+  for (i in 1:3) { cy <- c(0, cumsum(cond[[i]]))
+    for (j in 1:3)
+      rect(1.15 + 0.9 * cx[i], 0.05 + 0.9 * cy[j], 1.15 + 0.9 * cx[i + 1], 0.05 + 0.9 * cy[j + 1],
+           col = a(cs[j], 0.75), border = "white", lwd = 5) }
+}
+
+# δεσμευμένη κατανομή: μια στήλη του πίνακα και η κατανομή της
+thumbs[["conditional-expectation"]] <- function() {
+  blank(c(0, 2.1), c(0, 1))
+  m <- matrix(c(1, 2, 3, 2, 3, 4, 3, 4, 5), 3) / 27
+  for (i in 1:3) for (j in 1:3) {
+    fill <- if (j == 3) a(col["orange"], 0.25 + 3 * m[i, j]) else a(col["blue"], 0.15 + 3 * m[i, j])
+    rect(0.05 + (j - 1) * 0.3, 0.05 + (3 - i) * 0.3, 0.05 + j * 0.3, 0.05 + (4 - i) * 0.3,
+         col = fill, border = "white", lwd = 5)
+  }
+  p <- m[, 3] / sum(m[, 3]); q <- rowSums(m)
+  for (k in 1:3) {
+    rect(1.05 + (k - 1) * 0.33, 0.05, 1.05 + (k - 1) * 0.33 + 0.13, 0.05 + 1.6 * q[k], col = col["teal"], border = NA)
+    rect(1.2 + (k - 1) * 0.33, 0.05, 1.2 + (k - 1) * 0.33 + 0.13, 0.05 + 1.6 * p[k], col = col["orange"], border = NA)
+  }
+  segments(1.02, 0.05, 2.05, 0.05, lwd = 3, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

@@ -1,0 +1,284 @@
+---
+title: "Δεσμευμένη κατανομή και δεσμευμένη μέση τιμή"
+description: "Η δεσμευμένη συνάρτηση μάζας πιθανότητας μιας τυχαίας μεταβλητής δοθέντος της τιμής μιας άλλης, η δεσμευμένη μέση τιμή E(X | Y = y), η σχέση τους με την ανεξαρτησία και λυμένες ασκήσεις, με διαδραστικά και R."
+date: 2027-02-26
+image: thumbnail.png
+categories: [Πιθανότητες, Δύο τυχαίες μεταβλητές, R, Διαδραστικό]
+keywords: [δεσμευμένη κατανομή, δεσμευμένη συνάρτηση μάζας πιθανότητας, δεσμευμένη μέση τιμή, δεσμευμένη αναμενόμενη τιμή, conditional distribution, conditional expectation, E(X | Y = y), ανεξάρτητες τυχαίες μεταβλητές, ασκήσεις δεσμευμένης μέσης τιμής]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Ο μέσος χρόνος αναμονής σε μια στάση λεωφορείου είναι 10 λεπτά. Αν όμως ξέρουμε ότι είναι ώρα αιχμής, ή ότι βρέχει, η πρόβλεψή μας αλλάζει. Η [δεσμευμένη πιθανότητα](../conditional-probability/index.qmd) περιγράφει πώς αλλάζει η πιθανότητα ενός ενδεχομένου όταν μαθαίνουμε ότι συνέβη ένα άλλο. Εδώ κάνουμε το ίδιο για ολόκληρη την κατανομή μιας τυχαίας μεταβλητής, και για τη μέση τιμή της, όταν μαθαίνουμε την τιμή μιας άλλης.
+
+## Δεσμευμένη συνάρτηση μάζας πιθανότητας
+
+Έστω $X, Y$ διακριτές τ.μ. με [κοινή σ.μ.π.](../joint-distributions/index.qmd) $f_{X,Y}$ και $y$ μια τιμή με $f_Y(y) > 0$. Η **δεσμευμένη σ.μ.π.** της $X$ δοθέντος ότι $Y = y$ είναι
+
+$$f_{X \mid Y}(x \mid y) = P(X = x \mid Y = y) = \frac{P(X = x, Y = y)}{P(Y = y)} = \frac{f_{X,Y}(x, y)}{f_Y(y)}.$$
+
+Στον πίνακα της κοινής κατανομής, αυτό σημαίνει: **κρατάμε τη στήλη** $Y = y$ και **διαιρούμε με το άθροισμά της**, ώστε να αθροίζει στο 1. Η $f_{X \mid Y}(\cdot \mid y)$ είναι μια κανονική σ.μ.π., γιατί $\sum_x f_{X,Y}(x, y) = f_Y(y)$. Η αντίστοιχη **δεσμευμένη συνάρτηση κατανομής** είναι
+
+$$F_{X \mid Y}(x \mid y) = P(X \le x \mid Y = y) = \sum_{k \le x} P(X = k \mid Y = y).$$
+
+Με τον ίδιο τρόπο ορίζεται η $f_{Y \mid X}(y \mid x) = f_{X,Y}(x, y)/f_X(x)$, για $f_X(x) > 0$: κρατάμε τη γραμμή $X = x$.
+
+**Ανεξαρτησία.** Οι $X, Y$ είναι [ανεξάρτητες](../independent-random-variables/index.qmd) αν και μόνο αν $f_{X \mid Y}(x \mid y) = f_X(x)$ για κάθε $x$ και κάθε $y$ με $f_Y(y) > 0$. Πράγματι, αν είναι ανεξάρτητες,
+
+$$f_{X \mid Y}(x \mid y) = \frac{f_X(x)\,f_Y(y)}{f_Y(y)} = f_X(x),$$
+
+και αντίστροφα, αν $f_{X \mid Y}(x \mid y) = f_X(x)$, τότε $f_{X,Y}(x, y) = f_X(x)\,f_Y(y)$. Αυτή είναι η πιο «φυσική» μορφή της ανεξαρτησίας: η πληροφορία $Y = y$ δεν αλλάζει την κατανομή της $X$.
+
+**Άσκηση 1.** Η κοινή σ.μ.π. των $X, Y$ είναι $f(0, 0) = 0{,}4$, $f(0, 1) = 0{,}2$, $f(1, 0) = 0{,}1$, $f(1, 1) = 0{,}3$. Βρείτε (α) τις περιθώριες και (β) την $f_{X \mid Y}(x \mid 1)$.
+
+(α) $f_X(0) = 0{,}4 + 0{,}2 = 0{,}6$, $f_X(1) = 0{,}4$, και $f_Y(0) = 0{,}4 + 0{,}1 = 0{,}5$, $f_Y(1) = 0{,}5$.
+(β) $f_{X \mid Y}(0 \mid 1) = \frac{0{,}2}{0{,}5} = 0{,}4$ και $f_{X \mid Y}(1 \mid 1) = \frac{0{,}3}{0{,}5} = 0{,}6$. Η πληροφορία $Y = 1$ ανεβάζει την πιθανότητα του $X = 1$ από $0{,}4$ σε $0{,}6$, άρα οι $X, Y$ είναι εξαρτημένες.
+
+## Δεσμευμένη μέση τιμή
+
+Αφού η $f_{X \mid Y}(\cdot \mid y)$ είναι σ.μ.π., έχει και μέση τιμή. Η **δεσμευμένη μέση τιμή** (conditional expected value) της διακριτής τ.μ. $X$ δοθέντος ότι $Y = y$ είναι
+
+$$E(X \mid Y = y) = \sum_{x} x\,f_{X \mid Y}(x \mid y).$$
+
+Είναι η [αναμενόμενη τιμή](../expected-value/index.qmd) της $X$, υπολογισμένη με τις «ενημερωμένες» πιθανότητες.
+
+**Άσκηση 2.** Ρίχνουμε ένα ζάρι. Η $X$ είναι 1 αν το αποτέλεσμα είναι άρτιος και 0 αλλιώς, η $Y$ είναι 1 αν είναι πρώτος (2, 3 ή 5) και 0 αλλιώς. Βρείτε (α) τις $E(X)$, $E(Y)$ και (β) τις $E(X \mid Y = 0)$, $E(X \mid Y = 1)$, $E(Y \mid X = 0)$, $E(Y \mid X = 1)$.
+
+(α) Οι $X$ και $Y$ παίρνουν την τιμή 1 με πιθανότητα $\frac36$, άρα $E(X) = E(Y) = \frac12$.
+(β) Το $\{Y = 0\}$ είναι το $\{1, 4, 6\}$, όπου η $X$ παίρνει τις τιμές $0, 1, 1$. Κάθε αποτέλεσμα έχει δεσμευμένη πιθανότητα $\frac13$, άρα $E(X \mid Y = 0) = \frac23$. Ομοίως:
+
+- $\{Y = 1\} = \{2, 3, 5\}$, με $X = 1, 0, 0$, άρα $E(X \mid Y = 1) = \frac13$,
+- $\{X = 0\} = \{1, 3, 5\}$, με $Y = 0, 1, 1$, άρα $E(Y \mid X = 0) = \frac23$,
+- $\{X = 1\} = \{2, 4, 6\}$, με $Y = 1, 0, 0$, άρα $E(Y \mid X = 1) = \frac13$.
+
+Η μέση τιμή της $X$ είναι $\frac12$, αλλά αν μάθουμε ότι το αποτέλεσμα είναι πρώτος πέφτει στο $\frac13$. Αυτή η αλλαγή είναι άλλη μια ένδειξη ότι οι $X, Y$ είναι εξαρτημένες.
+
+**Άσκηση 3.** Η κοινή σ.μ.π. των $X, Y$ είναι $f(x, y) = (x + y)/15$ για $x = 0, 1, 2$ και $y = 1, 2$. Βρείτε τις $E(X \mid Y = 1)$ και $E(Y \mid X = 1)$.
+
+Η στήλη $Y = 1$ έχει στοιχεία $\frac{1}{15}, \frac{2}{15}, \frac{3}{15}$ και άθροισμα $f_Y(1) = \frac{6}{15}$. Διαιρώντας, $f_{X \mid Y}(x \mid 1) = \frac16, \frac26, \frac36$ για $x = 0, 1, 2$, και
+
+$$E(X \mid Y = 1) = 0 \cdot \frac16 + 1 \cdot \frac26 + 2 \cdot \frac36 = \frac43.$$
+
+Η γραμμή $X = 1$ έχει στοιχεία $\frac{2}{15}, \frac{3}{15}$ και άθροισμα $\frac{5}{15}$, άρα $f_{Y \mid X}(y \mid 1) = \frac25, \frac35$ για $y = 1, 2$ και $E(Y \mid X = 1) = \frac25 + \frac65 = \frac85$.
+
+## Ανεξαρτησία και δεσμευμένη μέση τιμή
+
+**Θεώρημα.** Αν οι $X, Y$ είναι ανεξάρτητες, τότε $E(X \mid Y = y) = E(X)$ για κάθε $y$ με $f_Y(y) > 0$.
+
+*Απόδειξη (για διακριτές τ.μ.).* Από τον ορισμό και την ανεξαρτησία,
+
+$$E(X \mid Y = y) = \sum_{x} x\,\frac{P(X = x)\,P(Y = y)}{P(Y = y)} = \sum_x x\,P(X = x) = E(X). \quad \square$$
+
+Το αντίστροφο δεν ισχύει: η δεσμευμένη μέση τιμή μπορεί να μην αλλάζει, ενώ αλλάζει η κατανομή. Για παράδειγμα, αν δοθέντος $Y = 0$ η $X$ είναι πάντα 0, ενώ δοθέντος $Y = 1$ η $X$ είναι $-1$ ή $1$ με πιθανότητα $\frac12$, τότε $E(X \mid Y = y) = 0$ και για τις δύο τιμές του $y$, αλλά οι $X, Y$ είναι εξαρτημένες.
+
+**Ένας χρήσιμος έλεγχος.** Αν πάρουμε τον μέσο όρο των $E(X \mid Y = y)$ με βάρη τις πιθανότητες $f_Y(y)$, βρίσκουμε την $E(X)$:
+
+$$\sum_y E(X \mid Y = y)\,f_Y(y) = \sum_y \sum_x x\,\frac{f_{X,Y}(x, y)}{f_Y(y)}\,f_Y(y) = \sum_x x\,f_X(x) = E(X).$$
+
+Είναι το ανάλογο του [θεωρήματος ολικής πιθανότητας](../total-probability/index.qmd) για τις μέσες τιμές. Στην Άσκηση 2, $P(Y = 0) = P(Y = 1) = \frac12$ και
+
+$$E(X \mid Y = 0) \cdot \tfrac12 + E(X \mid Y = 1) \cdot \tfrac12 = \tfrac13 + \tfrac16 = \tfrac12 = E(X).$$
+
+## Δεσμεύστε μόνοι σας
+
+Διαλέξτε μια κοινή σ.μ.π., την κατεύθυνση και την τιμή της δέσμευσης. Ο πίνακας χρωματίζει τη στήλη (ή τη γραμμή) που κρατάμε. Στο διάγραμμα, οι πορτοκαλί μπάρες είναι η δεσμευμένη κατανομή και οι μπλε η περιθώρια: όταν οι X, Y είναι ανεξάρτητες (το παράδειγμα με τα κέρματα), οι μπάρες συμπίπτουν για κάθε τιμή της δέσμευσης. Στο τέλος, ο σταθμισμένος μέσος όρος των δεσμευμένων μέσων τιμών δίνει πάντα την $E(X)$ ή την $E(Y)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Δεσμευμένη κατανομή και δεσμευμένη μέση τιμή
+:::
+
+```{ojs}
+//| echo: false
+ex43 = new Map([
+  ["Ζάρι: X = 1 αν άρτιος, Y = 1 αν πρώτος", {xs: [0, 1], ys: [0, 1], m: [[1, 2], [2, 1]], den: 6}],
+  ["f(x, y) = (x + y)/15, x = 0, 1, 2, y = 1, 2", {xs: [0, 1, 2], ys: [1, 2], m: [[1, 2], [2, 3], [3, 4]], den: 15}],
+  ["Άσκηση 1: f(0, 0) = 0,4, f(0, 1) = 0,2, f(1, 0) = 0,1, f(1, 1) = 0,3", {xs: [0, 1], ys: [0, 1], m: [[4, 2], [1, 3]], den: 10}],
+  ["Πίνακας 3 × 3 (ερώτηση εμπέδωσης 2)", {xs: [1, 2, 3], ys: [1, 2, 3], m: [[15, 30, 0], [0, 20, 36], [10, 45, 24]], den: 180}],
+  ["Κέρμα: X = Κ στις 2 πρώτες, Y = Γ στις 2 επόμενες ρίψεις", {xs: [0, 1, 2], ys: [0, 1, 2], m: [[1, 2, 1], [2, 4, 2], [1, 2, 1]], den: 16}]
+])
+viewof e43 = Inputs.select(ex43, {label: "Κοινή σ.μ.π."})
+viewof dir43 = Inputs.radio(["Η X δοθέντος Y = y", "Η Y δοθέντος X = x"], {value: "Η X δοθέντος Y = y"})
+viewof v43 = {
+  const byY = dir43.startsWith("Η X");
+  const vals = byY ? e43.ys : e43.xs;
+  return Inputs.radio(vals, {label: byY ? "y" : "x", value: vals[vals.length - 1]});
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const {xs, ys, m, den} = e43, byY = dir43.startsWith("Η X");
+  const W = (x, y) => m[xs.indexOf(x)][ys.indexOf(y)];
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const fr = (a, b) => { if (a === 0) return "0"; const g = gcd(a, b); return b / g === 1 ? `${a / g}` : `${a / g}/${b / g}`; };
+  const fu = (a, b) => a === 0 ? "0" : `${a}/${b}`;
+  const fm = v => String(+v.toFixed(4)).replace(".", ",").replace("-", "−");
+  const rs = x => d3.sum(ys, y => W(x, y)), cs = y => d3.sum(xs, x => W(x, y));
+  // η μεταβλητή που μελετάμε (target) και αυτή που δεσμεύουμε
+  const tv = byY ? xs : ys, cv = byY ? ys : xs, T = byY ? "X" : "Y", C = byY ? "Y" : "X";
+  const joint = (t, c) => byY ? W(t, c) : W(c, t);
+  const margT = t => byY ? rs(t) : cs(t), margC = c => byY ? cs(c) : rs(c);
+  const c0 = v43, mc = margC(c0);
+  const cond = t => joint(t, c0) / mc, marg = t => margT(t) / den;
+  const Ec = d3.sum(tv, t => t * cond(t)), E = d3.sum(tv, t => t * marg(t));
+  const Eby = c => d3.sum(tv, t => t * joint(t, c)) / margC(c);
+  const hl = (x, y) => (byY ? y === c0 : x === c0) ? "background:#fde3c8;" : "";
+  const tbl = html`<div style="overflow-x:auto"><table class="ix-tbl">
+    <tr><th></th>${ys.map(y => html`<th style="white-space:nowrap">Y = ${y}</th>`)}<th style="color:#4e79a7">f<sub>X</sub></th></tr>
+    ${xs.map(x => html`<tr><th style="white-space:nowrap">X = ${x}</th>${ys.map(y => html`<td style="${hl(x, y)}text-align:center">${fu(W(x, y), den)}</td>`)}<td>${fu(rs(x), den)}</td></tr>`)}
+    <tr><th style="color:#3b7a2f">f<sub>Y</sub></th>${ys.map(y => html`<td style="text-align:center">${fu(cs(y), den)}</td>`)}<td>1</td></tr>
+  </table></div>`;
+  // ομαδοποιημένο διάγραμμα: δεσμευμένη (πορτοκαλί) και περιθώρια (μπλε)
+  const Wd = 400, H = 210, L = 26, R = Wd - 10, top = 40, base = H - 26;
+  const sx = d3.scaleLinear([tv[0] - 0.7, tv[tv.length - 1] + 0.7], [L, R]);
+  const sy = d3.scaleLinear([0, Math.max(1e-9, d3.max(tv, t => Math.max(cond(t), marg(t)))) * 1.12], [base, top]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${Wd} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(28, (R - L) / tv.length * 0.3);
+  tv.forEach(t => {
+    svg.append("rect").attr("x", sx(t) - bw - 1).attr("width", bw).attr("y", sy(marg(t))).attr("height", base - sy(marg(t))).attr("fill", "#9ecae1");
+    svg.append("rect").attr("x", sx(t) + 1).attr("width", bw).attr("y", sy(cond(t))).attr("height", base - sy(cond(t))).attr("fill", "#f28e2b");
+    svg.append("text").attr("x", sx(t)).attr("y", base + 14).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#555").text(`${T} = ${t}`);
+  });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", base).attr("y2", base).attr("stroke", "#333");
+  // οι ετικέτες μπαίνουν σε αντίθετες πλευρές των δύο γραμμών
+  const mark = (v, c, lab, side, ty) => {
+    if (side > 0 && sx(v) + 115 > Wd) side = -1;
+    if (side < 0 && sx(v) - 115 < 0) side = 1;
+    svg.append("line").attr("x1", sx(v)).attr("x2", sx(v)).attr("y1", top - 8).attr("y2", base).attr("stroke", c).attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+    svg.append("text").attr("x", sx(v) + (side > 0 ? 4 : -4)).attr("y", ty).attr("text-anchor", side > 0 ? "start" : "end").style("font", "13px sans-serif").attr("fill", c).text(lab);
+  };
+  mark(E, "#4e79a7", `E(${T})`, Ec >= E ? -1 : 1, 13);
+  mark(Ec, "#c25e00", `E(${T} | ${C} = ${c0})`, Ec >= E ? 1 : -1, 28);
+  const terms = cv.filter(c => margC(c) > 0).map(c => `${fm(Eby(c))} · ${fr(margC(c), den)}`).join(" + ");
+  return html`<div>${tbl}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> περιθώρια f<sub>${T}</sub> &nbsp; <span style="color:#f28e2b">■</span> δεσμευμένη f<sub>${T}|${C}</sub>( · | ${c0})</div>
+    <table class="ix-tbl">
+      <tr><th>${T.toLowerCase()}</th>${tv.map(t => html`<th>${t}</th>`)}</tr>
+      <tr><td>f<sub>${T}|${C}</sub>(${T.toLowerCase()} | ${c0})</td>${tv.map(t => html`<td>${fr(joint(t, c0), mc)}</td>`)}</tr>
+      <tr><td>f<sub>${T}</sub>(${T.toLowerCase()})</td>${tv.map(t => html`<td>${fr(margT(t), den)}</td>`)}</tr>
+    </table>
+    <table class="ix-tbl" style="margin-top:6px">
+      <tr><td>E(${T} | ${C} = ${c0})</td><td><b>${fm(Ec)}</b></td></tr>
+      <tr><td>E(${T})</td><td>${fm(E)}</td></tr>
+      <tr><td>Σ E(${T} | ${C} = ${C.toLowerCase()}) f<sub>${C}</sub>(${C.toLowerCase()})</td><td>${terms} = ${fm(d3.sum(cv.filter(c => margC(c) > 0), c => Eby(c) * margC(c) / den))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Με την $(x + y)/15$ και $Y = 1$ βλέπετε το $\frac43$ της Άσκησης 3, και με $Y = 2$ ότι $E(X \mid Y = 2) = \frac{11}{9}$, λίγο μικρότερη: η δεσμευμένη κατανομή $\frac29, \frac39, \frac49$ είναι πιο «επίπεδη» από την $\frac16, \frac26, \frac36$. Ο σταθμισμένος μέσος όρος $\frac43 \cdot \frac25 + \frac{11}{9} \cdot \frac35 = \frac{19}{15}$ είναι η $E(X)$. Με τα κέρματα, όποια τιμή κι αν διαλέξετε, η δεσμευμένη κατανομή είναι ίδια με την περιθώρια, όπως λέει το θεώρημα.
+
+**Και στις συνεχείς;** Για αμοιβαία συνεχείς τ.μ. η δεσμευμένη σ.π.π. ορίζεται με τον ίδιο τύπο, $f_{Y \mid X}(y \mid x) = f_{X,Y}(x, y)/f_X(x)$, και η δεσμευμένη μέση τιμή με ολοκλήρωμα στη θέση του αθροίσματος. Για την $f(x, y) = 10x^2 y$ στο $0 \le y \le x \le 1$ του [προηγούμενου άρθρου](../joint-distributions/index.qmd), με $f_X(x) = 5x^4$, προκύπτει $f_{Y \mid X}(y \mid x) = 2y/x^2$ για $0 \le y \le x$ και $E(Y \mid X = x) = \int_0^x y \cdot \frac{2y}{x^2}\,dy = \frac{2x}{3}$.
+
+## Σε R
+
+Η `prop.table(f, 2)` διαιρεί κάθε στήλη με το άθροισμά της, δηλαδή δίνει όλες τις δεσμευμένες $f_{X \mid Y}(\cdot \mid y)$ μαζί, και η `prop.table(f, 1)` το ίδιο για τις γραμμές.
+
+```{r}
+#| label: cond
+x <- 0:2; y <- 1:2
+f <- outer(x, y, function(x, y) (x + y) / 15)
+dimnames(f) <- list(X = x, Y = y)
+# στήλες: f_{X|Y}(x | y)
+prop.table(f, 2)
+# E(X | Y = y) για κάθε y
+EXgY <- colSums(x * prop.table(f, 2))
+EXgY
+# σταθμισμένος μέσος = E(X)
+c(sum(EXgY * colSums(f)), sum(x * rowSums(f)))
+```
+
+Μια προσομοίωση της Άσκησης 2: ρίχνουμε πολλές φορές το ζάρι, κρατάμε μόνο τις ρίψεις με $Y = 1$ και παίρνουμε τον μέσο όρο της $X$ σε αυτές.
+
+```{r}
+#| label: sim
+r <- sample(1:6, 1e5, replace = TRUE)
+X <- as.integer(r %% 2 == 0)
+Y <- as.integer(r %in% c(2, 3, 5))
+c(EX = mean(X), EX_Y1 = mean(X[Y == 1]), EX_Y0 = mean(X[Y == 0]))
+```
+
+Ο μέσος όρος της $X$ στις ρίψεις με $Y = 1$ είναι `r fmt(mean(X[Y == 1]), 3)`, κοντά στο $1/3$, ενώ σε όλες τις ρίψεις είναι `r fmt(mean(X), 3)`. Η δέσμευση στο $Y = 1$ είναι, στην πράξη, ένα **φίλτρο** στα δεδομένα.
+
+## Σύνοψη
+
+- $f_{X \mid Y}(x \mid y) = f_{X,Y}(x, y)/f_Y(y)$: κρατάμε τη στήλη $Y = y$ του πίνακα και τη διαιρούμε με το άθροισμά της.
+- $E(X \mid Y = y) = \sum_x x\,f_{X \mid Y}(x \mid y)$ είναι η μέση τιμή της $X$ με τις ενημερωμένες πιθανότητες.
+- Οι $X, Y$ είναι ανεξάρτητες αν και μόνο αν οι δεσμευμένες κατανομές της $X$ είναι όλες ίσες με την περιθώρια. Τότε και $E(X \mid Y = y) = E(X)$.
+- Ο σταθμισμένος μέσος όρος $\sum_y E(X \mid Y = y)\,f_Y(y)$ είναι η $E(X)$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz43 = [
+  {q: "Η στήλη Y = 2 ενός πίνακα κοινής σ.μ.π. έχει στοιχεία 0,1 (X = 1), 0,1 (X = 2) και 0,2 (X = 3). Πόση είναι η f_{X|Y}(3 | 2);",
+   opts: ["0,5", "0,2", "0,4", "0,25"], ans: 0,
+   why: "f_Y(2) = 0,4, άρα f_{X|Y}(3 | 2) = 0,2/0,4 = 0,5."},
+  {q: "Πόσο είναι το άθροισμα Σ_x f_{X|Y}(x | y), για σταθερό y με f_Y(y) > 0;",
+   opts: ["1", "f_Y(y)", "Εξαρτάται από το y"], ans: 0,
+   why: "Η δεσμευμένη σ.μ.π. είναι κανονική σ.μ.π.: Σ_x f(x, y)/f_Y(y) = f_Y(y)/f_Y(y) = 1."},
+  {q: "Αν E(X | Y = 0) = 2 με P(Y = 0) = 0,25 και E(X | Y = 1) = 6 με P(Y = 1) = 0,75, πόση είναι η E(X);",
+   opts: ["5", "4", "8", "3"], ans: 0,
+   why: "E(X) = 2 · 0,25 + 6 · 0,75 = 0,5 + 4,5 = 5."},
+  {q: "Οι X, Y είναι ανεξάρτητες και E(X) = 3. Πόση είναι η E(X | Y = 7);",
+   opts: ["3", "7", "21", "Δεν προσδιορίζεται"], ans: 0,
+   why: "Για ανεξάρτητες τ.μ., E(X | Y = y) = E(X) = 3."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz43.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz43.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ο πίνακας δίνει την κοινή σ.μ.π. των $X, Y$. (α) Βρείτε τις περιθώριες και τις δεσμευμένες $f_{X \mid Y}(\cdot \mid 2)$ και $f_{Y \mid X}(\cdot \mid 3)$. (β) Βρείτε τις $P(X = Y)$, $P(X > 2Y)$, $P(X > Y)$ και $P(X \ge Y \mid Y \ge 2)$.
+
+| $f_{X,Y}$ | $Y = 1$  | $Y = 2$ | $Y = 3$  |
+|:---------:|:--------:|:-------:|:--------:|
+| $X = 1$   | $1/12$   | $1/6$   | $0$      |
+| $X = 2$   | $0$      | $1/9$   | $1/5$    |
+| $X = 3$   | $1/18$   | $1/4$   | $2/15$   |
+
+**3.** Για τον πίνακα της ερώτησης 2 του [άρθρου για την ανεξαρτησία](../independent-random-variables/index.qmd), βρείτε τη δεσμευμένη κατανομή της $X$ δοθέντος $Y = 2$ και της $Y$ δοθέντος $X = 3$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. (α) Αθροίζοντας γραμμές, $f_X(1) = \frac14$, $f_X(2) = \frac{14}{45}$, $f_X(3) = \frac{79}{180}$. Αθροίζοντας στήλες, $f_Y(1) = \frac{5}{36}$, $f_Y(2) = \frac{19}{36}$, $f_Y(3) = \frac13$. Η στήλη $Y = 2$ διαιρεμένη με $\frac{19}{36}$ δίνει $f_{X \mid Y}(x \mid 2) = \frac{6}{19}, \frac{4}{19}, \frac{9}{19}$ για $x = 1, 2, 3$. Η γραμμή $X = 3$ διαιρεμένη με $\frac{79}{180}$ δίνει $f_{Y \mid X}(y \mid 3) = \frac{10}{79}, \frac{45}{79}, \frac{24}{79}$ για $y = 1, 2, 3$.
+(β) $P(X = Y) = \frac{1}{12} + \frac19 + \frac{2}{15} = \frac{59}{180}$. Το $X > 2Y$ συμβαίνει μόνο για $(3, 1)$, άρα $P(X > 2Y) = \frac{1}{18}$. $P(X > Y) = f(2, 1) + f(3, 1) + f(3, 2) = 0 + \frac{1}{18} + \frac14 = \frac{11}{36}$. Τέλος, $P(Y \ge 2) = 1 - \frac{5}{36} = \frac{31}{36}$ και $P(X \ge Y,\ Y \ge 2) = f(2, 2) + f(3, 2) + f(3, 3) = \frac{89}{180}$, άρα $P(X \ge Y \mid Y \ge 2) = \frac{89/180}{31/36} = \frac{89}{155} \approx 0{,}574$.
+3. $f_Y(2) = 0{,}16$, άρα $f_{X \mid Y}(x \mid 2) = 0{,}125,\ 0,\ 0{,}5,\ 0{,}375$ για $x = 1, 2, 3, 4$. $f_X(3) = 0{,}48$, άρα $f_{Y \mid X}(y \mid 3) = \frac12, \frac16, \frac13$ για $y = 1, 2, 3$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Συνδιακύμανση: πώς μεταβάλλονται μαζί δύο τυχαίες μεταβλητές.*

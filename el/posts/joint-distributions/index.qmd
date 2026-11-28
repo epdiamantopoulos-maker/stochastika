@@ -1,0 +1,356 @@
+---
+title: "Κοινή και περιθώρια κατανομή δύο τυχαίων μεταβλητών"
+description: "Η κοινή συνάρτηση μάζας πιθανότητας, η κοινή συνάρτηση πυκνότητας και η κοινή συνάρτηση κατανομής δύο τυχαίων μεταβλητών, οι περιθώριες κατανομές και τρεις λυμένες ασκήσεις, με διαδραστικά και R."
+date: 2027-02-22
+image: thumbnail.png
+categories: [Πιθανότητες, Δύο τυχαίες μεταβλητές, R, Διαδραστικό]
+keywords: [κοινή κατανομή, κοινή συνάρτηση μάζας πιθανότητας, κοινή συνάρτηση πυκνότητας, κοινή συνάρτηση κατανομής, περιθώρια κατανομή, joint distribution, marginal distribution, joint pmf, joint pdf, ασκήσεις κοινής κατανομής]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Μέχρι τώρα μελετήσαμε μία [τυχαία μεταβλητή](../random-variables/index.qmd) τη φορά. Στην πράξη όμως μας ενδιαφέρουν συχνά δύο μαζί: το ύψος και το βάρος ενός ατόμου, η θερμοκρασία και η κατανάλωση ρεύματος μιας ημέρας, ο χρόνος και το πλήθος των λαθών σε μια μετάδοση δεδομένων. Για να απαντήσουμε σε ερωτήσεις όπως «πόσο πιθανό είναι να είναι και τα δύο μικρά;», δεν αρκούν οι δύο κατανομές χωριστά. Χρειαζόμαστε την **κοινή κατανομή** τους.
+
+## Κοινή συνάρτηση μάζας πιθανότητας
+
+Έστω $X, Y$ δύο διακριτές τυχαίες μεταβλητές. Η **κοινή συνάρτηση (μάζας) πιθανότητας** (joint pmf) των $X, Y$ είναι η συνάρτηση $f_{X,Y} : \mathbb{R} \times \mathbb{R} \to [0, 1]$ με
+
+$$f_{X,Y}(x, y) = P(X = x, Y = y),$$
+
+δηλαδή η πιθανότητα να συμβούν **ταυτόχρονα** τα ενδεχόμενα $\{X = x\}$ και $\{Y = y\}$. Ισχύουν:
+
+1. $0 \le f_{X,Y}(x, y) \le 1$,
+2. $\sum_x \sum_y f_{X,Y}(x, y) = 1$.
+
+Μια κοινή σ.μ.π. με λίγες τιμές γράφεται βολικά σε **πίνακα**: μια γραμμή για κάθε τιμή της $X$, μια στήλη για κάθε τιμή της $Y$.
+
+## Κοινή συνάρτηση πυκνότητας
+
+Οι συνεχείς τυχαίες μεταβλητές $X, Y$ λέγονται **αμοιβαία συνεχείς** αν υπάρχει συνάρτηση $f_{X,Y} : \mathbb{R}^2 \to \mathbb{R}$ τέτοια ώστε, για κάθε (αρκετά «καλό») σύνολο $A \subseteq \mathbb{R}^2$,
+
+$$P\big((X, Y) \in A\big) = \iint_A f_{X,Y}(x, y)\,dx\,dy.$$
+
+Η $f_{X,Y}$ λέγεται **κοινή συνάρτηση πυκνότητας πιθανότητας** (joint pdf) και ισχύουν:
+
+1. $f_{X,Y}(x, y) \ge 0$,
+2. $\displaystyle\iint_{\mathbb{R}^2} f_{X,Y}(x, y)\,dx\,dy = 1$.
+
+Γεωμετρικά, η $P\big((X, Y) \in A\big)$ είναι ο **όγκος** του στερεού που έχει βάση το $A$ και «οροφή» την επιφάνεια $z = f_{X,Y}(x, y)$. Όπως και στη [μία διάσταση](../probability-density-function/index.qmd), η πυκνότητα δεν είναι πιθανότητα και **μπορεί να ξεπερνά το 1**. Θα το δούμε στην Άσκηση 3, όπου η μέγιστη τιμή της είναι 10.
+
+## Κοινή συνάρτηση κατανομής
+
+Για οποιεσδήποτε τυχαίες μεταβλητές $X, Y$, διακριτές ή συνεχείς, η **κοινή συνάρτηση κατανομής** (joint cdf) είναι
+
+$$F_{X,Y}(x, y) = P(X \le x, Y \le y).$$
+
+Είναι η πιθανότητα το σημείο $(X, Y)$ να πέσει στο «τεταρτημόριο» κάτω και αριστερά από το $(x, y)$.
+
+## Περιθώριες κατανομές
+
+Από την κοινή κατανομή παίρνουμε πάντα τις κατανομές των $X$ και $Y$ χωριστά, τις **περιθώριες** (marginal) κατανομές. Για να βρούμε την $P(X = x)$, αθροίζουμε τις πιθανότητες όλων των ζευγών με πρώτη συντεταγμένη $x$:
+
+$$f_X(x) = \sum_y f_{X,Y}(x, y), \qquad f_Y(y) = \sum_x f_{X,Y}(x, y).$$
+
+Στις συνεχείς τ.μ. τα αθροίσματα γίνονται ολοκληρώματα:
+
+$$f_X(x) = \int_{-\infty}^{\infty} f_{X,Y}(x, y)\,dy, \qquad f_Y(y) = \int_{-\infty}^{\infty} f_{X,Y}(x, y)\,dx.$$
+
+Το όνομα προέρχεται από τον πίνακα: τα αθροίσματα των γραμμών και των στηλών γράφονται στο **περιθώριο** του.
+
+Το αντίστροφο δεν ισχύει: από τις περιθώριες **δεν** μπορούμε γενικά να ανακτήσουμε την κοινή κατανομή. Δύο ζεύγη με τις ίδιες περιθώριες μπορεί να έχουν πολύ διαφορετική κοινή συμπεριφορά, όπως θα δούμε στο επόμενο άρθρο.
+
+## Ο πίνακας της κοινής κατανομής
+
+Διαλέξτε μια κοινή σ.μ.π. Τα αθροίσματα των γραμμών δίνουν την $f_X$ και τα αθροίσματα των στηλών την $f_Y$. Με τους δρομείς ορίζετε ένα σημείο $(x, y)$: τα χρωματισμένα κελιά είναι τα ζεύγη με $X \le x$ και $Y \le y$, και το άθροισμά τους είναι η $F_{X,Y}(x, y)$. Στον «δικό σας πίνακα» γράψτε οποιαδήποτε μη αρνητικά βάρη: διαιρούνται με το άθροισμά τους, ώστε να γίνουν πιθανότητες.
+
+::: {.ix-panel}
+::: {.ix-title}
+Κοινή σ.μ.π., περιθώριες και F(x, y)
+:::
+
+```{ojs}
+//| echo: false
+tables41 = new Map([
+  ["f(x, y) = (x + y)/15, x = 0, 1, 2, y = 1, 2", {xs: [0, 1, 2], ys: [1, 2], w: (x, y) => x + y, den: 15}],
+  ["Δύο ζάρια: X = μικρότερη, Y = μεγαλύτερη ένδειξη", {xs: d3.range(1, 7), ys: d3.range(1, 7), w: (x, y) => x < y ? 2 : x === y ? 1 : 0, den: 36}],
+  ["Δύο ρίψεις κέρματος: X = Κ στην 1η, Y = συνολικό πλήθος Κ", {xs: [0, 1], ys: [0, 1, 2], w: (x, y) => (y - x === 0 || y - x === 1) ? 1 : 0, den: 4}],
+  ["Δικός σας πίνακας 3 × 3", {custom: true, xs: [0, 1, 2], ys: [0, 1, 2]}]
+])
+viewof t41 = Inputs.select(tables41, {label: "Κοινή σ.μ.π."})
+viewof cw41 = {
+  const init = [1, 2, 1, 2, 4, 2, 1, 2, 1];
+  const ins = init.map(v => html`<input type="number" min="0" max="99" step="1" value="${v}" style="width:3.4em">`);
+  const grid = html`<div style="display:grid;grid-template-columns:auto repeat(3, auto);gap:4px 6px;align-items:center;max-width:16em;margin:4px 0">
+    <span></span><b>Y = 0</b><b>Y = 1</b><b>Y = 2</b>
+    ${[0, 1, 2].map(i => html`<b>X = ${i}</b>${ins.slice(3 * i, 3 * i + 3)}`)}</div>`;
+  const wrap = html`<div>${t41.custom ? html`<div class="ix-note">Βάρη (μη αρνητικοί αριθμοί):</div>${grid}` : html``}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ins.map(e => Math.max(0, Number(e.value) || 0))});
+  ins.forEach(e => e.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof x41 = Inputs.range([t41.xs[0] - 0.5, t41.xs[t41.xs.length - 1] + 0.5], {step: 0.5, value: t41.xs[1] + 0.5, label: "x"})
+viewof y41 = Inputs.range([t41.ys[0] - 0.5, t41.ys[t41.ys.length - 1] + 0.5], {step: 0.5, value: t41.ys[0], label: "y"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const {xs, ys} = t41;
+  let W, den;
+  if (t41.custom) { W = (x, y) => cw41[3 * x + y]; den = d3.sum(cw41); }
+  else { W = t41.w; den = t41.den; }
+  const fr = k => den > 0 ? (k === 0 ? "0" : `${k}/${den}`) : "–";
+  const fm = v => String(+v.toFixed(3)).replace(".", ",");
+  const rowS = x => d3.sum(ys, y => W(x, y)), colS = y => d3.sum(xs, x => W(x, y));
+  let Fk = 0;
+  const cells = x => ys.map(y => {
+    const inside = x <= x41 && y <= y41;
+    if (inside) Fk += W(x, y);
+    return html`<td style="${inside ? "background:#fde3c8;" : ""}text-align:center">${fr(W(x, y))}</td>`;
+  });
+  const body = xs.map(x => html`<tr><th style="white-space:nowrap">X = ${x}</th>${cells(x)}<td style="text-align:center;color:#4e79a7"><b>${fr(rowS(x))}</b></td></tr>`);
+  const ok = den > 0;
+  const fs = x => String(x).replace(".", ",");
+  return html`<div style="overflow-x:auto">
+    <table class="ix-tbl">
+      <tr><th></th>${ys.map(y => html`<th>Y = ${y}</th>`)}<th style="color:#4e79a7">f<sub>X</sub>(x)</th></tr>
+      ${body}
+      <tr><th style="color:#59a14f">f<sub>Y</sub>(y)</th>${ys.map(y => html`<td style="text-align:center;color:#3b7a2f"><b>${fr(colS(y))}</b></td>`)}<td style="text-align:center">${ok ? "1" : "–"}</td></tr>
+    </table></div>
+    <div style="margin-top:6px">F<sub>X,Y</sub>(${fs(x41)}, ${fs(y41)}) = P(X ≤ ${fs(x41)}, Y ≤ ${fs(y41)}) = <b>${ok ? `${fr(Fk)} ≈ ${fm(Fk / den)}` : "–"}</b></div>
+    <div class="ix-note">Μπλε: αθροίσματα γραμμών, δηλαδή η περιθώρια της X. Πράσινο: αθροίσματα στηλών, η περιθώρια της Y. Τα κλάσματα δεν απλοποιούνται, για να φαίνεται ο κοινός παρονομαστής.</div>`;
+}
+```
+:::
+
+Με την πρώτη επιλογή και $x = 1{,}5$, $y = 1$ βλέπετε την απάντηση της Άσκησης 1(β) παρακάτω. Στα δύο ζάρια, η $F(x, y)$ μένει ίδια όταν το $x$ κινείται ανάμεσα σε δύο ακεραίους: όπως και στη μία διάσταση, η κοινή σ.κ. μιας διακριτής κατανομής είναι «κλιμακωτή».
+
+## Τρεις λυμένες ασκήσεις
+
+**Άσκηση 1.** Οι τ.μ. $X$ και $Y$ παίρνουν τις τιμές $0, 1, 2$ και $1, 2$ αντίστοιχα. (α) Δείξτε ότι η $f_{X,Y}(x, y) = (x + y)/15$ είναι αποδεκτή κοινή σ.μ.π. (β) Βρείτε την $F_{X,Y}(3/2, 1)$. (γ) Βρείτε τις περιθώριες $f_X$, $f_Y$.
+
+(α) Όλες οι τιμές $(x + y)/15$ είναι μεταξύ 0 και 1, και το άθροισμά τους είναι $(1 + 2 + 2 + 3 + 3 + 4)/15 = 1$.
+(β) Το $X \le 3/2$ σημαίνει $X \in \{0, 1\}$, και το $Y \le 1$ σημαίνει $Y = 1$. Άρα
+
+$$F_{X,Y}(3/2, 1) = f(0, 1) + f(1, 1) = \frac{1 + 2}{15} = \frac15.$$
+
+(γ) $f_X(x) = \frac{(x + 1) + (x + 2)}{15} = \frac{2x + 3}{15}$, δηλαδή $\frac{3}{15}, \frac{5}{15}, \frac{7}{15}$ για $x = 0, 1, 2$. Επίσης $f_Y(y) = \frac{0 + 1 + 2 + 3y}{15} = \frac{y + 1}{5}$, δηλαδή $\frac25$ και $\frac35$ για $y = 1, 2$.
+
+**Άσκηση 2.** Οι $X, Y$ έχουν κοινή σ.π.π. $f_{X,Y}(x, y) = x + c\,y^2$ για $0 \le x, y \le 1$ και $0$ αλλού. (α) Δείξτε ότι $c = 3/2$. (β) Βρείτε την $P(0 \le X \le 1/2,\ 0 \le Y \le 1/2)$. (γ) Βρείτε τις περιθώριες σ.π.π.
+
+(α) $\displaystyle\int_0^1\!\!\int_0^1 (x + c y^2)\,dx\,dy = \frac12 + \frac c3 = 1$, άρα $c = \frac32$.
+(β) Η περιοχή είναι το τετράγωνο $[0, 1/2]^2$:
+
+$$\int_0^{1/2}\!\!\int_0^{1/2} \Big(x + \tfrac32 y^2\Big)\,dx\,dy = \frac12 \cdot \frac18 + \frac32 \cdot \frac12 \cdot \frac{1}{24} = \frac{1}{16} + \frac{1}{32} = \frac{3}{32}.$$
+
+(γ) $f_X(x) = \int_0^1 \big(x + \frac32 y^2\big)\,dy = x + \frac12$ και $f_Y(y) = \int_0^1 \big(x + \frac32 y^2\big)\,dx = \frac32 y^2 + \frac12$, για $x, y \in [0, 1]$.
+
+**Άσκηση 3.** Οι $X, Y$ έχουν κοινή σ.π.π. $f_{X,Y}(x, y) = c\,x^2 y$ για $0 \le y \le x \le 1$ και $0$ αλλού. (α) Σχεδιάστε το σύνολο όπου $f_{X,Y} \ne 0$. (β) Δείξτε ότι $c = 10$. (γ) Βρείτε τις περιθώριες σ.π.π. (δ) Βρείτε την $P(Y \le X/2)$. (ε) Βρείτε την $P(Y \le X/4 \mid Y \le X/2)$.
+
+(α) Είναι το τρίγωνο με κορυφές $(0, 0)$, $(1, 0)$, $(1, 1)$, κάτω από τη διαγώνιο $y = x$ (δείτε το στο διαδραστικό που ακολουθεί).
+(β) Για σταθερό $x$, το $y$ κινείται από 0 έως $x$:
+
+$$\int_0^1 c\,x^2 \left(\int_0^x y\,dy\right) dx = c \int_0^1 \frac{x^4}{2}\,dx = \frac{c}{10} = 1, \quad \text{άρα } c = 10.$$
+
+(γ) $f_X(x) = \int_0^x 10x^2 y\,dy = 5x^4$ για $0 \le x \le 1$, και $f_Y(y) = \int_y^1 10x^2 y\,dx = \frac{10}{3}\,y\,(1 - y^3)$ για $0 \le y \le 1$. Προσέξτε τα όρια: στην $f_Y$ το $x$ ξεκινά από το $y$, επειδή $y \le x$.
+(δ) Για σταθερό $x$, το $y$ κινείται από 0 έως $x/2$:
+
+$$P(Y \le X/2) = \int_0^1 10x^2 \int_0^{x/2} y\,dy\,dx = \int_0^1 \frac{10 x^4}{8}\,dx = \frac14.$$
+
+(ε) Με τον ίδιο τρόπο, $P(Y \le X/4) = \int_0^1 \frac{10x^4}{32}\,dx = \frac{1}{16}$. Το ενδεχόμενο $\{Y \le X/4\}$ περιέχεται στο $\{Y \le X/2\}$, άρα από τον ορισμό της [δεσμευμένης πιθανότητας](../conditional-probability/index.qmd)
+
+$$P(Y \le X/4 \mid Y \le X/2) = \frac{1/16}{1/4} = \frac14.$$
+
+## Η κοινή πυκνότητα στην εικόνα
+
+Το τετράγωνο δείχνει την κοινή σ.π.π. με χρώμα: όσο πιο σκούρο, τόσο μεγαλύτερη η πυκνότητα. Πάνω και δεξιά είναι οι περιθώριες $f_X$ και $f_Y$, που υπολογίζονται αριθμητικά «αθροίζοντας» το χρώμα κάθε στήλης ή γραμμής. Διαλέξτε μια περιοχή $A$ και δείτε την $P\big((X, Y) \in A\big)$. Με την τρίτη πυκνότητα και την ευθεία $Y \le kX$ για $k = 0{,}5$, παίρνετε το $1/4$ της Άσκησης 3(δ).
+
+::: {.ix-panel}
+::: {.ix-title}
+Κοινή σ.π.π., περιθώριες και η πιθανότητα μιας περιοχής
+:::
+
+```{ojs}
+//| echo: false
+pdfs41 = new Map([
+  ["f(x, y) = x + (3/2)y², 0 ≤ x, y ≤ 1", {f: (x, y) => x + 1.5 * y * y, fx: "x + 1/2", fy: "(3/2)y² + 1/2"}],
+  ["f(x, y) = 4xy, 0 ≤ x, y ≤ 1", {f: (x, y) => 4 * x * y, fx: "2x", fy: "2y"}],
+  ["f(x, y) = 10x²y, 0 ≤ y ≤ x ≤ 1", {f: (x, y) => y <= x ? 10 * x * x * y : 0, fx: "5x⁴", fy: "(10/3)y(1 − y³)"}],
+  ["f(x, y) = 2, 0 ≤ x ≤ y ≤ 1 (ομοιόμορφη σε τρίγωνο)", {f: (x, y) => x <= y ? 2 : 0, fx: "2(1 − x)", fy: "2y"}]
+])
+viewof p41 = Inputs.select(pdfs41, {label: "Κοινή σ.π.π."})
+viewof reg41 = Inputs.radio(["X ≤ a και Y ≤ b", "Y ≤ k·X"], {label: "Περιοχή A", value: "X ≤ a και Y ≤ b"})
+viewof par41 = {
+  const a = Inputs.range([0, 1], {step: 0.05, value: 0.5, label: "a"});
+  const b = Inputs.range([0, 1], {step: 0.05, value: 0.5, label: "b"});
+  const k = Inputs.range([0, 2], {step: 0.05, value: 0.5, label: "k"});
+  const rect = reg41 === "X ≤ a και Y ≤ b";
+  const wrap = html`<div>${rect ? html`${a}${b}` : k}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => rect ? {rect, a: a.value, b: b.value} : {rect, k: k.value}});
+  [a, b, k].forEach(r => r.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const f = p41.f, n = 200, h = 1 / n, mid = i => (i + 0.5) * h;
+  const inA = par41.rect ? (x, y) => x <= par41.a && y <= par41.b : (x, y) => y <= par41.k * x;
+  const mx = new Array(n).fill(0), my = new Array(n).fill(0);
+  let PA = 0, fmax = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = f(mid(i), mid(j));
+    mx[i] += v * h; my[j] += v * h; fmax = Math.max(fmax, v);
+    if (inA(mid(i), mid(j))) PA += v * h * h;
+  }
+  const S = 300, L = 44, T = 70, W = L + S + 80, H = T + S + 34, g = 40;
+  const sx = d3.scaleLinear([0, 1], [L, L + S]), sy = d3.scaleLinear([0, 1], [T + S, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "480px");
+  const col = d3.scaleLinear([0, fmax], ["#ffffff", "#2f5d8a"]);
+  for (let i = 0; i < g; i++) for (let j = 0; j < g; j++)
+    svg.append("rect").attr("x", sx(i / g)).attr("y", sy((j + 1) / g)).attr("width", S / g + 0.4).attr("height", S / g + 0.4)
+      .attr("fill", col(f((i + 0.5) / g, (j + 0.5) / g)));
+  // η περιοχή A
+  const poly = par41.rect ? [[0, 0], [par41.a, 0], [par41.a, par41.b], [0, par41.b]]
+    : (par41.k <= 1 ? [[0, 0], [1, 0], [1, par41.k]] : [[0, 0], [1, 0], [1, 1], [1 / par41.k, 1]]);
+  svg.append("polygon").attr("points", poly.map(([x, y]) => `${sx(x)},${sy(y)}`).join(" "))
+    .attr("fill", "#f28e2b").attr("opacity", 0.28).attr("stroke", "#f28e2b").attr("stroke-width", 2.5);
+  svg.append("rect").attr("x", L).attr("y", T).attr("width", S).attr("height", S).attr("fill", "none").attr("stroke", "#333");
+  // περιθώριες
+  const top = d3.max(mx), right = d3.max(my);
+  const ux = d3.scaleLinear([0, top], [T - 6, T - 62]), uy = d3.scaleLinear([0, right], [L + S + 6, L + S + 72]);
+  svg.append("path").attr("d", d3.area().x((v, i) => sx(mid(i))).y0(T - 6).y1(v => ux(v))(mx)).attr("fill", "#4e79a7").attr("opacity", 0.75);
+  svg.append("path").attr("d", d3.area().y((v, j) => sy(mid(j))).x0(L + S + 6).x1(v => uy(v))(my)).attr("fill", "#59a14f").attr("opacity", 0.75);
+  const txt = (x, y, t, c = "#555", a = "middle") => svg.append("text").attr("x", x).attr("y", y).attr("text-anchor", a).style("font", "14px sans-serif").attr("fill", c).text(t);
+  [0, 0.5, 1].forEach(t => { txt(sx(t), T + S + 17, String(t).replace(".", ",")); txt(L - 6, sy(t) + 4, String(t).replace(".", ","), "#555", "end"); });
+  txt(L + S / 2, T + S + 31, "x"); txt(L - 36, T + S / 2 + 4, "y");
+  txt(L, 14, "f", "#4e79a7", "start").append("tspan").attr("baseline-shift", "sub").style("font-size", "10px").text("X");
+  txt(L + S + 40, T + S + 28, "f", "#3b7a2f").append("tspan").attr("baseline-shift", "sub").style("font-size", "10px").text("Y");
+  const fm = v => String(+v.toFixed(3)).replace(".", ",");
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>P((X, Y) ∈ A)</td><td><b>${fm(PA)}</b></td></tr>
+      <tr><td>Μέγιστη τιμή της f</td><td>${fm(fmax)}</td></tr>
+      <tr><td style="color:#4e79a7">Περιθώρια της X</td><td>f<sub>X</sub>(x) = ${p41.fx}</td></tr>
+      <tr><td style="color:#3b7a2f">Περιθώρια της Y</td><td>f<sub>Y</sub>(y) = ${p41.fy}</td></tr>
+    </table>
+    <div class="ix-note">Οι πιθανότητες υπολογίζονται αριθμητικά σε πλέγμα 200 × 200, άρα είναι προσεγγιστικές στο τρίτο δεκαδικό.</div></div>`;
+}
+```
+:::
+
+Στην πυκνότητα $10x^2 y$ η μέγιστη τιμή πλησιάζει το 10, ενώ στην ομοιόμορφη σε τρίγωνο η πυκνότητα είναι παντού 2: το εμβαδόν του τριγώνου είναι $1/2$, άρα η «οροφή» πρέπει να είναι στο ύψος 2 για να είναι ο όγκος 1. Παρατηρήστε επίσης ότι η $4xy$ και η $x + \frac32 y^2$ έχουν πολύ διαφορετικό «σχέδιο» στο τετράγωνο, και η $4xy$ έχει την ίδια μορφή σε κάθε γραμμή, με διαφορετική μόνο κλίμακα: είναι γινόμενο μιας συνάρτησης του $x$ και μιας του $y$. Αυτό θα αποδειχθεί το κριτήριο της ανεξαρτησίας στο επόμενο άρθρο.
+
+## Σε R
+
+Ένας πίνακας κοινής σ.μ.π. είναι ένας πίνακας (matrix) της R: οι περιθώριες είναι τα αθροίσματα γραμμών και στηλών.
+
+```{r}
+#| label: joint-pmf
+x <- 0:2; y <- 1:2
+f <- outer(x, y, function(x, y) (x + y) / 15)
+dimnames(f) <- list(X = x, Y = y)
+f * 15
+sum(f)
+# περιθώριες: αθροίσματα γραμμών και στηλών
+rowSums(f) * 15
+colSums(f) * 5
+# F(3/2, 1) = P(X <= 1.5, Y <= 1)
+sum(f[x <= 1.5, y <= 1])
+```
+
+Για την Άσκηση 3, ένα διπλό ολοκλήρωμα με την `integrate()` δίνει τη σταθερά $c$, και μια προσομοίωση επαληθεύει την $P(Y \le X/2)$. Τα σημεία παράγονται με τη μέθοδο της **απόρριψης**: παίρνουμε τυχαία σημεία στο τετράγωνο και κρατάμε το καθένα με πιθανότητα $f(x, y)/10$. Έτσι τα σημεία που μένουν είναι πυκνότερα εκεί που η $f$ είναι μεγάλη.
+
+```{r}
+#| label: joint-pdf
+inner <- function(xx) sapply(xx, function(x) integrate(function(y) x^2 * y, 0, x)$value)
+1 / integrate(inner, 0, 1)$value
+# προσομοίωση με απόρριψη
+n <- 4e5
+u <- runif(n); v <- runif(n)
+keep <- v <= u & runif(n) <= 10 * u^2 * v / 10
+X <- u[keep]; Y <- v[keep]
+c(kept = length(X), P_half = mean(Y <= X / 2), exact = 1/4)
+# P(Y <= X/4 | Y <= X/2)
+mean(Y[Y <= X / 2] <= X[Y <= X / 2] / 4)
+```
+
+Από τα `r formatC(length(X), big.mark = ".", decimal.mark = ",", format = "d")` σημεία που κρατήθηκαν, το `r pct(mean(Y <= X / 2))` έχει $Y \le X/2$, κοντά στο $1/4$.
+
+## Σύνοψη
+
+- Η κοινή σ.μ.π. $f_{X,Y}(x, y) = P(X = x, Y = y)$ περιγράφει δύο διακριτές τ.μ. μαζί. Γράφεται συχνά ως πίνακας, με άθροισμα στοιχείων 1.
+- Για αμοιβαία συνεχείς τ.μ., $P\big((X, Y) \in A\big)$ είναι ο όγκος κάτω από την κοινή σ.π.π. πάνω από το $A$. Η πυκνότητα είναι μη αρνητική αλλά μπορεί να ξεπερνά το 1.
+- Η κοινή σ.κ. $F_{X,Y}(x, y) = P(X \le x, Y \le y)$ ορίζεται για κάθε είδος τ.μ.
+- Οι περιθώριες προκύπτουν αθροίζοντας (ή ολοκληρώνοντας) ως προς την άλλη μεταβλητή. Η κοινή κατανομή δεν προκύπτει, γενικά, από τις περιθώριες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz41 = [
+  {q: "Ένας πίνακας κοινής σ.μ.π. έχει στοιχεία 0,1, 0,2, 0,3 και c. Πόσο είναι το c;",
+   opts: ["0,4", "0,6", "1", "Δεν προσδιορίζεται"], ans: 0,
+   why: "Το άθροισμα όλων των στοιχείων πρέπει να είναι 1, άρα c = 1 − 0,6 = 0,4."},
+  {q: "Πώς βρίσκουμε την P(X = 2) από έναν πίνακα με γραμμές τις τιμές της X;",
+   opts: ["Αθροίζουμε τη γραμμή X = 2", "Αθροίζουμε τη στήλη Y = 2", "Παίρνουμε το στοιχείο f(2, 2)"], ans: 0,
+   why: "f_X(2) = Σ_y f(2, y): όλα τα ζεύγη με X = 2, για κάθε τιμή της Y."},
+  {q: "Μια κοινή σ.π.π. παίρνει την τιμή 6 σε ένα σημείο. Είναι αυτό λάθος;",
+   opts: ["Όχι: η πυκνότητα μπορεί να ξεπερνά το 1", "Ναι: καμία πιθανότητα δεν ξεπερνά το 1"], ans: 0,
+   why: "Η τιμή της πυκνότητας δεν είναι πιθανότητα. Πιθανότητα είναι ο όγκος κάτω από την επιφάνεια, και αυτός είναι το πολύ 1."},
+  {q: "Αν ξέρουμε τις περιθώριες f_X και f_Y, ξέρουμε πάντα την κοινή κατανομή;",
+   opts: ["Όχι, γενικά", "Ναι, είναι το γινόμενό τους"], ans: 0,
+   why: "Η κοινή κατανομή είναι το γινόμενο των περιθωρίων μόνο όταν οι X, Y είναι ανεξάρτητες, κάτι που θα δούμε στο επόμενο άρθρο."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz41.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz41.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ρίχνουμε δύο ζάρια. Η $X$ είναι η μικρότερη και η $Y$ η μεγαλύτερη ένδειξη. Γιατί $f_{X,Y}(2, 5) = 2/36$ αλλά $f_{X,Y}(3, 3) = 1/36$; Βρείτε την $f_Y(6)$.
+
+**3.** Οι $X, Y$ έχουν κοινή σ.π.π. $f(x, y) = 4xy$ για $0 \le x, y \le 1$. Βρείτε την $F_{X,Y}(1/2, 1/2)$ και τις περιθώριες.
+
+**4.** Οι $X, Y$ είναι ομοιόμορφα κατανεμημένες στο τρίγωνο $0 \le x \le y \le 1$, δηλαδή $f(x, y) = c$ εκεί. Βρείτε το $c$ και την $f_X$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Το ζεύγος $(2, 5)$ προκύπτει από τα αποτελέσματα $(2, 5)$ και $(5, 2)$ των δύο ζαριών, ενώ το $(3, 3)$ μόνο από το $(3, 3)$. Η $f_Y(6)$ είναι το άθροισμα της στήλης $Y = 6$: $5 \cdot \frac{2}{36} + \frac{1}{36} = \frac{11}{36}$, δηλαδή η πιθανότητα να φέρει 6 τουλάχιστον ένα ζάρι.
+3. $F(1/2, 1/2) = \int_0^{1/2}\!\int_0^{1/2} 4xy\,dx\,dy = 4 \cdot \frac18 \cdot \frac18 = \frac{1}{16}$. Οι περιθώριες είναι $f_X(x) = 2x$ και $f_Y(y) = 2y$ στο $[0, 1]$.
+4. Το εμβαδόν του τριγώνου είναι $1/2$, άρα $c = 2$. Για σταθερό $x$, το $y$ κινείται από $x$ έως 1, άρα $f_X(x) = \int_x^1 2\,dy = 2(1 - x)$ για $0 \le x \le 1$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Ανεξάρτητες τυχαίες μεταβλητές: γιατί «ισόνομες» δεν σημαίνει «ανεξάρτητες».*

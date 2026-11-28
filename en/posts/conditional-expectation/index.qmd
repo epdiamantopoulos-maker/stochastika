@@ -1,0 +1,284 @@
+---
+title: "Conditional distribution and conditional expectation"
+description: "The conditional probability mass function of one random variable given the value of another, the conditional expectation E(X | Y = y), their link with independence and worked problems, with interactive tables and R."
+date: 2027-02-26
+image: thumbnail.png
+categories: [Probability, Joint distributions, R, Interactive]
+keywords: [conditional distribution, conditional probability mass function, conditional pmf, conditional expectation, conditional expected value, E(X | Y = y), law of total expectation, independent random variables, conditional expectation examples]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The average wait at a bus stop is 10 minutes. But if we know it is rush hour, or that it is raining, our prediction changes. [Conditional probability](../conditional-probability/index.qmd) describes how the probability of an event changes once we learn that another event has happened. Here we do the same for the whole distribution of a random variable, and for its mean, once we learn the value of another random variable.
+
+## The conditional probability mass function
+
+Let $X, Y$ be discrete random variables with [joint pmf](../joint-distributions/index.qmd) $f_{X,Y}$, and let $y$ be a value with $f_Y(y) > 0$. The **conditional pmf** of $X$ given $Y = y$ is
+
+$$f_{X \mid Y}(x \mid y) = P(X = x \mid Y = y) = \frac{P(X = x, Y = y)}{P(Y = y)} = \frac{f_{X,Y}(x, y)}{f_Y(y)}.$$
+
+In the joint distribution table this means: **keep the column** $Y = y$ and **divide by its total**, so that it adds up to 1. $f_{X \mid Y}(\cdot \mid y)$ is a genuine pmf, because $\sum_x f_{X,Y}(x, y) = f_Y(y)$. The corresponding **conditional CDF** is
+
+$$F_{X \mid Y}(x \mid y) = P(X \le x \mid Y = y) = \sum_{k \le x} P(X = k \mid Y = y).$$
+
+In the same way, $f_{Y \mid X}(y \mid x) = f_{X,Y}(x, y)/f_X(x)$ for $f_X(x) > 0$: we keep the row $X = x$.
+
+**Independence.** $X, Y$ are [independent](../independent-random-variables/index.qmd) if and only if $f_{X \mid Y}(x \mid y) = f_X(x)$ for every $x$ and every $y$ with $f_Y(y) > 0$. Indeed, if they are independent,
+
+$$f_{X \mid Y}(x \mid y) = \frac{f_X(x)\,f_Y(y)}{f_Y(y)} = f_X(x),$$
+
+and conversely, if $f_{X \mid Y}(x \mid y) = f_X(x)$, then $f_{X,Y}(x, y) = f_X(x)\,f_Y(y)$. This is the most "natural" form of independence: learning that $Y = y$ does not change the distribution of $X$.
+
+**Problem 1.** The joint pmf of $X, Y$ is $f(0, 0) = 0.4$, $f(0, 1) = 0.2$, $f(1, 0) = 0.1$, $f(1, 1) = 0.3$. Find (a) the marginals and (b) $f_{X \mid Y}(x \mid 1)$.
+
+(a) $f_X(0) = 0.4 + 0.2 = 0.6$, $f_X(1) = 0.4$, and $f_Y(0) = 0.4 + 0.1 = 0.5$, $f_Y(1) = 0.5$.
+(b) $f_{X \mid Y}(0 \mid 1) = \frac{0.2}{0.5} = 0.4$ and $f_{X \mid Y}(1 \mid 1) = \frac{0.3}{0.5} = 0.6$. Learning that $Y = 1$ raises the probability of $X = 1$ from $0.4$ to $0.6$, so $X, Y$ are dependent.
+
+## Conditional expectation
+
+Since $f_{X \mid Y}(\cdot \mid y)$ is a pmf, it has a mean. The **conditional expected value** of the discrete random variable $X$ given $Y = y$ is
+
+$$E(X \mid Y = y) = \sum_{x} x\,f_{X \mid Y}(x \mid y).$$
+
+It is the [expected value](../expected-value/index.qmd) of $X$, computed with the "updated" probabilities.
+
+**Problem 2.** We roll a die. $X$ is 1 if the outcome is even and 0 otherwise; $Y$ is 1 if it is a prime (2, 3 or 5) and 0 otherwise. Find (a) $E(X)$, $E(Y)$ and (b) $E(X \mid Y = 0)$, $E(X \mid Y = 1)$, $E(Y \mid X = 0)$, $E(Y \mid X = 1)$.
+
+(a) Both $X$ and $Y$ equal 1 with probability $\frac36$, so $E(X) = E(Y) = \frac12$.
+(b) $\{Y = 0\}$ is $\{1, 4, 6\}$, where $X$ takes the values $0, 1, 1$. Each outcome has conditional probability $\frac13$, so $E(X \mid Y = 0) = \frac23$. Similarly:
+
+- $\{Y = 1\} = \{2, 3, 5\}$, with $X = 1, 0, 0$, so $E(X \mid Y = 1) = \frac13$,
+- $\{X = 0\} = \{1, 3, 5\}$, with $Y = 0, 1, 1$, so $E(Y \mid X = 0) = \frac23$,
+- $\{X = 1\} = \{2, 4, 6\}$, with $Y = 1, 0, 0$, so $E(Y \mid X = 1) = \frac13$.
+
+The mean of $X$ is $\frac12$, but once we learn that the outcome is a prime it drops to $\frac13$. This change is one more sign that $X, Y$ are dependent.
+
+**Problem 3.** The joint pmf of $X, Y$ is $f(x, y) = (x + y)/15$ for $x = 0, 1, 2$ and $y = 1, 2$. Find $E(X \mid Y = 1)$ and $E(Y \mid X = 1)$.
+
+The column $Y = 1$ has entries $\frac{1}{15}, \frac{2}{15}, \frac{3}{15}$ and total $f_Y(1) = \frac{6}{15}$. Dividing, $f_{X \mid Y}(x \mid 1) = \frac16, \frac26, \frac36$ for $x = 0, 1, 2$, and
+
+$$E(X \mid Y = 1) = 0 \cdot \frac16 + 1 \cdot \frac26 + 2 \cdot \frac36 = \frac43.$$
+
+The row $X = 1$ has entries $\frac{2}{15}, \frac{3}{15}$ and total $\frac{5}{15}$, so $f_{Y \mid X}(y \mid 1) = \frac25, \frac35$ for $y = 1, 2$ and $E(Y \mid X = 1) = \frac25 + \frac65 = \frac85$.
+
+## Independence and conditional expectation
+
+**Theorem.** If $X, Y$ are independent, then $E(X \mid Y = y) = E(X)$ for every $y$ with $f_Y(y) > 0$.
+
+*Proof (discrete case).* By the definition and independence,
+
+$$E(X \mid Y = y) = \sum_{x} x\,\frac{P(X = x)\,P(Y = y)}{P(Y = y)} = \sum_x x\,P(X = x) = E(X). \quad \square$$
+
+The converse is false: the conditional mean can stay put while the distribution changes. For example, if given $Y = 0$ we always have $X = 0$, while given $Y = 1$ we have $X = -1$ or $1$ with probability $\frac12$ each, then $E(X \mid Y = y) = 0$ for both values of $y$, yet $X, Y$ are dependent.
+
+**A useful check.** Averaging the $E(X \mid Y = y)$ with weights $f_Y(y)$ gives back $E(X)$:
+
+$$\sum_y E(X \mid Y = y)\,f_Y(y) = \sum_y \sum_x x\,\frac{f_{X,Y}(x, y)}{f_Y(y)}\,f_Y(y) = \sum_x x\,f_X(x) = E(X).$$
+
+This is the counterpart of the [law of total probability](../total-probability/index.qmd) for means, often called the **law of total expectation**. In Problem 2, $P(Y = 0) = P(Y = 1) = \frac12$ and
+
+$$E(X \mid Y = 0) \cdot \tfrac12 + E(X \mid Y = 1) \cdot \tfrac12 = \tfrac13 + \tfrac16 = \tfrac12 = E(X).$$
+
+## Condition it yourself
+
+Choose a joint pmf, the direction and the value to condition on. The table highlights the column (or row) we keep. In the chart, orange bars are the conditional distribution and light blue bars the marginal: when $X, Y$ are independent (the coin example), the bars coincide whatever value you condition on. At the bottom, the weighted average of the conditional means always gives $E(X)$ or $E(Y)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Conditional distribution and conditional expectation
+:::
+
+```{ojs}
+//| echo: false
+ex43 = new Map([
+  ["Die: X = 1 if even, Y = 1 if prime", {xs: [0, 1], ys: [0, 1], m: [[1, 2], [2, 1]], den: 6}],
+  ["f(x, y) = (x + y)/15, x = 0, 1, 2, y = 1, 2", {xs: [0, 1, 2], ys: [1, 2], m: [[1, 2], [2, 3], [3, 4]], den: 15}],
+  ["Problem 1: f(0, 0) = 0.4, f(0, 1) = 0.2, f(1, 0) = 0.1, f(1, 1) = 0.3", {xs: [0, 1], ys: [0, 1], m: [[4, 2], [1, 3]], den: 10}],
+  ["3 × 3 table (review question 2)", {xs: [1, 2, 3], ys: [1, 2, 3], m: [[15, 30, 0], [0, 20, 36], [10, 45, 24]], den: 180}],
+  ["Coin: X = heads in 2 tosses, Y = tails in 2 more tosses", {xs: [0, 1, 2], ys: [0, 1, 2], m: [[1, 2, 1], [2, 4, 2], [1, 2, 1]], den: 16}]
+])
+viewof e43 = Inputs.select(ex43, {label: "Joint pmf"})
+viewof dir43 = Inputs.radio(["X given Y = y", "Y given X = x"], {value: "X given Y = y"})
+viewof v43 = {
+  const byY = dir43.startsWith("X");
+  const vals = byY ? e43.ys : e43.xs;
+  return Inputs.radio(vals, {label: byY ? "y" : "x", value: vals[vals.length - 1]});
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const {xs, ys, m, den} = e43, byY = dir43.startsWith("X");
+  const W = (x, y) => m[xs.indexOf(x)][ys.indexOf(y)];
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const fr = (a, b) => { if (a === 0) return "0"; const g = gcd(a, b); return b / g === 1 ? `${a / g}` : `${a / g}/${b / g}`; };
+  const fu = (a, b) => a === 0 ? "0" : `${a}/${b}`;
+  const fm = v => String(+v.toFixed(4)).replace("-", "−");
+  const rs = x => d3.sum(ys, y => W(x, y)), cs = y => d3.sum(xs, x => W(x, y));
+  // the variable we study (target) and the one we condition on
+  const tv = byY ? xs : ys, cv = byY ? ys : xs, T = byY ? "X" : "Y", C = byY ? "Y" : "X";
+  const joint = (t, c) => byY ? W(t, c) : W(c, t);
+  const margT = t => byY ? rs(t) : cs(t), margC = c => byY ? cs(c) : rs(c);
+  const c0 = v43, mc = margC(c0);
+  const cond = t => joint(t, c0) / mc, marg = t => margT(t) / den;
+  const Ec = d3.sum(tv, t => t * cond(t)), E = d3.sum(tv, t => t * marg(t));
+  const Eby = c => d3.sum(tv, t => t * joint(t, c)) / margC(c);
+  const hl = (x, y) => (byY ? y === c0 : x === c0) ? "background:#fde3c8;" : "";
+  const tbl = html`<div style="overflow-x:auto"><table class="ix-tbl">
+    <tr><th></th>${ys.map(y => html`<th style="white-space:nowrap">Y = ${y}</th>`)}<th style="color:#4e79a7">f<sub>X</sub></th></tr>
+    ${xs.map(x => html`<tr><th style="white-space:nowrap">X = ${x}</th>${ys.map(y => html`<td style="${hl(x, y)}text-align:center">${fu(W(x, y), den)}</td>`)}<td>${fu(rs(x), den)}</td></tr>`)}
+    <tr><th style="color:#3b7a2f">f<sub>Y</sub></th>${ys.map(y => html`<td style="text-align:center">${fu(cs(y), den)}</td>`)}<td>1</td></tr>
+  </table></div>`;
+  // grouped bars: conditional (orange) and marginal (light blue)
+  const Wd = 400, H = 210, L = 26, R = Wd - 10, top = 40, base = H - 26;
+  const sx = d3.scaleLinear([tv[0] - 0.7, tv[tv.length - 1] + 0.7], [L, R]);
+  const sy = d3.scaleLinear([0, Math.max(1e-9, d3.max(tv, t => Math.max(cond(t), marg(t)))) * 1.12], [base, top]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${Wd} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(28, (R - L) / tv.length * 0.3);
+  tv.forEach(t => {
+    svg.append("rect").attr("x", sx(t) - bw - 1).attr("width", bw).attr("y", sy(marg(t))).attr("height", base - sy(marg(t))).attr("fill", "#9ecae1");
+    svg.append("rect").attr("x", sx(t) + 1).attr("width", bw).attr("y", sy(cond(t))).attr("height", base - sy(cond(t))).attr("fill", "#f28e2b");
+    svg.append("text").attr("x", sx(t)).attr("y", base + 14).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#555").text(`${T} = ${t}`);
+  });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", base).attr("y2", base).attr("stroke", "#333");
+  // labels go on opposite sides of the two lines
+  const mark = (v, c, lab, side, ty) => {
+    if (side > 0 && sx(v) + 115 > Wd) side = -1;
+    if (side < 0 && sx(v) - 115 < 0) side = 1;
+    svg.append("line").attr("x1", sx(v)).attr("x2", sx(v)).attr("y1", top - 8).attr("y2", base).attr("stroke", c).attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+    svg.append("text").attr("x", sx(v) + (side > 0 ? 4 : -4)).attr("y", ty).attr("text-anchor", side > 0 ? "start" : "end").style("font", "13px sans-serif").attr("fill", c).text(lab);
+  };
+  mark(E, "#4e79a7", `E(${T})`, Ec >= E ? -1 : 1, 13);
+  mark(Ec, "#c25e00", `E(${T} | ${C} = ${c0})`, Ec >= E ? 1 : -1, 28);
+  const terms = cv.filter(c => margC(c) > 0).map(c => `${fm(Eby(c))} · ${fr(margC(c), den)}`).join(" + ");
+  return html`<div>${tbl}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> marginal f<sub>${T}</sub> &nbsp; <span style="color:#f28e2b">■</span> conditional f<sub>${T}|${C}</sub>( · | ${c0})</div>
+    <table class="ix-tbl">
+      <tr><th>${T.toLowerCase()}</th>${tv.map(t => html`<th>${t}</th>`)}</tr>
+      <tr><td>f<sub>${T}|${C}</sub>(${T.toLowerCase()} | ${c0})</td>${tv.map(t => html`<td>${fr(joint(t, c0), mc)}</td>`)}</tr>
+      <tr><td>f<sub>${T}</sub>(${T.toLowerCase()})</td>${tv.map(t => html`<td>${fr(margT(t), den)}</td>`)}</tr>
+    </table>
+    <table class="ix-tbl" style="margin-top:6px">
+      <tr><td>E(${T} | ${C} = ${c0})</td><td><b>${fm(Ec)}</b></td></tr>
+      <tr><td>E(${T})</td><td>${fm(E)}</td></tr>
+      <tr><td>Σ E(${T} | ${C} = ${C.toLowerCase()}) f<sub>${C}</sub>(${C.toLowerCase()})</td><td>${terms} = ${fm(d3.sum(cv.filter(c => margC(c) > 0), c => Eby(c) * margC(c) / den))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $(x + y)/15$ and $Y = 1$ you see the $\frac43$ of Problem 3, and with $Y = 2$ that $E(X \mid Y = 2) = \frac{11}{9}$, slightly smaller: the conditional distribution $\frac29, \frac39, \frac49$ is "flatter" than $\frac16, \frac26, \frac36$. The weighted average $\frac43 \cdot \frac25 + \frac{11}{9} \cdot \frac35 = \frac{19}{15}$ is $E(X)$. With the coins, whatever value you pick, the conditional distribution equals the marginal, as the theorem says.
+
+**What about continuous variables?** For jointly continuous random variables the conditional pdf is defined by the same formula, $f_{Y \mid X}(y \mid x) = f_{X,Y}(x, y)/f_X(x)$, and the conditional mean with an integral in place of the sum. For $f(x, y) = 10x^2 y$ on $0 \le y \le x \le 1$ from the [previous post](../joint-distributions/index.qmd), with $f_X(x) = 5x^4$, we get $f_{Y \mid X}(y \mid x) = 2y/x^2$ for $0 \le y \le x$ and $E(Y \mid X = x) = \int_0^x y \cdot \frac{2y}{x^2}\,dy = \frac{2x}{3}$.
+
+## In R
+
+`prop.table(f, 2)` divides each column by its total, giving all the conditional pmfs $f_{X \mid Y}(\cdot \mid y)$ at once; `prop.table(f, 1)` does the same for the rows.
+
+```{r}
+#| label: cond
+x <- 0:2; y <- 1:2
+f <- outer(x, y, function(x, y) (x + y) / 15)
+dimnames(f) <- list(X = x, Y = y)
+# columns: f_{X|Y}(x | y)
+prop.table(f, 2)
+# E(X | Y = y) for each y
+EXgY <- colSums(x * prop.table(f, 2))
+EXgY
+# weighted average = E(X)
+c(sum(EXgY * colSums(f)), sum(x * rowSums(f)))
+```
+
+A simulation of Problem 2: roll the die many times, keep only the rolls with $Y = 1$ and average $X$ over them.
+
+```{r}
+#| label: sim
+r <- sample(1:6, 1e5, replace = TRUE)
+X <- as.integer(r %% 2 == 0)
+Y <- as.integer(r %in% c(2, 3, 5))
+c(EX = mean(X), EX_Y1 = mean(X[Y == 1]), EX_Y0 = mean(X[Y == 0]))
+```
+
+The average of $X$ over the rolls with $Y = 1$ is `r fmt(mean(X[Y == 1]), 3)`, close to $1/3$, while over all rolls it is `r fmt(mean(X), 3)`. In practice, conditioning on $Y = 1$ is a **filter** on the data.
+
+## Summary
+
+- $f_{X \mid Y}(x \mid y) = f_{X,Y}(x, y)/f_Y(y)$: keep the column $Y = y$ of the table and divide it by its total.
+- $E(X \mid Y = y) = \sum_x x\,f_{X \mid Y}(x \mid y)$ is the mean of $X$ under the updated probabilities.
+- $X, Y$ are independent if and only if every conditional distribution of $X$ equals its marginal. Then also $E(X \mid Y = y) = E(X)$.
+- The weighted average $\sum_y E(X \mid Y = y)\,f_Y(y)$ equals $E(X)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz43 = [
+  {q: "The column Y = 2 of a joint pmf table has entries 0.1 (X = 1), 0.1 (X = 2) and 0.2 (X = 3). What is f_{X|Y}(3 | 2)?",
+   opts: ["0.5", "0.2", "0.4", "0.25"], ans: 0,
+   why: "f_Y(2) = 0.4, so f_{X|Y}(3 | 2) = 0.2/0.4 = 0.5."},
+  {q: "What is Σ_x f_{X|Y}(x | y), for a fixed y with f_Y(y) > 0?",
+   opts: ["1", "f_Y(y)", "It depends on y"], ans: 0,
+   why: "A conditional pmf is a genuine pmf: Σ_x f(x, y)/f_Y(y) = f_Y(y)/f_Y(y) = 1."},
+  {q: "If E(X | Y = 0) = 2 with P(Y = 0) = 0.25 and E(X | Y = 1) = 6 with P(Y = 1) = 0.75, what is E(X)?",
+   opts: ["5", "4", "8", "3"], ans: 0,
+   why: "E(X) = 2 · 0.25 + 6 · 0.75 = 0.5 + 4.5 = 5."},
+  {q: "X and Y are independent and E(X) = 3. What is E(X | Y = 7)?",
+   opts: ["3", "7", "21", "It cannot be determined"], ans: 0,
+   why: "For independent random variables, E(X | Y = y) = E(X) = 3."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz43.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz43.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** The table gives the joint pmf of $X, Y$. (a) Find the marginals and the conditional pmfs $f_{X \mid Y}(\cdot \mid 2)$ and $f_{Y \mid X}(\cdot \mid 3)$. (b) Find $P(X = Y)$, $P(X > 2Y)$, $P(X > Y)$ and $P(X \ge Y \mid Y \ge 2)$.
+
+| $f_{X,Y}$ | $Y = 1$  | $Y = 2$ | $Y = 3$  |
+|:---------:|:--------:|:-------:|:--------:|
+| $X = 1$   | $1/12$   | $1/6$   | $0$      |
+| $X = 2$   | $0$      | $1/9$   | $1/5$    |
+| $X = 3$   | $1/18$   | $1/4$   | $2/15$   |
+
+**3.** For the table in review question 2 of the [post on independence](../independent-random-variables/index.qmd), find the conditional distribution of $X$ given $Y = 2$ and of $Y$ given $X = 3$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. (a) Row totals: $f_X(1) = \frac14$, $f_X(2) = \frac{14}{45}$, $f_X(3) = \frac{79}{180}$. Column totals: $f_Y(1) = \frac{5}{36}$, $f_Y(2) = \frac{19}{36}$, $f_Y(3) = \frac13$. The column $Y = 2$ divided by $\frac{19}{36}$ gives $f_{X \mid Y}(x \mid 2) = \frac{6}{19}, \frac{4}{19}, \frac{9}{19}$ for $x = 1, 2, 3$. The row $X = 3$ divided by $\frac{79}{180}$ gives $f_{Y \mid X}(y \mid 3) = \frac{10}{79}, \frac{45}{79}, \frac{24}{79}$ for $y = 1, 2, 3$.
+(b) $P(X = Y) = \frac{1}{12} + \frac19 + \frac{2}{15} = \frac{59}{180}$. $X > 2Y$ happens only at $(3, 1)$, so $P(X > 2Y) = \frac{1}{18}$. $P(X > Y) = f(2, 1) + f(3, 1) + f(3, 2) = 0 + \frac{1}{18} + \frac14 = \frac{11}{36}$. Finally, $P(Y \ge 2) = 1 - \frac{5}{36} = \frac{31}{36}$ and $P(X \ge Y,\ Y \ge 2) = f(2, 2) + f(3, 2) + f(3, 3) = \frac{89}{180}$, so $P(X \ge Y \mid Y \ge 2) = \frac{89/180}{31/36} = \frac{89}{155} \approx 0.574$.
+3. $f_Y(2) = 0.16$, so $f_{X \mid Y}(x \mid 2) = 0.125,\ 0,\ 0.5,\ 0.375$ for $x = 1, 2, 3, 4$. $f_X(3) = 0.48$, so $f_{Y \mid X}(y \mid 3) = \frac12, \frac16, \frac13$ for $y = 1, 2, 3$.
+:::
+
+---
+
+**Next post:** *Covariance: how two random variables vary together.*
