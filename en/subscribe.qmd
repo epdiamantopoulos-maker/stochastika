@@ -1,0 +1,35 @@
+---
+title: "Subscribe via RSS"
+description: "How to get every new Stochastika post automatically, via RSS or Facebook."
+toc: false
+---
+
+**RSS** is a simple, free way to hear about new posts, with no account and no email. Add Stochastika's address to a feed reader, and every new post shows up there as soon as it is published, every Monday, Wednesday and Friday.
+
+## In one click
+
+```{=html}
+<p>
+  <a class="btn btn-primary me-2 mb-2" href="https://feedly.com/i/subscription/feed%2Fhttps%3A%2F%2Fwww.stochastika.com%2Fen%2Findex.xml" target="_blank" rel="noopener">Add to Feedly</a>
+  <a class="btn btn-primary mb-2" href="https://www.inoreader.com/?add_feed=https%3A%2F%2Fwww.stochastika.com%2Fen%2Findex.xml" target="_blank" rel="noopener">Add to Inoreader</a>
+</p>
+```
+
+Both readers have a free plan, in the browser and as a mobile app.
+
+## With any other reader
+
+Copy the feed address and paste it into the reader of your choice, usually under an option such as "Add feed" or "Subscribe":
+
+```{=html}
+<div class="ix-panel" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+  <code id="feed-url" style="white-space:normal;overflow-wrap:anywhere;min-width:0">https://www.stochastika.com/en/index.xml</code>
+  <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('feed-url').textContent).then(() => { this.textContent = '✓ Copied'; })">Copy</button>
+</div>
+```
+
+The Greek posts have their own feed: <https://www.stochastika.com/el/index.xml>.
+
+## Via Facebook
+
+Every new post is also shared on our [Facebook page](https://www.facebook.com/stochastika/). Like or follow the page to see it in your feed.

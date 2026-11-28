@@ -37,10 +37,10 @@ website:
         text: "Σχετικά"
       - href: en/about.qmd
         text: "About"
-      - href: el/index.xml
+      - href: el/subscribe.qmd
         icon: rss
         text: "RSS"
-      - href: en/index.xml
+      - href: en/subscribe.qmd
         icon: rss
         text: "RSS"
       - href: https://www.facebook.com/stochastika/
