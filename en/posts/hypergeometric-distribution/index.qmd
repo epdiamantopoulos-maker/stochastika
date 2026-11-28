@@ -1,0 +1,269 @@
+---
+title: "The hypergeometric distribution: sampling without replacement"
+description: "The hypergeometric distribution for the number of successes in a sample drawn without replacement: the formula from the lottery, mean, variance and the finite population correction, the comparison with the binomial and worked examples, with interactive plots and R."
+date: 2027-03-12
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [hypergeometric distribution, sampling without replacement, lottery probability, hypergeometric mean, hypergeometric variance, finite population correction, binomial approximation, dhyper, lotto odds]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In a 6-from-49 lottery, 6 numbers are drawn from 49 and no number can come up twice. A quality inspector takes 5 light bulbs from a batch of 100 and never tests the same bulb twice. In both cases the selection is **without replacement**, so the trials are not independent and the [binomial distribution](../binomial-distribution/index.qmd) does not hold exactly. The right distribution is the **hypergeometric**.
+
+## Where the hypergeometric comes from: the lottery
+
+**Problem 1.** In a 6-from-49 lottery we pick 6 numbers. Find the probability of matching exactly 4 of the 6 numbers drawn.
+
+All $\binom{49}{6}$ combinations are equally likely, so we only need to count the favourable ones, using the [multiplication principle](../counting-principle/index.qmd) in two steps. In step 1 we choose the 4 "winning" numbers among the 6 drawn, in $\binom64$ ways. In step 2 we choose the 2 "losing" numbers among the 43 not drawn, in $\binom{43}{2}$ ways. So, if $X$ is the number of matches,
+
+$$P(X = 4) = \frac{\binom64 \binom{43}{2}}{\binom{49}{6}} = \frac{15 \cdot 903}{13{,}983{,}816} \approx 0.000969,$$
+
+about 1 in 1,000.
+
+## Definition
+
+A population has $N$ members, $K$ of which have some property ("success"). We draw a sample of $n$ members **without replacement** and let $X$ be the number of successes in the sample. By the same argument as in the lottery,
+
+$$P(X = k) = \frac{\binom Kk \binom{N - K}{n - k}}{\binom Nn},$$
+
+for every integer $k$ with $\max(0,\ n - N + K) \le k \le \min(n, K)$: we cannot get more successes than exist, nor more failures than exist. We say that $X$ has the **hypergeometric distribution** and write $X \sim HG(N, K, n)$.
+
+## Mean and variance
+
+For $X \sim HG(N, K, n)$ and $p = K/N$, the proportion of successes in the population,
+
+$$E(X) = \frac{nK}{N} = np, \qquad \operatorname{Var}(X) = \frac{nK(N - K)(N - n)}{N^2(N - 1)} = np(1 - p)\,\frac{N - n}{N - 1}.$$
+
+**Why.** As with the binomial, write $X = X_1 + \cdots + X_n$, with $X_i = 1$ if the $i$-th draw is a success. As we saw with the [bag sampled without replacement](../independent-random-variables/index.qmd), the $X_i$ are **identically distributed**, each with $P(X_i = 1) = p$, but **dependent**. The mean is unaffected by the dependence, so $E(X) = np$. For the variance, every pair has [covariance](../covariance/index.qmd) $\operatorname{Cov}(X_i, X_j) = -\frac{p(1 - p)}{N - 1}$, negative, as in Problem 6 of the [worked problems](../joint-exercises/index.qmd). With $n$ variances $p(1 - p)$ and $n(n - 1)$ such terms,
+
+$$\operatorname{Var}(X) = np(1 - p) - n(n - 1)\frac{p(1 - p)}{N - 1} = np(1 - p)\left(1 - \frac{n - 1}{N - 1}\right) = np(1 - p)\frac{N - n}{N - 1}.$$
+
+The mean is the **same** as for the binomial $B(n, p)$. The variance is **smaller**, by the factor $\frac{N - n}{N - 1}$, called the **finite population correction**. This makes sense: without replacement the sample cannot pick the same members again, so it is more representative of the population. In the extreme case where we take the whole population ($n = N$), $X$ is certainly equal to $K$ and the variance vanishes.
+
+## Two worked examples
+
+**Problem 2.** A bag holds 45 red and 5 green marbles. We draw 10 marbles without replacement. What is the probability that 4 of them are green?
+
+The number of green marbles is $X \sim HG(50, 5, 10)$, so
+
+$$P(X = 4) = \frac{\binom54 \binom{45}{6}}{\binom{50}{10}} \approx 0.0040 = 0.40\%.$$
+
+**Problem 3.** We play one 6-number ticket in a 6-from-49 lottery. If $X$ is the number of numbers we match, find (a) $P(X = 6)$, (b) $P(X = 5)$, (c) $P(X = 4)$.
+
+Think of the 49 numbers as marbles in a bag: the 6 on our ticket are "red" and the other 43 "green". The draw is a sample of 6 marbles without replacement, and $X$ is the number of red ones, so $X \sim HG(49, 6, 6)$ and
+
+$$P(X = k) = \frac{\binom6k \binom{43}{6 - k}}{\binom{49}{6}}, \qquad k = 0, 1, \ldots, 6.$$
+
+(a) There is only one favourable combination:
+
+$$P(X = 6) = \frac{1}{13{,}983{,}816} \approx 7.2 \cdot 10^{-8}.$$
+
+(b) There are $\binom65 \binom{43}{1} = 258$ favourable combinations:
+
+$$P(X = 5) = \frac{258}{13{,}983{,}816} \approx 1.8 \cdot 10^{-5}.$$
+
+(c) As in Problem 1, $P(X = 4) = \frac{13{,}545}{13{,}983{,}816} \approx 0.000969$.
+
+## Play the lottery
+
+Pick 6 numbers by clicking on them (or keep the random ones) and run some draws. The table compares how often you matched $k$ numbers with what the $HG(49, 6, 6)$ predicts. With 10,000 draws you will see many 0s, 1s and 2s, some 3s and perhaps one or two 4s. A 6 takes about 14 million draws on average.
+
+::: {.ix-panel}
+::: {.ix-title}
+The hypergeometric in the lottery
+:::
+
+```{ojs}
+//| echo: false
+{
+  const pick = new Set(d3.shuffle(d3.range(1, 50)).slice(0, 6));
+  const counts = new Array(7).fill(0);
+  let total = 0, lastDraw = [];
+  const C = (a, b) => { let c = 1; for (let i = 0; i < b; i++) c = c * (a - i) / (i + 1); return c; };
+  const th = d3.range(7).map(k => C(6, k) * C(43, 6 - k) / C(49, 6));
+  const grid = html`<div style="display:grid;grid-template-columns:repeat(7, 2.3em);gap:4px;margin:6px 0"></div>`;
+  const msg = html`<div class="ix-note"></div>`, tbl = html`<div></div>`;
+  const cells = d3.range(1, 50).map(i => {
+    const b = html`<button style="padding:2px 0;font-size:0.9em">${i}</button>`;
+    b.onclick = () => {
+      if (pick.has(i)) pick.delete(i); else if (pick.size < 6) pick.add(i);
+      counts.fill(0); total = 0; lastDraw = []; paint();
+    };
+    grid.append(b); return b;
+  });
+  const paint = () => {
+    cells.forEach((b, j) => {
+      const i = j + 1, mine = pick.has(i), drawn = lastDraw.includes(i);
+      b.style.background = mine && drawn ? "#59a14f" : mine ? "#4e79a7" : drawn ? "#f28e2b" : "";
+      b.style.color = mine || drawn ? "#fff" : "";
+    });
+    msg.innerHTML = pick.size < 6 ? `Pick ${6 - pick.size} more number${6 - pick.size === 1 ? "" : "s"}.`
+      : lastDraw.length ? `Last draw: ${[...lastDraw].sort((a, b) => a - b).join(", ")}. Blue: your ticket, orange: the draw, green: matches.` : "Blue: your ticket.";
+    const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 1});
+    tbl.innerHTML = `<div style="overflow-x:auto"><table class="ix-tbl"><tr><th>k</th><th>Count</th><th>Expected</th><th>P(X = k)</th></tr>
+      ${d3.range(7).map(k => `<tr><td>${k}</td><td>${counts[k].toLocaleString("en-US")}</td><td>${fm(total * th[k])}</td><td>${th[k] < 1e-4 ? th[k].toExponential(2) : th[k].toLocaleString("en-US", {maximumFractionDigits: 5})}</td></tr>`).join("")}
+      <tr><td>Total</td><td>${total.toLocaleString("en-US")}</td><td></td><td>1</td></tr></table></div>`;
+  };
+  const draw = m => {
+    if (pick.size < 6) return;
+    for (let r = 0; r < m; r++) {
+      const d = d3.shuffle(d3.range(1, 50)).slice(0, 6);
+      counts[d.filter(x => pick.has(x)).length]++; total++; lastDraw = d;
+    }
+    paint();
+  };
+  const btn = (t, m) => { const b = html`<button style="margin-right:6px">${t}</button>`; b.onclick = () => draw(m); return b; };
+  paint();
+  return html`<div>${grid}${msg}<div style="margin:6px 0">${btn("1 draw", 1)}${btn("100", 100)}${btn("10,000", 10000)}</div>${tbl}</div>`;
+}
+```
+:::
+
+## The binomial as a limiting case
+
+The only difference between the two experiments is replacement. The larger the population, the less the success probability changes from draw to draw, and the less it matters whether we replace or not. It can be shown that, as $N \to \infty$ with $K/N = p$ fixed,
+
+$$\lim_{N \to \infty} \frac{\binom{Np}{k} \binom{N(1 - p)}{n - k}}{\binom Nn} = \binom nk p^k (1 - p)^{n - k}.$$
+
+In practice, the binomial is a good approximation to the hypergeometric when the sample is a small part of the population. A common rule of thumb is $n \le 0.05N$. That is why in Problem 2 of the [previous post](../binomial-practice/index.qmd) we used a binomial for 5 students from a large school.
+
+See the convergence in the interactive. Keep $n$ and the proportion $p = K/N$ fixed and increase $N$: the hypergeometric bars approach the binomial dots. Then shrink $N$ towards $n$: the hypergeometric becomes much "narrower".
+
+::: {.ix-panel}
+::: {.ix-title}
+Hypergeometric HG(N, K, n) and binomial B(n, K/N)
+:::
+
+```{ojs}
+//| echo: false
+viewof n48 = Inputs.range([1, 30], {step: 1, value: 10, label: "sample n"})
+viewof pp48 = Inputs.range([0.05, 0.95], {step: 0.05, value: 0.3, label: "proportion p = K/N"})
+viewof N48 = Inputs.range([20, 1000], {step: 10, value: 40, label: "population N"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const N = Math.max(N48, n48), K = Math.round(pp48 * N), n = n48, p = K / N;
+  const lC = (a, b) => b < 0 || b > a ? -Infinity : d3.sum(d3.range(1, b + 1), i => Math.log((a - b + i) / i));
+  const hg = d3.range(n + 1).map(k => Math.exp(lC(K, k) + lC(N - K, n - k) - lC(N, n)));
+  const bi = d3.range(n + 1).map(k => Math.exp(lC(n, k) + k * Math.log(p) + (n - k) * Math.log(1 - p)));
+  const W = 460, H = 210, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, n + 0.7], [L, R]), sy = d3.scaleLinear([0, Math.max(d3.max(hg), d3.max(bi)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.max(2, Math.min(24, (R - L) / (n + 1) * 0.7));
+  hg.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#4e79a7"));
+  bi.forEach((v, k) => svg.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 4).attr("fill", "#f28e2b"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = n <= 15 ? 1 : 5;
+  d3.range(0, n + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 4});
+  const tv = d3.sum(hg, (v, k) => Math.abs(v - bi[k])) / 2;
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">■</span> HG(${N}, ${K}, ${n}) &nbsp; <span style="color:#f28e2b">●</span> B(${n}, ${fm(p)})</div>
+    <div style="overflow-x:auto"><table class="ix-tbl">
+      <tr><th></th><th>HG</th><th>B</th></tr>
+      <tr><td>E(X)</td><td>${fm(n * p)}</td><td>${fm(n * p)}</td></tr>
+      <tr><td>Var(X)</td><td>${fm(n * p * (1 - p) * (N - n) / (N - 1))}</td><td>${fm(n * p * (1 - p))}</td></tr>
+    </table></div>
+    <div>Correction factor (N − n)/(N − 1) = <b>${fm((N - n) / (N - 1))}</b></div>
+    <div>Largest difference in probabilities: <b>${fm(d3.max(hg, (v, k) => Math.abs(v - bi[k])))}</b></div>
+    <div class="ix-note">The sample is ${(100 * n / N).toLocaleString("en-US", {maximumFractionDigits: 1})}% of the population. K is rounded to the nearest integer, so p may differ slightly from the slider.${tv < 0.02 ? " The two distributions almost coincide." : ""}</div></div>`;
+}
+```
+:::
+
+## In R
+
+R has `dhyper()`, `phyper()` and `rhyper()`. Watch the argument names: `dhyper(x, m, n, k)` means $x$ successes, when the population has $m = K$ successes and $n = N - K$ failures, in a sample of size $k$. R's $n$ is **not** the sample size.
+
+```{r}
+#| label: hyper-r
+# Problem 2: HG(50, 5, 10)
+dhyper(4, m = 5, n = 45, k = 10)
+# Problem 3: lottery, k = 0, ..., 6
+signif(dhyper(0:6, m = 6, n = 43, k = 6), 3)
+# mean and variance from simulated draws
+x <- replicate(1e5, sum(sample(49, 6) <= 6))
+c(mean = mean(x), formula = 6 * 6 / 49, var = var(x),
+  formula_var = 6 * (6/49) * (43/49) * (49 - 6) / (49 - 1))
+```
+
+In the simulation our ticket is the numbers 1–6. Since all combinations are equally likely, the result would be the same for any ticket. The mean number of matches is `r fmt(mean(x), 3)`, close to $36/49 \approx 0.735$.
+
+## Summary
+
+- In a sample of $n$ drawn without replacement from a population of $N$ with $K$ successes, the number of successes is $HG(N, K, n)$, with $P(X = k) = \binom Kk \binom{N-K}{n-k} / \binom Nn$.
+- $E(X) = np$ with $p = K/N$, as for the binomial, but $\operatorname{Var}(X) = np(1 - p)\frac{N - n}{N - 1}$, smaller than the binomial's.
+- When the population is much larger than the sample, $HG(N, K, n)$ is approximated by $B(n, K/N)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz48 = [
+  {q: "A committee of 4 is chosen at random from 6 women and 4 men. What is the distribution of the number of women?",
+   opts: ["HG(10, 6, 4)", "B(4, 0.6)", "HG(10, 4, 6)", "B(10, 0.4)"], ans: 0,
+   why: "Population N = 10, \"successes\" K = 6 women, sample n = 4 without replacement."},
+  {q: "What is the mean of HG(10, 6, 4)?",
+   opts: ["2.4", "2", "1.6", "6"], ans: 0,
+   why: "E(X) = nK/N = 4 · 6/10 = 2.4."},
+  {q: "Compared with B(n, K/N), the variance of HG(N, K, n) is…",
+   opts: ["smaller or equal", "larger", "always equal"], ans: 0,
+   why: "It is multiplied by (N − n)/(N − 1) ≤ 1, with equality only for n = 1."},
+  {q: "In which case is the binomial a good approximation to the hypergeometric?",
+   opts: ["A sample of 20 from 10,000", "A sample of 20 from 40", "A sample of 5 from 6"], ans: 0,
+   why: "The sample must be a small part of the population. Here 20/10,000 = 0.2%."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz48.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz48.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** An urn holds 60 marbles numbered 1 to 60. We draw 5 marbles and $X$ is the number of marbles whose number is divisible by 3. Find $P(X = 2)$ if the draws are (a) with replacement, (b) without replacement.
+
+**3.** A box holds 100 bulbs, 20 of which are defective. We pick 5 without replacement. Find the probability that exactly 2 are defective, (a) exactly from the hypergeometric, (b) approximately from the binomial.
+
+**4.** In a lecture hall of 100 students, 70 are immune to a virus, through infection or vaccination. 20 students are chosen at random for an event. What is the probability that 17 of them are immune?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. There are 20 multiples of 3 from 1 to 60. (a) With replacement, $X \sim B(5, 1/3)$ and $P(X = 2) = \binom52 \left(\frac13\right)^2 \left(\frac23\right)^3 = \frac{80}{243} \approx 0.329$. (b) Without replacement, $X \sim HG(60, 20, 5)$ and $P(X = 2) = \binom{20}{2}\binom{40}{3} / \binom{60}{5} \approx 0.344$.
+3. (a) $X \sim HG(100, 20, 5)$: $P(X = 2) = \binom{20}{2}\binom{80}{3} / \binom{100}{5} \approx 0.2073$. (b) With $B(5, 0.2)$: $\binom52\, 0.2^2\, 0.8^3 = 0.2048$. The sample is 5% of the population, and the approximation is off by less than 0.003.
+4. $X \sim HG(100, 70, 20)$: $P(X = 17) = \binom{70}{17}\binom{30}{3} / \binom{100}{20} \approx 0.0597$. Here the sample is 20% of the population, and the binomial $B(20, 0.7)$ would give $0.0716$, noticeably different.
+:::
+
+---
+
+**Next post:** *The Poisson distribution: modelling rare events.*

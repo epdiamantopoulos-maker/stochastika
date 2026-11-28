@@ -1,0 +1,296 @@
+---
+title: "The Bernoulli and binomial distributions"
+description: "The Bernoulli distribution for an experiment with two outcomes and the binomial distribution for the number of successes in n independent trials: where the formula comes from, mean, variance, shape and when an experiment is binomial, with interactive plots, a Galton board and R."
+date: 2027-03-08
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [Bernoulli distribution, binomial distribution, B(n, p), number of successes, binomial mean, binomial variance, binomial experiment, Galton board, dbinom, binomial formula]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+A patient responds to a treatment or not. A component is defective or not. A coin lands heads or tails. Many experiments have only **two** possible outcomes, and many questions ask **how many times** one of them will occur in $n$ repetitions. With this post we start the **common distributions** of discrete random variables, with the two most basic ones: the Bernoulli and the binomial.
+
+## The Bernoulli distribution
+
+An experiment with two outcomes, conventionally called **success** and **failure**, is a **Bernoulli trial**. If $p$ is the probability of success and $X$ takes the value 1 for success and 0 for failure, then
+
+$$P(X = 1) = p, \qquad P(X = 0) = q = 1 - p.$$
+
+We say that $X$ has the **Bernoulli distribution** with parameter $p$ and write $X \sim \text{Bernoulli}(p)$ or $X \sim B(1, p)$.
+
+**Problem 1.** Find the mean, variance and standard deviation of $X \sim \text{Bernoulli}(p)$.
+
+$X$ only takes the values 0 and 1, so $X^2 = X$. Therefore
+
+$$E(X) = 1 \cdot p + 0 \cdot q = p, \qquad \operatorname{Var}(X) = E(X^2) - p^2 = p - p^2 = pq, \qquad \sigma = \sqrt{pq}.$$
+
+The variance $pq = p(1 - p)$ is largest at $p = 1/2$, where uncertainty is greatest, and vanishes at $p = 0$ or $p = 1$, where the outcome is certain.
+
+For the [shape](../skewness-kurtosis/index.qmd), the central moments are $\mu_3 = q(-p)^3 + p\,q^3 = pq(1 - 2p)$ and $\mu_4 = q\,p^4 + p\,q^4 = pq(1 - 3pq)$, so
+
+$$\gamma = \frac{\mu_3}{\sigma^3} = \frac{1 - 2p}{\sqrt{pq}}, \qquad \alpha = \frac{\mu_4}{\sigma^4} = \frac{1 - 3pq}{pq}.$$
+
+For $p < 1/2$ the skewness is positive: most of the mass is at 0, with a "tail" towards 1.
+
+## The binomial distribution
+
+**Problem 2.** An experiment is repeated 8 times, independently, and each time the probability of success is $p$. If $X$ is the number of successes, find $P(X = 3)$.
+
+One outcome with exactly 3 successes is the sequence SSSFFFFF. By [independence](../independence/index.qmd), its probability is the product $p \cdot p \cdot p \cdot q \cdots q = p^3 q^5$. Every other sequence with 3 S and 5 F, such as FSFFSFFS, has the same probability $p^3 q^5$. There are as many such sequences as ways to choose the 3 positions of the successes among the 8, that is $\binom83 = 56$ [combinations](../combinations/index.qmd). So
+
+$$P(X = 3) = \binom83 p^3 (1 - p)^5 = 56\, p^3 (1 - p)^5.$$
+
+The same argument for $n$ trials and $k$ successes gives the general formula. If an experiment is repeated $n$ times independently, with constant success probability $p$, and $X$ is the number of successes, then
+
+$$P(X = k) = \binom{n}{k} p^k (1 - p)^{n - k}, \qquad k = 0, 1, 2, \ldots, n.$$
+
+We say that $X$ has the **binomial distribution** and write $X \sim B(n, p)$. The name comes from the binomial theorem: the probabilities are the terms of the expansion of $(p + q)^n$, so they add up to $(p + q)^n = 1^n = 1$.
+
+**Problem 3.** If $X \sim B(3, 1/2)$, find the pmf of $X$.
+
+With $p = q = 1/2$ every sequence has probability $1/8$, and the combinations are $\binom30, \binom31, \binom32, \binom33 = 1, 3, 3, 1$. So $P(X = k) = \frac18, \frac38, \frac38, \frac18$ for $k = 0, 1, 2, 3$: the number of heads in three coin tosses.
+
+## Mean and variance
+
+If $X_i$ is 1 when the $i$-th trial is a success and 0 otherwise, then $X_1, \ldots, X_n$ are independent $\text{Bernoulli}(p)$ and
+
+$$X = X_1 + X_2 + \cdots + X_n.$$
+
+So the binomial is a **sum of $n$ independent Bernoulli variables**. By linearity of expectation and the property of the [covariance](../covariance/index.qmd) for independent random variables, with no calculation from the formula:
+
+$$E(X) = np, \qquad \operatorname{Var}(X) = npq = np(1 - p), \qquad \sigma = \sqrt{np(1 - p)}.$$
+
+For the shape,
+
+$$\gamma = \frac{1 - 2p}{\sqrt{np(1 - p)}}, \qquad \alpha = 3 + \frac{1 - 6p(1 - p)}{np(1 - p)}.$$
+
+The binomial is symmetric for $p = 1/2$, has a right tail for $p < 1/2$ and a left tail for $p > 1/2$. As $n$ grows, both the skewness and the excess kurtosis $\alpha - 3$ tend to 0: the shape approaches the "bell" of the normal distribution, which we will meet later.
+
+## The binomial in a picture
+
+Change $n$ and $p$. The green band is $\mu \pm \sigma$. For $p = 0.5$ the plot is symmetric. For $p = 0.1$ and small $n$ it has a pronounced right tail, which "fades" as you increase $n$. The CDF option shows the staircase $F(x) = P(X \le x)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+The binomial distribution B(n, p)
+:::
+
+```{ojs}
+//| echo: false
+viewof n46 = Inputs.range([1, 60], {step: 1, value: 10, label: "n"})
+viewof p46 = Inputs.range([0.01, 0.99], {step: 0.01, value: 0.3, label: "p"})
+viewof v46 = Inputs.radio(["pmf P(X = k)", "CDF F(x)"], {value: "pmf P(X = k)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = n46, p = p46, q = 1 - p;
+  // pmf by recursion, for numerical stability
+  const f = [q ** n];
+  for (let k = 1; k <= n; k++) f.push(f[k - 1] * (n - k + 1) / k * p / q);
+  const F = []; f.reduce((s, v, k) => (F[k] = s + v), 0);
+  const mu = n * p, sd = Math.sqrt(n * p * q);
+  const W = 460, H = 220, L = 36, R = W - 10, T = 12, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, n + 0.7], [L, R]);
+  const pmf = v46.startsWith("pmf");
+  const sy = d3.scaleLinear([0, pmf ? d3.max(f) * 1.12 : 1.05], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", sx(Math.max(-0.7, mu - sd))).attr("width", sx(Math.min(n + 0.7, mu + sd)) - sx(Math.max(-0.7, mu - sd))).attr("y", T).attr("height", B - T).attr("fill", "#59a14f").attr("opacity", 0.13);
+  const bw = Math.max(1.5, Math.min(22, (R - L) / (n + 1) * 0.7));
+  if (pmf) f.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#4e79a7"));
+  else {
+    F.forEach((v, k) => {
+      svg.append("line").attr("x1", sx(k)).attr("x2", sx(k + 1)).attr("y1", sy(v)).attr("y2", sy(v)).attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+      svg.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 3).attr("fill", "#4e79a7");
+    });
+    svg.append("line").attr("x1", L).attr("x2", sx(0)).attr("y1", sy(0)).attr("y2", sy(0)).attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+    [0.5, 1].forEach(t => svg.append("text").attr("x", L - 4).attr("y", sy(t) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(String(t)));
+  }
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T).attr("y2", B).attr("stroke", "#f28e2b").attr("stroke-width", 2);
+  const step = n <= 15 ? 1 : n <= 30 ? 5 : 10;
+  d3.range(0, n + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  svg.append("text").attr("x", sx(mu) + 4).attr("y", T + 12).style("font", "12px sans-serif").attr("fill", "#c25e00").text("μ = np");
+  const fm = (v, d = 3) => String(+v.toFixed(d)).replace("-", "−");
+  const mode = f.indexOf(d3.max(f));
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>μ = np</td><td>${fm(mu)}</td><td>σ = √(npq)</td><td>${fm(sd)}</td></tr>
+      <tr><td>Skewness γ</td><td>${fm((1 - 2 * p) / sd)}</td><td>Kurtosis α</td><td>${fm(3 + (1 - 6 * p * q) / (n * p * q))}</td></tr>
+      <tr><td>Mode</td><td>${mode}</td><td>P(|X − μ| ≤ σ)</td><td>${fm(d3.sum(f.filter((v, k) => Math.abs(k - mu) <= sd + 1e-12)))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## The Galton board
+
+In the 19th century Francis Galton built a [device](https://en.wikipedia.org/wiki/Galton_board) in which balls fall through rows of pegs. At each peg a ball goes right with probability $p$ and left with probability $1 - p$. After $n$ rows its position is the number of "right" turns, that is a $B(n, p)$. Drop some balls and watch the histogram approach the theoretical probabilities (the orange dots). The blue line is the path of the last ball.
+
+::: {.ix-panel}
+::: {.ix-title}
+Galton board: a binomial from Bernoulli trials
+:::
+
+```{ojs}
+//| echo: false
+viewof gn46 = Inputs.range([2, 16], {step: 1, value: 8, label: "rows n"})
+viewof gp46 = Inputs.range([0.1, 0.9], {step: 0.05, value: 0.5, label: "p (right)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = gn46, p = gp46, W = 420, H = 330, top = 16, rowH = 150 / n, binW = (W - 40) / (n + 1);
+  const counts = new Array(n + 1).fill(0);
+  let total = 0, lastPath = null;
+  const f = d3.range(n + 1).map(k => { let c = 1; for (let i = 0; i < k; i++) c = c * (n - i) / (i + 1); return c * p ** k * (1 - p) ** (n - k); });
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "480px");
+  const px = (r, j) => W / 2 + (j - r / 2) * binW;
+  const info = html`<div class="ix-note"></div>`;
+  const draw = () => {
+    svg.selectAll("*").remove();
+    for (let r = 0; r < n; r++) for (let j = 0; j <= r; j++)
+      svg.append("circle").attr("cx", px(r, j)).attr("cy", top + r * rowH).attr("r", 2.2).attr("fill", "#999");
+    if (lastPath) svg.append("path").attr("d", d3.line()(lastPath)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2);
+    const base = H - 22, hMax = 140, ymax = Math.max(d3.max(f), total ? d3.max(counts) / total : 0);
+    counts.forEach((c, k) => {
+      const h = total ? c / total / ymax * hMax : 0;
+      svg.append("rect").attr("x", px(n, k) - binW * 0.4).attr("width", binW * 0.8).attr("y", base - h).attr("height", h).attr("fill", "#9ecae1");
+      svg.append("circle").attr("cx", px(n, k)).attr("cy", base - f[k] / ymax * hMax).attr("r", 3.5).attr("fill", "#f28e2b");
+      if (n <= 12 || k % 2 === 0) svg.append("text").attr("x", px(n, k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k);
+    });
+    svg.append("line").attr("x1", 10).attr("x2", W - 10).attr("y1", base).attr("y2", base).attr("stroke", "#333");
+    const m = total ? d3.sum(counts, (c, k) => c * k) / total : NaN;
+    info.innerHTML = `Balls: <b>${total.toLocaleString("en-US")}</b>` + (total ? ` · mean position ${m.toLocaleString("en-US", {maximumFractionDigits: 3})} (theory: np = ${(n * p).toLocaleString("en-US", {maximumFractionDigits: 3})})` : "");
+  };
+  const drop = m => {
+    for (let b = 0; b < m; b++) {
+      let k = 0; const path = [[px(0, 0), top - 10], [px(0, 0), top]];
+      for (let r = 1; r <= n; r++) { if (Math.random() < p) k++; path.push([px(r, k), top + r * rowH]); }
+      counts[k]++; total++; lastPath = path;
+    }
+    draw();
+  };
+  const btn = (t, m) => { const b = html`<button style="margin-right:6px">${t}</button>`; b.onclick = () => drop(m); return b; };
+  const reset = html`<button>Reset</button>`; reset.onclick = () => { counts.fill(0); total = 0; lastPath = null; draw(); };
+  draw();
+  return html`<div>${btn("Drop 1 ball", 1)}${btn("100 balls", 100)}${btn("1,000 balls", 1000)}${reset}${svg.node()}${info}</div>`;
+}
+```
+:::
+
+## When is an experiment binomial?
+
+An experiment gives a binomial random variable when:
+
+1. it has a **fixed number** $n$ of trials,
+2. the trials are **independent** of each other,
+3. each trial has only **two** possible outcomes, "success" and "failure",
+4. the probability of success $p$ is the **same** in every trial.
+
+A typical example is sampling **with replacement**: if a bag holds $N$ items, $K$ of which count as "success", and we draw $n$ with replacement, the number of successes is $B(n, p)$ with $p = K/N$. **Without** replacement the trials are not independent and the success probability changes from draw to draw; the distribution is then the hypergeometric, covered in a later post. Also, the number of tosses until the first head is **not** binomial, because the number of trials is not fixed.
+
+## In R
+
+R has ready-made functions for the binomial: `dbinom()` for the pmf, `pbinom()` for the CDF and `rbinom()` for random numbers.
+
+```{r}
+#| label: binom-r
+# Problem 3: B(3, 1/2)
+dbinom(0:3, size = 3, prob = 0.5)
+# Problem 2 with p = 0.3: P(X = 3) by the formula and by dbinom
+c(formula = choose(8, 3) * 0.3^3 * 0.7^5, dbinom = dbinom(3, 8, 0.3))
+# P(X <= 3) for X ~ B(8, 0.3)
+pbinom(3, 8, 0.3)
+# mean and variance from 100,000 draws of B(20, 0.3)
+x <- rbinom(1e5, size = 20, prob = 0.3)
+c(mean = mean(x), np = 20 * 0.3, var = var(x), npq = 20 * 0.3 * 0.7)
+```
+
+A sum of $n$ Bernoulli variables gives the same distribution:
+
+```{r}
+#| label: binom-sum
+s <- replicate(1e4, sum(runif(20) < 0.3))
+round(rbind(simulation = tabulate(s + 1, 21) / 1e4, dbinom = dbinom(0:20, 20, 0.3))[, 3:10], 3)
+```
+
+## Summary
+
+- A $\text{Bernoulli}(p)$ takes the value 1 with probability $p$ and 0 with probability $q = 1 - p$, with $E(X) = p$ and $\operatorname{Var}(X) = pq$.
+- The number of successes in $n$ independent trials with constant probability $p$ is $B(n, p)$, with $P(X = k) = \binom nk p^k q^{n-k}$.
+- $B(n, p)$ is a sum of $n$ independent Bernoulli variables, so $E(X) = np$ and $\operatorname{Var}(X) = npq$.
+- Sampling with replacement is binomial; sampling without replacement is not.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz46 = [
+  {q: "We roll a die 10 times and X is the number of sixes. What is the distribution of X?",
+   opts: ["B(10, 1/6)", "B(6, 1/10)", "Bernoulli(1/6)", "It is not binomial"], ans: 0,
+   why: "10 independent trials, with \"success\" a six of constant probability 1/6."},
+  {q: "If X ~ B(20, 0.3), what is the variance?",
+   opts: ["4.2", "6", "0.21", "14"], ans: 0,
+   why: "Var(X) = npq = 20 · 0.3 · 0.7 = 4.2."},
+  {q: "For which p does Bernoulli(p) have the largest variance?",
+   opts: ["p = 0.5", "p = 1", "p = 0", "It is the same for every p"], ans: 0,
+   why: "p(1 − p) is largest at p = 1/2, where it equals 1/4."},
+  {q: "We draw 5 cards from a deck without replacement and count the aces. Is that binomial?",
+   opts: ["No, the trials are not independent", "Yes, B(5, 4/52)", "Yes, B(52, 5/52)"], ans: 0,
+   why: "Without replacement the chance of an ace changes from card to card. The distribution is hypergeometric."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz46.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz46.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** We toss a fair coin 6 times. Find the probability of exactly 3 heads and the probability of at least one head.
+
+**3.** $X \sim B(n, p)$ has $E(X) = 6$ and $\operatorname{Var}(X) = 4.2$. Find $n$ and $p$.
+
+**4.** Using $X = X_1 + \cdots + X_n$, explain why $E(X) = np$ does not need independence, while $\operatorname{Var}(X) = npq$ does.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $X \sim B(6, 1/2)$: $P(X = 3) = \binom63 / 2^6 = 20/64 = 0.3125$ and $P(X \ge 1) = 1 - P(X = 0) = 1 - 1/64 \approx 0.984$.
+3. $q = \operatorname{Var}(X)/E(X) = 4.2/6 = 0.7$, so $p = 0.3$ and $n = 6/0.3 = 20$.
+4. Linearity, $E(X_1 + \cdots + X_n) = E(X_1) + \cdots + E(X_n)$, always holds. The variance $\operatorname{Var}(X_1 + \cdots + X_n)$ also contains all the terms $2\operatorname{Cov}(X_i, X_j)$, which vanish only if the trials are independent (or at least uncorrelated).
+:::
+
+---
+
+**Next post:** *The binomial in practice: worked problems, PGF and MGF.*

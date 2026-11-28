@@ -1,0 +1,255 @@
+---
+title: "The binomial in practice: worked problems, PGF and MGF"
+description: "The probability generating function and the moment generating function of the binomial distribution, its moments from them, and six worked problems: students, roulette, fertiliser, children, a multiple-choice test, with a probability calculator, answer checking and R."
+date: 2027-03-10
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [binomial distribution, binomial distribution exercises, binomial PGF, binomial MGF, binomial probability calculator, pbinom, at least probability, binomial worked examples]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../binomial-distribution/index.qmd) we saw where the binomial distribution $B(n, p)$ comes from, and found its mean and variance by writing it as a sum of Bernoulli variables. Here we recover the same moments with the generating functions of the third section, and solve the problems from the lecture.
+
+## The probability generating function
+
+If $X \sim B(n, p)$, its [probability generating function](../probability-generating-function/index.qmd) is
+
+$$\begin{aligned}
+G_X(z) = E(z^X) &= \sum_{k=0}^{n} \binom nk p^k (1 - p)^{n-k} z^k = \sum_{k=0}^{n} \binom nk (zp)^k (1 - p)^{n-k} \\
+&= (zp + 1 - p)^n = \big(1 + (z - 1)p\big)^n,
+\end{aligned}$$
+
+by the binomial theorem. The formula holds for every $z$, real or complex. Differentiating,
+
+$$G_X'(z) = np\big(1 + (z - 1)p\big)^{n-1}, \qquad G_X''(z) = n(n - 1)p^2\big(1 + (z - 1)p\big)^{n-2},$$
+
+so $E(X) = G_X'(1) = np$ and $E\big(X(X - 1)\big) = G_X''(1) = n(n - 1)p^2$. Then
+
+$$\operatorname{Var}(X) = G_X''(1) + G_X'(1) - \big(G_X'(1)\big)^2 = n(n - 1)p^2 + np - n^2p^2 = np(1 - p).$$
+
+## The moment generating function
+
+**Problem 1.** If $X \sim B(n, p)$, show that its [moment generating function](../moment-generating-function/index.qmd) is $M_X(t) = (q + pe^t)^n$.
+
+Since $M_X(t) = E(e^{tX}) = E\big((e^t)^X\big) = G_X(e^t)$, we get at once $M_X(t) = (1 - p + pe^t)^n = (q + pe^t)^n$. A second route: $X$ is a sum of $n$ independent $\text{Bernoulli}(p)$ variables, each with MGF $E(e^{tX_i}) = q + pe^t$. For independent random variables the mean of the product $e^{tX_1} \cdots e^{tX_n}$ is the product of the means, so $M_X(t) = (q + pe^t)^n$.
+
+From the MGF, $M_X'(t) = npe^t(q + pe^t)^{n-1}$, so $E(X) = M_X'(0) = np$, as expected.
+
+The second route shows something more: if $X \sim B(n_1, p)$ and $Y \sim B(n_2, p)$ are independent, then $M_{X+Y}(t) = (q + pe^t)^{n_1 + n_2}$, and by uniqueness of the MGF, $X + Y \sim B(n_1 + n_2, p)$. That makes sense: $n_1$ and then $n_2$ independent trials are $n_1 + n_2$ trials in total.
+
+## A binomial probability calculator
+
+Most problems ask for a probability of the form "exactly", "at most" or "at least" $k$ successes. Set $n$, $p$ and the event: the orange bars are the values being added. You can check every problem below with it.
+
+::: {.ix-panel}
+::: {.ix-title}
+P(X ∈ A) for X ~ B(n, p)
+:::
+
+```{ojs}
+//| echo: false
+viewof n47 = Inputs.range([1, 50], {step: 1, value: 5, label: "n"})
+viewof p47 = Inputs.number({value: 0.6, min: 0, max: 1, step: 0.001, label: "p", width: 90})
+viewof t47 = Inputs.select(["P(X = k)", "P(X ≤ k)", "P(X ≥ k)", "P(a ≤ X ≤ b)"], {label: "Event"})
+viewof k47 = {
+  const two = t47 === "P(a ≤ X ≤ b)";
+  const a = Inputs.range([0, n47], {step: 1, value: Math.min(3, n47), label: two ? "a" : "k"});
+  const b = Inputs.range([0, n47], {step: 1, value: n47, label: "b"});
+  const wrap = html`<div>${two ? html`${a}${b}` : a}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => two ? [Math.min(a.value, b.value), Math.max(a.value, b.value)] : [a.value]});
+  [a, b].forEach(r => r.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = n47, p = Math.min(1, Math.max(0, +p47 || 0)), q = 1 - p;
+  // pmf via logarithms, so it also works for p = 0 or 1
+  const lc = k => d3.sum(d3.range(1, k + 1), i => Math.log((n - k + i) / i));
+  const f = d3.range(n + 1).map(k => (p === 0 ? (k === 0 ? 1 : 0) : p === 1 ? (k === n ? 1 : 0) : Math.exp(lc(k) + k * Math.log(p) + (n - k) * Math.log(q))));
+  const [a, b] = k47;
+  const inA = k => t47 === "P(X = k)" ? k === a : t47 === "P(X ≤ k)" ? k <= a : t47 === "P(X ≥ k)" ? k >= a : (k >= a && k <= b);
+  const P = d3.sum(f.filter((v, k) => inA(k)));
+  const W = 460, H = 200, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, n + 0.7], [L, R]), sy = d3.scaleLinear([0, d3.max(f) * 1.1 || 1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.max(1.5, Math.min(24, (R - L) / (n + 1) * 0.72));
+  f.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", inA(k) ? "#f28e2b" : "#9ecae1"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = n <= 15 ? 1 : n <= 30 ? 5 : 10;
+  d3.range(0, n + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 6});
+  const lab = t47 === "P(a ≤ X ≤ b)" ? `P(${a} ≤ X ≤ ${b})` : t47.replace("k", a);
+  return html`<div>${svg.node()}
+    <div style="font-size:1.1em">${lab} = <b>${fm(P)}</b> <span class="ix-note">(${(100 * P).toLocaleString("en-US", {maximumFractionDigits: 2})}%)</span></div>
+    <div class="ix-note">E(X) = np = ${fm(n * p)}, σ = ${fm(Math.sqrt(n * p * q))}. Enter p as a decimal, e.g. 18/37 ≈ 0.4865.</div></div>`;
+}
+```
+:::
+
+## Worked problems
+
+```{ojs}
+//| echo: false
+// answer checker: accepts a fraction, a decimal or a percentage
+check47 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Problem 2.** 60% of the students of a school live permanently in the town of Xanthi. We pick 5 students at random from the school's register. Find the probability that (a) 3 of them live permanently in the town, (b) at least 4 do, (c) at most 2 do. Enter the probability in (b) in the box.
+
+```{ojs}
+//| echo: false
+check47(0.33696)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The school has many students, so picking 5 of them barely changes the 60% proportion. We therefore take $X \sim B(5, 0.6)$.
+(a) $P(X = 3) = \binom53\, 0.6^3\, 0.4^2 = 10 \cdot 0.216 \cdot 0.16 = 0.3456$.
+(b) $P(X \ge 4) = \binom54\, 0.6^4\, 0.4 + 0.6^5 = 0.2592 + 0.07776 = 0.33696$.
+(c) By the complement, $P(X \le 2) = 1 - P(X = 3) - P(X \ge 4) = 1 - 0.3456 - 0.33696 = 0.31744$.
+:::
+
+**Problem 3.** A roulette player always bets on black. The probability of black on any spin is $18/37$. Find the probability that they win 4 times in 10 spins.
+
+```{ojs}
+//| echo: false
+check47(0.215682)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The spins are independent with constant probability, so $X \sim B(10, 18/37)$ and
+
+$$P(X = 4) = \binom{10}{4} \left(\frac{18}{37}\right)^4 \left(\frac{19}{37}\right)^6 \approx 0.2157.$$
+
+A European roulette wheel has 18 black, 18 red and one green number, the 0. That is why $p$ is slightly below $1/2$, and that small gap is the house edge.
+:::
+
+**Problem 4.** A fertiliser company claims that its product increases the yield of 80% of the fields where it is applied. A cooperative used it on 7 fields and saw an increase on only 3 of them. How likely was that, if the company's claim is true?
+
+```{ojs}
+//| echo: false
+check47(0.028672)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+If the claim is true, $X \sim B(7, 0.8)$ and
+
+$$P(X = 3) = \binom73\, 0.8^3\, 0.2^4 = 35 \cdot 0.512 \cdot 0.0016 \approx 0.0287.$$
+
+Even more useful is the probability of a result this bad **or worse**, $P(X \le 3) =$ `r fmt(pbinom(3, 7, 0.8), 4)`. A result that rare, under 4%, casts doubt on the company's claim. This way of thinking is the basis of **hypothesis testing**, which we will meet in Statistics.
+:::
+
+**Problem 5.** How many children must a family have so that it has at least one boy and at least one girl with probability greater than (a) 95%, (b) 99%? Assume each child is a boy with probability $1/2$, independently of the others. Enter the answer to (b) in the box.
+
+```{ojs}
+//| echo: false
+check47(8)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+If $X \sim B(n, 1/2)$ is the number of boys, the event "at least one boy and one girl" is the complement of $\{X = 0\} \cup \{X = n\}$. So
+
+$$P = 1 - P(X = 0) - P(X = n) = 1 - \frac{2}{2^n} = 1 - \frac{1}{2^{n-1}}.$$
+
+(a) $1/2^{n-1} < 0.05$ means $2^{n-1} > 20$, that is $n - 1 \ge 5$: **6 children** are needed ($P = 31/32 \approx 0.969$, while with 5 it is $15/16 = 0.9375$).
+(b) $2^{n-1} > 100$ means $n - 1 \ge 7$: **8 children** are needed ($P = 127/128 \approx 0.992$, while with 7 it is $63/64 \approx 0.984$).
+:::
+
+**Problem 6.** A multiple-choice test has 20 questions with 4 answers each, only one of which is correct. Each correct answer earns 1 point. What is the expected score of a student who answers at random?
+
+```{ojs}
+//| echo: false
+check47(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The number of correct answers is $X \sim B(20, 1/4)$, so $E(X) = np = 20 \cdot \frac14 = 5$ points, with standard deviation $\sqrt{20 \cdot \frac14 \cdot \frac34} \approx 1.94$. With the calculator above, the probability of "passing" with 10 or more correct answers is only `r fmt(1 - pbinom(9, 20, 0.25), 4)`. That is why many tests deduct points for wrong answers.
+:::
+
+**Problem 7.** We have 4 tablets, each defective with the same probability $p$, independently of the others. The probability that none is defective equals the probability that all are defective. If $X$ is the number of defective tablets, find (a) the pmf of $X$, (b) its mean and standard deviation. Enter $P(X = 2)$ in the box.
+
+```{ojs}
+//| echo: false
+check47(6 / 16)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$X \sim B(4, p)$ and the condition is $P(X = 0) = P(X = 4)$, that is $(1 - p)^4 = p^4$. Since $p, 1 - p \ge 0$, we get $1 - p = p$, so $p = 1/2$.
+(a) $P(X = k) = \binom4k / 16$: $\frac{1}{16}, \frac{4}{16}, \frac{6}{16}, \frac{4}{16}, \frac{1}{16}$ for $k = 0, \ldots, 4$.
+(b) $E(X) = 4 \cdot \frac12 = 2$ and $\sigma = \sqrt{4 \cdot \frac12 \cdot \frac12} = 1$.
+:::
+
+## In R
+
+All the answers with `dbinom()` and `pbinom()`:
+
+```{r}
+#| label: binom-ex
+c(prob2a = dbinom(3, 5, 0.6), prob2b = 1 - pbinom(3, 5, 0.6), prob2c = pbinom(2, 5, 0.6))
+c(prob3 = dbinom(4, 10, 18/37), prob4 = dbinom(3, 7, 0.8), prob4_cum = pbinom(3, 7, 0.8))
+# Problem 5: probability for n = 2, ..., 9 children
+n <- 2:9
+round(setNames(1 - 2 * 0.5^n, n), 4)
+c(prob6 = 20 * 0.25, prob7 = dbinom(2, 4, 0.5))
+```
+
+And a check of the MGF: the empirical $E(e^{tX})$ from 100,000 draws of $B(10, 0.3)$ at $t = 0.2$, compared with $(q + pe^t)^n$:
+
+```{r}
+#| label: binom-mgf
+x <- rbinom(1e5, 10, 0.3); t <- 0.2
+c(empirical = mean(exp(t * x)), formula = (0.7 + 0.3 * exp(t))^10)
+```
+
+## Summary
+
+- For $X \sim B(n, p)$: $G_X(z) = (q + pz)^n$ and $M_X(t) = (q + pe^t)^n$. They give again $E(X) = np$ and $\operatorname{Var}(X) = npq$.
+- The sum of independent $B(n_1, p)$ and $B(n_2, p)$ is $B(n_1 + n_2, p)$.
+- "At least" and "at most" probabilities are often easier through the complement.
+- A very small probability for the observed result casts doubt on the assumption it was computed under.
+
+---
+
+**Next post:** *The hypergeometric distribution: sampling without replacement.*
