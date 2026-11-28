@@ -425,6 +425,30 @@ thumbs[["joint-exercises"]] <- function() {
   for (i in 1:2) rect(3.2, 3.2 - i, 3.2 + 1.8 * sum(m[i, ]), 4.1 - i, col = col["green"], border = NA)
 }
 
+# διωνυμική: τρεις σ.μ.π. B(20, p) για p = 0,2, 0,5, 0,8
+thumbs[["binomial-distribution"]] <- function() {
+  k <- 0:20; blank(c(-0.5, 20.5), c(0, 0.23))
+  cs <- col[c("blue", "orange", "green")]; ps <- c(0.2, 0.5, 0.8)
+  for (i in 1:3) rect(k - 0.36, 0, k + 0.36, dbinom(k, 20, ps[i]), col = a(cs[i], 0.6), border = NA)
+}
+
+# η διωνυμική στην πράξη: σ.μ.π. B(10, 0,4) με τις τιμές X ≥ 6 τονισμένες
+thumbs[["binomial-practice"]] <- function() {
+  k <- 0:10; f <- dbinom(k, 10, 0.4); blank(c(-0.6, 10.6), c(0, max(f) * 1.08))
+  rect(k - 0.38, 0, k + 0.38, f, col = ifelse(k >= 6, col["orange"], col["blue"]), border = NA)
+}
+
+# υπεργεωμετρική: πλέγμα 49 αριθμών του Λόττο με 6 επιλεγμένους
+thumbs[["hypergeometric-distribution"]] <- function() {
+  blank(c(0, 7.6), c(0, 7.2))
+  pick <- c(3, 11, 19, 27, 38, 45); drawn <- c(3, 8, 19, 30, 38, 49)
+  for (i in 1:49) {
+    x <- (i - 1) %% 7 + 0.6; y <- 7 - (i - 1) %/% 7 - 0.4
+    fill <- if (i %in% pick && i %in% drawn) col["green"] else if (i %in% pick) col["blue"] else if (i %in% drawn) col["orange"] else a(col["grey"], 0.35)
+    circle(x + 0.15, y - 0.1, 0.36, col = fill, border = NA)
+  }
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

@@ -1,0 +1,296 @@
+---
+title: "Bernoulli και διωνυμική κατανομή"
+description: "Η κατανομή Bernoulli για ένα πείραμα με δύο αποτελέσματα και η διωνυμική κατανομή για το πλήθος των επιτυχιών σε n ανεξάρτητες δοκιμές: πώς προκύπτει ο τύπος, μέση τιμή, διακύμανση, σχήμα και πότε ένα πείραμα είναι διωνυμικό, με διαδραστικά και R."
+date: 2027-03-08
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κατανομή Bernoulli, διωνυμική κατανομή, binomial distribution, B(n, p), πλήθος επιτυχιών, μέση τιμή διωνυμικής, διακύμανση διωνυμικής, διωνυμικό πείραμα, πίνακας Galton, dbinom]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Ένας ασθενής ανταποκρίνεται ή όχι σε μια θεραπεία. Ένα εξάρτημα είναι ελαττωματικό ή όχι. Ένα κέρμα φέρνει Κορώνα ή Γράμματα. Πολλά πειράματα έχουν μόνο **δύο** δυνατά αποτελέσματα, και πολλά προβλήματα ρωτούν **πόσες φορές** θα έρθει το ένα από τα δύο σε $n$ επαναλήψεις. Με αυτό το άρθρο ξεκινάμε τις **συνήθεις κατανομές** διακριτών τυχαίων μεταβλητών, με τις δύο πιο βασικές: την κατανομή Bernoulli και τη διωνυμική.
+
+## Η κατανομή Bernoulli
+
+Ένα πείραμα με δύο αποτελέσματα, που τα ονομάζουμε συμβατικά **επιτυχία** και **αποτυχία**, λέγεται **δοκιμή Bernoulli**. Αν $p$ είναι η πιθανότητα επιτυχίας και η τ.μ. $X$ παίρνει την τιμή 1 για επιτυχία και 0 για αποτυχία, τότε
+
+$$P(X = 1) = p, \qquad P(X = 0) = q = 1 - p.$$
+
+Λέμε ότι η $X$ ακολουθεί την **κατανομή Bernoulli** με παράμετρο $p$ και γράφουμε $X \sim \text{Bernoulli}(p)$ ή $X \sim B(1, p)$.
+
+**Άσκηση 1.** Βρείτε την αναμενόμενη τιμή, τη διακύμανση και την τυπική απόκλιση της $X \sim \text{Bernoulli}(p)$.
+
+Η $X$ παίρνει μόνο τις τιμές 0 και 1, άρα $X^2 = X$. Επομένως
+
+$$E(X) = 1 \cdot p + 0 \cdot q = p, \qquad \operatorname{Var}(X) = E(X^2) - p^2 = p - p^2 = pq, \qquad \sigma = \sqrt{pq}.$$
+
+Η διακύμανση $pq = p(1 - p)$ είναι μέγιστη για $p = 1/2$, όπου η αβεβαιότητα είναι η μεγαλύτερη, και μηδενίζεται για $p = 0$ ή $p = 1$, όπου το αποτέλεσμα είναι βέβαιο.
+
+Για το [σχήμα](../skewness-kurtosis/index.qmd), οι κεντρικές ροπές είναι $\mu_3 = q(-p)^3 + p\,q^3 = pq(1 - 2p)$ και $\mu_4 = q\,p^4 + p\,q^4 = pq(1 - 3pq)$, οπότε
+
+$$\gamma = \frac{\mu_3}{\sigma^3} = \frac{1 - 2p}{\sqrt{pq}}, \qquad \alpha = \frac{\mu_4}{\sigma^4} = \frac{1 - 3pq}{pq}.$$
+
+Για $p < 1/2$ η ασυμμετρία είναι θετική: η μάζα είναι κυρίως στο 0, με μια «ουρά» προς το 1.
+
+## Η διωνυμική κατανομή
+
+**Άσκηση 2.** Ένα πείραμα επαναλαμβάνεται 8 φορές, ανεξάρτητα, και κάθε φορά η πιθανότητα επιτυχίας είναι $p$. Αν $X$ είναι το πλήθος των επιτυχιών, βρείτε την $P(X = 3)$.
+
+Ένα αποτέλεσμα με ακριβώς 3 επιτυχίες είναι, για παράδειγμα, η ακολουθία ΕΕΕΑΑΑΑΑ. Λόγω [ανεξαρτησίας](../independence/index.qmd), η πιθανότητά της είναι το γινόμενο $p \cdot p \cdot p \cdot q \cdots q = p^3 q^5$. Κάθε άλλη ακολουθία με 3 Ε και 5 Α, όπως η ΑΕΑΑΕΑΑΕ, έχει την ίδια πιθανότητα $p^3 q^5$. Οι ακολουθίες αυτές είναι τόσες όσοι οι τρόποι να διαλέξουμε τις 3 θέσεις των επιτυχιών ανάμεσα στις 8, δηλαδή $\binom83 = 56$ [συνδυασμοί](../combinations/index.qmd). Άρα
+
+$$P(X = 3) = \binom83 p^3 (1 - p)^5 = 56\, p^3 (1 - p)^5.$$
+
+Το ίδιο επιχείρημα για $n$ δοκιμές και $k$ επιτυχίες δίνει τον γενικό τύπο. Αν ένα πείραμα επαναλαμβάνεται $n$ φορές ανεξάρτητα, με σταθερή πιθανότητα επιτυχίας $p$, και $X$ είναι το πλήθος των επιτυχιών, τότε
+
+$$P(X = k) = \binom{n}{k} p^k (1 - p)^{n - k}, \qquad k = 0, 1, 2, \ldots, n.$$
+
+Λέμε ότι η $X$ ακολουθεί τη **διωνυμική κατανομή** (binomial distribution) και γράφουμε $X \sim B(n, p)$. Το όνομα οφείλεται στο διώνυμο του Newton: οι πιθανότητες είναι οι όροι του αναπτύγματος $(p + q)^n$, άρα αθροίζουν σε $(p + q)^n = 1^n = 1$.
+
+**Άσκηση 3.** Αν $X \sim B(3, 1/2)$, βρείτε τη σ.μ.π. της $X$.
+
+Με $p = q = 1/2$ κάθε ακολουθία έχει πιθανότητα $1/8$, και οι συνδυασμοί είναι $\binom30, \binom31, \binom32, \binom33 = 1, 3, 3, 1$. Άρα $P(X = k) = \frac18, \frac38, \frac38, \frac18$ για $k = 0, 1, 2, 3$: το πλήθος των Κορωνών σε τρεις ρίψεις κέρματος.
+
+## Μέση τιμή και διακύμανση
+
+Αν $X_i$ είναι 1 όταν η $i$-οστή δοκιμή είναι επιτυχία και 0 αλλιώς, τότε οι $X_1, \ldots, X_n$ είναι ανεξάρτητες $\text{Bernoulli}(p)$ και
+
+$$X = X_1 + X_2 + \cdots + X_n.$$
+
+Η διωνυμική είναι λοιπόν **άθροισμα $n$ ανεξάρτητων Bernoulli**. Από τη γραμμικότητα της μέσης τιμής και την ιδιότητα της [συνδιακύμανσης](../covariance/index.qmd) για ανεξάρτητες τ.μ., χωρίς κανέναν υπολογισμό με τον τύπο:
+
+$$E(X) = np, \qquad \operatorname{Var}(X) = npq = np(1 - p), \qquad \sigma = \sqrt{np(1 - p)}.$$
+
+Για το σχήμα ισχύει
+
+$$\gamma = \frac{1 - 2p}{\sqrt{np(1 - p)}}, \qquad \alpha = 3 + \frac{1 - 6p(1 - p)}{np(1 - p)}.$$
+
+Η διωνυμική είναι συμμετρική για $p = 1/2$, έχει ουρά δεξιά για $p < 1/2$ και αριστερά για $p > 1/2$. Καθώς το $n$ μεγαλώνει, η ασυμμετρία και η υπερβάλλουσα κύρτωση $\alpha - 3$ τείνουν στο 0: το σχήμα πλησιάζει την «καμπάνα» της κανονικής κατανομής, που θα δούμε αργότερα.
+
+## Η διωνυμική στην εικόνα
+
+Αλλάξτε το $n$ και το $p$. Η πράσινη ζώνη είναι το $\mu \pm \sigma$. Για $p = 0{,}5$ το διάγραμμα είναι συμμετρικό. Για $p = 0{,}1$ και μικρό $n$ έχει έντονη ουρά δεξιά, που όμως «σβήνει» όσο αυξάνετε το $n$. Με την επιλογή «συνάρτηση κατανομής» βλέπετε την κλιμακωτή $F(x) = P(X \le x)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η διωνυμική κατανομή B(n, p)
+:::
+
+```{ojs}
+//| echo: false
+viewof n46 = Inputs.range([1, 60], {step: 1, value: 10, label: "n"})
+viewof p46 = Inputs.range([0.01, 0.99], {step: 0.01, value: 0.3, label: "p"})
+viewof v46 = Inputs.radio(["Σ.μ.π. P(X = k)", "Συνάρτηση κατανομής F(x)"], {value: "Σ.μ.π. P(X = k)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = n46, p = p46, q = 1 - p;
+  // σ.μ.π. με αναδρομή, για αριθμητική σταθερότητα
+  const f = [q ** n];
+  for (let k = 1; k <= n; k++) f.push(f[k - 1] * (n - k + 1) / k * p / q);
+  const F = []; f.reduce((s, v, k) => (F[k] = s + v), 0);
+  const mu = n * p, sd = Math.sqrt(n * p * q);
+  const W = 460, H = 220, L = 36, R = W - 10, T = 12, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, n + 0.7], [L, R]);
+  const pmf = v46.startsWith("Σ.μ.π.");
+  const sy = d3.scaleLinear([0, pmf ? d3.max(f) * 1.12 : 1.05], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", sx(Math.max(-0.7, mu - sd))).attr("width", sx(Math.min(n + 0.7, mu + sd)) - sx(Math.max(-0.7, mu - sd))).attr("y", T).attr("height", B - T).attr("fill", "#59a14f").attr("opacity", 0.13);
+  const bw = Math.max(1.5, Math.min(22, (R - L) / (n + 1) * 0.7));
+  if (pmf) f.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#4e79a7"));
+  else {
+    F.forEach((v, k) => {
+      svg.append("line").attr("x1", sx(k)).attr("x2", sx(k + 1)).attr("y1", sy(v)).attr("y2", sy(v)).attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+      svg.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 3).attr("fill", "#4e79a7");
+    });
+    svg.append("line").attr("x1", L).attr("x2", sx(0)).attr("y1", sy(0)).attr("y2", sy(0)).attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+    [0.5, 1].forEach(t => svg.append("text").attr("x", L - 4).attr("y", sy(t) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(String(t).replace(".", ",")));
+  }
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T).attr("y2", B).attr("stroke", "#f28e2b").attr("stroke-width", 2);
+  const step = n <= 15 ? 1 : n <= 30 ? 5 : 10;
+  d3.range(0, n + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  svg.append("text").attr("x", sx(mu) + 4).attr("y", T + 12).style("font", "12px sans-serif").attr("fill", "#c25e00").text("μ = np");
+  const fm = (v, d = 3) => String(+v.toFixed(d)).replace(".", ",").replace("-", "−");
+  const mode = f.indexOf(d3.max(f));
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>μ = np</td><td>${fm(mu)}</td><td>σ = √(npq)</td><td>${fm(sd)}</td></tr>
+      <tr><td>Ασυμμετρία γ</td><td>${fm((1 - 2 * p) / sd)}</td><td>Κύρτωση α</td><td>${fm(3 + (1 - 6 * p * q) / (n * p * q))}</td></tr>
+      <tr><td>Πιθανότερη τιμή</td><td>${mode}</td><td>P(|X − μ| ≤ σ)</td><td>${fm(d3.sum(f.filter((v, k) => Math.abs(k - mu) <= sd + 1e-12)))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Ο πίνακας του Galton
+
+Ο Francis Galton κατασκεύασε τον 19ο αιώνα μια [συσκευή](https://en.wikipedia.org/wiki/Galton_board) όπου μπάλες πέφτουν μέσα από σειρές από καρφιά. Σε κάθε καρφί η μπάλα στρίβει δεξιά με πιθανότητα $p$ και αριστερά με πιθανότητα $1 - p$. Μετά από $n$ σειρές, η θέση της είναι το πλήθος των «δεξιών» στροφών, δηλαδή μια $B(n, p)$. Ρίξτε μπάλες και δείτε το ιστόγραμμα να πλησιάζει τις θεωρητικές πιθανότητες (οι πορτοκαλί κουκκίδες). Η μπλε γραμμή είναι η διαδρομή της τελευταίας μπάλας.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πίνακας Galton: διωνυμική από δοκιμές Bernoulli
+:::
+
+```{ojs}
+//| echo: false
+viewof gn46 = Inputs.range([2, 16], {step: 1, value: 8, label: "σειρές n"})
+viewof gp46 = Inputs.range([0.1, 0.9], {step: 0.05, value: 0.5, label: "p (δεξιά)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = gn46, p = gp46, W = 420, H = 330, top = 16, rowH = 150 / n, binW = (W - 40) / (n + 1);
+  const counts = new Array(n + 1).fill(0);
+  let total = 0, lastPath = null;
+  const f = d3.range(n + 1).map(k => { let c = 1; for (let i = 0; i < k; i++) c = c * (n - i) / (i + 1); return c * p ** k * (1 - p) ** (n - k); });
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "480px");
+  const px = (r, j) => W / 2 + (j - r / 2) * binW;
+  const info = html`<div class="ix-note"></div>`;
+  const draw = () => {
+    svg.selectAll("*").remove();
+    for (let r = 0; r < n; r++) for (let j = 0; j <= r; j++)
+      svg.append("circle").attr("cx", px(r, j)).attr("cy", top + r * rowH).attr("r", 2.2).attr("fill", "#999");
+    if (lastPath) svg.append("path").attr("d", d3.line()(lastPath)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2);
+    const base = H - 22, hMax = 140, ymax = Math.max(d3.max(f), total ? d3.max(counts) / total : 0);
+    counts.forEach((c, k) => {
+      const h = total ? c / total / ymax * hMax : 0;
+      svg.append("rect").attr("x", px(n, k) - binW * 0.4).attr("width", binW * 0.8).attr("y", base - h).attr("height", h).attr("fill", "#9ecae1");
+      svg.append("circle").attr("cx", px(n, k)).attr("cy", base - f[k] / ymax * hMax).attr("r", 3.5).attr("fill", "#f28e2b");
+      if (n <= 12 || k % 2 === 0) svg.append("text").attr("x", px(n, k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k);
+    });
+    svg.append("line").attr("x1", 10).attr("x2", W - 10).attr("y1", base).attr("y2", base).attr("stroke", "#333");
+    const m = total ? d3.sum(counts, (c, k) => c * k) / total : NaN;
+    info.innerHTML = `Μπάλες: <b>${total.toLocaleString("el-GR")}</b>` + (total ? ` · μέση θέση ${m.toLocaleString("el-GR", {maximumFractionDigits: 3})} (θεωρητικά np = ${(n * p).toLocaleString("el-GR", {maximumFractionDigits: 3})})` : "");
+  };
+  const drop = m => {
+    for (let b = 0; b < m; b++) {
+      let k = 0; const path = [[px(0, 0), top - 10], [px(0, 0), top]];
+      for (let r = 1; r <= n; r++) { if (Math.random() < p) k++; path.push([px(r, k), top + r * rowH]); }
+      counts[k]++; total++; lastPath = path;
+    }
+    draw();
+  };
+  const btn = (t, m) => { const b = html`<button style="margin-right:6px">${t}</button>`; b.onclick = () => drop(m); return b; };
+  const reset = html`<button>Μηδενισμός</button>`; reset.onclick = () => { counts.fill(0); total = 0; lastPath = null; draw(); };
+  draw();
+  return html`<div>${btn("Ρίξτε 1 μπάλα", 1)}${btn("100 μπάλες", 100)}${btn("1.000 μπάλες", 1000)}${reset}${svg.node()}${info}</div>`;
+}
+```
+:::
+
+## Πότε ένα πείραμα είναι διωνυμικό;
+
+Ένα πείραμα δίνει διωνυμική τ.μ. όταν:
+
+1. έχει **σταθερό πλήθος** $n$ δοκιμών,
+2. οι δοκιμές είναι **ανεξάρτητες** μεταξύ τους,
+3. κάθε δοκιμή έχει μόνο **δύο** δυνατά αποτελέσματα, «επιτυχία» και «αποτυχία»,
+4. η πιθανότητα επιτυχίας $p$ είναι **ίδια** σε κάθε δοκιμή.
+
+Ένα τυπικό παράδειγμα είναι η δειγματοληψία **με επανάθεση**: αν σε έναν σάκο υπάρχουν $N$ αντικείμενα, από τα οποία τα $K$ θεωρούνται «επιτυχία», και επιλέγουμε $n$ με επανάθεση, τότε το πλήθος των επιτυχιών είναι $B(n, p)$ με $p = K/N$. **Χωρίς** επανάθεση οι δοκιμές δεν είναι ανεξάρτητες και η πιθανότητα επιτυχίας αλλάζει από επιλογή σε επιλογή. Τότε η κατανομή είναι η υπεργεωμετρική, που θα δούμε σε επόμενο άρθρο. Επίσης, ο αριθμός των ρίψεων μέχρι την πρώτη Κορώνα **δεν** είναι διωνυμική, γιατί το πλήθος των δοκιμών δεν είναι σταθερό.
+
+## Σε R
+
+Η R έχει έτοιμες συναρτήσεις για τη διωνυμική: `dbinom()` για τη σ.μ.π., `pbinom()` για τη συνάρτηση κατανομής και `rbinom()` για τυχαίους αριθμούς.
+
+```{r}
+#| label: binom-r
+# Άσκηση 3: B(3, 1/2)
+dbinom(0:3, size = 3, prob = 0.5)
+# Άσκηση 2 για p = 0.3: P(X = 3) με τον τύπο και με dbinom
+c(formula = choose(8, 3) * 0.3^3 * 0.7^5, dbinom = dbinom(3, 8, 0.3))
+# P(X <= 3) για X ~ B(8, 0.3)
+pbinom(3, 8, 0.3)
+# μέση τιμή και διακύμανση από 100.000 τιμές της B(20, 0.3)
+x <- rbinom(1e5, size = 20, prob = 0.3)
+c(mean = mean(x), np = 20 * 0.3, var = var(x), npq = 20 * 0.3 * 0.7)
+```
+
+Το άθροισμα $n$ Bernoulli δίνει την ίδια κατανομή:
+
+```{r}
+#| label: binom-sum
+s <- replicate(1e4, sum(runif(20) < 0.3))
+round(rbind(simulation = tabulate(s + 1, 21) / 1e4, dbinom = dbinom(0:20, 20, 0.3))[, 3:10], 3)
+```
+
+## Σύνοψη
+
+- Μια $\text{Bernoulli}(p)$ παίρνει την τιμή 1 με πιθανότητα $p$ και 0 με πιθανότητα $q = 1 - p$, με $E(X) = p$ και $\operatorname{Var}(X) = pq$.
+- Το πλήθος των επιτυχιών σε $n$ ανεξάρτητες δοκιμές με σταθερή πιθανότητα $p$ είναι $B(n, p)$, με $P(X = k) = \binom nk p^k q^{n-k}$.
+- Η $B(n, p)$ είναι άθροισμα $n$ ανεξάρτητων Bernoulli, άρα $E(X) = np$ και $\operatorname{Var}(X) = npq$.
+- Η δειγματοληψία με επανάθεση είναι διωνυμική. Χωρίς επανάθεση δεν είναι.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz46 = [
+  {q: "Ρίχνουμε ένα ζάρι 10 φορές και X είναι το πλήθος των εξαριών. Ποια είναι η κατανομή της X;",
+   opts: ["B(10, 1/6)", "B(6, 1/10)", "Bernoulli(1/6)", "Δεν είναι διωνυμική"], ans: 0,
+   why: "10 ανεξάρτητες δοκιμές, «επιτυχία» το 6 με σταθερή πιθανότητα 1/6."},
+  {q: "Αν X ~ B(20, 0,3), πόση είναι η διακύμανση;",
+   opts: ["4,2", "6", "0,21", "14"], ans: 0,
+   why: "Var(X) = npq = 20 · 0,3 · 0,7 = 4,2."},
+  {q: "Για ποιο p η Bernoulli(p) έχει τη μεγαλύτερη διακύμανση;",
+   opts: ["p = 0,5", "p = 1", "p = 0", "Για κάθε p είναι ίδια"], ans: 0,
+   why: "Η p(1 − p) είναι μέγιστη στο p = 1/2, με τιμή 1/4."},
+  {q: "Παίρνουμε 5 φύλλα από μια τράπουλα χωρίς επανάθεση και μετράμε τους άσους. Είναι διωνυμική;",
+   opts: ["Όχι, οι δοκιμές δεν είναι ανεξάρτητες", "Ναι, B(5, 4/52)", "Ναι, B(52, 5/52)"], ans: 0,
+   why: "Χωρίς επανάθεση η πιθανότητα άσου αλλάζει από φύλλο σε φύλλο. Η κατανομή είναι υπεργεωμετρική."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz46.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz46.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ρίχνουμε ένα τίμιο κέρμα 6 φορές. Βρείτε την πιθανότητα να έρθουν ακριβώς 3 Κορώνες και την πιθανότητα να έρθει τουλάχιστον μία.
+
+**3.** Η $X \sim B(n, p)$ έχει $E(X) = 6$ και $\operatorname{Var}(X) = 4{,}2$. Βρείτε τα $n$ και $p$.
+
+**4.** Χρησιμοποιώντας ότι $X = X_1 + \cdots + X_n$, εξηγήστε γιατί $E(X) = np$ χωρίς να χρειάζεται η ανεξαρτησία, ενώ για το $\operatorname{Var}(X) = npq$ χρειάζεται.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $X \sim B(6, 1/2)$: $P(X = 3) = \binom63 / 2^6 = 20/64 = 0{,}3125$ και $P(X \ge 1) = 1 - P(X = 0) = 1 - 1/64 \approx 0{,}984$.
+3. $q = \operatorname{Var}(X)/E(X) = 4{,}2/6 = 0{,}7$, άρα $p = 0{,}3$ και $n = 6/0{,}3 = 20$.
+4. Η γραμμικότητα $E(X_1 + \cdots + X_n) = E(X_1) + \cdots + E(X_n)$ ισχύει πάντα. Για τη διακύμανση, $\operatorname{Var}(X_1 + \cdots + X_n)$ περιέχει και όλους τους όρους $2\operatorname{Cov}(X_i, X_j)$, που μηδενίζονται μόνο αν οι δοκιμές είναι ανεξάρτητες (ή τουλάχιστον ασυσχέτιστες).
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η διωνυμική στην πράξη: λυμένες ασκήσεις, πιθανογεννήτρια και ροπογεννήτρια.*
