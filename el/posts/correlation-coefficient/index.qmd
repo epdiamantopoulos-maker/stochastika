@@ -1,0 +1,256 @@
+---
+title: "Ο συντελεστής συσχέτισης Pearson: μηδενική συσχέτιση δεν σημαίνει ανεξαρτησία"
+description: "Ο συντελεστής συσχέτισης ρ = Cov(X, Y)/(σX σY), γιατί παίρνει τιμές από −1 έως 1, γιατί δεν εξαρτάται από τις μονάδες, τι μετράει και τι όχι, και ένα παράδειγμα εξαρτημένων τ.μ. με ρ = 0, με διαδραστικά και R."
+date: 2027-03-03
+image: thumbnail.png
+categories: [Πιθανότητες, Δύο τυχαίες μεταβλητές, R, Διαδραστικό]
+keywords: [συντελεστής συσχέτισης, συσχέτιση Pearson, Pearson correlation coefficient, corr(X, Y), ρ, γραμμική συσχέτιση, ασυσχέτιστες τυχαίες μεταβλητές, συσχέτιση και ανεξαρτησία, ασκήσεις συσχέτισης]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Η [συνδιακύμανση](../covariance/index.qmd) δείχνει με το πρόσημό της αν δύο τυχαίες μεταβλητές κινούνται μαζί ή αντίθετα. Το μέγεθός της όμως εξαρτάται από τις μονάδες: αν μετρήσουμε σε εκατοστά αντί για μέτρα, εκατονταπλασιάζεται. Ο **συντελεστής συσχέτισης** του Pearson διορθώνει το πρόβλημα, διαιρώντας με τις τυπικές αποκλίσεις. Το αποτέλεσμα είναι ένας καθαρός αριθμός μεταξύ $-1$ και $1$, που όμως μετράει μόνο ένα συγκεκριμένο είδος σχέσης.
+
+## Ορισμός
+
+Ο **συντελεστής συσχέτισης** (correlation coefficient) του Pearson δύο τ.μ. $X, Y$ με $\sigma_X, \sigma_Y > 0$ είναι
+
+$$\rho_{X,Y} = \operatorname{Corr}(X, Y) = \frac{\operatorname{Cov}(X, Y)}{\sigma_X \sigma_Y} = \frac{E\big[(X - \mu_X)(Y - \mu_Y)\big]}{\sigma_X \sigma_Y},$$
+
+ή ισοδύναμα
+
+$$\rho_{X,Y} = \frac{E(XY) - E(X)E(Y)}{\sqrt{E(X^2) - \mu_X^2}\,\sqrt{E(Y^2) - \mu_Y^2}}.$$
+
+Είναι η συνδιακύμανση των **τυποποιημένων** μεταβλητών $Z_X = (X - \mu_X)/\sigma_X$ και $Z_Y = (Y - \mu_Y)/\sigma_Y$, δηλαδή των αποστάσεων από τη μέση τιμή μετρημένων σε τυπικές αποκλίσεις.
+
+**Παράδειγμα.** Στον πίνακα του [προηγούμενου άρθρου](../covariance/index.qmd) βρήκαμε $\operatorname{Cov}(X, Y) = 0{,}2$, $\operatorname{Var}(X) = 0{,}6$ και $\operatorname{Var}(Y) = 0{,}24$. Άρα
+
+$$\rho_{X,Y} = \frac{0{,}2}{\sqrt{0{,}6 \cdot 0{,}24}} = \frac{0{,}2}{0{,}12\sqrt{10}} \approx 0{,}527.$$
+
+## Ιδιότητες
+
+1. **Δεν εξαρτάται από τις μονάδες.** Για σταθερές $a, c \ne 0$ και $b, d$,
+   $$\operatorname{Corr}(aX + b,\ cY + d) = \operatorname{sign}(ac)\,\operatorname{Corr}(X, Y).$$
+   Πράγματι, ο αριθμητής γίνεται $ac \operatorname{Cov}(X, Y)$ και ο παρονομαστής $|a|\sigma_X \cdot |c|\sigma_Y$. Η μετατροπή από μέτρα σε εκατοστά, ή από βαθμούς Κελσίου σε Φαρενάιτ, δεν αλλάζει το $\rho$.
+2. **Είναι πάντα μεταξύ $-1$ και $1$:** $\ -1 \le \rho_{X,Y} \le 1$. Οι $Z_X, Z_Y$ έχουν διακύμανση 1 και $\operatorname{Cov}(Z_X, Z_Y) = \rho$, οπότε από την ιδιότητα (6) της συνδιακύμανσης
+   $$0 \le \operatorname{Var}(Z_X \pm Z_Y) = 1 + 1 \pm 2\rho = 2(1 \pm \rho),$$
+   δηλαδή $1 + \rho \ge 0$ και $1 - \rho \ge 0$.
+3. **$|\rho| = 1$ ακριβώς όταν η $Y$ είναι γραμμική συνάρτηση της $X$.** Αν $\rho = 1$, τότε $\operatorname{Var}(Z_X - Z_Y) = 0$, άρα $Z_Y = Z_X$ με πιθανότητα 1, που σημαίνει $Y = aX + b$ με $a > 0$. Ομοίως $\rho = -1$ σημαίνει $Y = aX + b$ με $a < 0$.
+4. **Ανεξάρτητες $\Rightarrow$ $\rho = 0$**, γιατί τότε $\operatorname{Cov}(X, Y) = 0$. Οι τ.μ. με $\rho = 0$ λέγονται **(γραμμικά) ασυσχέτιστες**.
+
+Ο συντελεστής συσχέτισης είναι λοιπόν το κατάλληλο μέτρο για τη **γραμμική** σχέση δύο ποσοτικών μεταβλητών. Τιμές κοντά στο $\pm 1$ σημαίνουν ότι τα σημεία $(X, Y)$ βρίσκονται κοντά σε μια ευθεία. Τιμές κοντά στο 0 σημαίνουν ότι δεν υπάρχει **γραμμική** τάση, όχι ότι δεν υπάρχει καμία σχέση.
+
+## Ασυσχέτιστες, αλλά εξαρτημένες
+
+Το αντίστροφο της ιδιότητας 4 δεν ισχύει: δύο τ.μ. μπορεί να έχουν $\rho = 0$ και να είναι εξαρτημένες.
+
+**Άσκηση 1.** Η $X$ παίρνει τις τιμές $-1, 0, 1$ με πιθανότητα $\frac13$ η καθεμιά. Η $Y$ είναι 1 αν $X = 0$ και 0 αν $X = \pm 1$. Οι $X, Y$ είναι προφανώς εξαρτημένες: η $X$ καθορίζει πλήρως την $Y$. Δείξτε ότι $\rho_{X,Y} = 0$.
+
+Το γινόμενο $XY$ είναι πάντα 0: όταν $X = 0$ ο πρώτος παράγοντας μηδενίζεται, και όταν $X = \pm 1$ μηδενίζεται η $Y$. Άρα $E(XY) = 0$. Επίσης $E(X) = \frac{-1 + 0 + 1}{3} = 0$, οπότε
+
+$$\operatorname{Cov}(X, Y) = E(XY) - E(X)E(Y) = 0 - 0 = 0 \quad \text{και} \quad \rho_{X,Y} = 0.$$
+
+Η εξάρτηση φαίνεται αμέσως στην κοινή σ.μ.π.: $P(X = 0, Y = 0) = 0$, ενώ $P(X = 0)\,P(Y = 0) = \frac13 \cdot \frac23 = \frac29$. Η σχέση είναι «συμμετρική»: η $Y$ είναι μεγάλη στο κέντρο και μικρή στα δύο άκρα, οπότε δεν υπάρχει καμία γραμμική τάση να ανιχνεύσει το $\rho$.
+
+**Άσκηση 2.** Οι $X_1, X_2$ είναι ανεξάρτητες, με αναμενόμενη τιμή 0 και διακύμανση $\sigma^2$. Βρείτε τον συντελεστή συσχέτισης των $U = X_1 + 2X_2$ και $V = 4X_1 - 3X_2$.
+
+Από τη γραμμικότητα της συνδιακύμανσης και την ανεξαρτησία, $\operatorname{Cov}(X_1, X_2) = 0$, οπότε
+
+$$\operatorname{Cov}(U, V) = 4\operatorname{Var}(X_1) - 3\operatorname{Cov}(X_1, X_2) + 8\operatorname{Cov}(X_2, X_1) - 6\operatorname{Var}(X_2) = 4\sigma^2 - 6\sigma^2 = -2\sigma^2.$$
+
+Επίσης $\operatorname{Var}(U) = \sigma^2 + 4\sigma^2 = 5\sigma^2$ και $\operatorname{Var}(V) = 16\sigma^2 + 9\sigma^2 = 25\sigma^2$. Άρα
+
+$$\rho_{U,V} = \frac{-2\sigma^2}{\sqrt{5}\,\sigma \cdot 5\sigma} = -\frac{2}{5\sqrt5} \approx -0{,}179.$$
+
+Το αποτέλεσμα δεν εξαρτάται από το $\sigma$, όπως περιμέναμε από την ιδιότητα 1. Αν και οι $X_1, X_2$ είναι ανεξάρτητες, οι $U, V$ είναι συσχετισμένες, επειδή μοιράζονται τις ίδιες «πηγές» τυχαιότητας.
+
+## Τι βλέπει και τι δεν βλέπει το ρ
+
+Κάθε σημείο είναι ένα ζεύγος $(X, Y)$ από 300 επαναλήψεις ενός πειράματος. Στη «γραμμική σχέση» ορίζετε το $\rho$ και βλέπετε πώς αλλάζει το νέφος: από στρογγυλό για $\rho = 0$ σε όλο και πιο στενό γύρω από μια ευθεία καθώς το $|\rho|$ πλησιάζει το 1. Δοκιμάστε μετά την παραβολή και τον κύκλο: η εξάρτηση είναι ολοφάνερη, αλλά το δειγματικό $r$ είναι σχεδόν 0. Στην «ακραία τιμή», ένα μόνο σημείο αρκεί για να αλλάξει δραστικά το $r$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Νέφη σημείων και ο συντελεστής συσχέτισης
+:::
+
+```{ojs}
+//| echo: false
+viewof s45 = Inputs.select(["Γραμμική σχέση με δεδομένο ρ", "Παραβολή: Y = X² + θόρυβος", "Κύκλος", "Ασυσχέτιστα σημεία και μία ακραία τιμή"], {label: "Σχέση"})
+viewof r45 = Inputs.range([-1, 1], {step: 0.05, value: 0.7, label: "ρ (για τη γραμμική σχέση)"})
+viewof new45 = Inputs.button("Νέο δείγμα")
+```
+
+```{ojs}
+//| echo: false
+{
+  new45;
+  const n = 300;
+  // κανονικοί αριθμοί με τη μέθοδο Box–Muller
+  const z = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  let pts;
+  if (s45.startsWith("Γραμμική")) pts = d3.range(n).map(() => { const x = z(); return [x, r45 * x + Math.sqrt(1 - r45 * r45) * z()]; });
+  else if (s45.startsWith("Παραβολή")) pts = d3.range(n).map(() => { const x = 1.6 * (2 * Math.random() - 1); return [x, x * x + 0.15 * z()]; });
+  else if (s45 === "Κύκλος") pts = d3.range(n).map(() => { const t = 2 * Math.PI * Math.random(); return [Math.cos(t) + 0.06 * z(), Math.sin(t) + 0.06 * z()]; });
+  else { pts = d3.range(n - 1).map(() => [0.5 * z(), 0.5 * z()]); pts.push([6, 6]); }
+  const mx = d3.mean(pts, p => p[0]), my = d3.mean(pts, p => p[1]);
+  const sxy = d3.sum(pts, p => (p[0] - mx) * (p[1] - my)), sxx = d3.sum(pts, p => (p[0] - mx) ** 2), syy = d3.sum(pts, p => (p[1] - my) ** 2);
+  const r = sxy / Math.sqrt(sxx * syy);
+  let rNo = null;
+  if (s45.startsWith("Ασυσχέτιστα")) {
+    const q = pts.slice(0, n - 1), ax = d3.mean(q, p => p[0]), ay = d3.mean(q, p => p[1]);
+    rNo = d3.sum(q, p => (p[0] - ax) * (p[1] - ay)) / Math.sqrt(d3.sum(q, p => (p[0] - ax) ** 2) * d3.sum(q, p => (p[1] - ay) ** 2));
+  }
+  const W = 380, H = 300, L = 14, T = 10;
+  const ex = d3.extent(pts.flat()), pad = 0.08 * (ex[1] - ex[0]);
+  const sc = d3.scaleLinear([ex[0] - pad, ex[1] + pad], [0, Math.min(W - 2 * L, H - 2 * T)]);
+  const off = (W - sc.range()[1]) / 2;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "440px");
+  svg.append("rect").attr("x", off).attr("y", T).attr("width", sc.range()[1]).attr("height", sc.range()[1]).attr("fill", "none").attr("stroke", "#ccc");
+  pts.forEach((p, i) => svg.append("circle").attr("cx", off + sc(p[0])).attr("cy", T + sc.range()[1] - sc(p[1])).attr("r", rNo !== null && i === n - 1 ? 6 : 3)
+    .attr("fill", rNo !== null && i === n - 1 ? "#c62828" : "#4e79a7").attr("opacity", 0.6));
+  const fm = v => String(+v.toFixed(3)).replace(".", ",").replace("-", "−");
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Δειγματικός συντελεστής r</td><td><b>${fm(r)}</b></td></tr>
+      ${s45.startsWith("Γραμμική") ? html`<tr><td>Θεωρητικό ρ</td><td>${fm(r45)}</td></tr>` : ""}
+      ${rNo !== null ? html`<tr><td>r χωρίς την κόκκινη ακραία τιμή</td><td>${fm(rNo)}</td></tr>` : ""}
+    </table>
+    <div class="ix-note">Το r υπολογίζεται από τα 300 σημεία με τον ίδιο τύπο, με τους δειγματικούς μέσους όρους στη θέση των μ. Πατήστε «Νέο δείγμα» για να δείτε πόσο μεταβάλλεται από δείγμα σε δείγμα.</div></div>`;
+}
+```
+:::
+
+Για $\rho = 0{,}3$ το νέφος μοιάζει σχεδόν στρογγυλό: μια ασθενής γραμμική τάση δύσκολα φαίνεται με το μάτι. Δοκιμάστε το στο παιχνίδι που ακολουθεί.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μαντέψτε τη συσχέτιση
+:::
+
+```{ojs}
+//| echo: false
+viewof g45new = Inputs.button("Νέο νέφος")
+```
+
+```{ojs}
+//| echo: false
+{
+  g45new;
+  const z = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const rho = Math.round((2 * Math.random() - 1) * 19) / 20;
+  const pts = d3.range(150).map(() => { const x = z(); return [x, rho * x + Math.sqrt(1 - rho * rho) * z()]; });
+  const W = 300, H = 300, s = d3.scaleLinear([-3.3, 3.3], [8, W - 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "320px");
+  svg.append("rect").attr("x", 8).attr("y", 8).attr("width", W - 16).attr("height", H - 16).attr("fill", "none").attr("stroke", "#ccc");
+  pts.forEach(p => svg.append("circle").attr("cx", s(p[0])).attr("cy", H - s(p[1])).attr("r", 3).attr("fill", "#59a14f").attr("opacity", 0.65));
+  const guess = Inputs.range([-1, 1], {step: 0.05, value: 0, label: "Η εκτίμησή σας"});
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<div class="ix-note"></div>`;
+  const fm = v => String(+v.toFixed(2)).replace(".", ",").replace("-", "−");
+  btn.onclick = () => {
+    const e = Math.abs(guess.value - rho);
+    fb.innerHTML = (e <= 0.1 ? `<span class="ix-ok">✓ Πολύ κοντά.</span> ` : e <= 0.25 ? `<span class="ix-ok">Καλή εκτίμηση.</span> ` : `<span class="ix-no">✗ Αρκετά μακριά.</span> `)
+      + `Το θεωρητικό ρ είναι ${fm(rho)}. Πατήστε «Νέο νέφος» για άλλο ένα.`;
+  };
+  return html`<div>${svg.node()}${guess}${btn}${fb}</div>`;
+}
+```
+:::
+
+## Συσχέτιση και αιτιότητα
+
+Μια ισχυρή συσχέτιση δεν σημαίνει ότι η μία μεταβλητή **προκαλεί** την άλλη. Σε μια παραθαλάσσια πόλη, οι ημερήσιες πωλήσεις παγωτού και οι επεμβάσεις των ναυαγοσωστών θα είναι πιθανότατα θετικά συσχετισμένες. Η εξήγηση όμως είναι μια τρίτη μεταβλητή, η ζέστη, που αυξάνει και τα δύο. Το $\rho$ περιγράφει πώς κινούνται μαζί δύο μεταβλητές, όχι το γιατί.
+
+## Σε R
+
+Η `cor()` υπολογίζει τον δειγματικό συντελεστή συσχέτισης. Προσομοιώνουμε τις δύο ασκήσεις:
+
+```{r}
+#| label: cor-sim
+n <- 1e5
+# Άσκηση 1: ασυσχέτιστες αλλά εξαρτημένες
+X <- sample(c(-1, 0, 1), n, replace = TRUE)
+Y <- as.integer(X == 0)
+c(cor = cor(X, Y), P_X0_Y0 = mean(X == 0 & Y == 0))
+# Άσκηση 2: U = X1 + 2 X2, V = 4 X1 - 3 X2
+X1 <- rnorm(n, 0, 3); X2 <- rnorm(n, 0, 3)
+c(cor = cor(X1 + 2 * X2, 4 * X1 - 3 * X2), exact = -2 / (5 * sqrt(5)))
+```
+
+Στην Άσκηση 1 το δειγματικό $r$ είναι `r fmt(cor(X, Y), 3)`, πρακτικά μηδέν, αν και το ζεύγος $(0, 0)$ δεν εμφανίζεται ποτέ. Στην Άσκηση 2, με $\sigma = 3$, βρίσκουμε `r fmt(cor(X1 + 2 * X2, 4 * X1 - 3 * X2), 3)`, κοντά στο $-0{,}179$.
+
+## Σύνοψη
+
+- $\rho_{X,Y} = \operatorname{Cov}(X, Y)/(\sigma_X\sigma_Y)$ είναι η συνδιακύμανση των τυποποιημένων μεταβλητών και δεν εξαρτάται από τις μονάδες.
+- Ισχύει πάντα $-1 \le \rho \le 1$, και $|\rho| = 1$ ακριβώς όταν $Y = aX + b$.
+- Το $\rho$ μετράει μόνο τη **γραμμική** σχέση. Ανεξάρτητες $\Rightarrow$ $\rho = 0$, αλλά $\rho = 0$ δεν συνεπάγεται ανεξαρτησία.
+- Συσχέτιση δεν σημαίνει αιτιότητα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz45 = [
+  {q: "Αν Cov(X, Y) = 3, σ_X = 2 και σ_Y = 5, πόσο είναι το ρ;",
+   opts: ["0,3", "0,6", "3", "0,15"], ans: 0,
+   why: "ρ = 3/(2 · 5) = 0,3."},
+  {q: "Αν ρ(X, Y) = 0,6, πόσο είναι το ρ(−2X + 7, 5Y);",
+   opts: ["−0,6", "0,6", "−6", "−1,2"], ans: 0,
+   why: "Οι σταθερές και οι κλίμακες δεν αλλάζουν το μέγεθος του ρ. Αλλάζει μόνο το πρόσημο, επειδή (−2) · 5 < 0."},
+  {q: "Αν Y = 3 − 2X, πόσο είναι το ρ(X, Y);",
+   opts: ["−1", "−2", "−2/3", "1"], ans: 0,
+   why: "Η Y είναι γραμμική συνάρτηση της X με αρνητική κλίση, άρα ρ = −1."},
+  {q: "Ένα δείγμα δίνει r ≈ 0 για δύο μεταβλητές. Τι συμπεραίνουμε;",
+   opts: ["Ότι δεν φαίνεται γραμμική σχέση", "Ότι είναι ανεξάρτητες", "Ότι η μία δεν επηρεάζει την άλλη"], ans: 0,
+   why: "Το r ανιχνεύει μόνο γραμμική τάση. Η παραβολή και ο κύκλος έχουν r ≈ 0 με ισχυρή εξάρτηση."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz45.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz45.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Στο ζάρι του [άρθρου για την ανεξαρτησία](../independent-random-variables/index.qmd), η $X$ είναι 1 αν το αποτέλεσμα είναι άρτιος και η $Y$ είναι 1 αν είναι πρώτος. Βρείτε το $\rho_{X,Y}$.
+
+**3.** Ρίχνουμε δύο ζάρια. Η $X$ είναι η ένδειξη του πρώτου και $S$ το άθροισμα. Βρείτε το $\rho_{X,S}$.
+
+**4.** Οι $X, Y$ είναι ανεξάρτητες με ίδια διακύμανση $\sigma^2 > 0$. Βρείτε το $\rho$ των $X + Y$ και $X - Y$. Είναι οι $X + Y$ και $X - Y$ ανεξάρτητες;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $E(XY) = P(X = 1, Y = 1) = \frac16$ και $E(X) = E(Y) = \frac12$, άρα $\operatorname{Cov}(X, Y) = \frac16 - \frac14 = -\frac{1}{12}$. Οι $X, Y$ παίρνουν τις τιμές 0, 1 με πιθανότητα $\frac12$, άρα $\sigma_X = \sigma_Y = \frac12$ και $\rho = \frac{-1/12}{1/4} = -\frac13$.
+3. $\operatorname{Cov}(X, S) = \operatorname{Var}(X) = \frac{35}{12}$ και $\operatorname{Var}(S) = 2 \cdot \frac{35}{12}$. Άρα $\rho = \frac{35/12}{\sqrt{35/12}\,\sqrt{70/12}} = \frac{1}{\sqrt2} \approx 0{,}707$.
+4. Όπως είδαμε στο [άρθρο της συνδιακύμανσης](../covariance/index.qmd), $\operatorname{Cov}(X + Y, X - Y) = \sigma^2 - \sigma^2 = 0$, άρα $\rho = 0$. Αυτό δεν σημαίνει ανεξαρτησία. Για δύο ζάρια, $P(X + Y = 2) > 0$ και $P(X - Y = 1) > 0$, αλλά $P(X + Y = 2,\ X - Y = 1) = 0$: είναι εξαρτημένες.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: δύο τυχαίες μεταβλητές.*

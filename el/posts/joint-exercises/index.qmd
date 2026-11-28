@@ -1,0 +1,247 @@
+---
+title: "Λυμένες ασκήσεις: δύο τυχαίες μεταβλητές"
+description: "Επτά λυμένες ασκήσεις για όλη την ενότητα των δύο τυχαίων μεταβλητών: κοινή και περιθώρια κατανομή, ανεξαρτησία, δεσμευμένη μέση τιμή, συνδιακύμανση, διακύμανση αθροίσματος και συντελεστής συσχέτισης, με έλεγχο απάντησης και επαλήθευση σε R."
+date: 2027-03-05
+image: thumbnail.png
+categories: [Πιθανότητες, Ασκήσεις, R, Διαδραστικό]
+keywords: [λυμένες ασκήσεις, κοινή κατανομή, περιθώρια κατανομή, ανεξάρτητες τυχαίες μεταβλητές, δεσμευμένη μέση τιμή, συνδιακύμανση, συντελεστής συσχέτισης, διακύμανση αθροίσματος, ασκήσεις πιθανοτήτων]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Με αυτό το άρθρο κλείνει η ενότητα για τις δύο τυχαίες μεταβλητές, από την [κοινή κατανομή](../joint-distributions/index.qmd) μέχρι τον [συντελεστή συσχέτισης](../correlation-coefficient/index.qmd). Οι τρεις πρώτες ασκήσεις χρησιμοποιούν τον ίδιο πίνακα και τον εξετάζουν από όλες τις πλευρές. Λύστε πρώτα μόνοι σας, ελέγξτε την απάντησή σας στο πεδίο (κλάσμα, δεκαδικό ή ποσοστό) και μετά ανοίξτε τη λύση.
+
+```{ojs}
+//| echo: false
+// έλεγχος απάντησης: δέχεται κλάσμα, δεκαδικό με κόμμα ή τελεία, ή ποσοστό
+check4A = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Οι Ασκήσεις 1–3 αφορούν την κοινή σ.μ.π. του πίνακα:
+
+| $f_{X,Y}$ | $X = 1$ | $X = 2$ | $X = 3$ |
+|:---------:|:-------:|:-------:|:-------:|
+| $Y = 0$   | 0,2     | 0,3     | 0,1     |
+| $Y = 1$   | 0,1     | 0,2     | 0,1     |
+
+## 1. Ένας πίνακας από όλες τις πλευρές
+
+(α) Δείξτε ότι $f_X(1) = 0{,}3$, $f_X(2) = 0{,}5$, $f_X(3) = 0{,}2$. (β) Σχεδιάστε τη συνάρτηση κατανομής $F_X$. (γ) Δείξτε ότι $f_Y(0) = 0{,}6$, $f_Y(1) = 0{,}4$. (δ) Βρείτε τη [ροπογεννήτρια](../moment-generating-function/index.qmd) και την [πιθανογεννήτρια](../probability-generating-function/index.qmd) της $Y$. (ε) Βρείτε τις $E(X)$, $E(X^2)$, $\operatorname{Var}(X)$, $\sigma_X$. (ζ) Το ίδιο για την $Y$. (η) Βρείτε την $E(XY)$ και τη $\operatorname{Cov}(X, Y)$. (θ) Βρείτε τον $\operatorname{Corr}(X, Y)$. (ι) Δείξτε ότι οι $X, Y$ είναι εξαρτημένες. Στο πεδίο γράψτε τον $\operatorname{Corr}(X, Y)$, με τρία δεκαδικά.
+
+```{ojs}
+//| echo: false
+check4A(0.04 / (0.7 * Math.sqrt(0.24)))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+(α), (γ) Αθροίζουμε τις στήλες και τις γραμμές του πίνακα: $f_X(1) = 0{,}2 + 0{,}1 = 0{,}3$, $f_X(2) = 0{,}5$, $f_X(3) = 0{,}2$ και $f_Y(0) = 0{,}2 + 0{,}3 + 0{,}1 = 0{,}6$, $f_Y(1) = 0{,}4$.
+(β) Η $F_X$ είναι κλιμακωτή: $F_X(x) = 0$ για $x < 1$, $0{,}3$ για $1 \le x < 2$, $0{,}8$ για $2 \le x < 3$ και $1$ για $x \ge 3$. Το γράφημα είναι στην ενότητα με την R.
+(δ) $M_Y(t) = E(e^{tY}) = 0{,}6 + 0{,}4e^t$ και $G_Y(z) = E(z^Y) = 0{,}6 + 0{,}4z$.
+(ε) $E(X) = 1 \cdot 0{,}3 + 2 \cdot 0{,}5 + 3 \cdot 0{,}2 = 1{,}9$, $E(X^2) = 0{,}3 + 2 + 1{,}8 = 4{,}1$, $\operatorname{Var}(X) = 4{,}1 - 1{,}9^2 = 0{,}49$ και $\sigma_X = 0{,}7$.
+(ζ) Η $Y$ παίρνει μόνο τις τιμές 0 και 1, άρα $Y^2 = Y$ και $E(Y) = E(Y^2) = 0{,}4$. Τότε $\operatorname{Var}(Y) = 0{,}4 - 0{,}16 = 0{,}24$ και $\sigma_Y = \sqrt{0{,}24} \approx 0{,}490$.
+(η) Οι όροι με $y = 0$ μηδενίζονται, άρα $E(XY) = 1 \cdot 0{,}1 + 2 \cdot 0{,}2 + 3 \cdot 0{,}1 = 0{,}8$ και $\operatorname{Cov}(X, Y) = 0{,}8 - 1{,}9 \cdot 0{,}4 = 0{,}04$.
+(θ) $\operatorname{Corr}(X, Y) = \frac{0{,}04}{0{,}7 \cdot 0{,}490} \approx 0{,}117$: μια πολύ ασθενής θετική γραμμική συσχέτιση.
+(ι) $f_{X,Y}(1, 0) = 0{,}2 \ne 0{,}18 = f_X(1)\,f_Y(0)$, άρα οι $X, Y$ είναι εξαρτημένες. Το ίδιο φαίνεται και από το (η): ανεξάρτητες τ.μ. θα είχαν συνδιακύμανση 0.
+:::
+
+## 2. Η διακύμανση ενός αθροίσματος
+
+Για τον ίδιο πίνακα, βρείτε τις $\operatorname{Var}(X + Y)$ και $\operatorname{Var}(2X - Y)$. Στο πεδίο γράψτε τη $\operatorname{Var}(2X - Y)$.
+
+```{ojs}
+//| echo: false
+check4A(2.04)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Από τις [ιδιότητες της συνδιακύμανσης](../covariance/index.qmd),
+
+$$\operatorname{Var}(X + Y) = 0{,}49 + 0{,}24 + 2 \cdot 0{,}04 = 0{,}81,$$
+
+$$\operatorname{Var}(2X - Y) = 4 \cdot 0{,}49 + 0{,}24 - 2 \cdot 2 \cdot 0{,}04 = 2{,}04.$$
+
+Αν αγνοούσαμε τη συνδιακύμανση, θα βρίσκαμε $0{,}73$ και $2{,}20$ αντίστοιχα.
+:::
+
+## 3. Δεσμευμένες μέσες τιμές
+
+Για τον ίδιο πίνακα, βρείτε τις $E(X \mid Y = 0)$ και $E(X \mid Y = 1)$ και επαληθεύστε ότι ο σταθμισμένος μέσος όρος τους είναι η $E(X)$. Στο πεδίο γράψτε την $E(X \mid Y = 0)$.
+
+```{ojs}
+//| echo: false
+check4A(11 / 6)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Η γραμμή $Y = 0$ έχει άθροισμα $0{,}6$, άρα η [δεσμευμένη κατανομή](../conditional-expectation/index.qmd) είναι $f_{X \mid Y}(x \mid 0) = \frac26, \frac36, \frac16$ για $x = 1, 2, 3$ και
+
+$$E(X \mid Y = 0) = \frac{1 \cdot 2 + 2 \cdot 3 + 3 \cdot 1}{6} = \frac{11}{6} \approx 1{,}833.$$
+
+Η γραμμή $Y = 1$ έχει άθροισμα $0{,}4$, άρα $f_{X \mid Y}(x \mid 1) = \frac14, \frac24, \frac14$ και $E(X \mid Y = 1) = 2$. Πράγματι, $\frac{11}{6} \cdot 0{,}6 + 2 \cdot 0{,}4 = 1{,}1 + 0{,}8 = 1{,}9 = E(X)$. Η δεσμευμένη μέση τιμή αλλάζει με την τιμή της $Y$, άλλη μια ένδειξη εξάρτησης.
+:::
+
+## 4. Συσχέτιση σε συνεχή κατανομή
+
+Οι $X, Y$ έχουν κοινή σ.π.π. $f(x, y) = x + y$ για $0 \le x, y \le 1$. Βρείτε τις περιθώριες, τη $\operatorname{Cov}(X, Y)$ και τον $\rho_{X,Y}$. Στο πεδίο γράψτε τον $\rho_{X,Y}$.
+
+```{ojs}
+//| echo: false
+check4A(-1 / 11)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$f_X(x) = \int_0^1 (x + y)\,dy = x + \frac12$ και, λόγω συμμετρίας, $f_Y(y) = y + \frac12$. Τότε
+
+$$E(X) = \int_0^1 x\Big(x + \frac12\Big)dx = \frac13 + \frac14 = \frac{7}{12}, \qquad E(X^2) = \int_0^1 x^2\Big(x + \frac12\Big)dx = \frac14 + \frac16 = \frac{5}{12},$$
+
+άρα $\operatorname{Var}(X) = \frac{5}{12} - \frac{49}{144} = \frac{11}{144}$, και το ίδιο για την $Y$. Επίσης
+
+$$E(XY) = \int_0^1\!\!\int_0^1 xy(x + y)\,dx\,dy = 2 \cdot \frac13 \cdot \frac12 = \frac13,$$
+
+οπότε $\operatorname{Cov}(X, Y) = \frac13 - \frac{49}{144} = -\frac{1}{144}$ και $\rho_{X,Y} = \frac{-1/144}{11/144} = -\frac{1}{11} \approx -0{,}091$.
+:::
+
+## 5. Ανεξαρτησία από την κοινή πυκνότητα
+
+Οι $X, Y$ έχουν κοινή σ.π.π. $f(x, y) = 6xy^2$ για $0 \le x, y \le 1$. Είναι ανεξάρτητες; Βρείτε την $P(X < Y)$.
+
+```{ojs}
+//| echo: false
+check4A(3 / 5)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$f_X(x) = \int_0^1 6xy^2\,dy = 2x$ και $f_Y(y) = \int_0^1 6xy^2\,dx = 3y^2$. Αφού $f_X(x)\,f_Y(y) = 6xy^2 = f(x, y)$, οι $X, Y$ είναι [ανεξάρτητες](../independent-random-variables/index.qmd). Για την πιθανότητα, για σταθερό $y$ το $x$ κινείται από 0 έως $y$:
+
+$$P(X < Y) = \int_0^1 3y^2 \left(\int_0^y 2x\,dx\right) dy = \int_0^1 3y^4\,dy = \frac35.$$
+:::
+
+## 6. Χωρίς επανάθεση: αρνητική συνδιακύμανση
+
+Ένα κουτί έχει 3 κόκκινες και 2 άσπρες μπάλες. Παίρνουμε δύο μπάλες χωρίς επανάθεση. Η $X_i$ είναι 1 αν η $i$-οστή μπάλα είναι κόκκινη και 0 αλλιώς. Βρείτε τη $\operatorname{Cov}(X_1, X_2)$ και τον $\rho$. Στο πεδίο γράψτε τη συνδιακύμανση.
+
+```{ojs}
+//| echo: false
+check4A(-3 / 50)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Όπως στο δοχείο του [άρθρου για την ανεξαρτησία](../independent-random-variables/index.qmd), οι $X_1, X_2$ είναι ισόνομες: $P(X_1 = 1) = P(X_2 = 1) = \frac35$. Το γινόμενο $X_1X_2$ είναι 1 μόνο αν και οι δύο είναι κόκκινες, άρα $E(X_1X_2) = \frac35 \cdot \frac24 = \frac{3}{10}$ και
+
+$$\operatorname{Cov}(X_1, X_2) = \frac{3}{10} - \frac{9}{25} = -\frac{3}{50}.$$
+
+Η διακύμανση καθεμιάς είναι $\frac35 \cdot \frac25 = \frac{6}{25}$, άρα $\rho = \frac{-3/50}{6/25} = -\frac14$. Το αρνητικό πρόσημο έχει νόημα: αν η πρώτη μπάλα είναι κόκκινη, μένουν λιγότερες κόκκινες για τη δεύτερη.
+:::
+
+## 7. Συσχέτιση γραμμικών συνδυασμών
+
+Οι $X, Y$ είναι ανεξάρτητες με $\operatorname{Var}(X) = 4$ και $\operatorname{Var}(Y) = 9$. Βρείτε τον συντελεστή συσχέτισης των $U = 2X - Y$ και $V = X + Y$. Στο πεδίο γράψτε τον $\rho_{U,V}$, με τρία δεκαδικά.
+
+```{ojs}
+//| echo: false
+check4A(-1 / (5 * Math.sqrt(13)))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Με $\operatorname{Cov}(X, Y) = 0$,
+
+$$\operatorname{Cov}(U, V) = 2\operatorname{Var}(X) + 2\operatorname{Cov}(X, Y) - \operatorname{Cov}(Y, X) - \operatorname{Var}(Y) = 8 - 9 = -1.$$
+
+Επίσης $\operatorname{Var}(U) = 4 \cdot 4 + 9 = 25$ και $\operatorname{Var}(V) = 4 + 9 = 13$. Άρα $\rho_{U,V} = \frac{-1}{5\sqrt{13}} \approx -0{,}055$: σχεδόν ασυσχέτιστες, γιατί η θετική συνεισφορά της $X$ και η αρνητική της $Y$ σχεδόν αλληλοαναιρούνται.
+:::
+
+## Επαλήθευση σε R
+
+Οι Ασκήσεις 1–3 με τον πίνακα ως matrix:
+
+```{r}
+#| label: table-check
+x <- 1:3; y <- 0:1
+f <- matrix(c(0.2, 0.3, 0.1,
+              0.1, 0.2, 0.1), nrow = 3, dimnames = list(X = x, Y = y))
+fX <- rowSums(f); fY <- colSums(f)
+EX <- sum(x * fX); EY <- sum(y * fY)
+VX <- sum(x^2 * fX) - EX^2; VY <- sum(y^2 * fY) - EY^2
+C <- sum(outer(x, y) * f) - EX * EY
+c(EX = EX, VX = VX, EY = EY, VY = VY, Cov = C, Corr = C / sqrt(VX * VY))
+c(var_sum = VX + VY + 2 * C, var_2x_y = 4 * VX + VY - 4 * C)
+# δεσμευμένες μέσες τιμές E(X | Y = 0), E(X | Y = 1)
+colSums(x * prop.table(f, 2))
+```
+
+Η συνάρτηση κατανομής $F_X$ της Άσκησης 1(β):
+
+```{r}
+#| label: fx-plot
+#| fig-height: 3.2
+#| fig-width: 6
+Fx <- stepfun(x, c(0, cumsum(fX)))
+plot(Fx, xlim = c(0, 4), verticals = FALSE, pch = 19, col = "#4e79a7",
+     main = "", xlab = "x", ylab = expression(F[X](x)), las = 1)
+```
+
+Και οι Ασκήσεις 4–7 με προσομοίωση. Για την Άσκηση 4 τα σημεία παράγονται με απόρριψη, όπως στο [άρθρο της κοινής κατανομής](../joint-distributions/index.qmd):
+
+```{r}
+#| label: sim-check
+n <- 4e5
+u <- runif(n); v <- runif(n)
+keep <- runif(n) <= (u + v) / 2
+c(ask4 = cor(u[keep], v[keep]), exact = -1/11)
+# Άσκηση 5: X με πυκνότητα 2x, Y με πυκνότητα 3y^2
+X <- sqrt(runif(n)); Y <- runif(n)^(1/3)
+c(ask5 = mean(X < Y), exact = 3/5)
+# Άσκηση 6: δύο μπάλες χωρίς επανάθεση
+draws <- t(replicate(1e5, sample(c(1, 1, 1, 0, 0), 2)))
+c(ask6 = cov(draws[, 1], draws[, 2]), exact = -3/50)
+# Άσκηση 7
+X <- rnorm(n, 0, 2); Y <- rnorm(n, 0, 3)
+c(ask7 = cor(2 * X - Y, X + Y), exact = -1 / (5 * sqrt(13)))
+```
+
+Στην Άσκηση 5 οι $X$ και $Y$ παράγονται χωριστά, ακριβώς επειδή είναι ανεξάρτητες. Η $\sqrt{U}$ έχει πυκνότητα $2x$ και η $U^{1/3}$ πυκνότητα $3y^2$, όταν η $U$ είναι ομοιόμορφη στο $(0, 1)$.
+
+---
+
+**Επόμενο άρθρο:** *Bernoulli και διωνυμική κατανομή.*

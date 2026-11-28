@@ -395,6 +395,36 @@ thumbs[["conditional-expectation"]] <- function() {
   segments(1.02, 0.05, 2.05, 0.05, lwd = 3, col = ink)
 }
 
+# συνδιακύμανση: σημεία σε τεταρτημόρια γύρω από τις μέσες τιμές
+thumbs[["covariance"]] <- function() {
+  blank(c(-3, 3), c(-3, 3))
+  rect(0, 0, 3.2, 3.2, col = a(col["blue"], 0.12), border = NA); rect(-3.2, -3.2, 0, 0, col = a(col["blue"], 0.12), border = NA)
+  rect(-3.2, 0, 0, 3.2, col = a(col["orange"], 0.12), border = NA); rect(0, -3.2, 3.2, 0, col = a(col["orange"], 0.12), border = NA)
+  x <- rnorm(160); y <- 0.7 * x + sqrt(1 - 0.49) * rnorm(160)
+  points(x, y, pch = 19, cex = 1.5, col = ifelse(x * y > 0, col["blue"], col["orange"]))
+  abline(h = 0, v = 0, lwd = 3, lty = 2, col = ink)
+}
+
+# συσχέτιση: τρία νέφη με ρ = −0,8, 0 και 0,9
+thumbs[["correlation-coefficient"]] <- function() {
+  blank(c(0, 3.2), c(-2.8, 2.8))
+  for (k in 1:3) {
+    r <- c(-0.8, 0, 0.9)[k]; x <- rnorm(110); y <- r * x + sqrt(1 - r^2) * rnorm(110)
+    x <- pmax(pmin(x, 2.6), -2.6) / 2.6 * 0.45 + (k - 0.5) * 1.07; y <- pmax(pmin(y, 2.6), -2.6)
+    points(x, y, pch = 19, cex = 1.2, col = a(col[c("orange", "grey", "blue")[k]], 0.85))
+  }
+}
+
+# ασκήσεις δύο τ.μ.: πίνακας κοινής σ.μ.π. με τις περιθώριες
+thumbs[["joint-exercises"]] <- function() {
+  blank(c(0, 4.3), c(0, 3.3))
+  m <- matrix(c(0.2, 0.3, 0.1, 0.1, 0.2, 0.1), 2, byrow = TRUE)
+  for (i in 1:2) for (j in 1:3)
+    rect(j - 0.95, 3.2 - i, j - 0.05, 4.1 - i, col = a(col["blue"], 0.2 + 2.2 * m[i, j]), border = NA)
+  for (j in 1:3) rect(j - 0.95, 0.1, j - 0.05, 0.1 + 2.6 * sum(m[, j]) * 0.55, col = col["orange"], border = NA)
+  for (i in 1:2) rect(3.2, 3.2 - i, 3.2 + 1.8 * sum(m[i, ]), 4.1 - i, col = col["green"], border = NA)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
