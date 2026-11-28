@@ -1,0 +1,256 @@
+---
+title: "Pearson's correlation coefficient: zero correlation is not independence"
+description: "The correlation coefficient ρ = Cov(X, Y)/(σX σY), why it lies between −1 and 1, why it does not depend on units, what it measures and what it misses, and an example of dependent random variables with ρ = 0, with interactive scatter plots and R."
+date: 2027-03-03
+image: thumbnail.png
+categories: [Probability, Joint distributions, R, Interactive]
+keywords: [correlation coefficient, Pearson correlation, corr(X, Y), rho, linear correlation, uncorrelated random variables, correlation vs independence, correlation does not imply causation, guess the correlation]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The sign of the [covariance](../covariance/index.qmd) tells us whether two random variables move together or in opposite directions. Its size, however, depends on the units: measure in centimetres instead of metres and it grows a hundredfold. Pearson's **correlation coefficient** fixes this by dividing by the standard deviations. The result is a pure number between $-1$ and $1$, but one that measures only a particular kind of relationship.
+
+## Definition
+
+**Pearson's correlation coefficient** of two random variables $X, Y$ with $\sigma_X, \sigma_Y > 0$ is
+
+$$\rho_{X,Y} = \operatorname{Corr}(X, Y) = \frac{\operatorname{Cov}(X, Y)}{\sigma_X \sigma_Y} = \frac{E\big[(X - \mu_X)(Y - \mu_Y)\big]}{\sigma_X \sigma_Y},$$
+
+or equivalently
+
+$$\rho_{X,Y} = \frac{E(XY) - E(X)E(Y)}{\sqrt{E(X^2) - \mu_X^2}\,\sqrt{E(Y^2) - \mu_Y^2}}.$$
+
+It is the covariance of the **standardised** variables $Z_X = (X - \mu_X)/\sigma_X$ and $Z_Y = (Y - \mu_Y)/\sigma_Y$, that is, of the distances from the mean measured in standard deviations.
+
+**Example.** For the table in the [previous post](../covariance/index.qmd) we found $\operatorname{Cov}(X, Y) = 0.2$, $\operatorname{Var}(X) = 0.6$ and $\operatorname{Var}(Y) = 0.24$. So
+
+$$\rho_{X,Y} = \frac{0.2}{\sqrt{0.6 \cdot 0.24}} = \frac{0.2}{0.12\sqrt{10}} \approx 0.527.$$
+
+## Properties
+
+1. **It does not depend on units.** For constants $a, c \ne 0$ and $b, d$,
+   $$\operatorname{Corr}(aX + b,\ cY + d) = \operatorname{sign}(ac)\,\operatorname{Corr}(X, Y).$$
+   Indeed, the numerator becomes $ac \operatorname{Cov}(X, Y)$ and the denominator $|a|\sigma_X \cdot |c|\sigma_Y$. Converting metres to centimetres, or Celsius to Fahrenheit, leaves $\rho$ unchanged.
+2. **It always lies between $-1$ and $1$:** $\ -1 \le \rho_{X,Y} \le 1$. $Z_X, Z_Y$ have variance 1 and $\operatorname{Cov}(Z_X, Z_Y) = \rho$, so by property (6) of the covariance
+   $$0 \le \operatorname{Var}(Z_X \pm Z_Y) = 1 + 1 \pm 2\rho = 2(1 \pm \rho),$$
+   that is, $1 + \rho \ge 0$ and $1 - \rho \ge 0$.
+3. **$|\rho| = 1$ exactly when $Y$ is a linear function of $X$.** If $\rho = 1$, then $\operatorname{Var}(Z_X - Z_Y) = 0$, so $Z_Y = Z_X$ with probability 1, which means $Y = aX + b$ with $a > 0$. Likewise $\rho = -1$ means $Y = aX + b$ with $a < 0$.
+4. **Independent $\Rightarrow$ $\rho = 0$**, because then $\operatorname{Cov}(X, Y) = 0$. Random variables with $\rho = 0$ are called **(linearly) uncorrelated**.
+
+So the correlation coefficient is the right measure of the **linear** relationship between two numerical variables. Values near $\pm 1$ mean that the points $(X, Y)$ lie close to a straight line. Values near 0 mean there is no **linear** trend, not that there is no relationship at all.
+
+## Uncorrelated, but dependent
+
+The converse of property 4 is false: two random variables can have $\rho = 0$ and still be dependent.
+
+**Problem 1.** $X$ takes the values $-1, 0, 1$ with probability $\frac13$ each. $Y$ is 1 if $X = 0$ and 0 if $X = \pm 1$. Clearly $X, Y$ are dependent: $X$ determines $Y$ completely. Show that $\rho_{X,Y} = 0$.
+
+The product $XY$ is always 0: when $X = 0$ the first factor vanishes, and when $X = \pm 1$ it is $Y$ that vanishes. So $E(XY) = 0$. Also $E(X) = \frac{-1 + 0 + 1}{3} = 0$, hence
+
+$$\operatorname{Cov}(X, Y) = E(XY) - E(X)E(Y) = 0 - 0 = 0 \quad \text{and} \quad \rho_{X,Y} = 0.$$
+
+The dependence shows up at once in the joint pmf: $P(X = 0, Y = 0) = 0$, while $P(X = 0)\,P(Y = 0) = \frac13 \cdot \frac23 = \frac29$. The relationship is "symmetric": $Y$ is large in the middle and small at both ends, so there is no linear trend for $\rho$ to detect.
+
+**Problem 2.** $X_1, X_2$ are independent, with mean 0 and variance $\sigma^2$. Find the correlation coefficient of $U = X_1 + 2X_2$ and $V = 4X_1 - 3X_2$.
+
+By linearity of the covariance and independence, $\operatorname{Cov}(X_1, X_2) = 0$, so
+
+$$\operatorname{Cov}(U, V) = 4\operatorname{Var}(X_1) - 3\operatorname{Cov}(X_1, X_2) + 8\operatorname{Cov}(X_2, X_1) - 6\operatorname{Var}(X_2) = 4\sigma^2 - 6\sigma^2 = -2\sigma^2.$$
+
+Also $\operatorname{Var}(U) = \sigma^2 + 4\sigma^2 = 5\sigma^2$ and $\operatorname{Var}(V) = 16\sigma^2 + 9\sigma^2 = 25\sigma^2$. So
+
+$$\rho_{U,V} = \frac{-2\sigma^2}{\sqrt{5}\,\sigma \cdot 5\sigma} = -\frac{2}{5\sqrt5} \approx -0.179.$$
+
+The answer does not depend on $\sigma$, as property 1 predicts. Although $X_1, X_2$ are independent, $U$ and $V$ are correlated, because they share the same sources of randomness.
+
+## What ρ sees and what it misses
+
+Each point is a pair $(X, Y)$ from 300 repetitions of an experiment. In "linear relationship" you set $\rho$ and watch the cloud change: round for $\rho = 0$, increasingly squeezed around a line as $|\rho|$ approaches 1. Then try the parabola and the circle: the dependence is obvious, yet the sample $r$ is almost 0. In "outlier", a single point is enough to change $r$ drastically.
+
+::: {.ix-panel}
+::: {.ix-title}
+Scatter plots and the correlation coefficient
+:::
+
+```{ojs}
+//| echo: false
+viewof s45 = Inputs.select(["Linear relationship with given ρ", "Parabola: Y = X² + noise", "Circle", "Uncorrelated points plus one outlier"], {label: "Relationship"})
+viewof r45 = Inputs.range([-1, 1], {step: 0.05, value: 0.7, label: "ρ (for the linear case)"})
+viewof new45 = Inputs.button("New sample")
+```
+
+```{ojs}
+//| echo: false
+{
+  new45;
+  const n = 300;
+  // normal numbers via Box–Muller
+  const z = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  let pts;
+  if (s45.startsWith("Linear")) pts = d3.range(n).map(() => { const x = z(); return [x, r45 * x + Math.sqrt(1 - r45 * r45) * z()]; });
+  else if (s45.startsWith("Parabola")) pts = d3.range(n).map(() => { const x = 1.6 * (2 * Math.random() - 1); return [x, x * x + 0.15 * z()]; });
+  else if (s45 === "Circle") pts = d3.range(n).map(() => { const t = 2 * Math.PI * Math.random(); return [Math.cos(t) + 0.06 * z(), Math.sin(t) + 0.06 * z()]; });
+  else { pts = d3.range(n - 1).map(() => [0.5 * z(), 0.5 * z()]); pts.push([6, 6]); }
+  const mx = d3.mean(pts, p => p[0]), my = d3.mean(pts, p => p[1]);
+  const sxy = d3.sum(pts, p => (p[0] - mx) * (p[1] - my)), sxx = d3.sum(pts, p => (p[0] - mx) ** 2), syy = d3.sum(pts, p => (p[1] - my) ** 2);
+  const r = sxy / Math.sqrt(sxx * syy);
+  let rNo = null;
+  if (s45.startsWith("Uncorrelated")) {
+    const q = pts.slice(0, n - 1), ax = d3.mean(q, p => p[0]), ay = d3.mean(q, p => p[1]);
+    rNo = d3.sum(q, p => (p[0] - ax) * (p[1] - ay)) / Math.sqrt(d3.sum(q, p => (p[0] - ax) ** 2) * d3.sum(q, p => (p[1] - ay) ** 2));
+  }
+  const W = 380, H = 300, L = 14, T = 10;
+  const ex = d3.extent(pts.flat()), pad = 0.08 * (ex[1] - ex[0]);
+  const sc = d3.scaleLinear([ex[0] - pad, ex[1] + pad], [0, Math.min(W - 2 * L, H - 2 * T)]);
+  const off = (W - sc.range()[1]) / 2;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "440px");
+  svg.append("rect").attr("x", off).attr("y", T).attr("width", sc.range()[1]).attr("height", sc.range()[1]).attr("fill", "none").attr("stroke", "#ccc");
+  pts.forEach((p, i) => svg.append("circle").attr("cx", off + sc(p[0])).attr("cy", T + sc.range()[1] - sc(p[1])).attr("r", rNo !== null && i === n - 1 ? 6 : 3)
+    .attr("fill", rNo !== null && i === n - 1 ? "#c62828" : "#4e79a7").attr("opacity", 0.6));
+  const fm = v => String(+v.toFixed(3)).replace("-", "−");
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Sample coefficient r</td><td><b>${fm(r)}</b></td></tr>
+      ${s45.startsWith("Linear") ? html`<tr><td>Theoretical ρ</td><td>${fm(r45)}</td></tr>` : ""}
+      ${rNo !== null ? html`<tr><td>r without the red outlier</td><td>${fm(rNo)}</td></tr>` : ""}
+    </table>
+    <div class="ix-note">r is computed from the 300 points with the same formula, using sample means in place of the μ. Press "New sample" to see how much it varies from sample to sample.</div></div>`;
+}
+```
+:::
+
+At $\rho = 0.3$ the cloud looks almost round: a weak linear trend is hard to see by eye. Test yourself in the game below.
+
+::: {.ix-panel}
+::: {.ix-title}
+Guess the correlation
+:::
+
+```{ojs}
+//| echo: false
+viewof g45new = Inputs.button("New cloud")
+```
+
+```{ojs}
+//| echo: false
+{
+  g45new;
+  const z = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const rho = Math.round((2 * Math.random() - 1) * 19) / 20;
+  const pts = d3.range(150).map(() => { const x = z(); return [x, rho * x + Math.sqrt(1 - rho * rho) * z()]; });
+  const W = 300, H = 300, s = d3.scaleLinear([-3.3, 3.3], [8, W - 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "320px");
+  svg.append("rect").attr("x", 8).attr("y", 8).attr("width", W - 16).attr("height", H - 16).attr("fill", "none").attr("stroke", "#ccc");
+  pts.forEach(p => svg.append("circle").attr("cx", s(p[0])).attr("cy", H - s(p[1])).attr("r", 3).attr("fill", "#59a14f").attr("opacity", 0.65));
+  const guess = Inputs.range([-1, 1], {step: 0.05, value: 0, label: "Your guess"});
+  const btn = html`<button>Check</button>`, fb = html`<div class="ix-note"></div>`;
+  const fm = v => String(+v.toFixed(2)).replace("-", "−");
+  btn.onclick = () => {
+    const e = Math.abs(guess.value - rho);
+    fb.innerHTML = (e <= 0.1 ? `<span class="ix-ok">✓ Very close.</span> ` : e <= 0.25 ? `<span class="ix-ok">Good guess.</span> ` : `<span class="ix-no">✗ Quite far off.</span> `)
+      + `The theoretical ρ is ${fm(rho)}. Press "New cloud" for another one.`;
+  };
+  return html`<div>${svg.node()}${guess}${btn}${fb}</div>`;
+}
+```
+:::
+
+## Correlation and causation
+
+A strong correlation does not mean that one variable **causes** the other. In a seaside town, daily ice cream sales and lifeguard rescues are very likely to be positively correlated. The explanation, however, is a third variable, hot weather, which drives both. $\rho$ describes how two variables move together, not why.
+
+## In R
+
+`cor()` computes the sample correlation coefficient. We simulate the two problems:
+
+```{r}
+#| label: cor-sim
+n <- 1e5
+# Problem 1: uncorrelated but dependent
+X <- sample(c(-1, 0, 1), n, replace = TRUE)
+Y <- as.integer(X == 0)
+c(cor = cor(X, Y), P_X0_Y0 = mean(X == 0 & Y == 0))
+# Problem 2: U = X1 + 2 X2, V = 4 X1 - 3 X2
+X1 <- rnorm(n, 0, 3); X2 <- rnorm(n, 0, 3)
+c(cor = cor(X1 + 2 * X2, 4 * X1 - 3 * X2), exact = -2 / (5 * sqrt(5)))
+```
+
+In Problem 1 the sample $r$ is `r fmt(cor(X, Y), 3)`, practically zero, although the pair $(0, 0)$ never occurs. In Problem 2, with $\sigma = 3$, we get `r fmt(cor(X1 + 2 * X2, 4 * X1 - 3 * X2), 3)`, close to $-0.179$.
+
+## Summary
+
+- $\rho_{X,Y} = \operatorname{Cov}(X, Y)/(\sigma_X\sigma_Y)$ is the covariance of the standardised variables and does not depend on units.
+- Always $-1 \le \rho \le 1$, and $|\rho| = 1$ exactly when $Y = aX + b$.
+- $\rho$ measures only the **linear** relationship. Independent $\Rightarrow$ $\rho = 0$, but $\rho = 0$ does not imply independence.
+- Correlation is not causation.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz45 = [
+  {q: "If Cov(X, Y) = 3, σ_X = 2 and σ_Y = 5, what is ρ?",
+   opts: ["0.3", "0.6", "3", "0.15"], ans: 0,
+   why: "ρ = 3/(2 · 5) = 0.3."},
+  {q: "If ρ(X, Y) = 0.6, what is ρ(−2X + 7, 5Y)?",
+   opts: ["−0.6", "0.6", "−6", "−1.2"], ans: 0,
+   why: "Shifts and scalings do not change the size of ρ. Only the sign changes, because (−2) · 5 < 0."},
+  {q: "If Y = 3 − 2X, what is ρ(X, Y)?",
+   opts: ["−1", "−2", "−2/3", "1"], ans: 0,
+   why: "Y is a linear function of X with negative slope, so ρ = −1."},
+  {q: "A sample gives r ≈ 0 for two variables. What can you conclude?",
+   opts: ["That no linear relationship is visible", "That they are independent", "That neither affects the other"], ans: 0,
+   why: "r only detects linear trends. The parabola and the circle have r ≈ 0 with strong dependence."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz45.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz45.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** For the die in the [post on independence](../independent-random-variables/index.qmd), $X$ is 1 if the outcome is even and $Y$ is 1 if it is a prime. Find $\rho_{X,Y}$.
+
+**3.** We roll two dice. $X$ is the score of the first and $S$ the total. Find $\rho_{X,S}$.
+
+**4.** $X, Y$ are independent with the same variance $\sigma^2 > 0$. Find the correlation of $X + Y$ and $X - Y$. Are $X + Y$ and $X - Y$ independent?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $E(XY) = P(X = 1, Y = 1) = \frac16$ and $E(X) = E(Y) = \frac12$, so $\operatorname{Cov}(X, Y) = \frac16 - \frac14 = -\frac{1}{12}$. Both take the values 0, 1 with probability $\frac12$, so $\sigma_X = \sigma_Y = \frac12$ and $\rho = \frac{-1/12}{1/4} = -\frac13$.
+3. $\operatorname{Cov}(X, S) = \operatorname{Var}(X) = \frac{35}{12}$ and $\operatorname{Var}(S) = 2 \cdot \frac{35}{12}$. So $\rho = \frac{35/12}{\sqrt{35/12}\,\sqrt{70/12}} = \frac{1}{\sqrt2} \approx 0.707$.
+4. As shown in the [covariance post](../covariance/index.qmd), $\operatorname{Cov}(X + Y, X - Y) = \sigma^2 - \sigma^2 = 0$, so $\rho = 0$. That does not mean independence. For two dice, $P(X + Y = 2) > 0$ and $P(X - Y = 1) > 0$, but $P(X + Y = 2,\ X - Y = 1) = 0$: they are dependent.
+:::
+
+---
+
+**Next post:** *Worked problems: two random variables.*

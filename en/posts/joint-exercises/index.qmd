@@ -1,0 +1,247 @@
+---
+title: "Worked problems: two random variables"
+description: "Seven worked problems covering the whole section on two random variables: joint and marginal distributions, independence, conditional expectation, covariance, the variance of a sum and the correlation coefficient, with answer checking and verification in R."
+date: 2027-03-05
+image: thumbnail.png
+categories: [Probability, Exercises, R, Interactive]
+keywords: [worked problems, joint distribution, marginal distribution, independent random variables, conditional expectation, covariance, correlation coefficient, variance of a sum, probability exercises]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+This post closes the section on two random variables, from the [joint distribution](../joint-distributions/index.qmd) to the [correlation coefficient](../correlation-coefficient/index.qmd). The first three problems use the same table and look at it from every angle. Solve each one yourself first, check your answer in the box (a fraction, a decimal or a percentage), then open the solution.
+
+```{ojs}
+//| echo: false
+// answer checker: accepts a fraction, a decimal or a percentage
+check4A = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Problems 1–3 are about the joint pmf in this table:
+
+| $f_{X,Y}$ | $X = 1$ | $X = 2$ | $X = 3$ |
+|:---------:|:-------:|:-------:|:-------:|
+| $Y = 0$   | 0.2     | 0.3     | 0.1     |
+| $Y = 1$   | 0.1     | 0.2     | 0.1     |
+
+## 1. One table from every angle
+
+(a) Show that $f_X(1) = 0.3$, $f_X(2) = 0.5$, $f_X(3) = 0.2$. (b) Sketch the CDF $F_X$. (c) Show that $f_Y(0) = 0.6$, $f_Y(1) = 0.4$. (d) Find the [moment generating function](../moment-generating-function/index.qmd) and the [probability generating function](../probability-generating-function/index.qmd) of $Y$. (e) Find $E(X)$, $E(X^2)$, $\operatorname{Var}(X)$, $\sigma_X$. (f) The same for $Y$. (g) Find $E(XY)$ and $\operatorname{Cov}(X, Y)$. (h) Find $\operatorname{Corr}(X, Y)$. (i) Show that $X, Y$ are dependent. Enter $\operatorname{Corr}(X, Y)$ in the box, to three decimals.
+
+```{ojs}
+//| echo: false
+check4A(0.04 / (0.7 * Math.sqrt(0.24)))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a), (c) Add up the columns and rows of the table: $f_X(1) = 0.2 + 0.1 = 0.3$, $f_X(2) = 0.5$, $f_X(3) = 0.2$ and $f_Y(0) = 0.2 + 0.3 + 0.1 = 0.6$, $f_Y(1) = 0.4$.
+(b) $F_X$ is a step function: $F_X(x) = 0$ for $x < 1$, $0.3$ for $1 \le x < 2$, $0.8$ for $2 \le x < 3$ and $1$ for $x \ge 3$. The plot is in the R section.
+(d) $M_Y(t) = E(e^{tY}) = 0.6 + 0.4e^t$ and $G_Y(z) = E(z^Y) = 0.6 + 0.4z$.
+(e) $E(X) = 1 \cdot 0.3 + 2 \cdot 0.5 + 3 \cdot 0.2 = 1.9$, $E(X^2) = 0.3 + 2 + 1.8 = 4.1$, $\operatorname{Var}(X) = 4.1 - 1.9^2 = 0.49$ and $\sigma_X = 0.7$.
+(f) $Y$ only takes the values 0 and 1, so $Y^2 = Y$ and $E(Y) = E(Y^2) = 0.4$. Then $\operatorname{Var}(Y) = 0.4 - 0.16 = 0.24$ and $\sigma_Y = \sqrt{0.24} \approx 0.490$.
+(g) The terms with $y = 0$ vanish, so $E(XY) = 1 \cdot 0.1 + 2 \cdot 0.2 + 3 \cdot 0.1 = 0.8$ and $\operatorname{Cov}(X, Y) = 0.8 - 1.9 \cdot 0.4 = 0.04$.
+(h) $\operatorname{Corr}(X, Y) = \frac{0.04}{0.7 \cdot 0.490} \approx 0.117$: a very weak positive linear correlation.
+(i) $f_{X,Y}(1, 0) = 0.2 \ne 0.18 = f_X(1)\,f_Y(0)$, so $X, Y$ are dependent. Part (g) shows it too: independent random variables would have zero covariance.
+:::
+
+## 2. The variance of a sum
+
+For the same table, find $\operatorname{Var}(X + Y)$ and $\operatorname{Var}(2X - Y)$. Enter $\operatorname{Var}(2X - Y)$ in the box.
+
+```{ojs}
+//| echo: false
+check4A(2.04)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+By the [properties of the covariance](../covariance/index.qmd),
+
+$$\operatorname{Var}(X + Y) = 0.49 + 0.24 + 2 \cdot 0.04 = 0.81,$$
+
+$$\operatorname{Var}(2X - Y) = 4 \cdot 0.49 + 0.24 - 2 \cdot 2 \cdot 0.04 = 2.04.$$
+
+Ignoring the covariance would give $0.73$ and $2.20$ respectively.
+:::
+
+## 3. Conditional means
+
+For the same table, find $E(X \mid Y = 0)$ and $E(X \mid Y = 1)$, and check that their weighted average is $E(X)$. Enter $E(X \mid Y = 0)$ in the box.
+
+```{ojs}
+//| echo: false
+check4A(11 / 6)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The row $Y = 0$ adds up to $0.6$, so the [conditional distribution](../conditional-expectation/index.qmd) is $f_{X \mid Y}(x \mid 0) = \frac26, \frac36, \frac16$ for $x = 1, 2, 3$ and
+
+$$E(X \mid Y = 0) = \frac{1 \cdot 2 + 2 \cdot 3 + 3 \cdot 1}{6} = \frac{11}{6} \approx 1.833.$$
+
+The row $Y = 1$ adds up to $0.4$, so $f_{X \mid Y}(x \mid 1) = \frac14, \frac24, \frac14$ and $E(X \mid Y = 1) = 2$. Indeed, $\frac{11}{6} \cdot 0.6 + 2 \cdot 0.4 = 1.1 + 0.8 = 1.9 = E(X)$. The conditional mean changes with the value of $Y$, one more sign of dependence.
+:::
+
+## 4. Correlation for a continuous distribution
+
+$X, Y$ have joint pdf $f(x, y) = x + y$ for $0 \le x, y \le 1$. Find the marginals, $\operatorname{Cov}(X, Y)$ and $\rho_{X,Y}$. Enter $\rho_{X,Y}$ in the box.
+
+```{ojs}
+//| echo: false
+check4A(-1 / 11)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$f_X(x) = \int_0^1 (x + y)\,dy = x + \frac12$ and, by symmetry, $f_Y(y) = y + \frac12$. Then
+
+$$E(X) = \int_0^1 x\Big(x + \frac12\Big)dx = \frac13 + \frac14 = \frac{7}{12}, \qquad E(X^2) = \int_0^1 x^2\Big(x + \frac12\Big)dx = \frac14 + \frac16 = \frac{5}{12},$$
+
+so $\operatorname{Var}(X) = \frac{5}{12} - \frac{49}{144} = \frac{11}{144}$, and the same for $Y$. Also
+
+$$E(XY) = \int_0^1\!\!\int_0^1 xy(x + y)\,dx\,dy = 2 \cdot \frac13 \cdot \frac12 = \frac13,$$
+
+so $\operatorname{Cov}(X, Y) = \frac13 - \frac{49}{144} = -\frac{1}{144}$ and $\rho_{X,Y} = \frac{-1/144}{11/144} = -\frac{1}{11} \approx -0.091$.
+:::
+
+## 5. Independence from the joint density
+
+$X, Y$ have joint pdf $f(x, y) = 6xy^2$ for $0 \le x, y \le 1$. Are they independent? Find $P(X < Y)$.
+
+```{ojs}
+//| echo: false
+check4A(3 / 5)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$f_X(x) = \int_0^1 6xy^2\,dy = 2x$ and $f_Y(y) = \int_0^1 6xy^2\,dx = 3y^2$. Since $f_X(x)\,f_Y(y) = 6xy^2 = f(x, y)$, $X$ and $Y$ are [independent](../independent-random-variables/index.qmd). For the probability, for fixed $y$, $x$ runs from 0 to $y$:
+
+$$P(X < Y) = \int_0^1 3y^2 \left(\int_0^y 2x\,dx\right) dy = \int_0^1 3y^4\,dy = \frac35.$$
+:::
+
+## 6. Without replacement: negative covariance
+
+A box holds 3 red and 2 white balls. We draw two balls without replacement. $X_i$ is 1 if the $i$-th ball is red and 0 otherwise. Find $\operatorname{Cov}(X_1, X_2)$ and $\rho$. Enter the covariance in the box.
+
+```{ojs}
+//| echo: false
+check4A(-3 / 50)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+As with the bag in the [post on independence](../independent-random-variables/index.qmd), $X_1, X_2$ are identically distributed: $P(X_1 = 1) = P(X_2 = 1) = \frac35$. The product $X_1X_2$ is 1 only if both balls are red, so $E(X_1X_2) = \frac35 \cdot \frac24 = \frac{3}{10}$ and
+
+$$\operatorname{Cov}(X_1, X_2) = \frac{3}{10} - \frac{9}{25} = -\frac{3}{50}.$$
+
+Each variance is $\frac35 \cdot \frac25 = \frac{6}{25}$, so $\rho = \frac{-3/50}{6/25} = -\frac14$. The negative sign makes sense: if the first ball is red, fewer red balls are left for the second draw.
+:::
+
+## 7. Correlation of linear combinations
+
+$X, Y$ are independent with $\operatorname{Var}(X) = 4$ and $\operatorname{Var}(Y) = 9$. Find the correlation coefficient of $U = 2X - Y$ and $V = X + Y$. Enter $\rho_{U,V}$ in the box, to three decimals.
+
+```{ojs}
+//| echo: false
+check4A(-1 / (5 * Math.sqrt(13)))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+With $\operatorname{Cov}(X, Y) = 0$,
+
+$$\operatorname{Cov}(U, V) = 2\operatorname{Var}(X) + 2\operatorname{Cov}(X, Y) - \operatorname{Cov}(Y, X) - \operatorname{Var}(Y) = 8 - 9 = -1.$$
+
+Also $\operatorname{Var}(U) = 4 \cdot 4 + 9 = 25$ and $\operatorname{Var}(V) = 4 + 9 = 13$. So $\rho_{U,V} = \frac{-1}{5\sqrt{13}} \approx -0.055$: almost uncorrelated, because the positive contribution of $X$ and the negative one of $Y$ nearly cancel.
+:::
+
+## Verification in R
+
+Problems 1–3 with the table as a matrix:
+
+```{r}
+#| label: table-check
+x <- 1:3; y <- 0:1
+f <- matrix(c(0.2, 0.3, 0.1,
+              0.1, 0.2, 0.1), nrow = 3, dimnames = list(X = x, Y = y))
+fX <- rowSums(f); fY <- colSums(f)
+EX <- sum(x * fX); EY <- sum(y * fY)
+VX <- sum(x^2 * fX) - EX^2; VY <- sum(y^2 * fY) - EY^2
+C <- sum(outer(x, y) * f) - EX * EY
+c(EX = EX, VX = VX, EY = EY, VY = VY, Cov = C, Corr = C / sqrt(VX * VY))
+c(var_sum = VX + VY + 2 * C, var_2x_y = 4 * VX + VY - 4 * C)
+# conditional means E(X | Y = 0), E(X | Y = 1)
+colSums(x * prop.table(f, 2))
+```
+
+The CDF $F_X$ of Problem 1(b):
+
+```{r}
+#| label: fx-plot
+#| fig-height: 3.2
+#| fig-width: 6
+Fx <- stepfun(x, c(0, cumsum(fX)))
+plot(Fx, xlim = c(0, 4), verticals = FALSE, pch = 19, col = "#4e79a7",
+     main = "", xlab = "x", ylab = expression(F[X](x)), las = 1)
+```
+
+And Problems 4–7 by simulation. For Problem 4 the points come from rejection sampling, as in the [post on joint distributions](../joint-distributions/index.qmd):
+
+```{r}
+#| label: sim-check
+n <- 4e5
+u <- runif(n); v <- runif(n)
+keep <- runif(n) <= (u + v) / 2
+c(prob4 = cor(u[keep], v[keep]), exact = -1/11)
+# Problem 5: X with density 2x, Y with density 3y^2
+X <- sqrt(runif(n)); Y <- runif(n)^(1/3)
+c(prob5 = mean(X < Y), exact = 3/5)
+# Problem 6: two balls without replacement
+draws <- t(replicate(1e5, sample(c(1, 1, 1, 0, 0), 2)))
+c(prob6 = cov(draws[, 1], draws[, 2]), exact = -3/50)
+# Problem 7
+X <- rnorm(n, 0, 2); Y <- rnorm(n, 0, 3)
+c(prob7 = cor(2 * X - Y, X + Y), exact = -1 / (5 * sqrt(13)))
+```
+
+In Problem 5, $X$ and $Y$ are generated separately precisely because they are independent. If $U$ is uniform on $(0, 1)$, then $\sqrt{U}$ has density $2x$ and $U^{1/3}$ has density $3y^2$.
+
+---
+
+**Next post:** *The Bernoulli and binomial distributions.*
