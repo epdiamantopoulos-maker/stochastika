@@ -449,6 +449,27 @@ thumbs[["hypergeometric-distribution"]] <- function() {
   }
 }
 
+# Poisson: σ.μ.π. για λ = 1, 4, 10
+thumbs[["poisson-distribution"]] <- function() {
+  k <- 0:20; blank(c(-0.5, 20.5), c(0, 0.38))
+  cs <- col[c("blue", "orange", "green")]; ls <- c(1, 4, 10)
+  for (i in 1:3) rect(k - 0.36, 0, k + 0.36, dpois(k, ls[i]), col = a(cs[i], 0.6), border = NA)
+}
+
+# Poisson ως όριο: διωνυμική B(12, 1/3) και Poisson(4) με κουκκίδες
+thumbs[["poisson-limit-sum"]] <- function() {
+  k <- 0:12; blank(c(-0.6, 12.6), c(0, 0.27))
+  rect(k - 0.38, 0, k + 0.38, dbinom(k, 12, 1/3), col = col["blue"], border = NA)
+  points(k, dpois(k, 4), pch = 19, cex = 3, col = col["orange"])
+}
+
+# γεωμετρική: φθίνουσες ράβδοι και μια σειρά αποτυχιών πριν από την επιτυχία
+thumbs[["geometric-distribution"]] <- function() {
+  n <- 1:12; blank(c(0.3, 12.7), c(-0.09, 0.3))
+  rect(n - 0.38, 0, n + 0.38, 0.7^(n - 1) * 0.3, col = col["blue"], border = NA)
+  for (i in 1:5) rect(i - 0.38, -0.08, i + 0.38, -0.02, col = if (i < 5) col["orange"] else col["green"], border = NA)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

@@ -1,0 +1,244 @@
+---
+title: "Η κατανομή Poisson: η κατανομή των σπάνιων γεγονότων"
+description: "Η κατανομή Poisson για το πλήθος γεγονότων που συμβαίνουν τυχαία με σταθερό ρυθμό: ορισμός, πού εμφανίζεται, μέση τιμή και διακύμανση λ, αλλαγή του διαστήματος και λυμένες ασκήσεις, με προσομοίωση αφίξεων και R."
+date: 2027-03-15
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κατανομή Poisson, Poisson distribution, ρυθμός λ, διαδικασία Poisson, αφίξεις, σπάνια γεγονότα, μέση τιμή Poisson, διακύμανση Poisson, ασκήσεις Poisson, dpois]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Πόσα τηλεφωνήματα θα φτάσουν σε ένα τηλεφωνικό κέντρο το επόμενο λεπτό; Πόσα σωματίδια θα εκπέμψει μια ραδιενεργός πηγή σε ένα δευτερόλεπτο; Πόσα τυπογραφικά λάθη θα έχει μια σελίδα; Σε όλα αυτά τα ερωτήματα μετράμε γεγονότα που συμβαίνουν **τυχαία και ανεξάρτητα** μέσα σε ένα διάστημα χρόνου ή χώρου, με γνωστό μέσο ρυθμό. Δεν υπάρχει σταθερό πλήθος δοκιμών, όπως στη [διωνυμική](../binomial-distribution/index.qmd). Η κατάλληλη κατανομή είναι η **κατανομή Poisson**.
+
+## Ορισμός
+
+Έστω ότι κάποιες «αφίξεις» συμβαίνουν εντελώς τυχαία στον χρόνο, ανεξάρτητα μεταξύ τους, με ρυθμό $\lambda$ αφίξεις ανά μονάδα χρόνου. Αν
+
+$$X = \text{πλήθος αφίξεων στο διάστημα } (0, 1], \qquad X = 0, 1, 2, \ldots,$$
+
+τότε αποδεικνύεται ότι
+
+$$P(X = k) = e^{-\lambda} \frac{\lambda^k}{k!}, \qquad k = 0, 1, 2, \ldots$$
+
+Λέμε ότι η $X$ ακολουθεί την **κατανομή Poisson** με παράμετρο $\lambda > 0$ και γράφουμε $X \sim \text{Poisson}(\lambda)$ ή απλά $X \sim P(\lambda)$. Από πού προκύπτει ο τύπος θα το δούμε στο επόμενο άρθρο, ως όριο της διωνυμικής. Προς το παρόν, ελέγχουμε ότι οι πιθανότητες αθροίζουν σε 1, από τη σειρά Taylor της εκθετικής:
+
+$$\sum_{k=0}^{\infty} e^{-\lambda} \frac{\lambda^k}{k!} = e^{-\lambda} \sum_{k=0}^{\infty} \frac{\lambda^k}{k!} = e^{-\lambda} e^{\lambda} = 1.$$
+
+**Πού εμφανίζεται.** Η Poisson περιγράφει φαινόμενα με σταθερό μέσο ρυθμό ανά μονάδα χρόνου ή χώρου, όπου κάθε γεγονός συμβαίνει ανεξάρτητα από τα άλλα:
+
+- οι τηλεφωνικές κλήσεις που φτάνουν σε ένα κέντρο,
+- τα φωτόνια που φτάνουν σε ένα τηλεσκόπιο,
+- οι μεταλλάξεις σε ένα τμήμα DNA ανά μονάδα μήκους,
+- τα γκολ σε έναν αγώνα ποδοσφαίρου.
+
+## Μέση τιμή και διακύμανση
+
+**Άσκηση 1.** Δείξτε ότι αν $X \sim \text{Poisson}(\lambda)$, τότε $E(X) = \lambda$.
+
+Ο όρος $k = 0$ είναι μηδέν, και για $k \ge 1$ απλοποιούμε $k/k! = 1/(k - 1)!$:
+
+$$E(X) = \sum_{k=1}^{\infty} k\, e^{-\lambda} \frac{\lambda^k}{k!} = \lambda e^{-\lambda} \sum_{k=1}^{\infty} \frac{\lambda^{k-1}}{(k - 1)!} = \lambda e^{-\lambda} e^{\lambda} = \lambda.$$
+
+Με τον ίδιο τρόπο, $E\big(X(X - 1)\big) = \lambda^2$, άρα $E(X^2) = \lambda^2 + \lambda$ και
+
+$$\operatorname{Var}(X) = \lambda^2 + \lambda - \lambda^2 = \lambda, \qquad \sigma = \sqrt{\lambda}.$$
+
+Η παράμετρος $\lambda$ είναι λοιπόν ταυτόχρονα η **μέση τιμή** και η **διακύμανση**. Αυτή η ισότητα είναι χαρακτηριστικό της Poisson: αν σε δεδομένα που μετρούν γεγονότα η διακύμανση είναι πολύ μεγαλύτερη από τον μέσο όρο, το μοντέλο Poisson μάλλον δεν ταιριάζει.
+
+Για το [σχήμα](../skewness-kurtosis/index.qmd), η ασυμμετρία και η κύρτωση είναι
+
+$$\gamma = \frac{1}{\sqrt\lambda}, \qquad \alpha = 3 + \frac1\lambda.$$
+
+Η ασυμμετρία είναι πάντα θετική: οι τιμές δεν μπορούν να πέσουν κάτω από το 0, αλλά μπορούν να ανέβουν απεριόριστα. Για μεγάλο $\lambda$ όμως η ασυμμετρία και η υπερβάλλουσα κύρτωση $\alpha - 3 = 1/\lambda$ τείνουν στο 0, και το σχήμα γίνεται «καμπάνα».
+
+## Αλλαγή του διαστήματος
+
+Αν ο ρυθμός είναι $\lambda$ γεγονότα ανά μονάδα, τότε σε ένα διάστημα μήκους $t$ το πλήθος των γεγονότων είναι $\text{Poisson}(\lambda t)$. Αν φτάνουν κατά μέσο όρο 2 αυτοκίνητα το λεπτό, σε ένα πεντάλεπτο φτάνουν κατά μέσο όρο 10, και το πλήθος τους είναι $\text{Poisson}(10)$. Το ίδιο ισχύει για τον χώρο: 4 φωλιές ανά στρέμμα σημαίνουν $\text{Poisson}(20)$ φωλιές σε 5 στρέμματα.
+
+## Αφίξεις στην εικόνα
+
+Το διαδραστικό «ρίχνει» τυχαία σημεία σε 60 διαδοχικά διαστήματα μήκους 1, με ρυθμό $\lambda$ ανά διάστημα, ανεξάρτητα το ένα από το άλλο. Το πάνω σχήμα δείχνει τα πρώτα 30 διαστήματα, 10 σε κάθε γραμμή, με το πλήθος των σημείων κάτω από κάθε διάστημα. Το κάτω σχήμα συγκρίνει πόσο συχνά εμφανίζεται κάθε πλήθος (ράβδοι) με την κατανομή Poisson (κουκκίδες). Παρατηρήστε πόσο «ακανόνιστες» φαίνονται οι τυχαίες αφίξεις: μερικά διαστήματα είναι άδεια και σε άλλα τα σημεία συνωστίζονται, χωρίς κανένα λόγο πέρα από την τύχη.
+
+::: {.ix-panel}
+::: {.ix-title}
+Τυχαίες αφίξεις και η κατανομή Poisson
+:::
+
+```{ojs}
+//| echo: false
+viewof l49 = Inputs.range([0.1, 12], {step: 0.1, value: 3, label: "ρυθμός λ ανά διάστημα"})
+viewof new49 = Inputs.button("Νέα προσομοίωση")
+```
+
+```{ojs}
+//| echo: false
+{
+  new49;
+  const lam = l49, M = 60, cols = 10;
+  // ομοιόμορφα σημεία στο (0, M): πλήθος από Poisson(λM) με τη μέθοδο των εκθετικών ενδιάμεσων χρόνων
+  const pts = []; let t = -Math.log(1 - Math.random()) / lam;
+  while (t < M) { pts.push(t); t += -Math.log(1 - Math.random()) / lam; }
+  const counts = new Array(M).fill(0); pts.forEach(x => counts[Math.floor(x)]++);
+  const shown = 3, W = 460, rowH = 46, H1 = shown * rowH + 6, L = 8, R = W - 8, cw = (R - L) / cols;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  for (let r = 0; r < shown; r++) {
+    const y = 6 + r * rowH;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      svg.append("rect").attr("x", L + c * cw).attr("y", y).attr("width", cw).attr("height", 22).attr("fill", c % 2 ? "#f4f6f8" : "#e8edf2");
+      svg.append("text").attr("x", L + (c + 0.5) * cw).attr("y", y + 39).attr("text-anchor", "middle").style("font", "15px sans-serif").attr("fill", "#555").text(counts[i]);
+    }
+    pts.filter(x => x >= r * cols && x < (r + 1) * cols).forEach(x => svg.append("circle").attr("cx", L + (x - r * cols) * cw).attr("cy", y + 11).attr("r", 3.4).attr("fill", "#4e79a7"));
+  }
+  const kmax = Math.max(d3.max(counts), Math.ceil(lam + 4 * Math.sqrt(lam)));
+  const pois = d3.range(kmax + 1).map(k => Math.exp(-lam + k * Math.log(lam) - d3.sum(d3.range(1, k + 1), Math.log)));
+  const freq = d3.range(kmax + 1).map(k => counts.filter(c => c === k).length / M);
+  const H2 = 170, B = H2 - 22, T = 8;
+  const sx = d3.scaleLinear([-0.7, kmax + 0.7], [L + 6, R]), sy = d3.scaleLinear([0, Math.max(d3.max(pois), d3.max(freq)) * 1.1], [B, T]);
+  const svg2 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H2}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(22, (R - L) / (kmax + 1) * 0.7);
+  freq.forEach((v, k) => svg2.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#9ecae1"));
+  pois.forEach((v, k) => svg2.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 3.5).attr("fill", "#f28e2b"));
+  svg2.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = kmax <= 15 ? 1 : 5;
+  d3.range(0, kmax + 1, step).forEach(k => svg2.append("text").attr("x", sx(k)).attr("y", H2 - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  const m = d3.mean(counts), v = d3.variance(counts);
+  return html`<div>${svg.node()}${svg2.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> συχνότητα στα 60 διαστήματα &nbsp; <span style="color:#f28e2b">●</span> Poisson(λ)</div>
+    <table class="ix-tbl">
+      <tr><td>Σύνολο σημείων</td><td>${pts.length}</td></tr>
+      <tr><td>Μέσος όρος ανά διάστημα</td><td>${fm(m)}</td></tr>
+      <tr><td>Διακύμανση ανά διάστημα</td><td>${fm(v)}</td></tr>
+      <tr><td>Άδεια διαστήματα</td><td>${counts.filter(c => c === 0).length} (θεωρητικά ${fm(M * Math.exp(-lam))})</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Με $\lambda = 3$, ο μέσος όρος και η διακύμανση των 60 μετρήσεων βγαίνουν και οι δύο κοντά στο 3, όπως προβλέπει η θεωρία. Με $\lambda = 0{,}3$ τα περισσότερα διαστήματα είναι άδεια και η κατανομή είναι έντονα ασύμμετρη. Με $\lambda = 10$ το ιστόγραμμα αρχίζει να μοιάζει συμμετρικό.
+
+## Δύο λυμένα παραδείγματα
+
+**Άσκηση 2.** Το πλήθος των σωματιδίων που εκπέμπει μια ραδιενεργός πηγή ανά δευτερόλεπτο ακολουθεί την κατανομή Poisson με μέση τιμή $\lambda = 5$. Βρείτε τις $P(X = 0)$, $P(X = 1)$, $P(X = 2)$ και $P(X \ge 3)$.
+
+Με $P(X = k) = e^{-5}\, 5^k / k!$:
+
+- $P(X = 0) = e^{-5} \approx 0{,}0067$,
+- $P(X = 1) = 5e^{-5} \approx 0{,}0337$,
+- $P(X = 2) = \frac{25}{2} e^{-5} \approx 0{,}0842$,
+
+και από το συμπλήρωμα
+
+$$P(X \ge 3) = 1 - (0{,}0067 + 0{,}0337 + 0{,}0842) \approx 0{,}8753.$$
+
+**Άσκηση 3.** Η $X$ ακολουθεί την κατανομή Poisson με παράμετρο $\lambda$, και $P(X \le 1) = 4\,P(X = 2)$. Βρείτε το $\lambda$ και τις $P(X < 3)$ και $P(X \ge 1 \mid X < 3)$.
+
+Η συνθήκη γράφεται
+
+$$e^{-\lambda} + \lambda e^{-\lambda} = 4\, e^{-\lambda} \frac{\lambda^2}{2} \iff 2\lambda^2 - \lambda - 1 = 0 \iff \lambda = 1 \ \text{ή} \ \lambda = -\tfrac12.$$
+
+Ο ρυθμός πρέπει να είναι θετικός, άρα $\lambda = 1$. Τότε
+
+$$P(X < 3) = e^{-1}\Big(1 + 1 + \frac12\Big) = \frac{5}{2e} \approx 0{,}920,$$
+
+και από τον ορισμό της [δεσμευμένης πιθανότητας](../conditional-probability/index.qmd),
+
+$$P(X \ge 1 \mid X < 3) = \frac{P(X = 1) + P(X = 2)}{P(X < 3)} = \frac{e^{-1}(1 + 1/2)}{e^{-1} \cdot 5/2} = \frac35.$$
+
+## Σε R
+
+Οι συναρτήσεις για την Poisson είναι οι `dpois()`, `ppois()` και `rpois()`.
+
+```{r}
+#| label: pois-r
+# Άσκηση 2
+c(dpois(0:2, 5), P_ge3 = 1 - ppois(2, 5))
+# Άσκηση 3: λ = 1
+c(P_lt3 = ppois(2, 1), cond = sum(dpois(1:2, 1)) / ppois(2, 1))
+# μέση τιμή και διακύμανση από 100.000 τιμές της Poisson(3)
+x <- rpois(1e5, 3)
+c(mean = mean(x), var = var(x))
+```
+
+Ο μέσος όρος, `r fmt(mean(x), 3)`, και η διακύμανση, `r fmt(var(x), 3)`, είναι και οι δύο κοντά στο $\lambda = 3$.
+
+## Σύνοψη
+
+- Το πλήθος γεγονότων που συμβαίνουν τυχαία και ανεξάρτητα με ρυθμό $\lambda$ ανά μονάδα είναι $\text{Poisson}(\lambda)$, με $P(X = k) = e^{-\lambda}\lambda^k / k!$.
+- $E(X) = \operatorname{Var}(X) = \lambda$. Η ασυμμετρία $1/\sqrt\lambda$ είναι πάντα θετική και μικραίνει όσο μεγαλώνει το $\lambda$.
+- Σε διάστημα μήκους $t$ το πλήθος των γεγονότων είναι $\text{Poisson}(\lambda t)$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz49 = [
+  {q: "Αν X ~ Poisson(4), πόση είναι η τυπική απόκλιση;",
+   opts: ["2", "4", "16", "1/4"], ans: 0,
+   why: "Var(X) = λ = 4, άρα σ = √4 = 2."},
+  {q: "Σε ένα κέντρο φτάνουν κατά μέσο όρο 6 κλήσεις την ώρα. Ποια είναι η κατανομή των κλήσεων σε 20 λεπτά;",
+   opts: ["Poisson(2)", "Poisson(6)", "Poisson(120)", "Poisson(1/3)"], ans: 0,
+   why: "20 λεπτά είναι 1/3 της ώρας, άρα λt = 6 · 1/3 = 2."},
+  {q: "Πόση είναι η P(X = 0) για X ~ Poisson(λ);",
+   opts: ["e^(−λ)", "0", "1 − λ", "λ e^(−λ)"], ans: 0,
+   why: "P(X = 0) = e^(−λ) λ⁰ / 0! = e^(−λ)."},
+  {q: "Σε δεδομένα μετρήσεων ο μέσος όρος είναι 3 και η διακύμανση 15. Ταιριάζει η Poisson;",
+   opts: ["Μάλλον όχι", "Ναι, πάντα", "Ναι, με λ = 15"], ans: 0,
+   why: "Στην Poisson μέση τιμή και διακύμανση είναι ίσες. Μια πολύ μεγαλύτερη διακύμανση δείχνει ότι το μοντέλο δεν ταιριάζει."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz49.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz49.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** (α) Αν $X \sim \text{Poisson}(2)$, βρείτε την $P(X = 2)$. (β) Αν $X \sim \text{Poisson}(0{,}5)$, βρείτε την $P(X = 1)$.
+
+**3.** Το πλήθος των σωματιδίων που εκπέμπει μια ραδιενεργός πηγή στη μονάδα του χρόνου ακολουθεί την κατανομή Poisson. Η πιθανότητα να μην εκπεμφθεί κανένα σωματίδιο είναι $1/3$. Βρείτε την πιθανότητα να εκπεμφθούν 2 ή περισσότερα.
+
+**4.** Σε μια περιοχή υπάρχουν κατά μέσο όρο 4 φωλιές πουλιών ανά στρέμμα. Βρείτε την πιθανότητα ένα χωράφι 5 στρεμμάτων να έχει 8 φωλιές.
+
+**5.** Ένα βιβλίο 400 σελίδων έχει 200 τυπογραφικά λάθη. (α) Ποιο είναι το μέσο πλήθος λαθών ανά σελίδα; (β) Ποια είναι η πιθανότητα μια σελίδα να μην έχει λάθη; (γ) Πόσες σελίδες χωρίς λάθη περιμένουμε στο βιβλίο;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. (α) $P(X = 2) = e^{-2}\, 2^2/2! = 2e^{-2} \approx 0{,}271$. (β) $P(X = 1) = 0{,}5\, e^{-0{,}5} \approx 0{,}303$.
+3. $P(X = 0) = e^{-\lambda} = 1/3$, άρα $\lambda = \ln 3$. Τότε $P(X \ge 2) = 1 - e^{-\lambda}(1 + \lambda) = 1 - \frac{1 + \ln 3}{3} \approx 0{,}300$.
+4. Σε 5 στρέμματα $\lambda = 4 \cdot 5 = 20$, άρα $P(X = 8) = e^{-20}\, 20^8/8! \approx 0{,}0013$. Πολύ λίγες φωλιές για τόσο μεγάλο χωράφι.
+5. (α) $200/400 = 0{,}5$ λάθη ανά σελίδα. (β) Με $X \sim \text{Poisson}(0{,}5)$, $P(X = 0) = e^{-0{,}5} \approx 0{,}607$. (γ) $400 \cdot 0{,}607 \approx 243$ σελίδες.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η Poisson ως όριο της διωνυμικής και το άθροισμα ανεξάρτητων Poisson.*

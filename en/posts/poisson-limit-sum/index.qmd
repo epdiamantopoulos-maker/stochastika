@@ -1,0 +1,287 @@
+---
+title: "Poisson as a limit of the binomial, and sums of independent Poissons"
+description: "Why the binomial B(n, p) with large n and small p approaches Poisson(np), with a proof; the PGF and MGF of the Poisson; sums of independent Poissons; splitting a Poisson stream; and worked problems, with interactive plots and R."
+date: 2027-03-17
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [Poisson approximation to binomial, Poisson limit theorem, law of rare events, sum of Poisson random variables, Poisson PGF, Poisson MGF, Poisson thinning, splitting a Poisson process, Poisson exercises]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../poisson-distribution/index.qmd) we gave the Poisson formula without proof. Here we show where it comes from: it is the limit of the [binomial](../binomial-distribution/index.qmd) when there are very many trials and success in each is very rare. Then we find its generating functions, show that a sum of independent Poissons is Poisson, and solve the remaining problems from the lecture.
+
+## The Poisson as a limit of Bernoulli trials
+
+Go back to arrivals at rate $\lambda$ in the interval $(0, 1]$. Split the interval into $n$ equal pieces of length $\delta = 1/n$:
+
+$$(0, \delta],\ (\delta, 2\delta],\ \ldots,\ (1 - \delta, 1].$$
+
+Each piece is expected to hold $\lambda\delta = \lambda/n$ arrivals. For large $n$ the pieces are so small that they almost never hold two arrivals. So let $X_i = 1$ if there is an arrival in the $i$-th piece and $X_i = 0$ otherwise, with $X_i \sim \text{Bernoulli}(\lambda/n)$. The $X_i$ are independent, because arrivals are random, and their sum
+
+$$Y_n = X_1 + X_2 + \cdots + X_n \sim B(n, \lambda/n)$$
+
+is the number of arrivals in $(0, 1]$, with $E(Y_n) = n \cdot \lambda/n = \lambda$. As $n \to \infty$ the partition becomes finer and finer and $Y_n$ approaches the actual number of arrivals $X$. It remains to find the limit of the binomial probabilities.
+
+**Theorem.** Let $Y_n \sim B(n, p_n)$ and $\lambda > 0$ with $\lim_{n\to\infty} n p_n = \lambda$. Then, for every $k = 0, 1, 2, \ldots$,
+
+$$\lim_{n \to \infty} P(Y_n = k) = e^{-\lambda}\frac{\lambda^k}{k!}.$$
+
+*Proof.* Write the binomial probability as a product of four factors:
+
+$$\binom nk p_n^k (1 - p_n)^{n-k} = \underbrace{\frac{n(n-1)\cdots(n-k+1)}{n^k}}_{\to\ 1} \cdot \underbrace{\frac{(np_n)^k}{k!}}_{\to\ \lambda^k/k!} \cdot \underbrace{(1 - p_n)^n}_{\to\ e^{-\lambda}} \cdot \underbrace{(1 - p_n)^{-k}}_{\to\ 1}.$$
+
+The first factor is a product of $k$ terms of the form $(n - j)/n \to 1$, with $k$ fixed. The second tends to $\lambda^k/k!$ because $np_n \to \lambda$. The fourth tends to 1 because $p_n \to 0$. For the third we use the well-known limit
+
+$$\lim_{n\to\infty}\Big(1 + \frac{x_n}{n}\Big)^n = e^x \quad \text{when } x_n \to x,$$
+
+which follows from the definition of $e$ by taking logarithms and applying L'Hôpital's rule. With $x_n = -np_n \to -\lambda$ we get $(1 - p_n)^n \to e^{-\lambda}$. $\square$
+
+**In practice.** The theorem justifies the **Poisson approximation**: when $n$ is large and $p$ small, $B(n, p) \approx \text{Poisson}(np)$. A common rule of thumb is $n \ge 20$ and $p \le 0.05$. The approximation also explains the Poisson's nickname, the "distribution of rare events": many opportunities, each with a small probability.
+
+**Problem 1.** The probability that a person has a serious side effect from a vaccine is $0.002$. If 2,000 people are vaccinated, what is the probability that (a) exactly 2, (b) at least 3 have serious side effects?
+
+Exactly, $X \sim B(2000, 0.002)$. With $n$ large and $p$ small, $X \approx \text{Poisson}(\lambda)$ with $\lambda = np = 4$. Then
+(a) $P(X = 2) \approx e^{-4}\, 4^2/2! = 8e^{-4} \approx 0.1465$,
+(b) by the complement,
+
+$$P(X \ge 3) = 1 - P(X \le 2) \approx 1 - e^{-4}(1 + 4 + 8) = 1 - 13e^{-4} \approx 0.7619.$$
+
+The exact binomial values are $0.1465$ and $0.7622$: the approximation is excellent.
+
+See the convergence in the interactive. For fixed $\lambda$, increase $n$: the bars of $B(n, \lambda/n)$ approach the Poisson dots.
+
+::: {.ix-panel}
+::: {.ix-title}
+B(n, λ/n) and Poisson(λ)
+:::
+
+```{ojs}
+//| echo: false
+viewof l410 = Inputs.range([0.5, 10], {step: 0.5, value: 4, label: "λ = np"})
+viewof n410 = Inputs.select([5, 10, 20, 50, 100, 500, 2000], {label: "n", value: 10})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lam = l410, n = Math.max(n410, Math.ceil(lam) + 1), p = lam / n;
+  const lf = k => d3.sum(d3.range(1, k + 1), Math.log);
+  const kmax = Math.min(n, Math.ceil(lam + 4 * Math.sqrt(lam) + 3));
+  const bi = d3.range(kmax + 1).map(k => Math.exp(lf(n) - lf(k) - lf(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p)));
+  const po = d3.range(kmax + 1).map(k => Math.exp(-lam + k * Math.log(lam) - lf(k)));
+  const W = 460, H = 200, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, kmax + 0.7], [L, R]), sy = d3.scaleLinear([0, Math.max(d3.max(bi), d3.max(po)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(24, (R - L) / (kmax + 1) * 0.7);
+  bi.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#4e79a7"));
+  po.forEach((v, k) => svg.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 4).attr("fill", "#f28e2b"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = kmax <= 15 ? 1 : 2;
+  d3.range(0, kmax + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 4});
+  const md = d3.max(bi, (v, k) => Math.abs(v - po[k]));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">■</span> B(${n}, ${fm(p)}) &nbsp; <span style="color:#f28e2b">●</span> Poisson(${fm(lam)})</div>
+    <table class="ix-tbl">
+      <tr><th></th><th>Binomial</th><th>Poisson</th></tr>
+      <tr><td>Mean</td><td>${fm(lam)}</td><td>${fm(lam)}</td></tr>
+      <tr><td>Variance</td><td>${fm(n * p * (1 - p))}</td><td>${fm(lam)}</td></tr>
+    </table>
+    <div>Largest difference in probabilities: <b>${fm(md)}</b></div></div>`;
+}
+```
+:::
+
+The means are always equal. The binomial variance, $np(1 - p) = \lambda(1 - \lambda/n)$, is slightly less than $\lambda$ and reaches it as $n \to \infty$.
+
+## The PGF and the MGF
+
+If $X \sim \text{Poisson}(\lambda)$, its [probability generating function](../probability-generating-function/index.qmd) is
+
+$$G_X(z) = \sum_{k=0}^{\infty} e^{-\lambda}\frac{\lambda^k}{k!} z^k = e^{-\lambda}\sum_{k=0}^{\infty} \frac{(z\lambda)^k}{k!} = e^{-\lambda} e^{z\lambda} = e^{\lambda(z - 1)},$$
+
+for every $z$, real or complex. Then $G_X'(1) = \lambda$ and $G_X''(1) = \lambda^2$, so again $E(X) = \lambda$ and $\operatorname{Var}(X) = \lambda^2 + \lambda - \lambda^2 = \lambda$. The [moment generating function](../moment-generating-function/index.qmd) follows with $z = e^t$:
+
+$$M_X(t) = E(e^{tX}) = G_X(e^t) = e^{\lambda(e^t - 1)}.$$
+
+## Sums of independent Poissons
+
+**Proposition.** If $X_1 \sim \text{Poisson}(\lambda_1)$ and $X_2 \sim \text{Poisson}(\lambda_2)$ are [independent](../independent-random-variables/index.qmd), then $X_1 + X_2 \sim \text{Poisson}(\lambda_1 + \lambda_2)$.
+
+*Proof.* The event $\{X_1 + X_2 = m\}$ is the union of the disjoint events $\{X_1 = j,\ X_2 = m - j\}$, $j = 0, \ldots, m$. By independence and the binomial theorem,
+
+$$\begin{aligned}
+P(X_1 + X_2 = m) &= \sum_{j=0}^{m} e^{-\lambda_1}\frac{\lambda_1^j}{j!}\, e^{-\lambda_2}\frac{\lambda_2^{m-j}}{(m-j)!} = \frac{e^{-(\lambda_1+\lambda_2)}}{m!}\sum_{j=0}^{m}\binom mj \lambda_1^j \lambda_2^{m-j} \\
+&= e^{-(\lambda_1+\lambda_2)}\frac{(\lambda_1 + \lambda_2)^m}{m!}. \quad \square
+\end{aligned}$$
+
+More briefly, with PGFs: for independent random variables the PGF of the sum is the product, $e^{\lambda_1(z-1)} e^{\lambda_2(z-1)} = e^{(\lambda_1+\lambda_2)(z-1)}$, which is the PGF of $\text{Poisson}(\lambda_1 + \lambda_2)$. The proposition extends to any finite number of independent Poissons.
+
+**Independence matters.** If $X_2 = X_1$, then $X_1 + X_2 = 2X_1$ has mean $2\lambda_1$ but variance $4\lambda_1$. Since a Poisson has equal mean and variance, $2X_1$ is not Poisson (it also takes only even values). There are, though, dependent Poissons whose sum is Poisson ([Jacod, 1975](https://doi.org/10.2307/3212423)), so independence is sufficient but not necessary.
+
+## Worked problems
+
+```{ojs}
+//| echo: false
+// answer checker: accepts a fraction, a decimal or a percentage
+check410 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.0005, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Problem 2.** A pharmaceutical wholesaler supplies 10 pharmacies. The average daily number of packs of a drug sold by each pharmacy is:
+
+| Pharmacy | 1   | 2   | 3 | 4 | 5   | 6 | 7   | 8 | 9 | 10  |
+|:--------:|:---:|:---:|:-:|:-:|:---:|:-:|:---:|:-:|:-:|:---:|
+| Packs    | 2.1 | 3.5 | 7 | 1 | 0.4 | 5 | 2.6 | 1 | 3 | 4.4 |
+
+The pharmacies' sales are independent and each follows a Poisson distribution. What is the probability that 40 packs are ordered from the wholesaler in one day? Give the answer to four decimals.
+
+```{ojs}
+//| echo: false
+check410(0.0139435)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+By the proposition, total demand is Poisson with parameter equal to the sum of the means: $\lambda = 2.1 + 3.5 + \cdots + 4.4 = 30$. So
+
+$$P(X = 40) = e^{-30}\frac{30^{40}}{40!} \approx 0.0139.$$
+
+A demand of 40 packs, when the mean is 30, is rather unusual: the standard deviation is $\sqrt{30} \approx 5.5$, and 40 is almost two standard deviations away.
+:::
+
+**Problem 3.** Vehicles arrive at a petrol station as a Poisson process, 2 per minute on average. 80% of the vehicles are cars and 20% lorries, independently of each other. (a) What is the probability that no vehicle arrives in five minutes? (b) If 10 vehicles arrive, what is the probability that 4 are lorries? (c) What is the probability that exactly 4 cars and 2 lorries arrive in five minutes? (d) If no lorry has arrived in the last 5 minutes, what is the probability that none arrives in the next 5 either? Enter the answer to (c) in the box, to four decimals.
+
+```{ojs}
+//| echo: false
+check410(0.0154965)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) In 5 minutes the number of vehicles is $\text{Poisson}(2 \cdot 5) = \text{Poisson}(10)$, so $P(X = 0) = e^{-10} \approx 4.5 \cdot 10^{-5}$.
+(b) Given that 10 vehicles arrived, each is a lorry with probability $0.2$, independently. The number of lorries is $B(10, 0.2)$, so $P = \binom{10}{4} 0.2^4\, 0.8^6 \approx 0.0881$.
+(c) Here we need the **splitting** (or thinning) of a Poisson process. If $N \sim \text{Poisson}(\lambda)$ and each event is, independently, of "type A" with probability $q$, then the number $A$ of type-A events and the number $B = N - A$ of the others are **independent** $\text{Poisson}(\lambda q)$ and $\text{Poisson}(\lambda(1 - q))$. Indeed, by the [multiplication rule](../multiplication-rule/index.qmd),
+
+$$P(A = a, B = b) = e^{-\lambda}\frac{\lambda^{a+b}}{(a+b)!}\binom{a+b}{a}q^a(1-q)^b = e^{-\lambda q}\frac{(\lambda q)^a}{a!}\cdot e^{-\lambda(1-q)}\frac{(\lambda(1-q))^b}{b!}.$$
+
+So in five minutes the cars are $\text{Poisson}(8)$ and the lorries $\text{Poisson}(2)$, independently, and
+
+$$P = e^{-8}\frac{8^4}{4!}\cdot e^{-2}\frac{2^2}{2!} \approx 0.0573 \cdot 0.2707 \approx 0.0155.$$
+
+(d) Lorries form a Poisson process with rate $0.4$ per minute. In a Poisson process, counts in disjoint intervals are independent, so the past does not affect the future: the probability of no lorry in the next 5 minutes is $P(\text{Poisson}(2) = 0) = e^{-2} \approx 0.135$, however many lorries came before.
+:::
+
+## In R
+
+```{r}
+#| label: pois-limit
+# Problem 1: binomial and the Poisson approximation
+rbind(binomial = c(dbinom(2, 2000, 0.002), 1 - pbinom(2, 2000, 0.002)),
+      poisson = c(dpois(2, 4), 1 - ppois(2, 4)))
+# Problem 2: sum of independent Poissons
+lam <- c(2.1, 3.5, 7, 1, 0.4, 5, 2.6, 1, 3, 4.4)
+c(sum_lambda = sum(lam), P40 = dpois(40, sum(lam)))
+# check by simulation
+tot <- colSums(matrix(rpois(10 * 1e5, lam), nrow = 10))
+c(simulated = mean(tot == 40), mean = mean(tot), var = var(tot))
+# Problem 3
+c(a = exp(-10), b = dbinom(4, 10, 0.2), c = dpois(4, 8) * dpois(2, 2), d = exp(-2))
+```
+
+The simulated total demand has mean `r fmt(mean(tot), 2)` and variance `r fmt(var(tot), 2)`, both close to 30, as befits a Poisson(30).
+
+## Summary
+
+- If $np_n \to \lambda$, then $B(n, p_n) \to \text{Poisson}(\lambda)$. In practice, $B(n, p) \approx \text{Poisson}(np)$ for large $n$ and small $p$.
+- $G_X(z) = e^{\lambda(z-1)}$ and $M_X(t) = e^{\lambda(e^t - 1)}$.
+- A sum of independent $\text{Poisson}(\lambda_i)$ is $\text{Poisson}(\sum \lambda_i)$.
+- If each event of a $\text{Poisson}(\lambda)$ stream is, independently, of type A with probability $q$, the two types form independent Poisson streams with parameters $\lambda q$ and $\lambda(1 - q)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz410 = [
+  {q: "Which Poisson approximates B(1000, 0.003)?",
+   opts: ["Poisson(3)", "Poisson(0.003)", "Poisson(1000)", "Poisson(2.991)"], ans: 0,
+   why: "λ = np = 1000 · 0.003 = 3."},
+  {q: "X ~ Poisson(2) and Y ~ Poisson(5) are independent. What is the distribution of X + Y?",
+   opts: ["Poisson(7)", "Poisson(10)", "Poisson(3.5)", "It is not Poisson"], ans: 0,
+   why: "A sum of independent Poissons is Poisson with the parameters added."},
+  {q: "What is the PGF of Poisson(λ)?",
+   opts: ["e^(λ(z − 1))", "(1 − λ + λz)", "e^(λ(e^z − 1))", "λ/(1 − z)"], ans: 0,
+   why: "G(z) = e^(−λ) Σ (zλ)^k / k! = e^(λ(z − 1))."},
+  {q: "In which case is the Poisson approximation to the binomial poor?",
+   opts: ["B(10, 0.5)", "B(500, 0.01)", "B(2000, 0.002)"], ans: 0,
+   why: "It needs large n and small p. With p = 0.5 the binomial variance is half the Poisson's."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz410.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz410.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** A factory makes microchips, each defective with probability $0.001$. A batch has 3,000 chips. Find approximately the probability that it has at most one defective chip.
+
+**3.** Use the MGF to show that if $X \sim \text{Poisson}(\lambda)$, then $E(X) = \lambda$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\lambda = 3000 \cdot 0.001 = 3$, so $P(X \le 1) \approx e^{-3}(1 + 3) = 4e^{-3} \approx 0.199$.
+3. $M_X'(t) = \lambda e^t e^{\lambda(e^t - 1)}$, so $E(X) = M_X'(0) = \lambda \cdot 1 \cdot e^0 = \lambda$.
+:::
+
+---
+
+**Next post:** *The geometric distribution: two versions and the memoryless property.*

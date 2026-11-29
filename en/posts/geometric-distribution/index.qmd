@@ -1,0 +1,232 @@
+---
+title: "The geometric distribution: two versions and the memoryless property"
+description: "The geometric distribution for the wait until the first success: its two versions (number of trials or number of failures), mean and variance, the PGF, the memoryless property and worked problems, with a simulation and R."
+date: 2027-03-19
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [geometric distribution, first success, waiting time, memoryless property, geometric mean, geometric variance, geometric PGF, dgeom, number of trials until success, geometric distribution exercises]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+How many times must we roll a die before the first 6? How many components will we inspect before finding the first defective one? The [binomial](../binomial-distribution/index.qmd) counts successes in a **fixed** number of trials. Here the question is the reverse: how many trials until the **first** success. The answer is the **geometric distribution**.
+
+## Two ways to count the wait
+
+An experiment has two outcomes, success with probability $p$ and failure with probability $1 - p$, and is repeated independently.
+
+**Problem 1.** Let $X$ be the number of **trials** up to and including the first success. (a) What are the possible values of $X$? (b) Find $P(X = 1)$, $P(X = 2)$, $P(X = 3)$. (c) What is the general formula for $P(X = n)$?
+
+(a) $X = 1, 2, 3, \ldots$: the first success can come at any trial, with no upper limit.
+(b) $X = 1$ means immediate success, with probability $p$. $X = 2$ means a failure then a success, and by independence $P(X = 2) = (1 - p)p$. Similarly $P(X = 3) = (1 - p)^2 p$.
+(c) $X = n$ means $n - 1$ failures and then a success:
+
+$$P(X = n) = (1 - p)^{n - 1} p, \qquad n = 1, 2, \ldots$$
+
+**Problem 2.** Let $Y$ be the number of **failures** before the first success. Find the possible values and the pmf of $Y$.
+
+$Y = X - 1$, with values $0, 1, 2, \ldots$, and
+
+$$P(Y = n) = P(X = n + 1) = (1 - p)^n p, \qquad n = 0, 1, 2, \ldots$$
+
+Both are called the **geometric distribution**, because their probabilities form a geometric progression with ratio $1 - p$. Following the lecture slides, we write $X \sim GT(p)$ for the number of trials and $Y \sim GF(p)$ for the number of failures. The probabilities add up to 1, by the geometric series $\sum_{k \ge 0} a^k = 1/(1 - a)$ for $|a| < 1$:
+
+$$\sum_{n=1}^{\infty}(1 - p)^{n-1}p = \frac{p}{1 - (1 - p)} = 1.$$
+
+**Watch out in books and software.** Every source picks one version or the other. R's `dgeom()`, for example, means the number of **failures** $Y$. Before using a formula, check whether the values start at 0 or at 1.
+
+## Mean and variance
+
+For the mean of $X$ we use the [tail-sum formula](../law-of-large-numbers/index.qmd) $E(X) = \sum_{n \ge 1} P(X \ge n)$. $X \ge n$ means the first $n - 1$ trials were failures, so $P(X \ge n) = (1 - p)^{n-1}$ and
+
+$$E(X) = \sum_{n=1}^{\infty}(1 - p)^{n-1} = \frac1p.$$
+
+The result is intuitive: if success has probability $1/6$, we expect to wait 6 trials on average. Also
+
+$$\operatorname{Var}(X) = \frac{1 - p}{p^2}, \qquad E(Y) = E(X) - 1 = \frac{1 - p}{p}, \qquad \operatorname{Var}(Y) = \operatorname{Var}(X) = \frac{1 - p}{p^2},$$
+
+since shifting by 1 does not change the [variance](../variance/index.qmd). For the shape, in both versions,
+
+$$\gamma = \frac{2 - p}{\sqrt{1 - p}}, \qquad \alpha = 9 + \frac{p^2}{1 - p}.$$
+
+The geometric always has a large positive skewness, $\gamma \ge 2$: the wait is usually short, but now and then it is very long.
+
+**The PGF.** For $Y \sim GF(p)$,
+
+$$G_Y(z) = \sum_{k=0}^{\infty}(1 - p)^k p\, z^k = p\sum_{k=0}^{\infty}\big(z(1 - p)\big)^k = \frac{p}{1 - z(1 - p)}, \qquad |z| < \frac{1}{1 - p}.$$
+
+From the [theory of PGFs](../probability-generating-function/index.qmd), $G_Y'(1) = \frac{1 - p}{p}$ and $G_Y''(1) = \frac{2(1 - p)^2}{p^2}$, so
+
+$$\operatorname{Var}(Y) = \frac{2(1 - p)^2}{p^2} + \frac{1 - p}{p} - \frac{(1 - p)^2}{p^2} = \frac{(1 - p)^2 + p(1 - p)}{p^2} = \frac{1 - p}{p^2}.$$
+
+## The memoryless property
+
+Suppose we have already had $m$ failed trials. Is the first success now "closer"? For $X \sim GT(p)$, $P(X > n) = (1 - p)^n$: the first $n$ trials are failures. So
+
+$$P(X > m + n \mid X > m) = \frac{P(X > m + n)}{P(X > m)} = \frac{(1 - p)^{m+n}}{(1 - p)^m} = (1 - p)^n = P(X > n).$$
+
+The probability of waiting another $n$ trials is the same as the probability of having waited $n$ trials from the start. The geometric distribution **"does not remember"** how many failures came before. This is the **memoryless property**, and among distributions on $\{1, 2, \ldots\}$ only the geometric has it.
+
+It is the mathematical form of the fact that a die or a roulette wheel has no memory. A gambler who believes that "after ten reds, black is bound to come" commits the [gambler's fallacy](../random-experiments/index.qmd).
+
+## The wait in a picture
+
+The interactive runs the experiment "trials until the first success" 5,000 times. At the top you see the first few sequences (F: failure, S: success). The chart compares the frequencies of $X$ with $GT(p)$. With the slider $m$ you keep only the runs whose first $m$ trials were failures, and count how many **extra** trials were needed: the histogram keeps the same shape, as the memoryless property says.
+
+::: {.ix-panel}
+::: {.ix-title}
+Waiting for the first success
+:::
+
+```{ojs}
+//| echo: false
+viewof p411 = Inputs.range([0.05, 0.9], {step: 0.01, value: 0.2, label: "p"})
+viewof m411 = Inputs.range([0, 10], {step: 1, value: 0, label: "m failures so far"})
+viewof new411 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  new411;
+  const p = p411, m = m411, R0 = 5000;
+  const xs = d3.range(R0).map(() => { let n = 1; while (Math.random() >= p) n++; return n; });
+  const seqs = xs.slice(0, 6).map(n => (n > 24 ? "F".repeat(23) + "…" : "F".repeat(n - 1) + "S"));
+  const kept = xs.filter(x => x > m).map(x => x - m);
+  const kmax = Math.max(8, Math.ceil(Math.log(0.01) / Math.log(1 - p)));
+  const pmf = d3.range(1, kmax + 1).map(n => (1 - p) ** (n - 1) * p);
+  const freq = d3.range(1, kmax + 1).map(n => kept.filter(x => x === n).length / Math.max(1, kept.length));
+  const W = 460, H = 200, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([0.3, kmax + 0.7], [L, R]), sy = d3.scaleLinear([0, Math.max(p, d3.max(freq)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(24, (R - L) / kmax * 0.7);
+  freq.forEach((v, i) => svg.append("rect").attr("x", sx(i + 1) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#9ecae1"));
+  pmf.forEach((v, i) => svg.append("circle").attr("cx", sx(i + 1)).attr("cy", sy(v)).attr("r", 3.5).attr("fill", "#f28e2b"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = kmax <= 16 ? 1 : kmax <= 40 ? 5 : 10;
+  d3.range(1, kmax + 1).filter(n => n === 1 || n % step === 0).forEach(n => svg.append("text").attr("x", sx(n)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(n));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const chips = seqs.map(s => `<div class="ix-chips">${[...s].map(c => c === "…" ? "…" : `<span class="ix-chip ${c === "S" ? "ix-h" : "ix-t"}">${c}</span>`).join("")}</div>`).join("");
+  const box = html`<div></div>`; box.innerHTML = `<div class="ix-note">The first 6 runs:</div>${chips}`;
+  return html`<div>${box}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> ${m === 0 ? "frequency of X" : `extra trials, in the ${kept.length.toLocaleString("en-US")} runs with X > ${m}`} &nbsp; <span style="color:#f28e2b">●</span> GT(p)</div>
+    <table class="ix-tbl">
+      <tr><td>Mean ${m === 0 ? "of X" : "of the extra trials"}</td><td>${fm(d3.mean(kept))}</td></tr>
+      <tr><td>Theory 1/p</td><td>${fm(1 / p)}</td></tr>
+      <tr><td>P(X > m) theory / simulation</td><td>${fm((1 - p) ** m)} / ${fm(kept.length / R0)}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $p = 0.2$ and $m = 5$ you keep about $0.8^5 \approx 33\%$ of the runs. Despite the 5 failures, the extra trials again average about $1/p = 5$: the wait does not get "shorter".
+
+## Worked problems
+
+**Problem 3.** A darts player hits the bullseye with probability $0.17$ on each throw. What is the probability that 8 throws are needed to hit the bullseye? What is the expected number of throws?
+
+If $X \sim GT(0.17)$ is the number of throws,
+
+$$P(X = 8) = 0.83^7 \cdot 0.17 \approx 0.0461, \qquad E(X) = \frac{1}{0.17} \approx 5.88 \text{ throws}.$$
+
+**Problem 4.** In a game of chance the probability of winning is 40%, independently from game to game. What is the probability that the player keeps winning until the fifth game? What is the expected number of wins before the first loss?
+
+Here the "success" that ends the wait is a **loss**, with probability $0.6$. If the phrase means the player wins the first 4 games and loses the fifth, the first loss is $X \sim GT(0.6)$ and
+
+$$P(X = 5) = 0.4^4 \cdot 0.6 \approx 0.0154.$$
+
+(If it means winning all of the first 5, the probability is $0.4^5 \approx 0.0102$.) The number of wins before the first loss is $Y \sim GF(0.6)$, with $E(Y) = \frac{1 - 0.6}{0.6} = \frac23$.
+
+## In R
+
+R's `dgeom()`, `pgeom()` and `rgeom()` refer to the number of **failures** $Y \sim GF(p)$. For the number of trials $X = Y + 1$ we must shift by 1.
+
+```{r}
+#| label: geom-r
+# Problem 3: P(X = 8) for X ~ GT(0.17), i.e. Y = X - 1 = 7
+c(formula = 0.83^7 * 0.17, dgeom = dgeom(7, 0.17))
+# mean and variance of X = Y + 1 by simulation
+x <- rgeom(1e5, 0.17) + 1
+c(mean = mean(x), theory = 1 / 0.17, var = var(x), theory_var = 0.83 / 0.17^2)
+# memorylessness: P(X > 10 | X > 5) and P(X > 5)
+c(conditional = mean(x[x > 5] > 10), unconditional = mean(x > 5), exact = 0.83^5)
+```
+
+The conditional probability $P(X > 10 \mid X > 5)$ is `r fmt(mean(x[x > 5] > 10), 3)` and $P(X > 5)$ is `r fmt(mean(x > 5), 3)`: practically equal, as the memoryless property predicts.
+
+## Summary
+
+- The number of trials until the first success is $X \sim GT(p)$, with $P(X = n) = (1 - p)^{n-1}p$, $n \ge 1$, and $E(X) = 1/p$.
+- The number of failures before the first success is $Y = X - 1 \sim GF(p)$, with $E(Y) = (1 - p)/p$. Both have variance $(1 - p)/p^2$.
+- The geometric has no memory: $P(X > m + n \mid X > m)$ equals $P(X > n)$.
+- Always check which version a book or a program uses. R uses $GF(p)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz411 = [
+  {q: "We roll a die until a 6 comes up. What is the expected number of rolls?",
+   opts: ["6", "5", "3.5", "1/6"], ans: 0,
+   why: "X ~ GT(1/6), so E(X) = 1/p = 6."},
+  {q: "What is P(X > 3) for X ~ GT(p)?",
+   opts: ["(1 − p)³", "1 − p³", "(1 − p)² p", "p³"], ans: 0,
+   why: "X > 3 means the first 3 trials were failures."},
+  {q: "A coin has come up tails 7 times in a row. What is the probability of heads on the next toss?",
+   opts: ["1/2", "More than 1/2", "Less than 1/2", "1"], ans: 0,
+   why: "The tosses are independent and the geometric has no memory. The past does not change the next toss."},
+  {q: "What does dgeom(3, p) compute in R?",
+   opts: ["P(3 failures before the 1st success) = (1 − p)³ p", "P(1st success on the 3rd trial) = (1 − p)² p", "P(3 successes)"], ans: 0,
+   why: "R uses the GF(p) version, the number of failures."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz411.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz411.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** A factory makes light bulbs, each defective with probability $0.02$. We inspect bulbs one by one until we find the first defective. What is the probability that exactly 20 inspections are needed? And more than 50?
+
+**3.** Show that for $X \sim GT(p)$ the CDF is $F(n) = 1 - (1 - p)^n$ for $n = 1, 2, \ldots$
+
+**4.** How many rolls of a die are needed so that at least one 6 appears with probability at least 90%?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $X \sim GT(0.02)$: $P(X = 20) = 0.98^{19} \cdot 0.02 \approx 0.0136$ and $P(X > 50) = 0.98^{50} \approx 0.364$.
+3. $F(n) = P(X \le n) = 1 - P(X > n) = 1 - (1 - p)^n$, since $X > n$ means $n$ failures in a row.
+4. We need $P(X \le n) = 1 - (5/6)^n \ge 0.9$, that is $(5/6)^n \le 0.1$ and $n \ge \ln 0.1 / \ln(5/6) \approx 12.6$. 13 rolls are needed.
+:::
+
+---
+
+**Next post:** *The negative binomial distribution.*

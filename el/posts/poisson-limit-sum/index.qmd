@@ -1,0 +1,287 @@
+---
+title: "Η Poisson ως όριο της διωνυμικής και το άθροισμα ανεξάρτητων Poisson"
+description: "Γιατί η διωνυμική B(n, p) με μεγάλο n και μικρό p πλησιάζει την Poisson(np), με απόδειξη, η πιθανογεννήτρια και η ροπογεννήτρια της Poisson, το άθροισμα ανεξάρτητων Poisson, η διάσπαση μιας ροής και λυμένες ασκήσεις, με διαδραστικά και R."
+date: 2027-03-17
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, Ασκήσεις, R, Διαδραστικό]
+keywords: [προσέγγιση Poisson, Poisson ως όριο διωνυμικής, νόμος των σπάνιων γεγονότων, άθροισμα Poisson, πιθανογεννήτρια Poisson, ροπογεννήτρια Poisson, διάσπαση διαδικασίας Poisson, ασκήσεις Poisson, Poisson approximation to binomial]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στο [προηγούμενο άρθρο](../poisson-distribution/index.qmd) δώσαμε τον τύπο της κατανομής Poisson χωρίς απόδειξη. Εδώ δείχνουμε από πού προκύπτει: είναι το όριο της [διωνυμικής](../binomial-distribution/index.qmd) όταν οι δοκιμές είναι πάρα πολλές και η επιτυχία σε καθεμιά πολύ σπάνια. Μετά βρίσκουμε τις γεννήτριες συναρτήσεις της, δείχνουμε ότι το άθροισμα ανεξάρτητων Poisson είναι Poisson, και λύνουμε τις υπόλοιπες ασκήσεις της διάλεξης.
+
+## Η Poisson ως όριο δοκιμών Bernoulli
+
+Ας ξαναδούμε τις αφίξεις με ρυθμό $\lambda$ στο διάστημα $(0, 1]$. Χωρίζουμε το διάστημα σε $n$ ίσα κομμάτια μήκους $\delta = 1/n$:
+
+$$(0, \delta],\ (\delta, 2\delta],\ \ldots,\ (1 - \delta, 1].$$
+
+Σε κάθε κομμάτι αναμένονται $\lambda\delta = \lambda/n$ αφίξεις. Αν το $n$ είναι μεγάλο, τα κομμάτια είναι τόσο μικρά που σχεδόν ποτέ δεν φιλοξενούν δύο αφίξεις. Ορίζουμε λοιπόν $X_i = 1$ αν υπάρχει άφιξη στο $i$-οστό κομμάτι και $X_i = 0$ αλλιώς, με $X_i \sim \text{Bernoulli}(\lambda/n)$. Οι $X_i$ είναι ανεξάρτητες, γιατί οι αφίξεις είναι τυχαίες, και το άθροισμά τους
+
+$$Y_n = X_1 + X_2 + \cdots + X_n \sim B(n, \lambda/n)$$
+
+είναι το πλήθος των αφίξεων στο $(0, 1]$, με $E(Y_n) = n \cdot \lambda/n = \lambda$. Καθώς $n \to \infty$, η διαμέριση γίνεται όλο και λεπτότερη και το $Y_n$ πλησιάζει το πραγματικό πλήθος αφίξεων $X$. Μένει να βρούμε το όριο των διωνυμικών πιθανοτήτων.
+
+**Θεώρημα.** Έστω $Y_n \sim B(n, p_n)$ και $\lambda > 0$ με $\lim_{n\to\infty} n p_n = \lambda$. Τότε, για κάθε $k = 0, 1, 2, \ldots$,
+
+$$\lim_{n \to \infty} P(Y_n = k) = e^{-\lambda}\frac{\lambda^k}{k!}.$$
+
+*Απόδειξη.* Γράφουμε τη διωνυμική πιθανότητα ως γινόμενο τεσσάρων παραγόντων:
+
+$$\binom nk p_n^k (1 - p_n)^{n-k} = \underbrace{\frac{n(n-1)\cdots(n-k+1)}{n^k}}_{\to\ 1} \cdot \underbrace{\frac{(np_n)^k}{k!}}_{\to\ \lambda^k/k!} \cdot \underbrace{(1 - p_n)^n}_{\to\ e^{-\lambda}} \cdot \underbrace{(1 - p_n)^{-k}}_{\to\ 1}.$$
+
+Ο πρώτος παράγοντας είναι γινόμενο $k$ όρων της μορφής $(n - j)/n \to 1$, με το $k$ σταθερό. Ο δεύτερος τείνει στο $\lambda^k/k!$ επειδή $np_n \to \lambda$. Ο τέταρτος τείνει στο 1 επειδή $p_n \to 0$. Για τον τρίτο χρησιμοποιούμε το γνωστό όριο
+
+$$\lim_{n\to\infty}\Big(1 + \frac{x_n}{n}\Big)^n = e^x \quad \text{όταν } x_n \to x,$$
+
+που προκύπτει από τον ορισμό του $e$ παίρνοντας λογάριθμους και εφαρμόζοντας τον κανόνα του L'Hôpital. Με $x_n = -np_n \to -\lambda$ βρίσκουμε $(1 - p_n)^n \to e^{-\lambda}$. $\square$
+
+**Στην πράξη.** Το θεώρημα δικαιολογεί την **προσέγγιση Poisson**: όταν το $n$ είναι μεγάλο και το $p$ μικρό, $B(n, p) \approx \text{Poisson}(np)$. Ένας συνηθισμένος εμπειρικός κανόνας είναι $n \ge 20$ και $p \le 0{,}05$. Η προσέγγιση εξηγεί και το παρατσούκλι της Poisson, «κατανομή των σπάνιων γεγονότων»: πολλές ευκαιρίες, η καθεμιά με μικρή πιθανότητα.
+
+**Άσκηση 1.** Η πιθανότητα ένα άτομο να παρουσιάσει σοβαρές παρενέργειες σε ένα εμβόλιο είναι $0{,}002$. Αν εμβολιαστούν 2.000 άτομα, ποια είναι η πιθανότητα να έχουν σοβαρές παρενέργειες (α) ακριβώς 2, (β) τουλάχιστον 3;
+
+Ακριβώς, $X \sim B(2000;\ 0{,}002)$. Με $n$ μεγάλο και $p$ μικρό, $X \approx \text{Poisson}(\lambda)$ με $\lambda = np = 4$. Τότε
+(α) $P(X = 2) \approx e^{-4}\, 4^2/2! = 8e^{-4} \approx 0{,}1465$,
+(β) Από το συμπλήρωμα,
+
+$$P(X \ge 3) = 1 - P(X \le 2) \approx 1 - e^{-4}(1 + 4 + 8) = 1 - 13e^{-4} \approx 0{,}7619.$$
+
+Οι ακριβείς διωνυμικές τιμές είναι $0{,}1465$ και $0{,}7622$: η προσέγγιση είναι εξαιρετική.
+
+Δείτε τη σύγκλιση στο διαδραστικό. Για σταθερό $\lambda$, αυξήστε το $n$: οι ράβδοι της $B(n, \lambda/n)$ πλησιάζουν τις κουκκίδες της Poisson.
+
+::: {.ix-panel}
+::: {.ix-title}
+B(n, λ/n) και Poisson(λ)
+:::
+
+```{ojs}
+//| echo: false
+viewof l410 = Inputs.range([0.5, 10], {step: 0.5, value: 4, label: "λ = np"})
+viewof n410 = Inputs.select([5, 10, 20, 50, 100, 500, 2000], {label: "n", value: 10})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lam = l410, n = Math.max(n410, Math.ceil(lam) + 1), p = lam / n;
+  const lf = k => d3.sum(d3.range(1, k + 1), Math.log);
+  const kmax = Math.min(n, Math.ceil(lam + 4 * Math.sqrt(lam) + 3));
+  const bi = d3.range(kmax + 1).map(k => Math.exp(lf(n) - lf(k) - lf(n - k) + k * Math.log(p) + (n - k) * Math.log(1 - p)));
+  const po = d3.range(kmax + 1).map(k => Math.exp(-lam + k * Math.log(lam) - lf(k)));
+  const W = 460, H = 200, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([-0.7, kmax + 0.7], [L, R]), sy = d3.scaleLinear([0, Math.max(d3.max(bi), d3.max(po)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(24, (R - L) / (kmax + 1) * 0.7);
+  bi.forEach((v, k) => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#4e79a7"));
+  po.forEach((v, k) => svg.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 4).attr("fill", "#f28e2b"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = kmax <= 15 ? 1 : 2;
+  d3.range(0, kmax + 1, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 4});
+  const md = d3.max(bi, (v, k) => Math.abs(v - po[k]));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">■</span> B(${n}, ${fm(p)}) &nbsp; <span style="color:#f28e2b">●</span> Poisson(${fm(lam)})</div>
+    <table class="ix-tbl">
+      <tr><th></th><th>Διωνυμική</th><th>Poisson</th></tr>
+      <tr><td>Μέση τιμή</td><td>${fm(lam)}</td><td>${fm(lam)}</td></tr>
+      <tr><td>Διακύμανση</td><td>${fm(n * p * (1 - p))}</td><td>${fm(lam)}</td></tr>
+    </table>
+    <div>Μέγιστη διαφορά πιθανοτήτων: <b>${fm(md)}</b></div></div>`;
+}
+```
+:::
+
+Οι μέσες τιμές είναι πάντα ίσες. Η διακύμανση της διωνυμικής, $np(1 - p) = \lambda(1 - \lambda/n)$, είναι λίγο μικρότερη από $\lambda$ και τη φτάνει καθώς $n \to \infty$.
+
+## Πιθανογεννήτρια και ροπογεννήτρια
+
+Αν $X \sim \text{Poisson}(\lambda)$, η [πιθανογεννήτρια](../probability-generating-function/index.qmd) της είναι
+
+$$G_X(z) = \sum_{k=0}^{\infty} e^{-\lambda}\frac{\lambda^k}{k!} z^k = e^{-\lambda}\sum_{k=0}^{\infty} \frac{(z\lambda)^k}{k!} = e^{-\lambda} e^{z\lambda} = e^{\lambda(z - 1)},$$
+
+για κάθε $z$, πραγματικό ή μιγαδικό. Τότε $G_X'(1) = \lambda$ και $G_X''(1) = \lambda^2$, άρα πάλι $E(X) = \lambda$ και $\operatorname{Var}(X) = \lambda^2 + \lambda - \lambda^2 = \lambda$. Η [ροπογεννήτρια](../moment-generating-function/index.qmd) προκύπτει με $z = e^t$:
+
+$$M_X(t) = E(e^{tX}) = G_X(e^t) = e^{\lambda(e^t - 1)}.$$
+
+## Άθροισμα ανεξάρτητων Poisson
+
+**Πρόταση.** Αν $X_1 \sim \text{Poisson}(\lambda_1)$ και $X_2 \sim \text{Poisson}(\lambda_2)$ είναι [ανεξάρτητες](../independent-random-variables/index.qmd), τότε $X_1 + X_2 \sim \text{Poisson}(\lambda_1 + \lambda_2)$.
+
+*Απόδειξη.* Το ενδεχόμενο $\{X_1 + X_2 = m\}$ είναι η ένωση των ξένων $\{X_1 = j,\ X_2 = m - j\}$, $j = 0, \ldots, m$. Από την ανεξαρτησία και το διώνυμο του Newton,
+
+$$\begin{aligned}
+P(X_1 + X_2 = m) &= \sum_{j=0}^{m} e^{-\lambda_1}\frac{\lambda_1^j}{j!}\, e^{-\lambda_2}\frac{\lambda_2^{m-j}}{(m-j)!} = \frac{e^{-(\lambda_1+\lambda_2)}}{m!}\sum_{j=0}^{m}\binom mj \lambda_1^j \lambda_2^{m-j} \\
+&= e^{-(\lambda_1+\lambda_2)}\frac{(\lambda_1 + \lambda_2)^m}{m!}. \quad \square
+\end{aligned}$$
+
+Πιο σύντομα, με πιθανογεννήτριες: για ανεξάρτητες τ.μ. η πιθανογεννήτρια του αθροίσματος είναι το γινόμενο, $e^{\lambda_1(z-1)} e^{\lambda_2(z-1)} = e^{(\lambda_1+\lambda_2)(z-1)}$, που είναι η πιθανογεννήτρια της $\text{Poisson}(\lambda_1 + \lambda_2)$. Η πρόταση ισχύει για οσοδήποτε πεπερασμένο πλήθος ανεξάρτητων Poisson.
+
+**Η ανεξαρτησία χρειάζεται.** Αν $X_2 = X_1$, τότε $X_1 + X_2 = 2X_1$ έχει μέση τιμή $2\lambda_1$ αλλά διακύμανση $4\lambda_1$. Αφού στην Poisson μέση τιμή και διακύμανση είναι ίσες, η $2X_1$ δεν είναι Poisson (το βλέπουμε και αλλιώς: παίρνει μόνο άρτιες τιμές). Υπάρχουν πάντως και εξαρτημένες Poisson με άθροισμα Poisson ([Jacod, 1975](https://doi.org/10.2307/3212423)), άρα η ανεξαρτησία είναι ικανή αλλά όχι αναγκαία συνθήκη.
+
+## Λυμένες ασκήσεις
+
+```{ojs}
+//| echo: false
+// έλεγχος απάντησης: δέχεται κλάσμα, δεκαδικό με κόμμα ή τελεία, ή ποσοστό
+check410 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.0005, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Άσκηση 2.** Μια φαρμακαποθήκη εξυπηρετεί 10 φαρμακεία. Το μέσο ημερήσιο πλήθος συσκευασιών ενός φαρμάκου που πουλάει κάθε φαρμακείο είναι:
+
+| Φαρμακείο | 1   | 2   | 3 | 4 | 5   | 6 | 7   | 8 | 9 | 10  |
+|:---------:|:---:|:---:|:-:|:-:|:---:|:-:|:---:|:-:|:-:|:---:|
+| Πλήθος    | 2,1 | 3,5 | 7 | 1 | 0,4 | 5 | 2,6 | 1 | 3 | 4,4 |
+
+Οι πωλήσεις των φαρμακείων είναι ανεξάρτητες και καθεμιά ακολουθεί την κατανομή Poisson. Ποια είναι η πιθανότητα σε μια ημέρα να ζητηθούν από την αποθήκη 40 συσκευασίες; Γράψτε την απάντηση με τέσσερα δεκαδικά.
+
+```{ojs}
+//| echo: false
+check410(0.0139435)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Από την πρόταση, η συνολική ζήτηση είναι Poisson με παράμετρο το άθροισμα των μέσων όρων: $\lambda = 2{,}1 + 3{,}5 + \cdots + 4{,}4 = 30$. Άρα
+
+$$P(X = 40) = e^{-30}\frac{30^{40}}{40!} \approx 0{,}0139.$$
+
+Ζήτηση 40 συσκευασιών, ενώ ο μέσος όρος είναι 30, είναι αρκετά ασυνήθιστη: η τυπική απόκλιση είναι $\sqrt{30} \approx 5{,}5$, και το 40 απέχει σχεδόν δύο τυπικές αποκλίσεις.
+:::
+
+**Άσκηση 3.** Οι αφίξεις οχημάτων σε ένα πρατήριο καυσίμων αποτελούν διαδικασία Poisson με κατά μέσο όρο 2 οχήματα το λεπτό. Το 80% των οχημάτων είναι Ι.Χ. και το 20% φορτηγά, ανεξάρτητα το ένα από το άλλο. (α) Ποια είναι η πιθανότητα να μην έρθει κανένα όχημα σε ένα πεντάλεπτο; (β) Αν έρθουν 10 οχήματα, ποια είναι η πιθανότητα τα 4 να είναι φορτηγά; (γ) Ποια είναι η πιθανότητα σε ένα πεντάλεπτο να έρθουν ακριβώς 4 Ι.Χ. και 2 φορτηγά; (δ) Αν δεν έχει έρθει φορτηγό τα τελευταία 5 λεπτά, ποια είναι η πιθανότητα να μην έρθει ούτε τα επόμενα 5; Στο πεδίο γράψτε την απάντηση του (γ), με τέσσερα δεκαδικά.
+
+```{ojs}
+//| echo: false
+check410(0.0154965)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+(α) Σε 5 λεπτά το πλήθος των οχημάτων είναι $\text{Poisson}(2 \cdot 5) = \text{Poisson}(10)$, άρα $P(X = 0) = e^{-10} \approx 4{,}5 \cdot 10^{-5}$.
+(β) Δεδομένου ότι ήρθαν 10 οχήματα, καθένα είναι φορτηγό με πιθανότητα $0{,}2$, ανεξάρτητα. Το πλήθος των φορτηγών είναι $B(10;\ 0{,}2)$, άρα $P = \binom{10}{4} 0{,}2^4\, 0{,}8^6 \approx 0{,}0881$.
+(γ) Εδώ χρειαζόμαστε τη **διάσπαση** μιας διαδικασίας Poisson. Αν $N \sim \text{Poisson}(\lambda)$ και κάθε γεγονός είναι, ανεξάρτητα, «τύπου Α» με πιθανότητα $q$, τότε το πλήθος $A$ των γεγονότων τύπου Α και το πλήθος $B = N - A$ των υπολοίπων είναι **ανεξάρτητες** $\text{Poisson}(\lambda q)$ και $\text{Poisson}(\lambda(1 - q))$. Πράγματι, από τον [πολλαπλασιαστικό νόμο](../multiplication-rule/index.qmd),
+
+$$P(A = a, B = b) = e^{-\lambda}\frac{\lambda^{a+b}}{(a+b)!}\binom{a+b}{a}q^a(1-q)^b = e^{-\lambda q}\frac{(\lambda q)^a}{a!}\cdot e^{-\lambda(1-q)}\frac{(\lambda(1-q))^b}{b!}.$$
+
+Σε ένα πεντάλεπτο, λοιπόν, τα Ι.Χ. είναι $\text{Poisson}(8)$ και τα φορτηγά $\text{Poisson}(2)$, ανεξάρτητα, και
+
+$$P = e^{-8}\frac{8^4}{4!}\cdot e^{-2}\frac{2^2}{2!} \approx 0{,}0573 \cdot 0{,}2707 \approx 0{,}0155.$$
+
+(δ) Τα φορτηγά αποτελούν διαδικασία Poisson με ρυθμό $0{,}4$ το λεπτό. Σε μια διαδικασία Poisson τα πλήθη σε ξένα διαστήματα είναι ανεξάρτητα, άρα το παρελθόν δεν επηρεάζει το μέλλον: η πιθανότητα να μην έρθει φορτηγό τα επόμενα 5 λεπτά είναι $P(\text{Poisson}(2) = 0) = e^{-2} \approx 0{,}135$, όσα φορτηγά κι αν ήρθαν πριν.
+:::
+
+## Σε R
+
+```{r}
+#| label: pois-limit
+# Άσκηση 1: διωνυμική και προσέγγιση Poisson
+rbind(binomial = c(dbinom(2, 2000, 0.002), 1 - pbinom(2, 2000, 0.002)),
+      poisson = c(dpois(2, 4), 1 - ppois(2, 4)))
+# Άσκηση 2: άθροισμα ανεξάρτητων Poisson
+lam <- c(2.1, 3.5, 7, 1, 0.4, 5, 2.6, 1, 3, 4.4)
+c(sum_lambda = sum(lam), P40 = dpois(40, sum(lam)))
+# επαλήθευση με προσομοίωση
+tot <- colSums(matrix(rpois(10 * 1e5, lam), nrow = 10))
+c(simulated = mean(tot == 40), mean = mean(tot), var = var(tot))
+# Άσκηση 3
+c(a = exp(-10), b = dbinom(4, 10, 0.2), c = dpois(4, 8) * dpois(2, 2), d = exp(-2))
+```
+
+Η προσομοιωμένη συνολική ζήτηση έχει μέσο όρο `r fmt(mean(tot), 2)` και διακύμανση `r fmt(var(tot), 2)`, και τα δύο κοντά στο 30, όπως αρμόζει σε μια Poisson(30).
+
+## Σύνοψη
+
+- Αν $np_n \to \lambda$, τότε $B(n, p_n) \to \text{Poisson}(\lambda)$. Στην πράξη, $B(n, p) \approx \text{Poisson}(np)$ για μεγάλο $n$ και μικρό $p$.
+- $G_X(z) = e^{\lambda(z-1)}$ και $M_X(t) = e^{\lambda(e^t - 1)}$.
+- Το άθροισμα ανεξάρτητων $\text{Poisson}(\lambda_i)$ είναι $\text{Poisson}(\sum \lambda_i)$.
+- Αν κάθε γεγονός μιας $\text{Poisson}(\lambda)$ ροής είναι, ανεξάρτητα, τύπου Α με πιθανότητα $q$, οι δύο τύποι σχηματίζουν ανεξάρτητες ροές Poisson με παραμέτρους $\lambda q$ και $\lambda(1 - q)$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz410 = [
+  {q: "Ποια Poisson προσεγγίζει τη B(1000, 0,003);",
+   opts: ["Poisson(3)", "Poisson(0,003)", "Poisson(1000)", "Poisson(2,991)"], ans: 0,
+   why: "λ = np = 1000 · 0,003 = 3."},
+  {q: "Οι X ~ Poisson(2) και Y ~ Poisson(5) είναι ανεξάρτητες. Ποια είναι η κατανομή της X + Y;",
+   opts: ["Poisson(7)", "Poisson(10)", "Poisson(3,5)", "Δεν είναι Poisson"], ans: 0,
+   why: "Το άθροισμα ανεξάρτητων Poisson είναι Poisson με άθροισμα παραμέτρων."},
+  {q: "Ποια είναι η πιθανογεννήτρια της Poisson(λ);",
+   opts: ["e^(λ(z − 1))", "(1 − λ + λz)", "e^(λ(e^z − 1))", "λ/(1 − z)"], ans: 0,
+   why: "G(z) = e^(−λ) Σ (zλ)^k / k! = e^(λ(z − 1))."},
+  {q: "Σε ποια περίπτωση η προσέγγιση Poisson της διωνυμικής είναι κακή;",
+   opts: ["B(10, 0,5)", "B(500, 0,01)", "B(2000, 0,002)"], ans: 0,
+   why: "Χρειάζεται μεγάλο n και μικρό p. Με p = 0,5 η διακύμανση της διωνυμικής είναι το μισό της Poisson."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz410.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz410.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ένα εργοστάσιο παράγει μικροτσίπ, καθένα ελαττωματικό με πιθανότητα $0{,}001$. Μια παρτίδα έχει 3.000 τσιπ. Βρείτε προσεγγιστικά την πιθανότητα να έχει το πολύ ένα ελαττωματικό.
+
+**3.** Δείξτε, με τη ροπογεννήτρια, ότι αν $X \sim \text{Poisson}(\lambda)$, τότε $E(X) = \lambda$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\lambda = 3000 \cdot 0{,}001 = 3$, άρα $P(X \le 1) \approx e^{-3}(1 + 3) = 4e^{-3} \approx 0{,}199$.
+3. $M_X'(t) = \lambda e^t e^{\lambda(e^t - 1)}$, άρα $E(X) = M_X'(0) = \lambda \cdot 1 \cdot e^0 = \lambda$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Γεωμετρική κατανομή: δύο εκδοχές και η έλλειψη μνήμης.*

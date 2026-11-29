@@ -1,0 +1,244 @@
+---
+title: "The Poisson distribution: modelling rare events"
+description: "The Poisson distribution for the number of events that happen at random at a constant rate: definition, where it appears, mean and variance λ, changing the interval and worked problems, with a simulation of random arrivals and R."
+date: 2027-03-15
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [Poisson distribution, rate λ, Poisson process, random arrivals, rare events, Poisson mean, Poisson variance, Poisson exercises, dpois, counting events]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+How many calls will reach a call centre in the next minute? How many particles will a radioactive source emit in one second? How many typos will a page contain? In all these questions we count events that happen **at random and independently** within a stretch of time or space, at a known average rate. There is no fixed number of trials, as in the [binomial](../binomial-distribution/index.qmd). The right distribution is the **Poisson distribution**.
+
+## Definition
+
+Suppose some "arrivals" happen completely at random in time, independently of each other, at a rate of $\lambda$ arrivals per unit time. If
+
+$$X = \text{number of arrivals in the interval } (0, 1], \qquad X = 0, 1, 2, \ldots,$$
+
+then it can be shown that
+
+$$P(X = k) = e^{-\lambda} \frac{\lambda^k}{k!}, \qquad k = 0, 1, 2, \ldots$$
+
+We say that $X$ has the **Poisson distribution** with parameter $\lambda > 0$ and write $X \sim \text{Poisson}(\lambda)$ or simply $X \sim P(\lambda)$. Where the formula comes from is the subject of the next post, as a limit of the binomial. For now we check that the probabilities add up to 1, from the Taylor series of the exponential:
+
+$$\sum_{k=0}^{\infty} e^{-\lambda} \frac{\lambda^k}{k!} = e^{-\lambda} \sum_{k=0}^{\infty} \frac{\lambda^k}{k!} = e^{-\lambda} e^{\lambda} = 1.$$
+
+**Where it appears.** The Poisson describes phenomena with a constant average rate per unit of time or space, where each event happens independently of the others:
+
+- calls arriving at a call centre,
+- photons reaching a telescope,
+- mutations in a stretch of DNA per unit length,
+- goals in a football match.
+
+## Mean and variance
+
+**Problem 1.** Show that if $X \sim \text{Poisson}(\lambda)$, then $E(X) = \lambda$.
+
+The $k = 0$ term is zero, and for $k \ge 1$ we simplify $k/k! = 1/(k - 1)!$:
+
+$$E(X) = \sum_{k=1}^{\infty} k\, e^{-\lambda} \frac{\lambda^k}{k!} = \lambda e^{-\lambda} \sum_{k=1}^{\infty} \frac{\lambda^{k-1}}{(k - 1)!} = \lambda e^{-\lambda} e^{\lambda} = \lambda.$$
+
+In the same way $E\big(X(X - 1)\big) = \lambda^2$, so $E(X^2) = \lambda^2 + \lambda$ and
+
+$$\operatorname{Var}(X) = \lambda^2 + \lambda - \lambda^2 = \lambda, \qquad \sigma = \sqrt{\lambda}.$$
+
+So the parameter $\lambda$ is both the **mean** and the **variance**. This equality is a hallmark of the Poisson: if count data have a variance much larger than their mean, a Poisson model probably does not fit.
+
+For the [shape](../skewness-kurtosis/index.qmd), the skewness and kurtosis are
+
+$$\gamma = \frac{1}{\sqrt\lambda}, \qquad \alpha = 3 + \frac1\lambda.$$
+
+The skewness is always positive: values cannot go below 0 but can go up without limit. For large $\lambda$, however, both the skewness and the excess kurtosis $\alpha - 3 = 1/\lambda$ tend to 0, and the shape becomes a "bell".
+
+## Changing the interval
+
+If the rate is $\lambda$ events per unit, then in an interval of length $t$ the number of events is $\text{Poisson}(\lambda t)$. If on average 2 cars arrive per minute, then on average 10 arrive in five minutes, and their number is $\text{Poisson}(10)$. The same holds in space: 4 nests per acre means $\text{Poisson}(20)$ nests in 5 acres.
+
+## Arrivals in a picture
+
+The interactive "throws" random points into 60 consecutive intervals of length 1, at rate $\lambda$ per interval, independently of each other. The top panel shows the first 30 intervals, 10 per row, with the number of points under each interval. The bottom panel compares how often each count occurs (bars) with the Poisson distribution (dots). Notice how "irregular" random arrivals look: some intervals are empty and in others the points crowd together, for no reason other than chance.
+
+::: {.ix-panel}
+::: {.ix-title}
+Random arrivals and the Poisson distribution
+:::
+
+```{ojs}
+//| echo: false
+viewof l49 = Inputs.range([0.1, 12], {step: 0.1, value: 3, label: "rate λ per interval"})
+viewof new49 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  new49;
+  const lam = l49, M = 60, cols = 10;
+  // random points on (0, M), generated from exponential gaps
+  const pts = []; let t = -Math.log(1 - Math.random()) / lam;
+  while (t < M) { pts.push(t); t += -Math.log(1 - Math.random()) / lam; }
+  const counts = new Array(M).fill(0); pts.forEach(x => counts[Math.floor(x)]++);
+  const shown = 3, W = 460, rowH = 46, H1 = shown * rowH + 6, L = 8, R = W - 8, cw = (R - L) / cols;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  for (let r = 0; r < shown; r++) {
+    const y = 6 + r * rowH;
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      svg.append("rect").attr("x", L + c * cw).attr("y", y).attr("width", cw).attr("height", 22).attr("fill", c % 2 ? "#f4f6f8" : "#e8edf2");
+      svg.append("text").attr("x", L + (c + 0.5) * cw).attr("y", y + 39).attr("text-anchor", "middle").style("font", "15px sans-serif").attr("fill", "#555").text(counts[i]);
+    }
+    pts.filter(x => x >= r * cols && x < (r + 1) * cols).forEach(x => svg.append("circle").attr("cx", L + (x - r * cols) * cw).attr("cy", y + 11).attr("r", 3.4).attr("fill", "#4e79a7"));
+  }
+  const kmax = Math.max(d3.max(counts), Math.ceil(lam + 4 * Math.sqrt(lam)));
+  const pois = d3.range(kmax + 1).map(k => Math.exp(-lam + k * Math.log(lam) - d3.sum(d3.range(1, k + 1), Math.log)));
+  const freq = d3.range(kmax + 1).map(k => counts.filter(c => c === k).length / M);
+  const H2 = 170, B = H2 - 22, T = 8;
+  const sx = d3.scaleLinear([-0.7, kmax + 0.7], [L + 6, R]), sy = d3.scaleLinear([0, Math.max(d3.max(pois), d3.max(freq)) * 1.1], [B, T]);
+  const svg2 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H2}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.min(22, (R - L) / (kmax + 1) * 0.7);
+  freq.forEach((v, k) => svg2.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#9ecae1"));
+  pois.forEach((v, k) => svg2.append("circle").attr("cx", sx(k)).attr("cy", sy(v)).attr("r", 3.5).attr("fill", "#f28e2b"));
+  svg2.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = kmax <= 15 ? 1 : 5;
+  d3.range(0, kmax + 1, step).forEach(k => svg2.append("text").attr("x", sx(k)).attr("y", H2 - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const m = d3.mean(counts), v = d3.variance(counts);
+  return html`<div>${svg.node()}${svg2.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> frequency in the 60 intervals &nbsp; <span style="color:#f28e2b">●</span> Poisson(λ)</div>
+    <table class="ix-tbl">
+      <tr><td>Total points</td><td>${pts.length}</td></tr>
+      <tr><td>Mean per interval</td><td>${fm(m)}</td></tr>
+      <tr><td>Variance per interval</td><td>${fm(v)}</td></tr>
+      <tr><td>Empty intervals</td><td>${counts.filter(c => c === 0).length} (theory ${fm(M * Math.exp(-lam))})</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $\lambda = 3$, the mean and the variance of the 60 counts both come out close to 3, as the theory predicts. With $\lambda = 0.3$ most intervals are empty and the distribution is strongly skewed. With $\lambda = 10$ the histogram starts to look symmetric.
+
+## Two worked examples
+
+**Problem 2.** The number of particles a radioactive source emits per second follows a Poisson distribution with mean $\lambda = 5$. Find $P(X = 0)$, $P(X = 1)$, $P(X = 2)$ and $P(X \ge 3)$.
+
+With $P(X = k) = e^{-5}\, 5^k / k!$:
+
+- $P(X = 0) = e^{-5} \approx 0.0067$,
+- $P(X = 1) = 5e^{-5} \approx 0.0337$,
+- $P(X = 2) = \frac{25}{2} e^{-5} \approx 0.0842$,
+
+and by the complement
+
+$$P(X \ge 3) = 1 - (0.0067 + 0.0337 + 0.0842) \approx 0.8753.$$
+
+**Problem 3.** $X$ has a Poisson distribution with parameter $\lambda$, and $P(X \le 1) = 4\,P(X = 2)$. Find $\lambda$, $P(X < 3)$ and $P(X \ge 1 \mid X < 3)$.
+
+The condition reads
+
+$$e^{-\lambda} + \lambda e^{-\lambda} = 4\, e^{-\lambda} \frac{\lambda^2}{2} \iff 2\lambda^2 - \lambda - 1 = 0 \iff \lambda = 1 \ \text{or} \ \lambda = -\tfrac12.$$
+
+A rate must be positive, so $\lambda = 1$. Then
+
+$$P(X < 3) = e^{-1}\Big(1 + 1 + \frac12\Big) = \frac{5}{2e} \approx 0.920,$$
+
+and by the definition of [conditional probability](../conditional-probability/index.qmd),
+
+$$P(X \ge 1 \mid X < 3) = \frac{P(X = 1) + P(X = 2)}{P(X < 3)} = \frac{e^{-1}(1 + 1/2)}{e^{-1} \cdot 5/2} = \frac35.$$
+
+## In R
+
+The functions for the Poisson are `dpois()`, `ppois()` and `rpois()`.
+
+```{r}
+#| label: pois-r
+# Problem 2
+c(dpois(0:2, 5), P_ge3 = 1 - ppois(2, 5))
+# Problem 3: λ = 1
+c(P_lt3 = ppois(2, 1), cond = sum(dpois(1:2, 1)) / ppois(2, 1))
+# mean and variance from 100,000 draws of Poisson(3)
+x <- rpois(1e5, 3)
+c(mean = mean(x), var = var(x))
+```
+
+The mean, `r fmt(mean(x), 3)`, and the variance, `r fmt(var(x), 3)`, are both close to $\lambda = 3$.
+
+## Summary
+
+- The number of events that occur at random and independently at rate $\lambda$ per unit is $\text{Poisson}(\lambda)$, with $P(X = k) = e^{-\lambda}\lambda^k / k!$.
+- $E(X) = \operatorname{Var}(X) = \lambda$. The skewness $1/\sqrt\lambda$ is always positive and shrinks as $\lambda$ grows.
+- In an interval of length $t$ the number of events is $\text{Poisson}(\lambda t)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz49 = [
+  {q: "If X ~ Poisson(4), what is the standard deviation?",
+   opts: ["2", "4", "16", "1/4"], ans: 0,
+   why: "Var(X) = λ = 4, so σ = √4 = 2."},
+  {q: "A call centre receives 6 calls per hour on average. What is the distribution of the calls in 20 minutes?",
+   opts: ["Poisson(2)", "Poisson(6)", "Poisson(120)", "Poisson(1/3)"], ans: 0,
+   why: "20 minutes is 1/3 of an hour, so λt = 6 · 1/3 = 2."},
+  {q: "What is P(X = 0) for X ~ Poisson(λ)?",
+   opts: ["e^(−λ)", "0", "1 − λ", "λ e^(−λ)"], ans: 0,
+   why: "P(X = 0) = e^(−λ) λ⁰ / 0! = e^(−λ)."},
+  {q: "Count data have mean 3 and variance 15. Does a Poisson fit?",
+   opts: ["Probably not", "Yes, always", "Yes, with λ = 15"], ans: 0,
+   why: "For a Poisson the mean and variance are equal. A much larger variance means the model does not fit."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz49.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz49.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** (a) If $X \sim \text{Poisson}(2)$, find $P(X = 2)$. (b) If $X \sim \text{Poisson}(0.5)$, find $P(X = 1)$.
+
+**3.** The number of particles a radioactive source emits per unit time follows a Poisson distribution. The probability that no particle is emitted is $1/3$. Find the probability that 2 or more are emitted.
+
+**4.** An area has on average 4 bird nests per acre. Find the probability that a 5-acre field has 8 nests.
+
+**5.** A 400-page book contains 200 typos. (a) What is the average number of typos per page? (b) What is the probability that a page has no typos? (c) How many typo-free pages do we expect in the book?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. (a) $P(X = 2) = e^{-2}\, 2^2/2! = 2e^{-2} \approx 0.271$. (b) $P(X = 1) = 0.5\, e^{-0.5} \approx 0.303$.
+3. $P(X = 0) = e^{-\lambda} = 1/3$, so $\lambda = \ln 3$. Then $P(X \ge 2) = 1 - e^{-\lambda}(1 + \lambda) = 1 - \frac{1 + \ln 3}{3} \approx 0.300$.
+4. In 5 acres $\lambda = 4 \cdot 5 = 20$, so $P(X = 8) = e^{-20}\, 20^8/8! \approx 0.0013$. Very few nests for such a large field.
+5. (a) $200/400 = 0.5$ typos per page. (b) With $X \sim \text{Poisson}(0.5)$, $P(X = 0) = e^{-0.5} \approx 0.607$. (c) $400 \cdot 0.607 \approx 243$ pages.
+:::
+
+---
+
+**Next post:** *Poisson as a limit of the binomial, and sums of independent Poissons.*
