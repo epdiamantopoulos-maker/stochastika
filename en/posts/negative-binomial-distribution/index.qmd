@@ -1,0 +1,229 @@
+---
+title: "The negative binomial distribution"
+description: "The negative binomial distribution for the number of trials until the r-th success: where the formula comes from, why it is a sum of geometrics, mean and variance, the failures version and worked problems, with a simulation and R."
+date: 2027-03-22
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [negative binomial distribution, r-th success, Pascal distribution, sum of geometric random variables, negative binomial mean, negative binomial variance, dnbinom, overdispersion, negative binomial exercises]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The [geometric distribution](../geometric-distribution/index.qmd) counts the wait until the **first** success. Often, though, we need more: an oil company wants three successful wells, a researcher needs 20 participants who meet a study's criteria, a team must win 4 games to take the title. The number of trials until the **$r$-th** success follows the **negative binomial distribution**.
+
+## Where the formula comes from
+
+**Problem 1.** We roll a die until three sixes have appeared. If $X$ is the number of rolls, find (a) the possible values of $X$, (b) $P(X = 5)$.
+
+(a) At least 3 rolls are needed, so $X = 3, 4, 5, \ldots$
+(b) $X = 5$ means that the 5th roll is a six **and** that exactly 2 sixes came in the first 4 rolls. The first 4 rolls are a [binomial](../binomial-distribution/index.qmd) $B(4, 1/6)$ and the 5th is independent of them, so
+
+$$P(X = 5) = \binom42 \left(\frac16\right)^2\left(\frac56\right)^2 \cdot \frac16 = \binom42 \left(\frac16\right)^3\left(\frac56\right)^2 = \frac{150}{7{,}776} \approx 0.0193.$$
+
+The same argument works in general. An experiment with success probability $p$ is repeated independently, and $X$ is the number of trials until the $r$-th success. $X = n$ means $r - 1$ successes in the first $n - 1$ trials and a success on the $n$-th:
+
+$$P(X = n) = \binom{n - 1}{r - 1} p^r (1 - p)^{n - r}, \qquad n = r, r + 1, r + 2, \ldots$$
+
+We say that $X$ has the **negative binomial distribution** and write $X \sim NB(r, p)$. For $r = 1$ we get the geometric $GT(p)$, with $P(X = n) = (1 - p)^{n - 1}p$.
+
+**The difference from the binomial.** In the binomial the number of **trials** is fixed ($n$) and the number of successes is random. In the negative binomial the number of **successes** is fixed ($r$) and the number of trials is random. The name comes from this "reversal".
+
+## A sum of geometrics
+
+The wait until the $r$-th success splits into $r$ consecutive waits: until the 1st success, from the 1st to the 2nd, and so on. By the independence of the trials and the [memoryless property](../geometric-distribution/index.qmd), each wait $W_i$ is $GT(p)$, independent of the others, and
+
+$$X = W_1 + W_2 + \cdots + W_r.$$
+
+By linearity and the property of the [covariance](../covariance/index.qmd) for independent random variables, with no calculation from the formula:
+
+$$E(X) = \frac rp, \qquad \operatorname{Var}(X) = \frac{r(1 - p)}{p^2}, \qquad \sigma = \frac{\sqrt{r(1 - p)}}{p}.$$
+
+For the shape,
+
+$$\gamma = \frac{2 - p}{\sqrt{r(1 - p)}}, \qquad \alpha = 3 + \frac6r + \frac{p^2}{r(1 - p)}.$$
+
+As with the binomial, the skewness and the excess kurtosis $\alpha - 3$ tend to 0 as $r$ grows: as a sum of many independent terms, the distribution approaches a "bell".
+
+## The wait in a picture
+
+Each row is one run of the experiment: we keep trying until we collect $r$ successes (S). The colours separate the $r$ geometric waits. The chart compares 5,000 runs with $NB(r, p)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Waiting for the r-th success
+:::
+
+```{ojs}
+//| echo: false
+viewof r412 = Inputs.range([1, 10], {step: 1, value: 3, label: "r successes"})
+viewof p412 = Inputs.range([0.05, 0.9], {step: 0.01, value: 0.3, label: "p"})
+viewof new412 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  new412;
+  const r = r412, p = p412, R0 = 5000;
+  const run = () => { const seq = []; let s = 0; while (s < r) { const ok = Math.random() < p; seq.push([ok, s]); if (ok) s++; } return seq; };
+  const xs = d3.range(R0).map(() => { let n = 0, s = 0; while (s < r) { n++; if (Math.random() < p) s++; } return n; });
+  const pal = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2", "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#bab0ac"];
+  const rows = d3.range(4).map(() => {
+    const seq = run(), shown = seq.slice(0, 30);
+    return `<div class="ix-chips" style="flex-wrap:wrap">${shown.map(([ok, g]) => `<span class="ix-chip" style="background:${ok ? pal[g] : "#fff"};color:${ok ? "#fff" : pal[g]};border:1.5px solid ${pal[g]}">${ok ? "S" : "F"}</span>`).join("")}${seq.length > 30 ? "…" : ""} <span class="ix-note">X = ${seq.length}</span></div>`;
+  });
+  const lc = (a, b) => d3.sum(d3.range(1, b + 1), i => Math.log((a - b + i) / i));
+  const mu = r / p, sd = Math.sqrt(r * (1 - p)) / p;
+  const kmax = Math.ceil(mu + 4 * sd);
+  const ns = d3.range(r, kmax + 1);
+  const pmf = ns.map(n => Math.exp(lc(n - 1, r - 1) + r * Math.log(p) + (n - r) * Math.log(1 - p)));
+  const freq = ns.map(n => xs.filter(x => x === n).length / R0);
+  const W = 460, H = 200, L = 14, R = W - 10, T = 10, B = H - 24;
+  const sx = d3.scaleLinear([r - 0.7, kmax + 0.7], [L, R]), sy = d3.scaleLinear([0, Math.max(d3.max(pmf), d3.max(freq)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bw = Math.max(1.5, Math.min(22, (R - L) / ns.length * 0.7));
+  freq.forEach((v, i) => svg.append("rect").attr("x", sx(ns[i]) - bw / 2).attr("width", bw).attr("y", sy(v)).attr("height", B - sy(v)).attr("fill", "#9ecae1"));
+  pmf.forEach((v, i) => svg.append("circle").attr("cx", sx(ns[i])).attr("cy", sy(v)).attr("r", 3).attr("fill", "#f28e2b"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T).attr("y2", B).attr("stroke", "#c25e00").attr("stroke-dasharray", "5 3");
+  const step = ns.length <= 16 ? 1 : ns.length <= 40 ? 5 : 10;
+  ns.filter(n => n === r || n % step === 0).forEach(n => svg.append("text").attr("x", sx(n)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(n));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const box = html`<div></div>`; box.innerHTML = rows.join("");
+  return html`<div>${box}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 5,000 runs &nbsp; <span style="color:#f28e2b">●</span> NB(${r}, ${fm(p)}) &nbsp; dashed: E(X) = r/p</div>
+    <table class="ix-tbl">
+      <tr><td>Mean / theory r/p</td><td>${fm(d3.mean(xs))} / ${fm(mu)}</td></tr>
+      <tr><td>Standard deviation / theory</td><td>${fm(d3.deviation(xs))} / ${fm(sd)}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## The failures version
+
+As with the geometric, many books and R count not the trials but the **failures** before the $r$-th success, $Y = X - r$, with values $0, 1, 2, \ldots$:
+
+$$P(Y = k) = \binom{k + r - 1}{k} p^r (1 - p)^k, \qquad E(Y) = \frac{r(1 - p)}{p}, \qquad \operatorname{Var}(Y) = \frac{r(1 - p)}{p^2}.$$
+
+In this form the formula also makes sense for **non-integer** $r > 0$, if we write the binomial coefficient as $\binom{k + r - 1}{k} = \frac{r(r + 1)\cdots(r + k - 1)}{k!}$. This "generalised" negative binomial is widely used in Statistics for counts whose variance exceeds their mean, where the [Poisson](../poisson-distribution/index.qmd) does not fit: here $\operatorname{Var}(Y) = E(Y)/p > E(Y)$.
+
+## Worked problems
+
+**Problem 2.** An oil company knows that each well it drills in a region has a 20% chance of finding oil, independently of the others. (a) What is the probability that it first finds oil on the third well? (b) What is the probability that the third successful well is the seventh drilled? (c) How many wells are needed on average for three successes?
+
+(a) The first success is $GT(0.2) = NB(1, 0.2)$: $P(X = 3) = 0.8^2 \cdot 0.2 = 0.128$.
+(b) With $X \sim NB(3, 0.2)$:
+
+$$P(X = 7) = \binom62 0.2^3\, 0.8^4 = 15 \cdot 0.008 \cdot 0.4096 \approx 0.0492.$$
+
+If the question means "exactly three successes in the first 7 wells", the answer comes from the binomial $B(7, 0.2)$: $\binom73 0.2^3\, 0.8^4 \approx 0.1147$.
+(c) $E(X) = r/p = 3/0.2 = 15$ wells.
+
+**Problem 3.** We shuffle a deck and turn over the top card. We put it back, shuffle, and repeat until we have seen 2 aces. Does the number $X$ of trials follow a negative binomial distribution?
+
+Yes. Since the card goes back and the deck is reshuffled, the trials are independent with constant probability of an ace $p = 4/52 = 1/13$. So $X \sim NB(2, 1/13)$, with $E(X) = 2 \cdot 13 = 26$ trials. Without replacement the answer would be no: the probability would change from card to card.
+
+**Problem 4.** What is the probability, tossing a coin, of getting 4 heads before 3 tails?
+
+The 4th head comes before the 3rd tail if and only if the number $Y$ of tails before the 4th head is at most 2. In the failures version, $Y \sim NB(4, 1/2)$ and
+
+$$P(Y \le 2) = \left(\frac12\right)^4\left[\binom30 + \binom41\frac12 + \binom52\frac14\right] = \frac{1}{16}\left(1 + 2 + \frac{10}{4}\right) = \frac{11}{32} \approx 0.344.$$
+
+A second route: the event is the same as "at least 4 heads in the first 6 tosses", with probability $\frac{\binom64 + \binom65 + \binom66}{64} = \frac{22}{64} = \frac{11}{32}$.
+
+**Problem 5.** $Y$ follows a (generalised) negative binomial distribution, in the failures version, with mean $0.36$ and variance $1.44$. Find $P(Y = 3)$.
+
+From $\operatorname{Var}(Y)/E(Y) = 1/p$ we get $1/p = 4$, so $p = 0.25$. Then $r(1 - p)/p = 3r = 0.36$, so $r = 0.12$, not an integer. With the generalised coefficient,
+
+$$P(Y = 3) = \frac{0.12 \cdot 1.12 \cdot 2.12}{3!}\, 0.25^{0.12}\, 0.75^3 \approx 0.0170.$$
+
+## In R
+
+`dnbinom()`, `pnbinom()` and `rnbinom()` refer to the number of **failures** $Y = X - r$, with arguments `size` $= r$ and `prob` $= p$.
+
+```{r}
+#| label: nbinom-r
+# Problem 1: P(X = 5) with r = 3, so Y = 2
+c(formula = choose(4, 2) * (1/6)^3 * (5/6)^2, dnbinom = dnbinom(2, size = 3, prob = 1/6))
+# Problem 2
+c(a = dnbinom(2, 1, 0.2), b = dnbinom(4, 3, 0.2), b_binom = dbinom(3, 7, 0.2), c = 3 / 0.2)
+# Problem 4 and Problem 5 (non-integer r)
+c(prob4 = pnbinom(2, 4, 0.5), prob5 = dnbinom(3, size = 0.12, prob = 0.25))
+# a sum of 3 geometrics = NB(3, 0.2)
+x <- rgeom(1e5, 0.2) + rgeom(1e5, 0.2) + rgeom(1e5, 0.2) + 3
+c(mean = mean(x), theory = 3 / 0.2, var = var(x), theory_var = 3 * 0.8 / 0.2^2)
+```
+
+## Summary
+
+- The number of trials until the $r$-th success is $X \sim NB(r, p)$, with $P(X = n) = \binom{n-1}{r-1}p^r(1 - p)^{n-r}$, $n \ge r$.
+- $NB(r, p)$ is a sum of $r$ independent $GT(p)$, so $E(X) = r/p$ and $\operatorname{Var}(X) = r(1 - p)/p^2$. For $r = 1$ it is the geometric.
+- In the failures version $Y = X - r$, which R uses, the formula extends to non-integer $r$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz412 = [
+  {q: "We toss a coin until 5 heads have appeared. What is the expected number of tosses?",
+   opts: ["10", "5", "2.5", "7"], ans: 0,
+   why: "X ~ NB(5, 1/2), so E(X) = r/p = 5/(1/2) = 10."},
+  {q: "What is the smallest possible value of X ~ NB(4, p)?",
+   opts: ["4", "0", "1", "5"], ans: 0,
+   why: "At least 4 trials are needed for 4 successes."},
+  {q: "How is NB(r, p) related to the geometric?",
+   opts: ["It is a sum of r independent GT(p)", "It is r times one GT(p)", "They are unrelated"], ans: 0,
+   why: "The wait for r successes is r consecutive, independent geometric waits. r · W would have r² times the variance."},
+  {q: "A team wins each game with probability 0.6. Which distribution describes how many games it plays until its 4th win?",
+   opts: ["NB(4, 0.6)", "B(4, 0.6)", "GT(0.6)", "Poisson(2.4)"], ans: 0,
+   why: "A fixed number of successes (4), a random number of trials."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz412.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz412.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** We roll a die until an even number has appeared for the 4th time. What is the probability that this happens on the 9th roll?
+
+**3.** A final is played as best of 7 (first to 4 wins) and team A wins each game with probability $0.6$, independently. What is the probability that A takes the title in game 6?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $X \sim NB(4, 1/2)$: $P(X = 9) = \binom83 \left(\frac12\right)^9 = \frac{56}{512} \approx 0.109$.
+3. A's 4th win comes in game 6: $\binom53 0.6^4\, 0.4^2 = 10 \cdot 0.1296 \cdot 0.16 \approx 0.207$. There is no need to check whether B already has 4 wins: with A winning 3 of the first 5, B has only 2.
+:::
+
+---
+
+**Next post:** *Which distribution fits? A summary of discrete distributions, with exercises.*
