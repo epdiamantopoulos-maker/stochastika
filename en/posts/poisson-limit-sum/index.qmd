@@ -126,7 +126,11 @@ P(X_1 + X_2 = m) &= \sum_{j=0}^{m} e^{-\lambda_1}\frac{\lambda_1^j}{j!}\, e^{-\l
 
 More briefly, with PGFs: for independent random variables the PGF of the sum is the product, $e^{\lambda_1(z-1)} e^{\lambda_2(z-1)} = e^{(\lambda_1+\lambda_2)(z-1)}$, which is the PGF of $\text{Poisson}(\lambda_1 + \lambda_2)$. The proposition extends to any finite number of independent Poissons.
 
-**Independence matters.** If $X_2 = X_1$, then $X_1 + X_2 = 2X_1$ has mean $2\lambda_1$ but variance $4\lambda_1$. Since a Poisson has equal mean and variance, $2X_1$ is not Poisson (it also takes only even values). There are, though, dependent Poissons whose sum is Poisson ([Jacod, 1975](https://doi.org/10.2307/3212423)), so independence is sufficient but not necessary.
+**What exactly is needed.** If $X_1, X_2$ are Poisson and their sum is also Poisson, then the mean and the variance of the sum are equal. By the properties of the [covariance](../covariance/index.qmd),
+
+$$\operatorname{Var}(X_1 + X_2) = \lambda_1 + \lambda_2 + 2\operatorname{Cov}(X_1, X_2) \quad \text{and} \quad E(X_1 + X_2) = \lambda_1 + \lambda_2,$$
+
+so necessarily $\operatorname{Cov}(X_1, X_2) = 0$. Hence, if $\operatorname{Cov}(X_1, X_2) \ne 0$, then $X_1 + X_2$ is **not** Poisson. For example, if $X_2 = X_1$, then $\operatorname{Cov}(X_1, X_2) = \lambda_1$ and $2X_1$ has mean $2\lambda_1$ but variance $4\lambda_1$ (it also takes only even values). Zero covariance is therefore **necessary**, and independence **sufficient**. Independence is not necessary, though: there are dependent but [uncorrelated](../correlation-coefficient/index.qmd) Poissons whose sum is Poisson ([Jacod, 1975](https://doi.org/10.2307/3212423)).
 
 ## Worked problems
 

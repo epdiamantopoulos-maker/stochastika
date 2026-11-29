@@ -470,6 +470,23 @@ thumbs[["geometric-distribution"]] <- function() {
   for (i in 1:5) rect(i - 0.38, -0.08, i + 0.38, -0.02, col = if (i < 5) col["orange"] else col["green"], border = NA)
 }
 
+# αρνητική διωνυμική: σ.μ.π. NB(r, 0,4) για r = 1, 3, 6
+thumbs[["negative-binomial-distribution"]] <- function() {
+  n <- 1:30; blank(c(0.3, 30.7), c(0, 0.42))
+  cs <- col[c("blue", "orange", "green")]; rs <- c(1, 3, 6)
+  for (i in 1:3) { f <- ifelse(n >= rs[i], dnbinom(pmax(n - rs[i], 0), rs[i], 0.4), 0)
+    rect(n - 0.38, 0, n + 0.38, f, col = a(cs[i], 0.6), border = NA) }
+}
+
+# σύνοψη διακριτών κατανομών: πέντε μικρές σ.μ.π. δίπλα δίπλα
+thumbs[["discrete-distributions-summary"]] <- function() {
+  blank(c(0, 5), c(0, 1))
+  fs <- list(dbinom(0:8, 8, 0.4), dhyper(0:6, 6, 9, 6), dpois(0:8, 2.5), 0.6^(0:8) * 0.4, dnbinom(0:8, 3, 0.5))
+  cs <- col[c("blue", "orange", "green", "teal", "grey")]
+  for (j in 1:5) { f <- fs[[j]]; k <- seq_along(f); w <- 0.8 / length(f)
+    rect(j - 0.9 + (k - 1) * w, 0.05, j - 0.9 + k * w - 0.01, 0.05 + 0.9 * f / max(f), col = cs[j], border = NA) }
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

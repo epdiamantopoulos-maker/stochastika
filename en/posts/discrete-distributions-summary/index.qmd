@@ -1,0 +1,233 @@
+---
+title: "Which distribution fits? A summary of discrete distributions, with exercises"
+description: "A summary of the five common discrete distributions (binomial, hypergeometric, Poisson, geometric, negative binomial), questions that help you recognise which one fits a problem, a matching activity and worked problems with R."
+date: 2027-03-24
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [discrete distributions, which distribution to use, distribution summary table, binomial, hypergeometric, Poisson, geometric, negative binomial, distribution exercises, choosing a probability distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the previous posts we met five common discrete distributions. In a problem, though, nobody tells us which one to use: we have to recognise it from the description of the experiment. That is often the hardest step, and it is what we practise here.
+
+## The five distributions in one table
+
+| Distribution | What X counts | $P(X = k)$ | $E(X)$ | $\operatorname{Var}(X)$ |
+|:--|:--|:--:|:--:|:--:|
+| [Binomial](../binomial-distribution/index.qmd) $B(n, p)$ | successes in $n$ independent trials | $\binom nk p^k q^{n-k}$ | $np$ | $npq$ |
+| [Hypergeometric](../hypergeometric-distribution/index.qmd) $HG(N, K, n)$ | successes in a sample of $n$ without replacement | $\frac{\binom Kk \binom{N-K}{n-k}}{\binom Nn}$ | $n\frac KN$ | $n\frac KN\frac{N-K}{N}\frac{N-n}{N-1}$ |
+| [Poisson](../poisson-distribution/index.qmd) $P(\lambda)$ | events in an interval, at rate $\lambda$ | $e^{-\lambda}\frac{\lambda^k}{k!}$ | $\lambda$ | $\lambda$ |
+| [Geometric](../geometric-distribution/index.qmd) $GT(p)$ | trials until the 1st success | $q^{k-1}p$ | $\frac1p$ | $\frac{q}{p^2}$ |
+| [Negative binomial](../negative-binomial-distribution/index.qmd) $NB(r, p)$ | trials until the $r$-th success | $\binom{k-1}{r-1}p^r q^{k-r}$ | $\frac rp$ | $\frac{rq}{p^2}$ |
+
+Throughout, $q = 1 - p$. The geometric and the negative binomial also come in a version that counts **failures** instead of trials. That is the one R uses in `dgeom()` and `dnbinom()`.
+
+## How to recognise the distribution
+
+Three questions usually suffice:
+
+1. **What are we counting?** Successes in some trials, events in a stretch of time or space, or trials until some success?
+2. **What is fixed?** If the number of **trials** $n$ is fixed, the distribution is binomial or hypergeometric. If the number of **successes** we wait for is fixed, it is geometric ($r = 1$) or negative binomial. If there are no trials but a **rate**, such as "3 calls per minute", it is Poisson.
+3. **With or without replacement?** For a sample from a finite population, without replacement the distribution is hypergeometric. With replacement, or from a very large population, it is binomial.
+
+Two key phrases also help: "**until**" (it appears, we succeed) usually points to the geometric or negative binomial, and "**on average ... per**" points to the Poisson.
+
+## Matching activity
+
+For each description, choose the distribution that fits and press "Check".
+
+::: {.ix-panel}
+::: {.ix-title}
+Which distribution describes each problem?
+:::
+
+```{ojs}
+//| echo: false
+{
+  const D = ["Binomial", "Hypergeometric", "Poisson", "Geometric", "Negative binomial"];
+  const items = [
+    ["A call centre receives on average 3 calls per minute. What is the probability that exactly 5 calls arrive in the next minute?", 2, "Events in a stretch of time, at an average rate: Poisson(3)."],
+    ["We toss a coin until the first head appears. What is the probability that it appears on the 4th toss?", 3, "Trials until the 1st success: GT(1/2), P = (1/2)⁴ = 0.0625."],
+    ["In a 10-question true/false test, a student answers at random. What is the probability of exactly 6 correct answers?", 0, "A fixed number of independent trials: B(10, 1/2), P ≈ 0.205."],
+    ["We roll a die until a 6 appears for the 3rd time. What is the probability that this happens on the 8th roll?", 4, "Trials until the 3rd success: NB(3, 1/6), P ≈ 0.039."],
+    ["From an urn with 10 red and 5 blue balls, 4 are drawn without replacement. What is the probability of exactly 2 red?", 1, "A sample without replacement: HG(15, 10, 4), P ≈ 0.330."],
+    ["Each light bulb is defective with probability 0.02. We inspect bulbs until we find the first defective. What is the probability that exactly 20 inspections are needed?", 3, "Trials until the 1st success: GT(0.02), P = 0.98¹⁹ · 0.02 ≈ 0.0136."],
+    ["A large city has on average 4 road accidents per day. What is the probability of at least 7 on a given day?", 2, "Events per day at an average rate: Poisson(4), P(X ≥ 7) ≈ 0.111."],
+    ["A batch of 100 items has 15 defective ones. 10 are drawn without replacement. What is the probability of exactly 2 defective?", 1, "A sample without replacement from a finite population: HG(100, 15, 10), P ≈ 0.292."],
+    ["We roll a die until an even number appears for the 4th time. What is the probability that this happens on the 9th roll?", 4, "Trials until the 4th success: NB(4, 1/2), P ≈ 0.109."],
+    ["We toss a coin 12 times. What is the probability of exactly 5 heads?", 0, "A fixed number of independent trials: B(12, 1/2), P ≈ 0.193."]
+  ];
+  const sels = [], fbs = [];
+  const list = html`<ol style="padding-left:1.3em"></ol>`;
+  items.forEach(([t]) => {
+    const s = html`<select style="margin:4px 0;max-width:100%"><option value="">— choose —</option>${D.map((d, i) => html`<option value="${i}">${d}</option>`)}</select>`;
+    const fb = html`<div class="ix-note"></div>`;
+    sels.push(s); fbs.push(fb);
+    list.append(html`<li style="margin-bottom:10px">${t}<br>${s}${fb}</li>`);
+  });
+  const score = html`<div style="margin-top:6px"></div>`;
+  const btn = html`<button>Check</button>`;
+  btn.onclick = () => {
+    let ok = 0;
+    items.forEach(([, a, why], i) => {
+      const v = sels[i].value;
+      if (v === "") { fbs[i].innerHTML = "No choice yet."; return; }
+      const good = +v === a; if (good) ok++;
+      fbs[i].innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ No.</span> `) + why;
+    });
+    score.innerHTML = `<b>Correct: ${ok} of ${items.length}</b>`;
+  };
+  return html`<div>${list}${btn}${score}</div>`;
+}
+```
+:::
+
+## Which distribution does not fit?
+
+**Problem A.** A coin with probability of heads $p = 0.3$ is tossed until the first head appears. Of the binomial, the geometric and the negative binomial, which does **not** fit?
+
+::: {.callout-tip collapse="true"}
+## Answer
+
+The **binomial**: the number of tosses is not fixed. The geometric $GT(0.3)$ fits, and so does the negative binomial, since $GT(p) = NB(1, p)$.
+:::
+
+**Problem B.** A warehouse holds 50 devices, 8 of which are defective. 6 are chosen without replacement. Of the hypergeometric, the binomial and the Poisson, which does **not** fit?
+
+::: {.callout-tip collapse="true"}
+## Answer
+
+The **Poisson**: there is no rate of events in an interval. The exact distribution is $HG(50, 8, 6)$. The binomial $B(6, 0.16)$ is an approximation, not a very good one here, because the sample is 12% of the population.
+:::
+
+## Worked problems
+
+```{ojs}
+//| echo: false
+// answer checker: accepts a fraction, a decimal or a percentage
+check4B = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.0005, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+In each problem, first identify the distribution and then compute the probability, to three decimals.
+
+**Problem 1.** A large call centre receives on average 0.4 misdialled calls per minute. What is the probability of 3 misdialled calls in the next 5 minutes?
+
+```{ojs}
+//| echo: false
+check4B(0.180447)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Events at a rate: in 5 minutes, $X \sim \text{Poisson}(0.4 \cdot 5) = \text{Poisson}(2)$ and $P(X = 3) = e^{-2}\, 2^3/3! \approx 0.180$.
+:::
+
+**Problem 2.** A department has 120 students, 30 of whom have a job. We take a random sample of 20 students. What is the probability that exactly 6 students in the sample have a job?
+
+```{ojs}
+//| echo: false
+check4B(0.182162)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+A sample without replacement from a finite population: $X \sim HG(120, 30, 20)$ and
+
+$$P(X = 6) = \frac{\binom{30}{6}\binom{90}{14}}{\binom{120}{20}} \approx 0.182.$$
+:::
+
+**Problem 3.** In a game, the probability of winning each round is $0.2$, and the game stops after 5 wins. What is the probability that exactly 18 rounds are needed?
+
+```{ojs}
+//| echo: false
+check4B(0.0418694)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Trials until the 5th success: $X \sim NB(5, 0.2)$ and
+
+$$P(X = 18) = \binom{17}{4}0.2^5\, 0.8^{13} \approx 0.042.$$
+:::
+
+**Problem 4.** On a production line the probability of a defective item is $0.01$. 200 items are inspected. What is the probability that none is defective?
+
+```{ojs}
+//| echo: false
+check4B(0.1339797)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+A fixed number of independent trials: $X \sim B(200, 0.01)$ and $P(X = 0) = 0.99^{200} \approx 0.134$. With large $n$ and small $p$, the [Poisson approximation](../poisson-limit-sum/index.qmd) with $\lambda = 2$ gives $e^{-2} \approx 0.135$, very close.
+:::
+
+**Problem 5.** We roll a die until an even number appears for the first time. What is the probability that 7 rolls are needed?
+
+```{ojs}
+//| echo: false
+check4B(1 / 128)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Trials until the 1st success: $X \sim GT(1/2)$ and $P(X = 7) = (1/2)^6 \cdot 1/2 = 1/128 \approx 0.008$.
+:::
+
+## In R
+
+```{r}
+#| label: summary-r
+c(prob1 = dpois(3, 2),
+  prob2 = dhyper(6, m = 30, n = 90, k = 20),
+  prob3 = dnbinom(18 - 5, size = 5, prob = 0.2),
+  prob4 = dbinom(0, 200, 0.01),
+  prob4_poisson = dpois(0, 2),
+  prob5 = dgeom(7 - 1, 0.5))
+```
+
+Watch the shifts in `dnbinom()` and `dgeom()`: they take the number of **failures**, that is $18 - 5 = 13$ and $7 - 1 = 6$.
+
+## Summary
+
+- A fixed number of trials: binomial with replacement or from a large population, hypergeometric without replacement from a finite population.
+- Events at an average rate in an interval: Poisson.
+- Waiting for one success: geometric. For the $r$-th: negative binomial.
+- Binomials with large $n$ and small $p$ are approximated by the Poisson, and hypergeometrics with a small sample by the binomial.
+
+---
+
+**Next post:** *The common continuous distributions.*
