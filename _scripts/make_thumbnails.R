@@ -487,6 +487,33 @@ thumbs[["discrete-distributions-summary"]] <- function() {
     rect(j - 0.9 + (k - 1) * w, 0.05, j - 0.9 + k * w - 0.01, 0.05 + 0.9 * f / max(f), col = cs[j], border = NA) }
 }
 
+# ομοιόμορφη: ορθογώνια πυκνότητα με σκιασμένο υποδιάστημα
+thumbs[["uniform-distribution"]] <- function() {
+  blank(c(-1, 11), c(0, 0.15))
+  rect(0, 0, 10, 0.1, col = a(col["blue"], 0.25), border = col["blue"], lwd = 6)
+  rect(3, 0, 6, 0.1, col = col["orange"], border = NA)
+  segments(-1, 0, 11, 0, lwd = 4, col = ink)
+}
+
+# εκθετική: τρεις πυκνότητες λe^(−λx)
+thumbs[["exponential-distribution"]] <- function() {
+  x <- seq(0, 5, length.out = 300); blank(c(0, 5), c(0, 2.1))
+  cs <- col[c("blue", "orange", "green")]; ls <- c(0.5, 1, 2)
+  for (i in 1:3) lines(x, ls[i] * exp(-ls[i] * x), lwd = 10, col = cs[i])
+  segments(0, 0, 5, 0, lwd = 4, col = ink)
+}
+
+# έλλειψη μνήμης: η ουρά μετά το a είναι αντίγραφο της αρχικής πυκνότητας
+thumbs[["memoryless-property"]] <- function() {
+  x <- seq(0, 8, length.out = 400); f <- function(x) 0.5 * exp(-0.5 * x)
+  blank(c(0, 8), c(0, 0.55))
+  xa <- x[x >= 2.5]
+  polygon(c(2.5, xa, 8), c(0, f(xa), 0), col = a(col["orange"], 0.6), border = NA)
+  lines(x, f(x), lwd = 10, col = col["blue"])
+  lines(x + 2.5, f(2.5) / f(0) * f(x), lwd = 6, lty = 2, col = col["green"])
+  segments(0, 0, 8, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

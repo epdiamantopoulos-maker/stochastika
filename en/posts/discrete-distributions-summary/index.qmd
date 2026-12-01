@@ -230,4 +230,4 @@ Watch the shifts in `dnbinom()` and `dgeom()`: they take the number of **failure
 
 ---
 
-**Next post:** *The common continuous distributions.*
+**Next post:** *The uniform distribution: when all intervals of equal length are equally likely.*

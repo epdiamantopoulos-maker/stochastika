@@ -1,0 +1,224 @@
+---
+title: "Εκθετική κατανομή: ο χρόνος αναμονής μιας διαδικασίας Poisson"
+description: "Η εκθετική κατανομή Exp(λ): συνάρτηση κατανομής και πυκνότητας, μέση τιμή 1/λ, διάμεσος, και γιατί περιγράφει τον χρόνο μέχρι το πρώτο γεγονός και τον χρόνο ανάμεσα σε δύο γεγονότα μιας διαδικασίας Poisson, με προσομοίωση αφίξεων και R."
+date: 2027-03-29
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [εκθετική κατανομή, exponential distribution, Exp(λ), χρόνος αναμονής, διαδικασία Poisson, ενδιάμεσοι χρόνοι, μέση τιμή εκθετικής, ρυθμός λ, rexp, ασκήσεις εκθετικής κατανομής]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Η [κατανομή Poisson](../poisson-distribution/index.qmd) απαντά στο «πόσα γεγονότα θα συμβούν σε ένα διάστημα». Το ίδιο φαινόμενο κρύβει και ένα δεύτερο ερώτημα: **πόσο θα περιμένουμε** μέχρι το επόμενο γεγονός; Πόσο μέχρι το επόμενο τηλεφώνημα, μέχρι τον επόμενο πελάτη, μέχρι την επόμενη διάσπαση ενός ραδιενεργού πυρήνα; Η απάντηση είναι η **εκθετική κατανομή**, η συνεχής «συνοδός» της Poisson.
+
+## Ορισμός
+
+Η συνεχής τ.μ. $X$ ακολουθεί την **εκθετική κατανομή** με παράμετρο $\lambda > 0$, και γράφουμε $X \sim \text{Exp}(\lambda)$, αν
+
+$$F(x) = P(X \le x) = \begin{cases} 1 - e^{-\lambda x}, & x \ge 0, \\ 0, & x < 0. \end{cases}$$
+
+Παραγωγίζοντας, η [συνάρτηση πυκνότητας](../probability-density-function/index.qmd) είναι
+
+$$f(x) = \begin{cases} \lambda e^{-\lambda x}, & x \ge 0, \\ 0, & x < 0. \end{cases}$$
+
+Συχνά είναι πιο βολική η **συνάρτηση επιβίωσης** $P(X > x) = 1 - F(x) = e^{-\lambda x}$: η πιθανότητα να περιμένουμε περισσότερο από $x$ μειώνεται εκθετικά.
+
+**Άσκηση 1.** Αν $X \sim \text{Exp}(2)$, βρείτε τις πιθανότητες (α) $P(X > 1)$, (β) $P(X < 2)$, (γ) $P(0{,}5 \le X \le 2)$.
+
+(α) $P(X > 1) = e^{-2} \approx 0{,}135$.
+(β) $P(X < 2) = 1 - e^{-4} \approx 0{,}982$.
+(γ) Από τη συνάρτηση κατανομής,
+
+$$P(0{,}5 \le X \le 2) = F(2) - F(0{,}5) = e^{-1} - e^{-4} \approx 0{,}350.$$
+
+## Μέση τιμή, διακύμανση και διάμεσος
+
+Με ολοκλήρωση κατά παράγοντες,
+
+$$E(X) = \int_0^\infty x\,\lambda e^{-\lambda x}\,dx = \Big[-x e^{-\lambda x}\Big]_0^\infty + \int_0^\infty e^{-\lambda x}\,dx = 0 + \frac1\lambda = \frac1\lambda.$$
+
+Με τον ίδιο τρόπο $E(X^2) = 2/\lambda^2$, άρα
+
+$$\operatorname{Var}(X) = \frac{2}{\lambda^2} - \frac{1}{\lambda^2} = \frac{1}{\lambda^2}, \qquad \sigma = \frac1\lambda.$$
+
+Η τυπική απόκλιση είναι ίση με τη μέση τιμή. Για το [σχήμα](../skewness-kurtosis/index.qmd), $\gamma = 2$ και $\alpha = 9$, ανεξάρτητα από το $\lambda$: η εκθετική έχει πάντα έντονη ουρά προς τα δεξιά.
+
+Η [διάμεσος](../mode-median/index.qmd) $\delta$ λύνει την $1 - e^{-\lambda\delta} = 1/2$, άρα $\delta = \frac{\ln 2}{\lambda} \approx \frac{0{,}693}{\lambda}$. Είναι μικρότερη από τη μέση τιμή $1/\lambda$: οι μισές αναμονές είναι μικρότερες από το 69% της μέσης αναμονής, και λίγες, πολύ μεγάλες αναμονές ανεβάζουν τον μέσο όρο.
+
+**Δύο τρόποι να γράψουμε την παράμετρο.** Αντί για τον ρυθμό $\lambda$ χρησιμοποιείται συχνά η μέση τιμή $\theta = 1/\lambda$. Τότε $P(X > x) = e^{-x/\theta}$. Μια λάμπα με μέση διάρκεια ζωής $\theta = 1.000$ ώρες έχει $\lambda = 0{,}001$ βλάβες την ώρα.
+
+## Η σύνδεση με την Poisson
+
+Γεγονότα συμβαίνουν τυχαία με ρυθμό $\lambda$ ανά μονάδα χρόνου, και $Y(t)$ είναι το πλήθος τους στο $(0, t]$. Όπως είδαμε, $Y(t) \sim \text{Poisson}(\lambda t)$. Έστω $X_1$ ο χρόνος μέχρι το πρώτο γεγονός. Για κάθε $t > 0$, το να περιμένουμε περισσότερο από $t$ σημαίνει ότι δεν έγινε κανένα γεγονός στο $(0, t]$:
+
+$$\{X_1 > t\} = \{Y(t) = 0\}, \qquad \text{άρα} \qquad P(X_1 > t) = P\big(Y(t) = 0\big) = e^{-\lambda t}\frac{(\lambda t)^0}{0!} = e^{-\lambda t}.$$
+
+Δηλαδή $P(X_1 \le t) = 1 - e^{-\lambda t}$: **ο χρόνος μέχρι το πρώτο γεγονός είναι $\text{Exp}(\lambda)$**.
+
+Το ίδιο ισχύει για τον χρόνο $X_n$ **ανάμεσα** στο $(n-1)$-οστό και το $n$-οστό γεγονός. Αν το $(n-1)$-οστό έγινε τη στιγμή $s$, το πλήθος των γεγονότων στο $(s, s + t]$ είναι πάλι $\text{Poisson}(\lambda t)$, γιατί εξαρτάται μόνο από το μήκος του διαστήματος, και ανεξάρτητο από ό,τι συνέβη πριν. Άρα $P(X_n > t) = e^{-\lambda t}$ και $X_n \sim \text{Exp}(\lambda)$.
+
+Η εικόνα είναι συμμετρική. Αν μετράμε **πόσα** γεγονότα έχουμε ανά μονάδα χρόνου, έχουμε μια $\text{Poisson}(\lambda)$, με μέση τιμή $\lambda$. Αν μετράμε **πόσο χρόνο** περιμένουμε ανάμεσα στα γεγονότα, έχουμε μια $\text{Exp}(\lambda)$, με μέση τιμή $1/\lambda$. Η παράμετρος $\lambda$ αποκτά φυσικό νόημα ακριβώς μέσα από αυτή τη σύνδεση: είναι το μέσο πλήθος γεγονότων στη μονάδα του χρόνου.
+
+**Άσκηση 2.** Σε ένα κατάστημα έρχονται κατά μέσο όρο 30 πελάτες την ώρα, ανεξάρτητα ο ένας από τον άλλο. Ποια είναι η κατανομή του χρόνου ανάμεσα σε δύο διαδοχικούς πελάτες;
+
+Το πλήθος των πελατών σε μία ώρα είναι $\text{Poisson}(30)$. Ο ρυθμός είναι 30 πελάτες την ώρα, δηλαδή $1/2$ πελάτης το λεπτό. Μετρώντας σε λεπτά, ο χρόνος ανάμεσα σε δύο πελάτες είναι $X \sim \text{Exp}(1/2)$, με $E(X) = 2$ λεπτά. Μετρώντας σε ώρες, $X \sim \text{Exp}(30)$, με $E(X) = 1/30$ της ώρας: είναι ο ίδιος χρόνος. **Η τιμή του $\lambda$ εξαρτάται από τη μονάδα χρόνου**, και πρέπει να είναι η ίδια σε όλους τους υπολογισμούς.
+
+**Άσκηση 3.** Γεγονότα συμβαίνουν με ρυθμό $\lambda = 5$ το λεπτό. Βρείτε (α) τον αναμενόμενο χρόνο μέχρι το πρώτο γεγονός, (β) την πιθανότητα το πρώτο γεγονός να καθυστερήσει περισσότερο από μισό λεπτό.
+
+(α) $E(X_1) = 1/5$ λεπτά $= 12$ δευτερόλεπτα.
+(β) $P(X_1 > 0{,}5) = e^{-2{,}5} \approx 0{,}082$, αφού $\lambda \cdot 0{,}5 = 2{,}5$.
+
+## Αφίξεις και αναμονές στην εικόνα
+
+Το διαδραστικό παράγει τυχαίες αφίξεις με ρυθμό $\lambda$ σε ένα διάστημα 100 μονάδων χρόνου. Πάνω βλέπετε τις πρώτες 20 μονάδες. Κάτω, το ιστόγραμμα των χρόνων ανάμεσα σε διαδοχικές αφίξεις συγκρίνεται με την πυκνότητα $\lambda e^{-\lambda x}$. Με τον δρομέα $t$ συγκρίνετε το ποσοστό των αναμονών που ξεπέρασαν το $t$ με την $e^{-\lambda t}$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ενδιάμεσοι χρόνοι μιας διαδικασίας Poisson
+:::
+
+```{ojs}
+//| echo: false
+viewof l52 = Inputs.range([0.2, 5], {step: 0.1, value: 1, label: "ρυθμός λ"})
+viewof t52 = Inputs.range([0, 5], {step: 0.1, value: 1, label: "t"})
+viewof new52 = Inputs.button("Νέα προσομοίωση")
+```
+
+```{ojs}
+//| echo: false
+sim52 = {
+  new52;
+  const lam = l52, M = 100, arr = [];
+  let t = -Math.log(1 - Math.random()) / lam;
+  while (t < M) { arr.push(t); t += -Math.log(1 - Math.random()) / lam; }
+  return {lam, arr, gaps: arr.map((x, i) => i === 0 ? x : x - arr[i - 1])};
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const {lam, arr, gaps} = sim52, tt = t52;
+  const W = 460, L = 10, R = W - 10;
+  const H1 = 56, s1 = d3.scaleLinear([0, 20], [L, R]);
+  const svg1 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  svg1.append("line").attr("x1", L).attr("x2", R).attr("y1", 24).attr("y2", 24).attr("stroke", "#333");
+  d3.range(0, 21, 5).forEach(k => svg1.append("text").attr("x", s1(k)).attr("y", 50).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k));
+  arr.filter(x => x <= 20).forEach(x => svg1.append("line").attr("x1", s1(x)).attr("x2", s1(x)).attr("y1", 12).attr("y2", 36).attr("stroke", "#4e79a7").attr("stroke-width", 2));
+  const xmax = Math.max(5 / lam, tt + 0.5), H = 200, T = 10, B = H - 26;
+  const sx = d3.scaleLinear([0, xmax], [L + 20, R]);
+  const bins = d3.bin().domain([0, xmax]).thresholds(d3.range(0, xmax, xmax / 30))(gaps.filter(g => g <= xmax));
+  const dens = b => b.length / gaps.length / (b.x1 - b.x0);
+  const sy = d3.scaleLinear([0, Math.max(lam, d3.max(bins, dens)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", b.x0 >= tt - 1e-9 ? "#f9c08f" : "#9ecae1"));
+  svg.append("path").attr("d", d3.line()(d3.range(0, xmax + 1e-9, xmax / 200).map(x => [sx(x), sy(lam * Math.exp(-lam * x))]))).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(tt)).attr("x2", sx(tt)).attr("y1", T).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L + 20).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = xmax <= 6 ? 1 : xmax <= 15 ? 2 : 5;
+  d3.range(0, xmax + 1e-9, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  return html`<div>${svg1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> χρόνοι ανάμεσα στις αφίξεις &nbsp; <span style="color:#c25e00">—</span> λe<sup>−λx</sup></div>
+    <table class="ix-tbl">
+      <tr><td>Αφίξεις στις 100 μονάδες (θεωρητικά 100λ)</td><td>${arr.length} (${fm(100 * lam)})</td></tr>
+      <tr><td>Μέσος ενδιάμεσος χρόνος / 1/λ</td><td>${fm(d3.mean(gaps))} / ${fm(1 / lam)}</td></tr>
+      <tr><td>Ποσοστό αναμονών > t / e<sup>−λt</sup></td><td>${fm(gaps.filter(g => g > tt).length / gaps.length)} / ${fm(Math.exp(-lam * tt))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Σε R
+
+Οι συναρτήσεις είναι οι `dexp()`, `pexp()`, `qexp()` και `rexp()`, με όρισμα `rate` $= \lambda$, τον ρυθμό, και όχι τη μέση τιμή.
+
+```{r}
+#| label: exp-r
+# Άσκηση 1: X ~ Exp(2)
+c(a = 1 - pexp(1, 2), b = pexp(2, 2), c = pexp(2, 2) - pexp(0.5, 2))
+# Άσκηση 3: λ = 5 το λεπτό
+c(mean = 1/5, P_gt_half = 1 - pexp(0.5, 5))
+# διάμεσος: qexp(0.5) = ln 2 / λ
+c(qexp(0.5, 2), log(2) / 2)
+# αφίξεις Poisson: πλήθη ανά μονάδα και ενδιάμεσοι χρόνοι
+gaps <- rexp(1e5, rate = 3)
+counts <- table(floor(cumsum(gaps)))
+c(mean_gap = mean(gaps), sd_gap = sd(gaps), mean_count = mean(counts), var_count = var(counts))
+```
+
+Στην προσομοίωση, οι ενδιάμεσοι χρόνοι έχουν μέσο όρο και τυπική απόκλιση κοντά στο $1/3$, ενώ τα πλήθη ανά μονάδα χρόνου έχουν μέσο όρο `r fmt(mean(counts), 2)` και διακύμανση `r fmt(var(counts), 2)`, και τα δύο κοντά στο 3, όπως σε μια Poisson(3).
+
+## Σύνοψη
+
+- $X \sim \text{Exp}(\lambda)$: $f(x) = \lambda e^{-\lambda x}$, $F(x) = 1 - e^{-\lambda x}$ και $P(X > x) = e^{-\lambda x}$, για $x \ge 0$.
+- $E(X) = \sigma = 1/\lambda$, $\operatorname{Var}(X) = 1/\lambda^2$, διάμεσος $\ln 2/\lambda$.
+- Σε μια διαδικασία Poisson με ρυθμό $\lambda$, ο χρόνος μέχρι το πρώτο γεγονός και οι χρόνοι ανάμεσα στα γεγονότα είναι $\text{Exp}(\lambda)$.
+- Η τιμή του $\lambda$ εξαρτάται από τη μονάδα χρόνου: 30 την ώρα είναι $1/2$ το λεπτό.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz52 = [
+  {q: "Σε ένα κέντρο φτάνουν κατά μέσο όρο 4 κλήσεις το λεπτό. Ποιος είναι ο μέσος χρόνος ανάμεσα σε δύο κλήσεις;",
+   opts: ["15 δευτερόλεπτα", "4 λεπτά", "4 δευτερόλεπτα", "1 λεπτό"], ans: 0,
+   why: "Ο χρόνος είναι Exp(4) σε λεπτά, με μέση τιμή 1/4 λεπτού = 15 δευτερόλεπτα."},
+  {q: "Αν X ~ Exp(λ), πόση είναι η P(X > 1/λ);",
+   opts: ["e^(−1) ≈ 0,37", "1/2", "1 − e^(−1)", "0"], ans: 0,
+   why: "P(X > x) = e^(−λx), και για x = 1/λ βρίσκουμε e^(−1). Μόνο το 37% των αναμονών ξεπερνά τη μέση τιμή."},
+  {q: "Ποια είναι η διάμεσος της Exp(λ);",
+   opts: ["ln 2 / λ", "1/λ", "λ/2", "1/(2λ)"], ans: 0,
+   why: "Λύνουμε 1 − e^(−λδ) = 1/2, άρα δ = ln 2 / λ."},
+  {q: "Στην R, η rexp(10, 5) παράγει τιμές με μέση τιμή…",
+   opts: ["0,2", "5", "10", "2"], ans: 0,
+   why: "Το δεύτερο όρισμα είναι ο ρυθμός λ = 5, άρα η μέση τιμή είναι 1/5."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz52.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz52.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Δείξτε ότι αν $X$ ακολουθεί την εκθετική κατανομή με μέση τιμή $\theta$, τότε $P(X > x) = e^{-x/\theta}$.
+
+**3.** Η διάρκεια ζωής ενός λαμπτήρα ακολουθεί εκθετική κατανομή με μέση τιμή 1.000 ώρες. Ποια είναι η πιθανότητα να λειτουργήσει περισσότερο από 1.500 ώρες; Και λιγότερο από 100;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Αφού $E(X) = 1/\lambda = \theta$, είναι $\lambda = 1/\theta$ και $P(X > x) = e^{-\lambda x} = e^{-x/\theta}$.
+3. $P(X > 1500) = e^{-1{,}5} \approx 0{,}223$ και $P(X < 100) = 1 - e^{-0{,}1} \approx 0{,}095$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η έλλειψη μνήμης της εκθετικής κατανομής και γιατί είναι μοναδική.*
