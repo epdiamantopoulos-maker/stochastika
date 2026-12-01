@@ -1,0 +1,224 @@
+---
+title: "The exponential distribution: waiting times in a Poisson process"
+description: "The exponential distribution Exp(λ): CDF and density, mean 1/λ, median, and why it describes the time to the first event and the time between events of a Poisson process, with a simulation of arrivals and R."
+date: 2027-03-29
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [exponential distribution, Exp(λ), waiting time, Poisson process, interarrival times, exponential mean, rate λ, rexp, exponential distribution exercises, survival function]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The [Poisson distribution](../poisson-distribution/index.qmd) answers "how many events will happen in an interval". The same phenomenon hides a second question: **how long will we wait** for the next event? How long until the next phone call, the next customer, the next decay of a radioactive nucleus? The answer is the **exponential distribution**, the continuous "companion" of the Poisson.
+
+## Definition
+
+A continuous random variable $X$ has the **exponential distribution** with parameter $\lambda > 0$, written $X \sim \text{Exp}(\lambda)$, if
+
+$$F(x) = P(X \le x) = \begin{cases} 1 - e^{-\lambda x}, & x \ge 0, \\ 0, & x < 0. \end{cases}$$
+
+Differentiating, its [density](../probability-density-function/index.qmd) is
+
+$$f(x) = \begin{cases} \lambda e^{-\lambda x}, & x \ge 0, \\ 0, & x < 0. \end{cases}$$
+
+Often the **survival function** $P(X > x) = 1 - F(x) = e^{-\lambda x}$ is more convenient: the probability of waiting longer than $x$ decays exponentially.
+
+**Problem 1.** If $X \sim \text{Exp}(2)$, find (a) $P(X > 1)$, (b) $P(X < 2)$, (c) $P(0.5 \le X \le 2)$.
+
+(a) $P(X > 1) = e^{-2} \approx 0.135$.
+(b) $P(X < 2) = 1 - e^{-4} \approx 0.982$.
+(c) From the CDF,
+
+$$P(0.5 \le X \le 2) = F(2) - F(0.5) = e^{-1} - e^{-4} \approx 0.350.$$
+
+## Mean, variance and median
+
+Integrating by parts,
+
+$$E(X) = \int_0^\infty x\,\lambda e^{-\lambda x}\,dx = \Big[-x e^{-\lambda x}\Big]_0^\infty + \int_0^\infty e^{-\lambda x}\,dx = 0 + \frac1\lambda = \frac1\lambda.$$
+
+In the same way $E(X^2) = 2/\lambda^2$, so
+
+$$\operatorname{Var}(X) = \frac{2}{\lambda^2} - \frac{1}{\lambda^2} = \frac{1}{\lambda^2}, \qquad \sigma = \frac1\lambda.$$
+
+The standard deviation equals the mean. For the [shape](../skewness-kurtosis/index.qmd), $\gamma = 2$ and $\alpha = 9$, whatever $\lambda$: the exponential always has a heavy right tail.
+
+The [median](../mode-median/index.qmd) $m$ solves $1 - e^{-\lambda m} = 1/2$, so $m = \frac{\ln 2}{\lambda} \approx \frac{0.693}{\lambda}$. It is smaller than the mean $1/\lambda$: half of all waits are shorter than 69% of the mean wait, and a few very long waits pull the mean up.
+
+**Two ways to write the parameter.** Instead of the rate $\lambda$, the mean $\theta = 1/\lambda$ is often used. Then $P(X > x) = e^{-x/\theta}$. A bulb with mean lifetime $\theta = 1{,}000$ hours has $\lambda = 0.001$ failures per hour.
+
+## The link with the Poisson
+
+Events happen at random at rate $\lambda$ per unit time, and $Y(t)$ is their number in $(0, t]$. As we saw, $Y(t) \sim \text{Poisson}(\lambda t)$. Let $X_1$ be the time until the first event. For every $t > 0$, waiting longer than $t$ means that no event happened in $(0, t]$:
+
+$$\{X_1 > t\} = \{Y(t) = 0\}, \qquad \text{so} \qquad P(X_1 > t) = P\big(Y(t) = 0\big) = e^{-\lambda t}\frac{(\lambda t)^0}{0!} = e^{-\lambda t}.$$
+
+That is, $P(X_1 \le t) = 1 - e^{-\lambda t}$: **the time until the first event is $\text{Exp}(\lambda)$**.
+
+The same holds for the time $X_n$ **between** the $(n-1)$-th and the $n$-th event. If the $(n-1)$-th happened at time $s$, the number of events in $(s, s + t]$ is again $\text{Poisson}(\lambda t)$, because it depends only on the length of the interval, and is independent of what happened before. So $P(X_n > t) = e^{-\lambda t}$ and $X_n \sim \text{Exp}(\lambda)$.
+
+The picture is symmetric. If we count **how many** events occur per unit time, we get a $\text{Poisson}(\lambda)$, with mean $\lambda$. If we measure **how long** we wait between events, we get an $\text{Exp}(\lambda)$, with mean $1/\lambda$. The parameter $\lambda$ gets its physical meaning precisely through this link: it is the average number of events per unit time.
+
+**Problem 2.** A shop receives on average 30 customers per hour, independently of each other. What is the distribution of the time between two consecutive customers?
+
+The number of customers in one hour is $\text{Poisson}(30)$. The rate is 30 customers per hour, that is $1/2$ customer per minute. Measuring in minutes, the time between two customers is $X \sim \text{Exp}(1/2)$, with $E(X) = 2$ minutes. Measuring in hours, $X \sim \text{Exp}(30)$, with $E(X) = 1/30$ of an hour: the same time. **The value of $\lambda$ depends on the time unit**, and it must be the same throughout a calculation.
+
+**Problem 3.** Events happen at rate $\lambda = 5$ per minute. Find (a) the expected time to the first event, (b) the probability that the first event is delayed by more than half a minute.
+
+(a) $E(X_1) = 1/5$ minute $= 12$ seconds.
+(b) $P(X_1 > 0.5) = e^{-2.5} \approx 0.082$, since $\lambda \cdot 0.5 = 2.5$.
+
+## Arrivals and waits in a picture
+
+The interactive generates random arrivals at rate $\lambda$ over 100 time units. The top strip shows the first 20 units. Below, the histogram of the times between consecutive arrivals is compared with the density $\lambda e^{-\lambda x}$. With the slider $t$, compare the share of waits longer than $t$ with $e^{-\lambda t}$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Interarrival times of a Poisson process
+:::
+
+```{ojs}
+//| echo: false
+viewof l52 = Inputs.range([0.2, 5], {step: 0.1, value: 1, label: "rate λ"})
+viewof t52 = Inputs.range([0, 5], {step: 0.1, value: 1, label: "t"})
+viewof new52 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+sim52 = {
+  new52;
+  const lam = l52, M = 100, arr = [];
+  let t = -Math.log(1 - Math.random()) / lam;
+  while (t < M) { arr.push(t); t += -Math.log(1 - Math.random()) / lam; }
+  return {lam, arr, gaps: arr.map((x, i) => i === 0 ? x : x - arr[i - 1])};
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const {lam, arr, gaps} = sim52, tt = t52;
+  const W = 460, L = 10, R = W - 10;
+  const H1 = 56, s1 = d3.scaleLinear([0, 20], [L, R]);
+  const svg1 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  svg1.append("line").attr("x1", L).attr("x2", R).attr("y1", 24).attr("y2", 24).attr("stroke", "#333");
+  d3.range(0, 21, 5).forEach(k => svg1.append("text").attr("x", s1(k)).attr("y", 50).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k));
+  arr.filter(x => x <= 20).forEach(x => svg1.append("line").attr("x1", s1(x)).attr("x2", s1(x)).attr("y1", 12).attr("y2", 36).attr("stroke", "#4e79a7").attr("stroke-width", 2));
+  const xmax = Math.max(5 / lam, tt + 0.5), H = 200, T = 10, B = H - 26;
+  const sx = d3.scaleLinear([0, xmax], [L + 20, R]);
+  const bins = d3.bin().domain([0, xmax]).thresholds(d3.range(0, xmax, xmax / 30))(gaps.filter(g => g <= xmax));
+  const dens = b => b.length / gaps.length / (b.x1 - b.x0);
+  const sy = d3.scaleLinear([0, Math.max(lam, d3.max(bins, dens)) * 1.1], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", b.x0 >= tt - 1e-9 ? "#f9c08f" : "#9ecae1"));
+  svg.append("path").attr("d", d3.line()(d3.range(0, xmax + 1e-9, xmax / 200).map(x => [sx(x), sy(lam * Math.exp(-lam * x))]))).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(tt)).attr("x2", sx(tt)).attr("y1", T).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L + 20).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = xmax <= 6 ? 1 : xmax <= 15 ? 2 : 5;
+  d3.range(0, xmax + 1e-9, step).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  return html`<div>${svg1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> times between arrivals &nbsp; <span style="color:#c25e00">—</span> λe<sup>−λx</sup></div>
+    <table class="ix-tbl">
+      <tr><td>Arrivals in 100 time units (theory 100λ)</td><td>${arr.length} (${fm(100 * lam)})</td></tr>
+      <tr><td>Mean time between arrivals / 1/λ</td><td>${fm(d3.mean(gaps))} / ${fm(1 / lam)}</td></tr>
+      <tr><td>Share of waits > t / e<sup>−λt</sup></td><td>${fm(gaps.filter(g => g > tt).length / gaps.length)} / ${fm(Math.exp(-lam * tt))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## In R
+
+The functions are `dexp()`, `pexp()`, `qexp()` and `rexp()`, with argument `rate` $= \lambda$, the rate, not the mean.
+
+```{r}
+#| label: exp-r
+# Problem 1: X ~ Exp(2)
+c(a = 1 - pexp(1, 2), b = pexp(2, 2), c = pexp(2, 2) - pexp(0.5, 2))
+# Problem 3: λ = 5 per minute
+c(mean = 1/5, P_gt_half = 1 - pexp(0.5, 5))
+# median: qexp(0.5) = ln 2 / λ
+c(qexp(0.5, 2), log(2) / 2)
+# Poisson arrivals: counts per unit and interarrival times
+gaps <- rexp(1e5, rate = 3)
+counts <- table(floor(cumsum(gaps)))
+c(mean_gap = mean(gaps), sd_gap = sd(gaps), mean_count = mean(counts), var_count = var(counts))
+```
+
+In the simulation, the interarrival times have mean and standard deviation close to $1/3$, while the counts per time unit have mean `r fmt(mean(counts), 2)` and variance `r fmt(var(counts), 2)`, both close to 3, as for a Poisson(3).
+
+## Summary
+
+- $X \sim \text{Exp}(\lambda)$: $f(x) = \lambda e^{-\lambda x}$, $F(x) = 1 - e^{-\lambda x}$ and $P(X > x) = e^{-\lambda x}$, for $x \ge 0$.
+- $E(X) = \sigma = 1/\lambda$, $\operatorname{Var}(X) = 1/\lambda^2$, median $\ln 2/\lambda$.
+- In a Poisson process with rate $\lambda$, the time to the first event and the times between events are $\text{Exp}(\lambda)$.
+- The value of $\lambda$ depends on the time unit: 30 per hour is $1/2$ per minute.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz52 = [
+  {q: "A call centre receives on average 4 calls per minute. What is the mean time between two calls?",
+   opts: ["15 seconds", "4 minutes", "4 seconds", "1 minute"], ans: 0,
+   why: "The time is Exp(4) in minutes, with mean 1/4 minute = 15 seconds."},
+  {q: "If X ~ Exp(λ), what is P(X > 1/λ)?",
+   opts: ["e^(−1) ≈ 0.37", "1/2", "1 − e^(−1)", "0"], ans: 0,
+   why: "P(X > x) = e^(−λx), and at x = 1/λ we get e^(−1). Only 37% of waits exceed the mean."},
+  {q: "What is the median of Exp(λ)?",
+   opts: ["ln 2 / λ", "1/λ", "λ/2", "1/(2λ)"], ans: 0,
+   why: "Solve 1 − e^(−λm) = 1/2, so m = ln 2 / λ."},
+  {q: "In R, rexp(10, 5) produces values with mean…",
+   opts: ["0.2", "5", "10", "2"], ans: 0,
+   why: "The second argument is the rate λ = 5, so the mean is 1/5."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz52.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz52.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Show that if $X$ has the exponential distribution with mean $\theta$, then $P(X > x) = e^{-x/\theta}$.
+
+**3.** The lifetime of a light bulb is exponential with mean 1,000 hours. What is the probability that it lasts more than 1,500 hours? And less than 100?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Since $E(X) = 1/\lambda = \theta$, we have $\lambda = 1/\theta$ and $P(X > x) = e^{-\lambda x} = e^{-x/\theta}$.
+3. $P(X > 1500) = e^{-1.5} \approx 0.223$ and $P(X < 100) = 1 - e^{-0.1} \approx 0.095$.
+:::
+
+---
+
+**Next post:** *The memoryless property of the exponential distribution, and why it is unique.*

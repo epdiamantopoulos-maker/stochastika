@@ -1,0 +1,295 @@
+---
+title: "The uniform distribution: when all intervals of equal length are equally likely"
+description: "The continuous uniform distribution U(a, b): density and CDF, probability as a ratio of lengths, mean, variance, shape and five worked problems, with an interactive plot and R."
+date: 2027-03-26
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [uniform distribution, continuous uniform distribution, U(a, b), uniform mean, uniform variance, random numbers, runif, uniform distribution exercises, rectangular distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+With this post we move from the [discrete distributions](../discrete-distributions-summary/index.qmd) to **continuous** ones. The simplest is the uniform: it describes a quantity that can take any value in an interval, with no preference for any part of it. A bus comes exactly every 15 minutes and we reach the stop at a random moment. A spinner stops at a random angle. A computer produces a "random number" between 0 and 1. In all of these, the right distribution is the uniform.
+
+## Definition
+
+Recall from the post on the [probability density function](../probability-density-function/index.qmd) that a continuous random variable is described by a function $f \ge 0$ with $\int_{-\infty}^{\infty} f(x)\,dx = 1$. Then $P(c < X < d) = \int_c^d f(x)\,dx$, the CDF is $F(x) = \int_{-\infty}^{x} f(t)\,dt$, and wherever $F$ is differentiable, $f = F'$.
+
+The **continuous uniform distribution** $U(a, b)$ on the interval $[a, b]$ has constant density:
+
+$$f(x) = \begin{cases} \dfrac{1}{b - a}, & a \le x \le b, \\[2mm] 0, & x < a \text{ or } x > b, \end{cases} \qquad F(x) = \begin{cases} 0, & x < a, \\[1mm] \dfrac{x - a}{b - a}, & a \le x \le b, \\[2mm] 1, & x > b. \end{cases}$$
+
+The height $1/(b - a)$ is what makes the area of the rectangle equal to 1. $F$ rises linearly from 0 to 1 across the interval.
+
+**Probability as a ratio of lengths.** For every subinterval $[c, d] \subseteq [a, b]$,
+
+$$P(c \le X \le d) = \frac{d - c}{b - a}.$$
+
+The probability depends only on the **length** of the subinterval, not on where it sits: all subintervals of equal length are equally likely. This is the continuous counterpart of the classical "favourable over possible" definition, and the basis of [geometric probability](../probability-approaches/index.qmd).
+
+## Mean and variance
+
+**Problem 1.** If $X \sim U(a, b)$, show that $E(X) = \frac{a + b}{2}$.
+
+$$E(X) = \int_a^b \frac{x}{b - a}\,dx = \frac{1}{b - a}\cdot\frac{b^2 - a^2}{2} = \frac{(b - a)(b + a)}{2(b - a)} = \frac{a + b}{2}.$$
+
+The mean is the midpoint of the interval, as symmetry suggests. In the same way,
+
+$$E(X^2) = \int_a^b \frac{x^2}{b - a}\,dx = \frac{b^3 - a^3}{3(b - a)} = \frac{a^2 + ab + b^2}{3},$$
+
+and the [variance](../variance/index.qmd) is
+
+$$\operatorname{Var}(X) = \frac{a^2 + ab + b^2}{3} - \frac{(a + b)^2}{4} = \frac{(b - a)^2}{12}, \qquad \sigma = \frac{b - a}{\sqrt{12}} = \frac{(b - a)\sqrt3}{6}.$$
+
+For the [shape](../skewness-kurtosis/index.qmd): the distribution is symmetric, so $\gamma = 0$, and the kurtosis is $\alpha = \mu_4/\sigma^4 = 9/5 = 1.8$. That is less than 3: the uniform has no "tails" at all, since all of its mass lies in a finite interval.
+
+## The uniform in a picture
+
+Set the interval $[a, b]$ and a subinterval $[c, d]$. The orange area is $P(c \le X \le d)$. The dots below the axis are 200 random values of $X$, and the table compares their share inside $[c, d]$ with the theoretical probability. Move $[c, d]$ without changing its length: the probability stays the same.
+
+::: {.ix-panel}
+::: {.ix-title}
+U(a, b): probability as area
+:::
+
+```{ojs}
+//| echo: false
+viewof ab51 = {
+  const a = Inputs.range([-5, 10], {step: 0.5, value: 0, label: "a"});
+  const b = Inputs.range([-5, 20], {step: 0.5, value: 15, label: "b"});
+  const c = Inputs.range([-5, 20], {step: 0.5, value: 4, label: "c"});
+  const d = Inputs.range([-5, 20], {step: 0.5, value: 9, label: "d"});
+  const wrap = html`<div>${a}${b}${c}${d}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({a: a.value, b: Math.max(b.value, a.value + 0.5), c: Math.min(c.value, d.value), d: Math.max(c.value, d.value)})});
+  [a, b, c, d].forEach(r => r.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof new51 = Inputs.button("New 200 values")
+```
+
+```{ojs}
+//| echo: false
+{
+  new51;
+  const {a, b, c, d} = ab51, h = 1 / (b - a);
+  const lo = Math.min(a, c) - 1, hi = Math.max(b, d) + 1;
+  const xs = d3.range(200).map(() => a + (b - a) * Math.random());
+  const P = Math.max(0, Math.min(b, d) - Math.max(a, c)) * h;
+  const W = 460, H = 220, L = 14, R = W - 10, T = 14, B = H - 50;
+  const sx = d3.scaleLinear([lo, hi], [L, R]), sy = d3.scaleLinear([0, h * 1.35], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const cl = Math.max(a, c), cr = Math.min(b, d);
+  if (cr > cl) svg.append("rect").attr("x", sx(cl)).attr("width", sx(cr) - sx(cl)).attr("y", sy(h)).attr("height", B - sy(h)).attr("fill", "#f28e2b").attr("opacity", 0.55);
+  svg.append("path").attr("d", d3.line()([[sx(lo), B], [sx(a), B], [sx(a), sy(h)], [sx(b), sy(h)], [sx(b), B], [sx(hi), B]])).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.forEach(x => svg.append("circle").attr("cx", sx(x)).attr("cy", B + 14 + 10 * Math.random()).attr("r", 2.2).attr("fill", x >= c && x <= d ? "#c25e00" : "#4e79a7").attr("opacity", 0.7));
+  const txt = (x, y, t, col = "#555") => svg.append("text").attr("x", x).attr("y", y).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", col).text(t);
+  const fs = v => String(v).replace("-", "−");
+  txt(sx(a), H - 4, `a = ${fs(a)}`); txt(sx(b), H - 4, `b = ${fs(b)}`);
+  txt((sx(a) + sx(b)) / 2, sy(h) - 6, `1/(b − a) = ${(+h.toFixed(4)).toString()}`, "#4e79a7");
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const emp = xs.filter(x => x >= c && x <= d).length / xs.length;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>P(${fs(c)} ≤ X ≤ ${fs(d)})</td><td><b>${fm(P)}</b></td></tr>
+      <tr><td>Share of the 200 values in [c, d]</td><td>${fm(emp)}</td></tr>
+      <tr><td>E(X) = (a + b)/2</td><td>${fm((a + b) / 2)}</td></tr>
+      <tr><td>σ = (b − a)/√12</td><td>${fm((b - a) / Math.sqrt(12))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Worked problems
+
+```{ojs}
+//| echo: false
+// answer checker: accepts a fraction, a decimal or a percentage
+check51 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Problem 2.** If $X \sim U(0, 18)$, find (a) $P\big(X < E(X)\big)$, (b) $P(X > 12 \mid X > 8)$. Enter the answer to (b) in the box.
+
+```{ojs}
+//| echo: false
+check51(0.6)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $E(X) = 9$, the midpoint of the interval, so $P(X < 9) = 9/18 = 1/2$.
+(b) By the definition of [conditional probability](../conditional-probability/index.qmd), and since $\{X > 12\} \subseteq \{X > 8\}$,
+
+$$P(X > 12 \mid X > 8) = \frac{P(X > 12)}{P(X > 8)} = \frac{6/18}{10/18} = \frac35.$$
+
+Given that $X > 8$, $X$ is uniform on $(8, 18]$, and $(12, 18]$ covers $6/10$ of that interval.
+:::
+
+**Problem 3.** If $X \sim U(1, 2)$, find $s \in \mathbb{R}$ such that $P(X > s + \mu_X) = 1/4$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\mu_X = 1.5$. For $1 \le s + 1.5 \le 2$, $P(X > s + 1.5) = 2 - (s + 1.5) = 0.5 - s$. From $0.5 - s = 1/4$ we get $s = 1/4$: the probability that $X$ exceeds its mean by more than $1/4$ is $1/4$.
+:::
+
+**Problem 4.** $X$ has a uniform distribution with mean 1 and variance $4/3$. Find $P(X < 0)$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+If $X \sim U(a, b)$, then $\frac{a + b}{2} = 1$ and $\frac{(b - a)^2}{12} = \frac43$, that is $a + b = 2$ and $b - a = 4$. So $a = -1$, $b = 3$ and $P(X < 0) = \frac{0 - (-1)}{4} = \frac14$.
+:::
+
+**Problem 5.** If $X \sim U(0, 1)$, compute $E(X^3)$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+With $f(x) = 1$ on $[0, 1]$, $E(X^3) = \int_0^1 x^3\,dx = \frac14$. In general, $E(X^k) = \frac{1}{k + 1}$ for $U(0, 1)$.
+:::
+
+**Problem 6.** The time in minutes that someone waits for the bus at a stop follows the uniform distribution $U(0, 15)$. (a) Find $f(x)$ and $F(x)$. (b) What is the probability of waiting less than 12.5 minutes? (c) What are the expected wait and its standard deviation? Enter the answer to (b) in the box.
+
+```{ojs}
+//| echo: false
+check51(5 / 6)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $f(x) = 1/15$ for $0 \le x \le 15$ and 0 elsewhere; $F(x) = x/15$ for $0 \le x \le 15$, with $F(x) = 0$ for $x < 0$ and $F(x) = 1$ for $x > 15$.
+(b) $P(X < 12.5) = 12.5/15 = 5/6 \approx 0.833$.
+(c) $E(X) = 7.5$ minutes and $\sigma = 15/\sqrt{12} \approx 4.33$ minutes.
+
+The model fits a bus on a **strict** timetable: the wait never exceeds 15 minutes. If buses arrived at random, on average one every 15 minutes, the wait would follow the exponential distribution of the next post, and could be arbitrarily long.
+:::
+
+## In R
+
+The functions are `dunif()`, `punif()`, `qunif()` and `runif()`, with arguments `min` $= a$ and `max` $= b$.
+
+```{r}
+#| label: unif-r
+# Problem 2
+c(a = punif(9, 0, 18), b = (1 - punif(12, 0, 18)) / (1 - punif(8, 0, 18)))
+# Problem 6
+c(P = punif(12.5, 0, 15), mean = 7.5, sd = 15 / sqrt(12))
+# mean, variance and E(X^3) from 100,000 draws of U(0, 1)
+u <- runif(1e5)
+c(mean = mean(u), var = var(u), theory_var = 1/12, EX3 = mean(u^3))
+```
+
+`runif()` is the basis of every simulation: from random numbers of $U(0, 1)$ we can build values of any distribution. For example, if $U \sim U(0, 1)$, then $a + (b - a)U \sim U(a, b)$.
+
+## Summary
+
+- $U(a, b)$ has constant density $1/(b - a)$ on $[a, b]$, and $P(c \le X \le d) = (d - c)/(b - a)$ for every subinterval.
+- $E(X) = (a + b)/2$, $\operatorname{Var}(X) = (b - a)^2/12$, $\gamma = 0$, kurtosis $9/5$.
+- $U(0, 1)$ is the distribution of a computer's "random numbers".
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz51 = [
+  {q: "If X ~ U(2, 10), what is P(X ≤ 4)?",
+   opts: ["1/4", "4/10", "1/2", "1/8"], ans: 0,
+   why: "P(X ≤ 4) = (4 − 2)/(10 − 2) = 2/8 = 1/4."},
+  {q: "What is P(X = 5) for X ~ U(0, 10)?",
+   opts: ["0", "1/10", "1/2", "It is undefined"], ans: 0,
+   why: "For a continuous random variable the probability of a single point is 0: an interval of length zero."},
+  {q: "What is the variance of U(0, 6)?",
+   opts: ["3", "6", "36", "1/6"], ans: 0,
+   why: "(b − a)²/12 = 36/12 = 3."},
+  {q: "What is the height of the density of U(0, 0.5)?",
+   opts: ["2", "0.5", "1", "It cannot exceed 1"], ans: 0,
+   why: "1/(b − a) = 1/0.5 = 2. A density is not a probability and can exceed 1."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz51.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz51.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** A spinner stops at a random angle $\Theta \sim U(0°, 360°)$. What is the probability that it stops in the first quadrant or between $300°$ and $330°$?
+
+**3.** If $X \sim U(0, 1)$, what is the distribution of $Y = 3 + 4X$? Find $E(Y)$ and $\operatorname{Var}(Y)$ in two ways.
+
+**4.** If $X \sim U(-1, 1)$, find $P(X^2 < 1/4)$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The two intervals are disjoint, with total length $90° + 30° = 120°$, so the probability is $120/360 = 1/3$.
+3. $Y \sim U(3, 7)$. From the formulas, $E(Y) = 5$ and $\operatorname{Var}(Y) = 16/12 = 4/3$. From the properties of the mean and the variance, $E(Y) = 3 + 4 \cdot \frac12 = 5$ and $\operatorname{Var}(Y) = 16 \cdot \frac1{12} = \frac43$.
+4. $X^2 < 1/4 \iff -1/2 < X < 1/2$, with probability $1/2$, since that interval has length 1 inside $[-1, 1]$, which has length 2.
+:::
+
+---
+
+**Next post:** *The exponential distribution: waiting times in a Poisson process.*

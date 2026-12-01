@@ -1,0 +1,229 @@
+---
+title: "The memoryless property of the exponential distribution, and why it is unique"
+description: "The memoryless property P(X > t + a | X > a) = P(X > t) of the exponential distribution: proof, interpretation, a geometric picture, examples where it holds and where it fails, and a proof that the exponential is the only continuous distribution with it, with interactive plots and R."
+date: 2027-03-31
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [memoryless property, exponential distribution, Cauchy functional equation, f(x + y) = f(x)f(y), Poisson process, waiting time, lack of memory, exponential distribution exercises, wear-out]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+You are waiting for the next bus and 20 minutes have already gone by. Is it now closer? If buses run on a strict timetable, yes. But if arrivals are completely random, as in a [Poisson process](../exponential-distribution/index.qmd), the answer is surprising: no. The time still to wait has exactly the same distribution as the wait you faced when you arrived. This is the **memoryless property** of the exponential distribution.
+
+## The property
+
+If $X \sim \text{Exp}(\lambda)$, then $P(X > x) = e^{-\lambda x}$ for $x \ge 0$. For $a, t \ge 0$, since $\{X > t + a\} \subseteq \{X > a\}$,
+
+$$P(X > t + a \mid X > a) = \frac{P(X > t + a)}{P(X > a)} = \frac{e^{-\lambda(t + a)}}{e^{-\lambda a}} = e^{-\lambda t} = P(X > t).$$
+
+**The probability of waiting another $t$, given that we have already waited $a$, equals the probability of waiting $t$ from the start.** The distribution of the remaining time does not depend on $a$.
+
+It is the continuous counterpart of the memoryless property of the [geometric distribution](../geometric-distribution/index.qmd). There too, the number of trials still needed for a success does not depend on the failures that came before.
+
+**Why it is not a paradox.** At first the property seems to defy intuition: how can the time remaining be unaffected by the time already gone? The explanation lies in two features:
+
+- events happen **independently** of each other, like the trials of the [binomial](../binomial-distribution/index.qmd) from which the Poisson arose as a [limit](../poisson-limit-sum/index.qmd),
+- the waiting time has **no upper bound**: there is no moment by which the event "must" have happened.
+
+## The geometric picture
+
+Every probability is an area under the density. Call
+
+- $A$ the area to the right of $t + a$, that is $P(X > t + a)$,
+- $B$ the area to the right of $a$, that is $P(X > a)$,
+- $\Gamma$ the area to the right of $t$, that is $P(X > t)$.
+
+The memoryless property says that $A/B = \Gamma$: the "tail" beyond $a$, rescaled to have area 1, is exactly the original density. The exponential is self-similar: every piece of its tail looks like the whole.
+
+In the interactive, change $a$ and $t$ and compare $A/B$ with $\Gamma$. For the exponential they are always equal. For the uniform $U(0, 10)$, which describes a bus on a strict timetable, and for a "wear-out" distribution (a device that ages), they are not.
+
+::: {.ix-panel}
+::: {.ix-title}
+A/B = Γ only for the exponential
+:::
+
+```{ojs}
+//| echo: false
+dists53 = new Map([
+  ["Exponential Exp(0.4)", {S: x => Math.exp(-0.4 * x), f: x => x < 0 ? 0 : 0.4 * Math.exp(-0.4 * x)}],
+  ["Uniform U(0, 10): a bus on a fixed timetable", {S: x => x <= 0 ? 1 : x >= 10 ? 0 : 1 - x / 10, f: x => x >= 0 && x <= 10 ? 0.1 : 0}],
+  ["Wear: the lifetime of a device that ages", {S: x => Math.exp(-0.8 * x) * (1 + 0.8 * x), f: x => x < 0 ? 0 : 0.64 * x * Math.exp(-0.8 * x)}]
+])
+viewof d53 = Inputs.select(dists53, {label: "Distribution"})
+viewof a53 = Inputs.range([0, 8], {step: 0.1, value: 2, label: "already waited a"})
+viewof t53 = Inputs.range([0, 8], {step: 0.1, value: 3, label: "further t"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const {S, f} = d53, a = a53, t = t53, xmax = 14;
+  const W = 460, H = 210, L = 12, R = W - 10, T = 12, B = H - 26;
+  const sx = d3.scaleLinear([0, xmax], [L, R]);
+  const fmax = d3.max(d3.range(0, xmax, 0.02), f);
+  const sy = d3.scaleLinear([0, fmax * 1.15], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = (from, col, op) => svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))(d3.range(from, xmax + 1e-9, 0.02))).attr("fill", col).attr("opacity", op);
+  area(t, "#59a14f", 0.28); area(a, "#4e79a7", 0.28); area(a + t, "#f28e2b", 0.55);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(d3.range(0, xmax + 1e-9, 0.02))).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const mark = (x, lab, col) => { svg.append("line").attr("x1", sx(x)).attr("x2", sx(x)).attr("y1", T).attr("y2", B).attr("stroke", col).attr("stroke-dasharray", "4 3");
+    svg.append("text").attr("x", sx(x)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", col).text(lab); };
+  mark(t, "t", "#3b7a2f"); mark(a, "a", "#2f5d8a"); mark(a + t, "a + t", "#c25e00");
+  const A = S(a + t), Bv = S(a), G = S(t);
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 4});
+  const same = Bv > 0 && Math.abs(A / Bv - G) < 5e-4;
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">■</span> A = P(X > a + t) &nbsp; <span style="color:#4e79a7">■</span> B = P(X > a) &nbsp; <span style="color:#59a14f">■</span> Γ = P(X > t)</div>
+    <table class="ix-tbl">
+      <tr><td>A / B = P(X > a + t | X > a)</td><td><b>${Bv > 0 ? fm(A / Bv) : "–"}</b></td></tr>
+      <tr><td>Γ = P(X > t)</td><td><b>${fm(G)}</b></td></tr>
+    </table>
+    <div>${Bv === 0 ? "P(X > a) is 0: the wait cannot exceed a." : same ? html`<span class="ix-ok">✓ Equal:</span> the distribution "does not remember" how long we waited.` : A / Bv < G ? html`<span class="ix-no">A/B < Γ:</span> having already waited a, a long wait becomes <b>less</b> likely. The distribution "remembers".` : html`<span class="ix-no">A/B > Γ:</span> the wait becomes more likely to continue.`}</div></div>`;
+}
+```
+:::
+
+With the uniform and $a = 8$, $t = 3$, the conditional probability is 0: if the bus is certain to come within 10 minutes and we have waited 8, it will surely come within the next 2. With the wear-out distribution, a device that has already worked for a long time is less likely to last another $t$ than a new one.
+
+## Where it holds and where it fails
+
+**It holds: customers in a shop.** A shop receives on average 30 customers per hour, independently of each other. Ten minutes have passed since the last customer, an unusually long gap, since the mean is 2 minutes. It seems more likely that someone will arrive within the next minute. It is not: the time to the next customer is $\text{Exp}(1/2)$ in minutes, however much time has passed. The probability that someone arrives in the next minute is always $1 - e^{-1/2} \approx 0.39$.
+
+**It holds: a phone call.** The length of a phone call is exponential with mean 5 minutes, that is $X \sim \text{Exp}(1/5)$. If you reach a payphone and someone is already talking, your wait until they finish is also $\text{Exp}(1/5)$, regardless of how long they have already talked. Knowing the time that has passed does not help predict the time that remains.
+
+**It fails: a laptop.** A laptop model works for 6 years on average before it breaks. If a laptop is 5 years old, we expect it to break soon. If it is only 1 year old, we expect it to keep working for a long time. Age tells us about the remaining time, so the lifetime distribution **does not** have the memoryless property. The same goes for the bus on a strict timetable, where the wait is [uniform](../uniform-distribution/index.qmd).
+
+The difference lies in the densities: the uniform and wear-out distributions either vanish after a finite interval or have a tail that thins faster than the exponential, while the exponential always decays at the same rate over all of $(0, +\infty)$.
+
+## The exponential is the only one
+
+The exponential is not just one of the continuous distributions without memory. It is the **only** one. The proof rests on a classical functional equation.
+
+**Lemma.** If $g : [0, \infty) \to (0, 1]$ is continuous and $g(x + y) = g(x)\,g(y)$ for all $x, y \ge 0$, then $g(x) = g(1)^x = e^{cx}$ for all $x \ge 0$, with $c = \ln g(1) \le 0$.
+
+*Proof.* Applying the property repeatedly, $g(x_1 + \cdots + x_n) = g(x_1)\cdots g(x_n)$.
+
+- **Natural numbers.** $g(n) = g(1 + \cdots + 1) = g(1)^n$.
+- **Rationals.** For $m \in \mathbb{N}^*$, $g(1) = g\big(\tfrac1m + \cdots + \tfrac1m\big) = g\big(\tfrac1m\big)^m$, so $g\big(\tfrac1m\big) = g(1)^{1/m}$. For $k \in \mathbb{N}$, $g\big(\tfrac km\big) = g\big(\tfrac1m\big)^k = g(1)^{k/m}$. So $g(\rho) = g(1)^\rho$ for every non-negative rational $\rho$.
+- **Reals.** Every $x \ge 0$ is the limit of a sequence of non-negative rationals $\rho_n \to x$, because the rationals are dense in the reals. By continuity of $g$ and of $y \mapsto g(1)^y$,
+  $$g(x) = \lim_{n\to\infty} g(\rho_n) = \lim_{n\to\infty} g(1)^{\rho_n} = g(1)^x. \quad \square$$
+
+**Theorem.** Let $X$ be a continuous random variable with positive values and $P(X > x) > 0$ for all $x \ge 0$. $X$ has the memoryless property
+
+$$P(X > t + a \mid X > a) = P(X > t) \quad \text{for all } t, a \ge 0$$
+
+if and only if $X \sim \text{Exp}(\lambda)$ for some $\lambda > 0$.
+
+*Proof.* The "if" part we saw at the start. Conversely, let $g(x) = P(X > x)$, which is continuous because $X$ is continuous. By the definition of conditional probability, the memoryless property reads
+
+$$P(X > t + a) = P(X > t)\,P(X > a), \quad \text{that is} \quad g(t + a) = g(t)\,g(a).$$
+
+By the lemma, $g(x) = e^{cx}$ with $c \le 0$. It cannot be $c = 0$, since then $P(X > x) = 1$ for every $x$ and $X$ would not be finite. So $c = -\lambda$ with $\lambda > 0$, and $P(X \le x) = 1 - e^{-\lambda x}$: $X$ is $\text{Exp}(\lambda)$. $\square$
+
+## A worked example
+
+Events happen at rate $\lambda = 2$ per minute, and $X_1, X_2, \ldots$ are the times between them. (a) Find the probability that the first event is delayed by more than half a minute. (b) If no event has happened by minute 1, find the probability that the first event happens after minute 3. (c) If the 3rd event happened at time 2 minutes, find the probability that the 4th happens after minute 4.
+
+(a) $X_1 \sim \text{Exp}(2)$, so $P(X_1 > 0.5) = e^{-2 \cdot 0.5} = e^{-1} \approx 0.368$.
+(b) By the memoryless property,
+
+$$P(X_1 > 3 \mid X_1 > 1) = P(X_1 > 1 + 2 \mid X_1 > 1) = P(X_1 > 2) = e^{-4} \approx 0.018.$$
+
+(c) The 4th event happens at time $2 + X_4$, where $X_4 \sim \text{Exp}(2)$ is the time from the 3rd to the 4th event, independent of everything up to the 3rd. So
+
+$$P(2 + X_4 > 4 \mid X_1 + X_2 + X_3 = 2) = P(X_4 > 2) = e^{-4} \approx 0.018.$$
+
+## In R
+
+We check the memoryless property by simulation, and see that a wear-out distribution lacks it:
+
+```{r}
+#| label: memoryless-r
+n <- 1e6
+x <- rexp(n, rate = 2)
+# (b): P(X > 3 | X > 1) and P(X > 2)
+c(conditional = mean(x[x > 1] > 3), unconditional = mean(x > 2), exact = exp(-4))
+# the remaining time after a = 1 again has mean 1/λ = 0.5
+mean(x[x > 1] - 1)
+# a wear-out distribution: gamma with shape 2 and mean 2.5
+y <- rgamma(n, shape = 2, rate = 0.8)
+c(remaining_new = mean(y), remaining_after_3 = mean(y[y > 3] - 3))
+```
+
+For the exponential, the mean remaining time after waiting 1 minute is `r fmt(mean(x[x > 1] - 1), 3)`, equal to the original mean $0.5$. For the wear-out distribution, the mean remaining time drops from `r fmt(mean(y), 2)` to `r fmt(mean(y[y > 3] - 3), 2)` once the device has already worked for 3 time units.
+
+## Summary
+
+- For $X \sim \text{Exp}(\lambda)$, $P(X > t + a \mid X > a)$ equals $P(X > t)$: the remaining time does not depend on the time already gone.
+- The property comes from the independence of the events of a Poisson process and from the absence of an upper bound on the wait.
+- The exponential is the only continuous distribution without memory, just as the geometric is the only discrete one.
+- Lifetimes of devices that wear out, or waits on a strict timetable, **do not** have the memoryless property.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz53 = [
+  {q: "X ~ Exp(0.1). We know that X > 20. What is P(X > 30 | X > 20)?",
+   opts: ["e^(−1)", "e^(−3)", "e^(−2)", "1/3"], ans: 0,
+   why: "By the memoryless property, P(X > 30 | X > 20) = P(X > 10) = e^(−0.1 · 10) = e^(−1)."},
+  {q: "Which of these waits is memoryless?",
+   opts: ["The time to the next decay of a radioactive nucleus", "The wait for a bus on a strict timetable", "The lifetime of a car tyre"], ans: 0,
+   why: "Decays happen at random and independently. The other two have a finite limit or wear."},
+  {q: "The mean time to the next customer is 2 minutes and we have already waited 5. What is the expected extra wait?",
+   opts: ["2 minutes", "0 minutes", "7 minutes", "Less than 2 minutes"], ans: 0,
+   why: "The remaining time has the same Exp distribution, hence the same mean."},
+  {q: "Which discrete distribution is memoryless?",
+   opts: ["The geometric", "The Poisson", "The binomial", "The hypergeometric"], ans: 0,
+   why: "P(X > m + n | X > m) = P(X > n) for the geometric, the discrete counterpart of the exponential."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz53.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz53.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** For $X \sim U(0, 10)$, compute $P(X > 5 \mid X > 3)$ and compare it with $P(X > 2)$. What does the comparison show?
+
+**3.** The length of a phone call is $\text{Exp}(1/5)$ in minutes. A call has already lasted 10 minutes. What is the probability that it lasts at least another 5?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P(X > 5 \mid X > 3) = \frac{5/10}{7/10} = \frac57 \approx 0.714$, while $P(X > 2) = 0.8$. They differ: the uniform is not memoryless. Having already waited 3, the chance of waiting another 2 has gone down.
+3. By the memoryless property, $P(X > 15 \mid X > 10) = P(X > 5) = e^{-1} \approx 0.368$.
+:::
+
+---
+
+**Next post:** *The time to the n-th event, and why arrival times are uniform.*

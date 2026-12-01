@@ -1,0 +1,295 @@
+---
+title: "Ομοιόμορφη κατανομή: όταν όλα τα διαστήματα ίσου μήκους είναι ισοπίθανα"
+description: "Η συνεχής ομοιόμορφη κατανομή U(α, β): συνάρτηση πυκνότητας και κατανομής, πιθανότητα ως λόγος μηκών, μέση τιμή, διακύμανση, σχήμα και πέντε λυμένες ασκήσεις, με διαδραστικά και R."
+date: 2027-03-26
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [ομοιόμορφη κατανομή, συνεχής ομοιόμορφη κατανομή, uniform distribution, U(α, β), μέση τιμή ομοιόμορφης, διακύμανση ομοιόμορφης, τυχαίοι αριθμοί, runif, ασκήσεις ομοιόμορφης κατανομής]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Με αυτό το άρθρο περνάμε από τις [διακριτές κατανομές](../discrete-distributions-summary/index.qmd) στις **συνεχείς**. Η απλούστερη είναι η ομοιόμορφη: περιγράφει μια ποσότητα που μπορεί να πάρει οποιαδήποτε τιμή σε ένα διάστημα, χωρίς καμία προτίμηση. Ένα λεωφορείο περνάει ακριβώς κάθε 15 λεπτά και φτάνουμε στη στάση σε τυχαία στιγμή. Ένας δείκτης γυρίζει και σταματά σε τυχαία γωνία. Ένας υπολογιστής παράγει έναν «τυχαίο αριθμό» μεταξύ 0 και 1. Σε όλα αυτά, η κατάλληλη κατανομή είναι η ομοιόμορφη.
+
+## Ορισμός
+
+Θυμίζουμε από το άρθρο για τη [συνάρτηση πυκνότητας](../probability-density-function/index.qmd) ότι μια συνεχής τ.μ. περιγράφεται από μια συνάρτηση $f \ge 0$ με $\int_{-\infty}^{\infty} f(x)\,dx = 1$. Τότε $P(c < X < d) = \int_c^d f(x)\,dx$, η συνάρτηση κατανομής είναι $F(x) = \int_{-\infty}^{x} f(t)\,dt$, και όπου η $F$ είναι παραγωγίσιμη ισχύει $f = F'$.
+
+Η **συνεχής ομοιόμορφη κατανομή** $U(\alpha, \beta)$ στο διάστημα $[\alpha, \beta]$ έχει σταθερή πυκνότητα:
+
+$$f(x) = \begin{cases} \dfrac{1}{\beta - \alpha}, & \alpha \le x \le \beta, \\[2mm] 0, & x < \alpha \text{ ή } x > \beta, \end{cases} \qquad F(x) = \begin{cases} 0, & x < \alpha, \\[1mm] \dfrac{x - \alpha}{\beta - \alpha}, & \alpha \le x \le \beta, \\[2mm] 1, & x > \beta. \end{cases}$$
+
+Το ύψος $1/(\beta - \alpha)$ είναι αυτό που κάνει το εμβαδόν του ορθογωνίου ίσο με 1. Η $F$ ανεβαίνει γραμμικά από το 0 στο 1 μέσα στο διάστημα.
+
+**Πιθανότητα ως λόγος μηκών.** Για κάθε υποδιάστημα $[c, d] \subseteq [\alpha, \beta]$,
+
+$$P(c \le X \le d) = \frac{d - c}{\beta - \alpha}.$$
+
+Η πιθανότητα εξαρτάται μόνο από το **μήκος** του υποδιαστήματος, όχι από τη θέση του: όλα τα υποδιαστήματα ίσου μήκους είναι ισοπίθανα. Είναι το συνεχές ανάλογο του κλασικού ορισμού «ευνοϊκά προς δυνατά» και η βάση της [γεωμετρικής πιθανότητας](../probability-approaches/index.qmd).
+
+## Μέση τιμή και διακύμανση
+
+**Άσκηση 1.** Αν $X \sim U(\alpha, \beta)$, δείξτε ότι $E(X) = \frac{\alpha + \beta}{2}$.
+
+$$E(X) = \int_\alpha^\beta \frac{x}{\beta - \alpha}\,dx = \frac{1}{\beta - \alpha}\cdot\frac{\beta^2 - \alpha^2}{2} = \frac{(\beta - \alpha)(\beta + \alpha)}{2(\beta - \alpha)} = \frac{\alpha + \beta}{2}.$$
+
+Η μέση τιμή είναι το μέσο του διαστήματος, όπως περιμένουμε από τη συμμετρία. Με τον ίδιο τρόπο,
+
+$$E(X^2) = \int_\alpha^\beta \frac{x^2}{\beta - \alpha}\,dx = \frac{\beta^3 - \alpha^3}{3(\beta - \alpha)} = \frac{\alpha^2 + \alpha\beta + \beta^2}{3},$$
+
+και η [διακύμανση](../variance/index.qmd) είναι
+
+$$\operatorname{Var}(X) = \frac{\alpha^2 + \alpha\beta + \beta^2}{3} - \frac{(\alpha + \beta)^2}{4} = \frac{(\beta - \alpha)^2}{12}, \qquad \sigma = \frac{\beta - \alpha}{\sqrt{12}} = \frac{(\beta - \alpha)\sqrt3}{6}.$$
+
+Για το [σχήμα](../skewness-kurtosis/index.qmd): η κατανομή είναι συμμετρική, άρα $\gamma = 0$, και η κύρτωση είναι $\alpha = \mu_4/\sigma^4 = 9/5 = 1{,}8$. Είναι μικρότερη από 3: η ομοιόμορφη δεν έχει καθόλου «ουρές», αφού όλη η μάζα της βρίσκεται μέσα σε ένα πεπερασμένο διάστημα.
+
+## Η ομοιόμορφη στην εικόνα
+
+Ορίστε το διάστημα $[\alpha, \beta]$ και ένα υποδιάστημα $[c, d]$. Το πορτοκαλί εμβαδόν είναι η $P(c \le X \le d)$. Οι κουκκίδες κάτω από τον άξονα είναι 200 τυχαίες τιμές της $X$, και ο πίνακας συγκρίνει το ποσοστό τους μέσα στο $[c, d]$ με τη θεωρητική πιθανότητα. Μετακινήστε το $[c, d]$ χωρίς να αλλάξετε το μήκος του: η πιθανότητα μένει ίδια.
+
+::: {.ix-panel}
+::: {.ix-title}
+U(α, β): πιθανότητα ως εμβαδόν
+:::
+
+```{ojs}
+//| echo: false
+viewof ab51 = {
+  const a = Inputs.range([-5, 10], {step: 0.5, value: 0, label: "α"});
+  const b = Inputs.range([-5, 20], {step: 0.5, value: 15, label: "β"});
+  const c = Inputs.range([-5, 20], {step: 0.5, value: 4, label: "c"});
+  const d = Inputs.range([-5, 20], {step: 0.5, value: 9, label: "d"});
+  const wrap = html`<div>${a}${b}${c}${d}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({a: a.value, b: Math.max(b.value, a.value + 0.5), c: Math.min(c.value, d.value), d: Math.max(c.value, d.value)})});
+  [a, b, c, d].forEach(r => r.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof new51 = Inputs.button("Νέες 200 τιμές")
+```
+
+```{ojs}
+//| echo: false
+{
+  new51;
+  const {a, b, c, d} = ab51, h = 1 / (b - a);
+  const lo = Math.min(a, c) - 1, hi = Math.max(b, d) + 1;
+  const xs = d3.range(200).map(() => a + (b - a) * Math.random());
+  const P = Math.max(0, Math.min(b, d) - Math.max(a, c)) * h;
+  const W = 460, H = 220, L = 14, R = W - 10, T = 14, B = H - 50;
+  const sx = d3.scaleLinear([lo, hi], [L, R]), sy = d3.scaleLinear([0, h * 1.35], [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const cl = Math.max(a, c), cr = Math.min(b, d);
+  if (cr > cl) svg.append("rect").attr("x", sx(cl)).attr("width", sx(cr) - sx(cl)).attr("y", sy(h)).attr("height", B - sy(h)).attr("fill", "#f28e2b").attr("opacity", 0.55);
+  svg.append("path").attr("d", d3.line()([[sx(lo), B], [sx(a), B], [sx(a), sy(h)], [sx(b), sy(h)], [sx(b), B], [sx(hi), B]])).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.forEach(x => svg.append("circle").attr("cx", sx(x)).attr("cy", B + 14 + 10 * Math.random()).attr("r", 2.2).attr("fill", x >= c && x <= d ? "#c25e00" : "#4e79a7").attr("opacity", 0.7));
+  const txt = (x, y, t, col = "#555") => svg.append("text").attr("x", x).attr("y", y).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", col).text(t);
+  const fs = v => String(v).replace(".", ",").replace("-", "−");
+  txt(sx(a), H - 4, `α = ${fs(a)}`); txt(sx(b), H - 4, `β = ${fs(b)}`);
+  txt((sx(a) + sx(b)) / 2, sy(h) - 6, `1/(β − α) = ${(+h.toFixed(4)).toString().replace(".", ",")}`, "#4e79a7");
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  const emp = xs.filter(x => x >= c && x <= d).length / xs.length;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>P(${fs(c)} ≤ X ≤ ${fs(d)})</td><td><b>${fm(P)}</b></td></tr>
+      <tr><td>Ποσοστό των 200 τιμών στο [c, d]</td><td>${fm(emp)}</td></tr>
+      <tr><td>E(X) = (α + β)/2</td><td>${fm((a + b) / 2)}</td></tr>
+      <tr><td>σ = (β − α)/√12</td><td>${fm((b - a) / Math.sqrt(12))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Λυμένες ασκήσεις
+
+```{ojs}
+//| echo: false
+// έλεγχος απάντησης: δέχεται κλάσμα, δεκαδικό με κόμμα ή τελεία, ή ποσοστό
+check51 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Άσκηση 2.** Αν $X \sim U(0, 18)$, βρείτε τις πιθανότητες (α) $P\big(X < E(X)\big)$, (β) $P(X > 12 \mid X > 8)$. Στο πεδίο γράψτε την απάντηση του (β).
+
+```{ojs}
+//| echo: false
+check51(0.6)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+(α) $E(X) = 9$, το μέσο του διαστήματος, άρα $P(X < 9) = 9/18 = 1/2$.
+(β) Από τον ορισμό της [δεσμευμένης πιθανότητας](../conditional-probability/index.qmd), και επειδή $\{X > 12\} \subseteq \{X > 8\}$,
+
+$$P(X > 12 \mid X > 8) = \frac{P(X > 12)}{P(X > 8)} = \frac{6/18}{10/18} = \frac35.$$
+
+Δεδομένου ότι $X > 8$, η $X$ είναι ομοιόμορφη στο $(8, 18]$, και το $(12, 18]$ καλύπτει τα $6/10$ αυτού του διαστήματος.
+:::
+
+**Άσκηση 3.** Αν $X \sim U(1, 2)$, βρείτε $s \in \mathbb{R}$ τέτοιο ώστε $P(X > s + \mu_X) = 1/4$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$\mu_X = 1{,}5$. Για $1 \le s + 1{,}5 \le 2$, $P(X > s + 1{,}5) = 2 - (s + 1{,}5) = 0{,}5 - s$. Από $0{,}5 - s = 1/4$ παίρνουμε $s = 1/4$: η πιθανότητα να ξεπεράσει η $X$ τη μέση τιμή της κατά περισσότερο από $1/4$ είναι $1/4$.
+:::
+
+**Άσκηση 4.** Η $X$ ακολουθεί ομοιόμορφη κατανομή με αναμενόμενη τιμή 1 και διακύμανση $4/3$. Βρείτε την $P(X < 0)$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Αν $X \sim U(\alpha, \beta)$, τότε $\frac{\alpha + \beta}{2} = 1$ και $\frac{(\beta - \alpha)^2}{12} = \frac43$, δηλαδή $\alpha + \beta = 2$ και $\beta - \alpha = 4$. Άρα $\alpha = -1$, $\beta = 3$ και $P(X < 0) = \frac{0 - (-1)}{4} = \frac14$.
+:::
+
+**Άσκηση 5.** Αν $X \sim U(0, 1)$, υπολογίστε την $E(X^3)$.
+
+```{ojs}
+//| echo: false
+check51(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Με $f(x) = 1$ στο $[0, 1]$, $E(X^3) = \int_0^1 x^3\,dx = \frac14$. Γενικά, $E(X^k) = \frac{1}{k + 1}$ για την $U(0, 1)$.
+:::
+
+**Άσκηση 6.** Ο χρόνος σε λεπτά που περιμένει κάποιος το λεωφορείο στη στάση ακολουθεί την ομοιόμορφη κατανομή $U(0, 15)$. (α) Βρείτε την $f(x)$ και την $F(x)$. (β) Ποια είναι η πιθανότητα να περιμένει λιγότερο από 12,5 λεπτά; (γ) Ποια είναι η αναμενόμενη αναμονή και η τυπική απόκλισή της; Στο πεδίο γράψτε την απάντηση του (β).
+
+```{ojs}
+//| echo: false
+check51(5 / 6)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+(α) $f(x) = 1/15$ για $0 \le x \le 15$ και 0 αλλού, $F(x) = x/15$ για $0 \le x \le 15$, με $F(x) = 0$ για $x < 0$ και $F(x) = 1$ για $x > 15$.
+(β) $P(X < 12{,}5) = 12{,}5/15 = 5/6 \approx 0{,}833$.
+(γ) $E(X) = 7{,}5$ λεπτά και $\sigma = 15/\sqrt{12} \approx 4{,}33$ λεπτά.
+
+Το μοντέλο ταιριάζει σε λεωφορείο με **αυστηρό** δρομολόγιο: η αναμονή δεν ξεπερνά ποτέ τα 15 λεπτά. Αν τα λεωφορεία έρχονταν τυχαία, με μέσο ρυθμό ένα κάθε 15 λεπτά, η αναμονή θα ακολουθούσε την εκθετική κατανομή του επόμενου άρθρου, και θα μπορούσε να είναι οσοδήποτε μεγάλη.
+:::
+
+## Σε R
+
+Οι συναρτήσεις είναι οι `dunif()`, `punif()`, `qunif()` και `runif()`, με ορίσματα `min` $= \alpha$ και `max` $= \beta$.
+
+```{r}
+#| label: unif-r
+# Άσκηση 2
+c(a = punif(9, 0, 18), b = (1 - punif(12, 0, 18)) / (1 - punif(8, 0, 18)))
+# Άσκηση 6
+c(P = punif(12.5, 0, 15), mean = 7.5, sd = 15 / sqrt(12))
+# μέση τιμή, διακύμανση και E(X^3) από 100.000 τιμές της U(0, 1)
+u <- runif(1e5)
+c(mean = mean(u), var = var(u), theory_var = 1/12, EX3 = mean(u^3))
+```
+
+Η `runif()` είναι η βάση κάθε προσομοίωσης: από τυχαίους αριθμούς της $U(0, 1)$ μπορούμε να κατασκευάσουμε τιμές οποιασδήποτε κατανομής. Για παράδειγμα, αν $U \sim U(0, 1)$, τότε $\alpha + (\beta - \alpha)U \sim U(\alpha, \beta)$.
+
+## Σύνοψη
+
+- Η $U(\alpha, \beta)$ έχει σταθερή πυκνότητα $1/(\beta - \alpha)$ στο $[\alpha, \beta]$, και $P(c \le X \le d) = (d - c)/(\beta - \alpha)$ για κάθε υποδιάστημα.
+- $E(X) = (\alpha + \beta)/2$, $\operatorname{Var}(X) = (\beta - \alpha)^2/12$, $\gamma = 0$, $\alpha = 9/5$.
+- Η $U(0, 1)$ είναι η κατανομή των «τυχαίων αριθμών» των υπολογιστών.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz51 = [
+  {q: "Αν X ~ U(2, 10), πόση είναι η P(X ≤ 4);",
+   opts: ["1/4", "4/10", "1/2", "1/8"], ans: 0,
+   why: "P(X ≤ 4) = (4 − 2)/(10 − 2) = 2/8 = 1/4."},
+  {q: "Πόση είναι η P(X = 5) για X ~ U(0, 10);",
+   opts: ["0", "1/10", "1/2", "Δεν ορίζεται"], ans: 0,
+   why: "Για συνεχή τ.μ. η πιθανότητα ενός σημείου είναι 0: ένα διάστημα μηδενικού μήκους."},
+  {q: "Πόση είναι η διακύμανση της U(0, 6);",
+   opts: ["3", "6", "36", "1/6"], ans: 0,
+   why: "(β − α)²/12 = 36/12 = 3."},
+  {q: "Ποιο είναι το ύψος της πυκνότητας της U(0; 0,5);",
+   opts: ["2", "0,5", "1", "Δεν μπορεί να ξεπερνά το 1"], ans: 0,
+   why: "1/(β − α) = 1/0,5 = 2. Η πυκνότητα δεν είναι πιθανότητα και μπορεί να ξεπερνά το 1."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz51.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz51.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ένας δείκτης γυρίζει και σταματά σε τυχαία γωνία $\Theta \sim U(0°, 360°)$. Ποια είναι η πιθανότητα να σταματήσει στο πρώτο τεταρτημόριο ή μεταξύ $300°$ και $330°$;
+
+**3.** Αν $X \sim U(0, 1)$, ποια είναι η κατανομή της $Y = 3 + 4X$; Βρείτε την $E(Y)$ και τη $\operatorname{Var}(Y)$ με δύο τρόπους.
+
+**4.** Αν $X \sim U(-1, 1)$, βρείτε την $P(X^2 < 1/4)$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Τα δύο διαστήματα είναι ξένα, με συνολικό μήκος $90° + 30° = 120°$, άρα η πιθανότητα είναι $120/360 = 1/3$.
+3. $Y \sim U(3, 7)$. Από τους τύπους, $E(Y) = 5$ και $\operatorname{Var}(Y) = 16/12 = 4/3$. Από τις ιδιότητες της μέσης τιμής και της διακύμανσης, $E(Y) = 3 + 4 \cdot \frac12 = 5$ και $\operatorname{Var}(Y) = 16 \cdot \frac1{12} = \frac43$.
+4. $X^2 < 1/4 \iff -1/2 < X < 1/2$, με πιθανότητα $1/2$, αφού το διάστημα έχει μήκος 1 μέσα στο $[-1, 1]$ που έχει μήκος 2.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εκθετική κατανομή: ο χρόνος αναμονής μιας διαδικασίας Poisson.*
