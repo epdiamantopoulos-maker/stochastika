@@ -514,6 +514,29 @@ thumbs[["memoryless-property"]] <- function() {
   segments(0, 0, 8, 0, lwd = 4, col = ink)
 }
 
+thumbs[["erlang-arrival-times"]] <- function() {
+  x <- seq(0, 10, length.out = 400)
+  blank(c(0, 10), c(-0.12, 0.42))
+  for (k in 1:4) lines(x, dgamma(x, k + 1, 1), lwd = 8, col = col[c("blue", "teal", "green", "orange")[k]])
+  segments(0, -0.07, 10, -0.07, lwd = 4, col = ink)
+  pts <- c(0.8, 2.1, 2.9, 4.6)
+  points(pts, rep(-0.07, 4), pch = 19, cex = c(2.2, 2.2, 2.2, 3.4), col = c(rep(col["blue"], 3), col["orange"]))
+  segments(0, 0, 10, 0, lwd = 3, col = ink)
+}
+
+thumbs[["exponential-exercises"]] <- function() {
+  x <- seq(0, 8, length.out = 400); f <- function(x) 0.5 * exp(-0.5 * x)
+  blank(c(0, 8), c(0, 0.55))
+  q <- -2 * log(0.2)
+  xa <- x[x <= q]
+  polygon(c(0, xa, q), c(0, f(xa), 0), col = a(col["blue"], 0.45), border = NA)
+  xb <- x[x >= q]
+  polygon(c(q, xb, 8), c(0, f(xb), 0), col = a(col["orange"], 0.7), border = NA)
+  lines(x, f(x), lwd = 10, col = ink)
+  segments(q, 0, q, 0.5, lwd = 5, lty = 2, col = col["red"])
+  segments(0, 0, 8, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
