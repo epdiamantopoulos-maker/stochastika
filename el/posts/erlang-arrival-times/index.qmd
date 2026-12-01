@@ -1,0 +1,265 @@
+---
+title: "Ο χρόνος μέχρι το n-οστό γεγονός και η ομοιομορφία των χρόνων άφιξης"
+description: "Σε μια διαδικασία Poisson, ο χρόνος μέχρι το n-οστό γεγονός είναι άθροισμα εκθετικών και ακολουθεί την κατανομή Erlang, με μέση τιμή n/λ. Και αν ξέρουμε ότι έγινε μία άφιξη σε ένα διάστημα, η στιγμή της είναι ομοιόμορφη. Με προσομοιώσεις και R."
+date: 2027-04-02
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κατανομή Erlang, κατανομή γάμμα, χρόνος μέχρι το n-οστό γεγονός, άθροισμα εκθετικών, διαδικασία Poisson, ομοιομορφία χρόνων άφιξης, χρόνοι αφίξεων, pgamma, Erlang distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Σε μια διαδικασία Poisson με ρυθμό $\lambda$, ο χρόνος μέχρι το πρώτο γεγονός και οι χρόνοι ανάμεσα στα γεγονότα είναι [εκθετικοί](../exponential-distribution/index.qmd). Εδώ απαντάμε σε δύο ακόμα ερωτήματα. Πόσο θα περιμένουμε μέχρι το **$n$-οστό** γεγονός, π.χ. μέχρι να μαζευτούν 10 πελάτες για να ξεκινήσει μια ξενάγηση; Και αν ξέρουμε ότι μέσα σε μια ώρα ήρθε **ένας** πελάτης, πότε ήρθε;
+
+## Ο χρόνος μέχρι το n-οστό γεγονός
+
+Έστω $T_n$ η στιγμή του $n$-οστού γεγονότος, $X_1$ ο χρόνος μέχρι το πρώτο και $X_i$ ο χρόνος από το $(i-1)$-οστό στο $i$-οστό. Τότε
+
+$$T_1 = X_1, \quad T_2 = X_1 + X_2, \quad \ldots, \quad T_n = X_1 + X_2 + \cdots + X_n,$$
+
+όπου οι $X_i$ είναι ανεξάρτητες $\text{Exp}(\lambda)$. Από τη γραμμικότητα και τις ιδιότητες της [συνδιακύμανσης](../covariance/index.qmd) για ανεξάρτητες τ.μ.,
+
+$$E(T_n) = \frac n\lambda, \qquad \operatorname{Var}(T_n) = \frac{n}{\lambda^2}, \qquad \sigma = \frac{\sqrt n}{\lambda}.$$
+
+Είναι το συνεχές ανάλογο της [αρνητικής διωνυμικής](../negative-binomial-distribution/index.qmd), που είναι άθροισμα γεωμετρικών: εκεί μετράμε δοκιμές μέχρι την $r$-οστή επιτυχία, εδώ χρόνο μέχρι το $n$-οστό γεγονός.
+
+**Η κατανομή του $T_n$.** Τη βρίσκουμε με το ίδιο κόλπο όπως για την εκθετική. Το $n$-οστό γεγονός έρχεται μετά τη στιγμή $t$ αν και μόνο αν στο $(0, t]$ έγιναν το πολύ $n - 1$ γεγονότα. Το πλήθος τους είναι $Y(t) \sim \text{Poisson}(\lambda t)$, άρα
+
+$$P(T_n > t) = P\big(Y(t) \le n - 1\big) = \sum_{k=0}^{n-1} e^{-\lambda t}\frac{(\lambda t)^k}{k!}, \qquad t \ge 0.$$
+
+Παραγωγίζοντας $F(t) = 1 - P(T_n > t)$, οι όροι του αθροίσματος αλληλοαναιρούνται ανά δύο και μένει μόνο ο τελευταίος:
+
+$$f_n(t) = \frac{\lambda^n t^{n-1} e^{-\lambda t}}{(n - 1)!}, \qquad t > 0.$$
+
+Λέμε ότι η $T_n$ ακολουθεί την **κατανομή Erlang** με παραμέτρους $n$ και $\lambda$, $T_n \sim \text{Erlang}(n, \lambda)$. Για $n = 1$ είναι η $\text{Exp}(\lambda)$. Η Erlang είναι ειδική περίπτωση της **κατανομής γάμμα**, που επιτρέπει και μη ακέραιο $n$. Θα τη συναντήσουμε σε επόμενο άρθρο.
+
+Δύο παρατηρήσεις. Οι $T_1, T_2, \ldots$ **δεν** είναι ανεξάρτητες: ισχύει πάντα $T_1 \le T_2 \le \cdots$, και αν το $T_3$ είναι μεγάλο, το $T_4$ είναι κι αυτό μεγάλο. Ανεξάρτητοι είναι οι ενδιάμεσοι χρόνοι $X_i$. Επίσης, καθώς το $n$ μεγαλώνει, η $T_n$ ως άθροισμα πολλών ανεξάρτητων όρων παίρνει σχήμα «καμπάνας».
+
+**Άσκηση 1.** Πελάτες φτάνουν σε ένα γκισέ με ρυθμό 2 το λεπτό. Ποια είναι η πιθανότητα ο 3ος πελάτης να έχει φτάσει μέσα στο πρώτο λεπτό; Πόσος είναι ο αναμενόμενος χρόνος μέχρι τον 3ο πελάτη;
+
+Με $T_3 \sim \text{Erlang}(3, 2)$, και $\lambda t = 2$ για $t = 1$,
+
+$$P(T_3 \le 1) = 1 - P\big(Y(1) \le 2\big) = 1 - e^{-2}\Big(1 + 2 + \frac{2^2}{2}\Big) = 1 - 5e^{-2} \approx 0{,}323,$$
+
+και $E(T_3) = 3/2 = 1{,}5$ λεπτά.
+
+## Η Erlang στην εικόνα
+
+Το διαδραστικό προσομοιώνει 4.000 φορές τη διαδικασία και καταγράφει τη στιγμή $T_n$ του $n$-οστού γεγονότος. Η γραμμή πάνω δείχνει μία από τις προσομοιώσεις: τα γεγονότα μέχρι το $n$-οστό, που σημειώνεται με πορτοκαλί. Αυξήστε το $n$ και δείτε την κατανομή να γίνεται πιο συμμετρική.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ο χρόνος μέχρι το n-οστό γεγονός
+:::
+
+```{ojs}
+//| echo: false
+viewof n54 = Inputs.range([1, 20], {step: 1, value: 3, label: "n"})
+viewof l54 = Inputs.range([0.5, 5], {step: 0.1, value: 2, label: "ρυθμός λ"})
+viewof new54 = Inputs.button("Νέα προσομοίωση")
+```
+
+```{ojs}
+//| echo: false
+{
+  new54;
+  const n = n54, lam = l54, R0 = 4000;
+  const exp = () => -Math.log(1 - Math.random()) / lam;
+  const one = () => { const ev = []; let t = 0; for (let i = 0; i < n; i++) { t += exp(); ev.push(t); } return ev; };
+  const T = d3.range(R0).map(() => d3.sum(d3.range(n), exp));
+  const ex = one();
+  const mu = n / lam, sd = Math.sqrt(n) / lam, xmax = mu + 4 * sd;
+  const W = 460, L = 12, R = W - 10;
+  const s1 = d3.scaleLinear([0, xmax], [L, R]), svg1 = d3.create("svg").attr("viewBox", `0 0 ${W} 44`).style("width", "100%").style("max-width", "580px");
+  svg1.append("line").attr("x1", L).attr("x2", R).attr("y1", 22).attr("y2", 22).attr("stroke", "#333").attr("stroke-width", 1.5);
+  ex.forEach((x, i) => svg1.append("circle").attr("cx", s1(Math.min(x, xmax))).attr("cy", 22).attr("r", i === n - 1 ? 8 : 5.5).attr("fill", i === n - 1 ? "#f28e2b" : "#4e79a7"));
+  const lf = k => d3.sum(d3.range(1, k + 1), Math.log);
+  const pdf = t => t <= 0 ? 0 : Math.exp(n * Math.log(lam) + (n - 1) * Math.log(t) - lam * t - lf(n - 1));
+  const H = 200, T0 = 10, B = H - 24;
+  const sx = d3.scaleLinear([0, xmax], [L, R]);
+  const bins = d3.bin().domain([0, xmax]).thresholds(d3.range(0, xmax, xmax / 35))(T.filter(t => t <= xmax));
+  const dens = b => b.length / R0 / (b.x1 - b.x0);
+  const ys = d3.range(0, xmax, xmax / 300).map(pdf);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(ys), d3.max(bins, dens)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line()(d3.range(0, xmax, xmax / 300).map((t, i) => [sx(t), sy(ys[i])]))).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(0, xmax, 6).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(String(k).replace(".", ",")));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  return html`<div>${svg1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 4.000 τιμές της T<sub>n</sub> &nbsp; <span style="color:#c25e00">—</span> πυκνότητα Erlang(n, λ) &nbsp; διακεκομμένη: n/λ</div>
+    <table class="ix-tbl">
+      <tr><td>Μέσος όρος / n/λ</td><td>${fm(d3.mean(T))} / ${fm(mu)}</td></tr>
+      <tr><td>Τυπική απόκλιση / √n/λ</td><td>${fm(d3.deviation(T))} / ${fm(sd)}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Ομοιομορφία του χρόνου άφιξης
+
+Ξέρουμε ότι στο διάστημα $(0, t]$ έγινε **ακριβώς μία** άφιξη. Πότε έγινε; Η εκθετική κατανομή του $X_1$ θα έκανε τις νωρίς στιγμές πιο πιθανές. Η πληροφορία όμως ότι υπήρξε **μόνο μία** άφιξη μέχρι τη στιγμή $t$ αλλάζει την εικόνα.
+
+**Πρόταση.** Αν $Y(t) = 1$, η στιγμή $X_1$ της άφιξης είναι ομοιόμορφη στο $(0, t]$:
+
+$$P\big(X_1 \le x \mid Y(t) = 1\big) = \frac xt, \qquad 0 \le x \le t.$$
+
+*Απόδειξη.* Το ενδεχόμενο $\{X_1 \le x,\ Y(t) = 1\}$ σημαίνει μία άφιξη στο $(0, x]$ και καμία στο $(x, t]$. Τα δύο διαστήματα είναι ξένα, άρα τα πλήθη τους είναι ανεξάρτητα, με κατανομές $\text{Poisson}(\lambda x)$ και $\text{Poisson}(\lambda(t - x))$:
+
+$$P\big(X_1 \le x,\ Y(t) = 1\big) = \lambda x\, e^{-\lambda x} \cdot e^{-\lambda(t - x)} = \lambda x\, e^{-\lambda t}.$$
+
+Επίσης $P\big(Y(t) = 1\big) = \lambda t\, e^{-\lambda t}$. Διαιρώντας,
+
+$$P\big(X_1 \le x \mid Y(t) = 1\big) = \frac{\lambda x\, e^{-\lambda t}}{\lambda t\, e^{-\lambda t}} = \frac xt. \quad \square$$
+
+Δεν υπάρχει αντίφαση με το ότι $X_1 \sim \text{Exp}(\lambda)$: η εκθετική περιγράφει τον χρόνο της πρώτης άφιξης **χωρίς** πληροφορία. Η πληροφορία «ακριβώς μία άφιξη μέχρι το $t$» αποκλείει τα σενάρια με πολλές αφίξεις, και ό,τι απομένει κατανέμεται [ομοιόμορφα](../uniform-distribution/index.qmd). Γενικότερα, αν έγιναν $n$ αφίξεις στο $(0, t]$, οι στιγμές τους συμπεριφέρονται σαν $n$ ανεξάρτητα ομοιόμορφα σημεία του $(0, t]$, ταξινομημένα. Το ρυθμό $\lambda$ δεν τον χρειαζόμαστε καθόλου.
+
+**Άσκηση 2.** Την πρώτη ώρα λειτουργίας ενός εστιατορίου ήρθε ένας πελάτης. Ποια είναι η πιθανότητα να ήρθε (α) στα πρώτα 10 λεπτά, (β) μεταξύ του 25ου και του 40ού λεπτού;
+
+Η στιγμή της άφιξης είναι $X \sim U(0, 60)$ σε λεπτά, άρα
+(α) $P(X \le 10) = 10/60 = 1/6 \approx 0{,}167$,
+(β) $P(25 \le X \le 40) = 15/60 = 0{,}25$.
+
+**Άσκηση 3.** Δύο πελάτες ήρθαν σε ένα κατάστημα μέσα στα πρώτα δύο λεπτά μετά το άνοιγμα. Ποια είναι η πιθανότητα να ήρθαν και οι δύο μέσα στο πρώτο λεπτό;
+
+Οι στιγμές άφιξης συμπεριφέρονται σαν δύο ανεξάρτητα σημεία της $U(0, 2)$. Καθένα πέφτει στο πρώτο λεπτό με πιθανότητα $1/2$, άρα η πιθανότητα να πέσουν και τα δύο είναι $\frac12 \cdot \frac12 = \frac14$. Ισοδύναμα: από τους τέσσερις ισοπίθανους συνδυασμούς (και οι δύο στο 1ο λεπτό, Α στο 1ο και Β στο 2ο, Β στο 1ο και Α στο 2ο, και οι δύο στο 2ο), ευνοϊκός είναι ένας.
+
+Δείτε την ομοιομορφία στο διαδραστικό. Προσομοιώνουμε πολλές φορές τη διαδικασία στο $(0, t]$ και κρατάμε μόνο όσες είχαν **ακριβώς μία** άφιξη. Το ιστόγραμμα των στιγμών άφιξης είναι επίπεδο, όποιο κι αν είναι το $\lambda$. Αν κρατήσουμε όλες τις προσομοιώσεις, η στιγμή της πρώτης άφιξης ακολουθεί την εκθετική.
+
+::: {.ix-panel}
+::: {.ix-title}
+Δεδομένης μίας άφιξης, η στιγμή της είναι ομοιόμορφη
+:::
+
+```{ojs}
+//| echo: false
+viewof l54b = Inputs.range([0.2, 3], {step: 0.1, value: 1, label: "ρυθμός λ"})
+viewof c54b = Inputs.radio(["Μόνο με ακριβώς μία άφιξη στο (0, 2]", "Όλες: η πρώτη άφιξη, αν έγινε"], {value: "Μόνο με ακριβώς μία άφιξη στο (0, 2]"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lam = l54b, t = 2, R0 = 30000, cond = c54b.startsWith("Μόνο");
+  const times = [];
+  for (let r = 0; r < R0; r++) {
+    let s = -Math.log(1 - Math.random()) / lam;
+    if (s > t) continue;
+    const s2 = s - Math.log(1 - Math.random()) / lam;
+    if (cond && s2 <= t) continue;
+    times.push(s);
+  }
+  const W = 460, H = 190, L = 12, R = W - 10, T0 = 10, B = H - 24;
+  const sx = d3.scaleLinear([0, t], [L, R]);
+  const bins = d3.bin().domain([0, t]).thresholds(d3.range(0, t, t / 20))(times);
+  const dens = b => b.length / times.length / (b.x1 - b.x0);
+  const sy = d3.scaleLinear([0, Math.max(1, d3.max(bins, dens)) * 1.15], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", sx(b.x1) - sx(b.x0) - 1).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  if (cond) svg.append("line").attr("x1", sx(0)).attr("x2", sx(t)).attr("y1", sy(1 / t)).attr("y2", sy(1 / t)).attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [0, 0.5, 1, 1.5, 2].forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(String(k).replace(".", ",")));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  return html`<div>${svg.node()}
+    <div class="ix-note">${cond ? html`<span style="color:#c25e00">—</span> πυκνότητα της U(0, 2).` : ""} Χρησιμοποιήθηκαν ${times.length.toLocaleString("el-GR")} από τις 30.000 προσομοιώσεις.</div>
+    <table class="ix-tbl">
+      <tr><td>Ποσοστό αφίξεων στο πρώτο μισό (0, 1]</td><td>${fm(times.filter(x => x <= 1).length / times.length)}</td></tr>
+      <tr><td>Μέση στιγμή άφιξης</td><td>${fm(d3.mean(times))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Σε R
+
+Η Erlang είναι γάμμα με ακέραιο σχήμα: `pgamma(t, shape = n, rate = λ)`.
+
+```{r}
+#| label: erlang-r
+# Άσκηση 1: P(T_3 <= 1) με λ = 2, με τρεις τρόπους
+c(gamma = pgamma(1, shape = 3, rate = 2), poisson = 1 - ppois(2, 2), formula = 1 - 5 * exp(-2))
+# T_n ως άθροισμα n εκθετικών
+Tn <- colSums(matrix(rexp(5 * 1e5, rate = 2), nrow = 5))
+c(mean = mean(Tn), theory = 5 / 2, var = var(Tn), theory_var = 5 / 4)
+# ομοιομορφία: διαδικασίες στο (0, 60] με λ = 1/20, κρατάμε όσες είχαν μία άφιξη
+first <- rexp(2e5, 1/20); second <- first + rexp(2e5, 1/20)
+one <- first[first <= 60 & second > 60]
+c(kept = length(one), P_first10 = mean(one <= 10), exact = 1/6)
+```
+
+Από τις προσομοιώσεις με μία ακριβώς άφιξη στην ώρα, το `r pct(mean(one <= 10))` είχε την άφιξη στα πρώτα 10 λεπτά, κοντά στο $1/6 \approx 16{,}7\%$.
+
+## Σύνοψη
+
+- Ο χρόνος μέχρι το $n$-οστό γεγονός μιας διαδικασίας Poisson είναι $T_n = X_1 + \cdots + X_n \sim \text{Erlang}(n, \lambda)$, με $E(T_n) = n/\lambda$ και $\operatorname{Var}(T_n) = n/\lambda^2$.
+- Η Erlang και η Poisson περιγράφουν το ίδιο φαινόμενο από δύο πλευρές: $$P(T_n > t) = P\big(\text{Poisson}(\lambda t) \le n - 1\big).$$
+- Αν ξέρουμε ότι έγινε ακριβώς μία άφιξη στο $(0, t]$, η στιγμή της είναι $U(0, t)$, ανεξάρτητα από το $\lambda$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz54 = [
+  {q: "Σε μια διαδικασία Poisson με ρυθμό 4 την ώρα, ποιος είναι ο αναμενόμενος χρόνος μέχρι το 10ο γεγονός;",
+   opts: ["2,5 ώρες", "40 ώρες", "0,4 ώρες", "10 ώρες"], ans: 0,
+   why: "E(T_10) = n/λ = 10/4 = 2,5 ώρες."},
+  {q: "Ποια είναι η τυπική απόκλιση της Erlang(9, 3);",
+   opts: ["1", "3", "9", "1/3"], ans: 0,
+   why: "σ = √n/λ = √9/3 = 1."},
+  {q: "Είναι οι στιγμές T_1, T_2 ανεξάρτητες;",
+   opts: ["Όχι, γιατί πάντα T_1 ≤ T_2", "Ναι, όπως οι X_i", "Μόνο αν λ = 1"], ans: 0,
+   why: "T_2 = T_1 + X_2, άρα ένα μεγάλο T_1 κάνει και το T_2 μεγάλο. Ανεξάρτητοι είναι οι ενδιάμεσοι χρόνοι X_i."},
+  {q: "Ξέρουμε ότι μέσα σε 30 λεπτά ήρθε ακριβώς ένας πελάτης. Ποια είναι η πιθανότητα να ήρθε στα τελευταία 6 λεπτά;",
+   opts: ["1/5", "Εξαρτάται από τον ρυθμό λ", "e^(−6λ)", "1/6"], ans: 0,
+   why: "Η στιγμή της άφιξης είναι U(0, 30), άρα η πιθανότητα είναι 6/30 = 1/5, όποιο κι αν είναι το λ."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz54.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz54.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Μια ξενάγηση ξεκινά όταν μαζευτούν 4 επισκέπτες, που φτάνουν με ρυθμό 6 την ώρα. Ποιος είναι ο αναμενόμενος χρόνος αναμονής για τον πρώτο επισκέπτη που φτάνει; Ποια είναι η πιθανότητα η ξενάγηση να ξεκινήσει μέσα σε 30 λεπτά από τη στιγμή που ανοίγει η είσοδος;
+
+**3.** Δείξτε, παραγωγίζοντας την $P(T_2 > t) = e^{-\lambda t}(1 + \lambda t)$, ότι η πυκνότητα της $T_2$ είναι $\lambda^2 t e^{-\lambda t}$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Ο πρώτος επισκέπτης περιμένει τους άλλους τρεις, δηλαδή τρεις ενδιάμεσους χρόνους: $3/6 = 0{,}5$ ώρες. Για την ξενάγηση, $T_4 \sim \text{Erlang}(4, 6)$ σε ώρες, και με $\lambda t = 3$, $P(T_4 \le 0{,}5) = 1 - e^{-3}\big(1 + 3 + \frac92 + \frac{27}{6}\big) = 1 - 13e^{-3} \approx 0{,}353$.
+3. $\frac{d}{dt}\big[e^{-\lambda t}(1 + \lambda t)\big] = -\lambda e^{-\lambda t}(1 + \lambda t) + \lambda e^{-\lambda t} = -\lambda^2 t e^{-\lambda t}$, άρα $f_2(t) = -\frac{d}{dt}P(T_2 > t) = \lambda^2 t e^{-\lambda t}$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: ομοιόμορφη και εκθετική κατανομή.*

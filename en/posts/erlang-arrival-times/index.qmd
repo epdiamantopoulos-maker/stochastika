@@ -1,0 +1,265 @@
+---
+title: "The time to the n-th event, and why arrival times are uniform"
+description: "In a Poisson process, the time to the n-th event is a sum of exponentials and follows the Erlang distribution, with mean n/λ. And if we know that one arrival happened in an interval, its time is uniform. With simulations and R."
+date: 2027-04-02
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [Erlang distribution, gamma distribution, time to the n-th event, sum of exponentials, Poisson process, uniform arrival times, arrival times, pgamma, waiting time]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In a Poisson process with rate $\lambda$, the time to the first event and the times between events are [exponential](../exponential-distribution/index.qmd). Here we answer two more questions. How long will we wait for the **$n$-th** event, for example until 10 visitors have gathered so that a guided tour can start? And if we know that **one** customer came within an hour, when did they come?
+
+## The time to the n-th event
+
+Let $T_n$ be the time of the $n$-th event, $X_1$ the time to the first and $X_i$ the time from the $(i-1)$-th to the $i$-th. Then
+
+$$T_1 = X_1, \quad T_2 = X_1 + X_2, \quad \ldots, \quad T_n = X_1 + X_2 + \cdots + X_n,$$
+
+where the $X_i$ are independent $\text{Exp}(\lambda)$. By linearity and the properties of the [covariance](../covariance/index.qmd) for independent random variables,
+
+$$E(T_n) = \frac n\lambda, \qquad \operatorname{Var}(T_n) = \frac{n}{\lambda^2}, \qquad \sigma = \frac{\sqrt n}{\lambda}.$$
+
+This is the continuous counterpart of the [negative binomial](../negative-binomial-distribution/index.qmd), which is a sum of geometrics: there we count trials until the $r$-th success, here we measure time until the $n$-th event.
+
+**The distribution of $T_n$.** We find it with the same trick as for the exponential. The $n$-th event comes after time $t$ if and only if at most $n - 1$ events happened in $(0, t]$. Their number is $Y(t) \sim \text{Poisson}(\lambda t)$, so
+
+$$P(T_n > t) = P\big(Y(t) \le n - 1\big) = \sum_{k=0}^{n-1} e^{-\lambda t}\frac{(\lambda t)^k}{k!}, \qquad t \ge 0.$$
+
+Differentiating $F(t) = 1 - P(T_n > t)$, the terms of the sum cancel in pairs and only the last one remains:
+
+$$f_n(t) = \frac{\lambda^n t^{n-1} e^{-\lambda t}}{(n - 1)!}, \qquad t > 0.$$
+
+We say that $T_n$ follows the **Erlang distribution** with parameters $n$ and $\lambda$, $T_n \sim \text{Erlang}(n, \lambda)$. For $n = 1$ it is $\text{Exp}(\lambda)$. The Erlang is a special case of the **gamma distribution**, which also allows non-integer $n$. We will meet it in a later post.
+
+Two remarks. $T_1, T_2, \ldots$ are **not** independent: always $T_1 \le T_2 \le \cdots$, and if $T_3$ is large, $T_4$ is large too. It is the times between events, the $X_i$, that are independent. Also, as $n$ grows, $T_n$, a sum of many independent terms, takes a "bell" shape.
+
+**Problem 1.** Customers arrive at a counter at a rate of 2 per minute. What is the probability that the 3rd customer has arrived within the first minute? What is the expected time to the 3rd customer?
+
+With $T_3 \sim \text{Erlang}(3, 2)$, and $\lambda t = 2$ for $t = 1$,
+
+$$P(T_3 \le 1) = 1 - P\big(Y(1) \le 2\big) = 1 - e^{-2}\Big(1 + 2 + \frac{2^2}{2}\Big) = 1 - 5e^{-2} \approx 0.323,$$
+
+and $E(T_3) = 3/2 = 1.5$ minutes.
+
+## The Erlang in a picture
+
+The interactive simulates the process 4,000 times and records the time $T_n$ of the $n$-th event. The strip at the top shows one of the simulations: the events up to the $n$-th, which is marked in orange. Increase $n$ and watch the distribution become more symmetric.
+
+::: {.ix-panel}
+::: {.ix-title}
+The time to the n-th event
+:::
+
+```{ojs}
+//| echo: false
+viewof n54 = Inputs.range([1, 20], {step: 1, value: 3, label: "n"})
+viewof l54 = Inputs.range([0.5, 5], {step: 0.1, value: 2, label: "rate λ"})
+viewof new54 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  new54;
+  const n = n54, lam = l54, R0 = 4000;
+  const exp = () => -Math.log(1 - Math.random()) / lam;
+  const one = () => { const ev = []; let t = 0; for (let i = 0; i < n; i++) { t += exp(); ev.push(t); } return ev; };
+  const T = d3.range(R0).map(() => d3.sum(d3.range(n), exp));
+  const ex = one();
+  const mu = n / lam, sd = Math.sqrt(n) / lam, xmax = mu + 4 * sd;
+  const W = 460, L = 12, R = W - 10;
+  const s1 = d3.scaleLinear([0, xmax], [L, R]), svg1 = d3.create("svg").attr("viewBox", `0 0 ${W} 44`).style("width", "100%").style("max-width", "580px");
+  svg1.append("line").attr("x1", L).attr("x2", R).attr("y1", 22).attr("y2", 22).attr("stroke", "#333").attr("stroke-width", 1.5);
+  ex.forEach((x, i) => svg1.append("circle").attr("cx", s1(Math.min(x, xmax))).attr("cy", 22).attr("r", i === n - 1 ? 8 : 5.5).attr("fill", i === n - 1 ? "#f28e2b" : "#4e79a7"));
+  const lf = k => d3.sum(d3.range(1, k + 1), Math.log);
+  const pdf = t => t <= 0 ? 0 : Math.exp(n * Math.log(lam) + (n - 1) * Math.log(t) - lam * t - lf(n - 1));
+  const H = 200, T0 = 10, B = H - 24;
+  const sx = d3.scaleLinear([0, xmax], [L, R]);
+  const bins = d3.bin().domain([0, xmax]).thresholds(d3.range(0, xmax, xmax / 35))(T.filter(t => t <= xmax));
+  const dens = b => b.length / R0 / (b.x1 - b.x0);
+  const ys = d3.range(0, xmax, xmax / 300).map(pdf);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(ys), d3.max(bins, dens)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line()(d3.range(0, xmax, xmax / 300).map((t, i) => [sx(t), sy(ys[i])]))).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(0, xmax, 6).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(String(k)));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  return html`<div>${svg1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 4,000 values of T<sub>n</sub> &nbsp; <span style="color:#c25e00">—</span> Erlang(n, λ) density &nbsp; dashed: n/λ</div>
+    <table class="ix-tbl">
+      <tr><td>Average / n/λ</td><td>${fm(d3.mean(T))} / ${fm(mu)}</td></tr>
+      <tr><td>Standard deviation / √n/λ</td><td>${fm(d3.deviation(T))} / ${fm(sd)}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Uniform arrival times
+
+We know that **exactly one** arrival happened in the interval $(0, t]$. When did it happen? The exponential distribution of $X_1$ would make early times more likely. But the information that there was **only one** arrival by time $t$ changes the picture.
+
+**Proposition.** If $Y(t) = 1$, the time $X_1$ of the arrival is uniform on $(0, t]$:
+
+$$P\big(X_1 \le x \mid Y(t) = 1\big) = \frac xt, \qquad 0 \le x \le t.$$
+
+*Proof.* The event $\{X_1 \le x,\ Y(t) = 1\}$ means one arrival in $(0, x]$ and none in $(x, t]$. The two intervals are disjoint, so their counts are independent, with distributions $\text{Poisson}(\lambda x)$ and $\text{Poisson}(\lambda(t - x))$:
+
+$$P\big(X_1 \le x,\ Y(t) = 1\big) = \lambda x\, e^{-\lambda x} \cdot e^{-\lambda(t - x)} = \lambda x\, e^{-\lambda t}.$$
+
+Also $P\big(Y(t) = 1\big) = \lambda t\, e^{-\lambda t}$. Dividing,
+
+$$P\big(X_1 \le x \mid Y(t) = 1\big) = \frac{\lambda x\, e^{-\lambda t}}{\lambda t\, e^{-\lambda t}} = \frac xt. \quad \square$$
+
+There is no contradiction with $X_1 \sim \text{Exp}(\lambda)$: the exponential describes the time of the first arrival **without** any information. The information "exactly one arrival by $t$" rules out the scenarios with several arrivals, and what is left is spread [uniformly](../uniform-distribution/index.qmd). More generally, if $n$ arrivals happened in $(0, t]$, their times behave like $n$ independent uniform points of $(0, t]$, sorted. We do not need the rate $\lambda$ at all.
+
+**Problem 2.** In the first hour after a restaurant opens, one customer came. What is the probability that they came (a) in the first 10 minutes, (b) between the 25th and the 40th minute?
+
+The arrival time is $X \sim U(0, 60)$ in minutes, so
+(a) $P(X \le 10) = 10/60 = 1/6 \approx 0.167$,
+(b) $P(25 \le X \le 40) = 15/60 = 0.25$.
+
+**Problem 3.** Two customers came into a shop within the first two minutes after it opened. What is the probability that both came within the first minute?
+
+The arrival times behave like two independent points of $U(0, 2)$. Each falls in the first minute with probability $1/2$, so both do with probability $\frac12 \cdot \frac12 = \frac14$. Equivalently: of the four equally likely combinations (both in the 1st minute, A in the 1st and B in the 2nd, B in the 1st and A in the 2nd, both in the 2nd), one is favourable.
+
+See the uniformity in the interactive. We simulate the process on $(0, t]$ many times and keep only the runs with **exactly one** arrival. The histogram of arrival times is flat, whatever $\lambda$ is. If we keep all the runs, the time of the first arrival follows the exponential.
+
+::: {.ix-panel}
+::: {.ix-title}
+Given one arrival, its time is uniform
+:::
+
+```{ojs}
+//| echo: false
+viewof l54b = Inputs.range([0.2, 3], {step: 0.1, value: 1, label: "rate λ"})
+viewof c54b = Inputs.radio(["Only runs with exactly one arrival in (0, 2]", "All runs: the first arrival, if any"], {value: "Only runs with exactly one arrival in (0, 2]"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lam = l54b, t = 2, R0 = 30000, cond = c54b.startsWith("Only");
+  const times = [];
+  for (let r = 0; r < R0; r++) {
+    let s = -Math.log(1 - Math.random()) / lam;
+    if (s > t) continue;
+    const s2 = s - Math.log(1 - Math.random()) / lam;
+    if (cond && s2 <= t) continue;
+    times.push(s);
+  }
+  const W = 460, H = 190, L = 12, R = W - 10, T0 = 10, B = H - 24;
+  const sx = d3.scaleLinear([0, t], [L, R]);
+  const bins = d3.bin().domain([0, t]).thresholds(d3.range(0, t, t / 20))(times);
+  const dens = b => b.length / times.length / (b.x1 - b.x0);
+  const sy = d3.scaleLinear([0, Math.max(1, d3.max(bins, dens)) * 1.15], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", sx(b.x1) - sx(b.x0) - 1).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  if (cond) svg.append("line").attr("x1", sx(0)).attr("x2", sx(t)).attr("y1", sy(1 / t)).attr("y2", sy(1 / t)).attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [0, 0.5, 1, 1.5, 2].forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(String(k)));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  return html`<div>${svg.node()}
+    <div class="ix-note">${cond ? html`<span style="color:#c25e00">—</span> density of U(0, 2).` : ""} Used ${times.length.toLocaleString("en-US")} of the 30,000 simulations.</div>
+    <table class="ix-tbl">
+      <tr><td>Share of arrivals in the first half (0, 1]</td><td>${fm(times.filter(x => x <= 1).length / times.length)}</td></tr>
+      <tr><td>Mean arrival time</td><td>${fm(d3.mean(times))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## In R
+
+The Erlang is a gamma with integer shape: `pgamma(t, shape = n, rate = λ)`.
+
+```{r}
+#| label: erlang-r
+# Problem 1: P(T_3 <= 1) with λ = 2, three ways
+c(gamma = pgamma(1, shape = 3, rate = 2), poisson = 1 - ppois(2, 2), formula = 1 - 5 * exp(-2))
+# T_n as a sum of n exponentials
+Tn <- colSums(matrix(rexp(5 * 1e5, rate = 2), nrow = 5))
+c(mean = mean(Tn), theory = 5 / 2, var = var(Tn), theory_var = 5 / 4)
+# uniformity: processes on (0, 60] with λ = 1/20, keep those with one arrival
+first <- rexp(2e5, 1/20); second <- first + rexp(2e5, 1/20)
+one <- first[first <= 60 & second > 60]
+c(kept = length(one), P_first10 = mean(one <= 10), exact = 1/6)
+```
+
+Of the simulations with exactly one arrival in the hour, `r pct(mean(one <= 10))` had the arrival in the first 10 minutes, close to $1/6 \approx 16.7\%$.
+
+## Summary
+
+- The time to the $n$-th event of a Poisson process is $T_n = X_1 + \cdots + X_n \sim \text{Erlang}(n, \lambda)$, with $E(T_n) = n/\lambda$ and $\operatorname{Var}(T_n) = n/\lambda^2$.
+- The Erlang and the Poisson describe the same phenomenon from two sides: $$P(T_n > t) = P\big(\text{Poisson}(\lambda t) \le n - 1\big).$$
+- If we know that exactly one arrival happened in $(0, t]$, its time is $U(0, t)$, whatever $\lambda$ is.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz54 = [
+  {q: "In a Poisson process with rate 4 per hour, what is the expected time to the 10th event?",
+   opts: ["2.5 hours", "40 hours", "0.4 hours", "10 hours"], ans: 0,
+   why: "E(T_10) = n/λ = 10/4 = 2.5 hours."},
+  {q: "What is the standard deviation of Erlang(9, 3)?",
+   opts: ["1", "3", "9", "1/3"], ans: 0,
+   why: "σ = √n/λ = √9/3 = 1."},
+  {q: "Are the times T_1, T_2 independent?",
+   opts: ["No, because always T_1 ≤ T_2", "Yes, like the X_i", "Only if λ = 1"], ans: 0,
+   why: "T_2 = T_1 + X_2, so a large T_1 makes T_2 large too. The times between events X_i are independent."},
+  {q: "We know that exactly one customer came within 30 minutes. What is the probability that they came in the last 6 minutes?",
+   opts: ["1/5", "It depends on the rate λ", "e^(−6λ)", "1/6"], ans: 0,
+   why: "The arrival time is U(0, 30), so the probability is 6/30 = 1/5, whatever λ is."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz54.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz54.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** A guided tour starts when 4 visitors have gathered, and visitors arrive at a rate of 6 per hour. What is the expected wait for the first visitor to arrive? What is the probability that the tour starts within 30 minutes of the entrance opening?
+
+**3.** Show, by differentiating $P(T_2 > t) = e^{-\lambda t}(1 + \lambda t)$, that the density of $T_2$ is $\lambda^2 t e^{-\lambda t}$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The first visitor waits for the other three, that is three times between arrivals: $3/6 = 0.5$ hours. For the tour, $T_4 \sim \text{Erlang}(4, 6)$ in hours, and with $\lambda t = 3$, $P(T_4 \le 0.5) = 1 - e^{-3}\big(1 + 3 + \frac92 + \frac{27}{6}\big) = 1 - 13e^{-3} \approx 0.353$.
+3. $\frac{d}{dt}\big[e^{-\lambda t}(1 + \lambda t)\big] = -\lambda e^{-\lambda t}(1 + \lambda t) + \lambda e^{-\lambda t} = -\lambda^2 t e^{-\lambda t}$, so $f_2(t) = -\frac{d}{dt}P(T_2 > t) = \lambda^2 t e^{-\lambda t}$.
+:::
+
+---
+
+**Next post:** *Worked problems: the uniform and exponential distributions.*

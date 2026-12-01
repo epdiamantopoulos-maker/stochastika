@@ -1,0 +1,345 @@
+---
+title: "Worked problems: the uniform and exponential distributions"
+description: "Six worked problems on the exponential distribution: plane tickets, computer parts, running shoes, car batteries and motorway traffic. Probabilities, percentiles and the time to the n-th event, with answer checks and R."
+date: 2027-04-05
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [exponential distribution exercises, worked problems, exponential distribution, percentiles, exponential median, qexp, pexp, lifetime, Erlang distribution, memoryless]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+We close the unit on the [uniform](../uniform-distribution/index.qmd) and [exponential](../exponential-distribution/index.qmd) distributions with six problems. The uniform problems were already solved in its own post, so here we focus on the exponential. We will need what we saw about the [memoryless property](../memoryless-property/index.qmd) and the [time to the n-th event](../erlang-arrival-times/index.qmd).
+
+A common stumbling block is that the problem gives the **mean** $\theta$ rather than the rate $\lambda$. The two are linked by $\lambda = 1/\theta$. Problem 1 gives the formula we will use in all the others.
+
+In the boxes, enter the answer as a decimal, a fraction or a percentage. Small rounding differences are accepted.
+
+```{ojs}
+//| echo: false
+check55 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: the exponential with mean θ
+
+Show that if $X$ has the exponential distribution with mean $E(X) = \theta$, then $P(X > x) = e^{-x/\theta}$ for $x \ge 0$.
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+If $X \sim \text{Exp}(\lambda)$, then $E(X) = 1/\lambda = \theta$, so $\lambda = 1/\theta$. Therefore
+
+$$P(X > x) = 1 - F(x) = e^{-\lambda x} = e^{-x/\theta}.$$
+
+A consequence: $X$ exceeds its mean with probability $P(X > \theta) = e^{-1} \approx 0.37$, whatever $\theta$ is.
+:::
+
+## Problem 2: plane tickets
+
+Travellers buy their plane tickets $X$ days before the trip, where $X$ follows an exponential distribution with mean 15 days.
+(a) What is the probability that a traveller buys the ticket at most 10 days before the trip?
+(b) Within how many days before the trip do half of the travellers buy a ticket?
+Enter the answer to (a) in the box.
+
+```{ojs}
+//| echo: false
+check55(1 - Math.exp(-10 / 15))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) From Problem 1 with $\theta = 15$:
+
+$$P(X \le 10) = 1 - e^{-10/15} = 1 - e^{-2/3} \approx 0.487.$$
+
+(b) We want the [median](../mode-median/index.qmd) $m$, with $P(X \le m) = 1/2$, that is $e^{-m/15} = 1/2$:
+
+$$m = 15 \ln 2 \approx 10.4 \text{ days}.$$
+
+Half of the travellers buy a ticket at most 10.4 days ahead, while the mean is 15 days. The difference comes from the long right tail: a few travellers who buy very early pull the mean up.
+:::
+
+## Problem 3: computer parts
+
+A computer part lasts 10 years on average, and its lifetime follows an exponential distribution.
+(a) What is the probability that a part lasts more than 7 years?
+(b) On average, how long will five parts last if they are used one after the other?
+(c) Within how many years will 80% of the parts of this type have failed?
+(d) What is the probability that a part lasts between 9 and 11 years?
+Enter the answer to (c) in the first box and to (d) in the second.
+
+```{ojs}
+//| echo: false
+check55(10 * Math.log(5))
+```
+
+```{ojs}
+//| echo: false
+check55(Math.exp(-0.9) - Math.exp(-1.1))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The lifetime is $X \sim \text{Exp}(1/10)$ in years.
+
+(a) $P(X > 7) = e^{-7/10} \approx 0.497$.
+
+(b) The total lifetime is $X_1 + \cdots + X_5$, and by the additivity of the mean $E(X_1 + \cdots + X_5) = 5 \cdot 10 = 50$ years. If the lifetimes are independent, the sum follows $\text{Erlang}(5, 1/10)$.
+
+(c) We want the $x$ with $P(X \le x) = 0.8$, the 80th percentile:
+
+$$1 - e^{-x/10} = 0.8 \iff e^{-x/10} = 0.2 \iff x = 10 \ln 5 \approx 16.1 \text{ years}.$$
+
+Within about 16 years, 80% of the parts have failed, and only 20% are still working.
+
+(d) $P(9 \le X \le 11) = e^{-0.9} - e^{-1.1} \approx 0.407 - 0.333 = 0.074$.
+:::
+
+In the lecture slides, (c) was phrased as "What is the lifetime of 80% of the parts?", which can also be read as "how long do at least 80% last". That second reading gives the 20th percentile, $10 \ln 1.25 \approx 2.2$ years. That is why we phrased the question so that it has only one reading.
+
+## Problem 4: running shoes
+
+A pair of running shoes lasts 18 months on average if used every day, and its lifetime follows an exponential distribution.
+(a) What is the probability that a pair lasts more than 15 months?
+(b) On average, how long will six pairs last if they are used one after the other?
+(c) After how many months of daily use are 80% of the pairs still in good condition?
+Enter the answer to (a) in the first box and to (c) in the second.
+
+```{ojs}
+//| echo: false
+check55(Math.exp(-15 / 18))
+```
+
+```{ojs}
+//| echo: false
+check55(18 * Math.log(1.25))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+With $X \sim \text{Exp}(1/18)$ in months:
+
+(a) $P(X > 15) = e^{-15/18} = e^{-5/6} \approx 0.435$.
+
+(b) $6 \cdot 18 = 108$ months, that is 9 years.
+
+(c) We want the $x$ with $P(X > x) = 0.8$:
+
+$$e^{-x/18} = 0.8 \iff x = 18 \ln 1.25 \approx 4.0 \text{ months}.$$
+
+This is the 20th percentile. A manufacturer who wants to replace at most 20% of the shoes for free would offer a warranty of about 4 months, although the mean lifetime is 18 months. With an exponential lifetime, many pairs fail early.
+:::
+
+## Problem 5: the battery on a trip
+
+The distance a car can travel before its battery runs out follows an exponential distribution with mean 50,000 kilometres. The owner has to make a 5,000-kilometre trip. What is the probability of completing the trip without replacing the battery?
+
+```{ojs}
+//| echo: false
+check55(Math.exp(-0.1))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$P(X > 5000) = e^{-5000/50000} = e^{-0.1} \approx 0.905.$$
+
+The problem does not say how many kilometres the battery has already covered. Thanks to the [memoryless property](../memoryless-property/index.qmd) we do not need to know: if the battery still works, the probability that it lasts another 5,000 km is $e^{-0.1}$, whether it is new or not. This is also the weak point of the model: a real battery wears out, and then the exponential does not describe it well.
+:::
+
+## Problem 6: motorway traffic
+
+On a stretch of the Egnatia motorway, five cars pass per minute on average, and the time between two consecutive cars follows an exponential distribution.
+(a) How many seconds pass on average between two consecutive cars?
+(b) After a car passes, how long does it take on average for seven more to pass?
+(c) What is the probability that, after a car passes, the next one passes within the next 20 seconds?
+(d) What is the probability that, after a car passes, no other car passes for at least 15 seconds?
+Enter the answer to (c) in the first box and to (d) in the second.
+
+```{ojs}
+//| echo: false
+check55(1 - Math.exp(-20 / 12))
+```
+
+```{ojs}
+//| echo: false
+check55(Math.exp(-15 / 12))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The rate is $\lambda = 5$ cars per minute, that is $1/12$ per second. We work in seconds, with $X \sim \text{Exp}(1/12)$.
+
+(a) $E(X) = 12$ seconds.
+
+(b) The time to the 7th next car is $T_7 \sim \text{Erlang}(7, 1/12)$, with $E(T_7) = 7 \cdot 12 = 84$ seconds.
+
+(c) $P(X \le 20) = 1 - e^{-20/12} = 1 - e^{-5/3} \approx 0.811$.
+
+(d) $P(X \ge 15) = e^{-15/12} = e^{-1.25} \approx 0.287$.
+:::
+
+## The exponential calculator
+
+To check your answers, set the mean $\theta$ and a value $x$. The calculator gives the probabilities on either side of $x$, and for a proportion $p$ the $x$ with $P(X \le x) = p$. That is what `qexp()` does in R.
+
+::: {.ix-panel}
+::: {.ix-title}
+The exponential distribution with mean θ
+:::
+
+```{ojs}
+//| echo: false
+viewof th55 = Inputs.number([0.01, 1e9], {value: 10, step: 0.01, label: "Mean θ"})
+viewof x55 = Inputs.number([0, 1e9], {value: 7, step: 0.01, label: "Value x"})
+viewof p55 = Inputs.range([0.01, 0.99], {step: 0.01, value: 0.8, label: "Proportion p"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const th = th55, x = x55, p = p55;
+  const fm = (v, d = 4) => v.toLocaleString("en-US", {maximumFractionDigits: d});
+  if (!(th > 0) || !(x >= 0)) return html`<div class="ix-note">Enter θ > 0 and x ≥ 0.</div>`;
+  const q = -th * Math.log(1 - p), xmax = Math.max(4 * th, x, q) * 1.05;
+  const W = 460, H = 180, L = 12, R = W - 10, T0 = 10, B = H - 24;
+  const sx = d3.scaleLinear([0, xmax], [L, R]), sy = d3.scaleLinear([0, 1 / th * 1.1], [B, T0]);
+  const f = t => Math.exp(-t / th) / th, grid = d3.range(0, xmax, xmax / 300).concat([xmax]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = d3.area().x(t => sx(t)).y0(B).y1(t => sy(f(t)));
+  svg.append("path").attr("d", area(grid.filter(t => t <= x).concat([x]))).attr("fill", "#9ecae1");
+  svg.append("path").attr("d", area([x].concat(grid.filter(t => t > x)))).attr("fill", "#f2b880");
+  svg.append("path").attr("d", d3.line().x(t => sx(t)).y(t => sy(f(t)))(grid)).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2);
+  svg.append("line").attr("x1", sx(q)).attr("x2", sx(q)).attr("y1", T0).attr("y2", B).attr("stroke", "#c25e00").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(0, xmax, 6).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(fm(k)));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> P(X ≤ x) &nbsp; <span style="color:#f2b880">■</span> P(X > x) &nbsp; <span style="color:#c25e00">┆</span> the x with P(X ≤ x) = p</div>
+    <table class="ix-tbl">
+      <tr><td>Rate λ = 1/θ</td><td>${fm(1 / th, 6)}</td></tr>
+      <tr><td>P(X ≤ x) = 1 − e<sup>−x/θ</sup></td><td>${fm(1 - Math.exp(-x / th))}</td></tr>
+      <tr><td>P(X > x) = e<sup>−x/θ</sup></td><td>${fm(Math.exp(-x / th))}</td></tr>
+      <tr><td>x with P(X ≤ x) = ${fm(p, 2)}: −θ ln(1 − p)</td><td>${fm(q)}</td></tr>
+      <tr><td>Median θ ln 2</td><td>${fm(th * Math.log(2))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## In R
+
+`pexp(x, rate)` gives $P(X \le x)$ and `qexp(p, rate)` gives the $x$ with $P(X \le x) = p$. Both take the **rate** $1/\theta$, not the mean.
+
+```{r}
+#| label: exp-ex-r
+# Problem 2: θ = 15 days
+c(a = pexp(10, 1/15), median = qexp(0.5, 1/15))
+# Problem 3: θ = 10 years
+c(a = 1 - pexp(7, 1/10), b = 5 * 10, c = qexp(0.8, 1/10), d = pexp(11, 1/10) - pexp(9, 1/10))
+# Problem 4: θ = 18 months, (c) is the 20th percentile
+c(a = 1 - pexp(15, 1/18), b = 6 * 18, c = qexp(0.2, 1/18))
+# Problem 5 and Problem 6 (in seconds, rate 1/12)
+c(ex5 = 1 - pexp(5000, 1/50000), a = 12, b = 7 * 12, c = pexp(20, 1/12), d = 1 - pexp(15, 1/12))
+# checking 6(b) by simulation: time until 7 cars
+T7 <- colSums(matrix(rexp(7 * 1e5, 1/12), nrow = 7))
+mean(T7)
+```
+
+In the simulation, the mean time until seven cars pass comes out at `r fmt(mean(T7), 1)` seconds, close to 84.
+
+## Summary
+
+- If the mean $\theta$ is given, then $\lambda = 1/\theta$ and $P(X > x) = e^{-x/\theta}$.
+- The $x$ with $P(X \le x) = p$ is $-\theta \ln(1 - p)$, and the median $\theta \ln 2$ is smaller than the mean.
+- The mean total duration of $n$ consecutive exponentials is $n\theta$.
+- The rate $\lambda$ must be expressed in the time unit we use: 5 per minute is $1/12$ per second.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz55 = [
+  {q: "The lifetime of a bulb is exponential with mean 2,000 hours. Which R command gives P(X ≤ 1000)?",
+   opts: ["pexp(1000, 1/2000)", "pexp(1000, 2000)", "qexp(1000, 1/2000)", "dexp(1000, 1/2000)"], ans: 0,
+   why: "pexp gives P(X ≤ x) and takes the rate λ = 1/θ."},
+  {q: "For the exponential distribution, how are the median and the mean related?",
+   opts: ["The median is about 69% of the mean", "They are equal", "The median is larger", "It depends on λ"], ans: 0,
+   why: "Median = θ ln 2 ≈ 0.693 θ, for every θ."},
+  {q: "Customers arrive at a rate of 3 per minute. What is the mean time until 6 more customers arrive?",
+   opts: ["2 minutes", "18 minutes", "1/18 of a minute", "6 minutes"], ans: 0,
+   why: "Each time between arrivals has mean 1/3 minute, so 6 · 1/3 = 2 minutes."},
+  {q: "What does qexp(0.9, 1/10) return?",
+   opts: ["The x with P(X ≤ x) = 0.9, about 23", "P(X ≤ 0.9)", "P(X > 0.9)", "The x with P(X > x) = 0.9"], ans: 0,
+   why: "qexp inverts pexp: −10 ln(0.1) ≈ 23.0."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz55.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz55.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** In Problem 6, what is the probability that at least two cars pass within 30 seconds? Solve it in two ways: with the Poisson and with the Erlang.
+
+**3.** In Problem 3, a part has already been working for 10 years. What is the probability that it works for another 7?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. In 30 seconds the count is $\text{Poisson}(2.5)$, so $P(Y \ge 2) = 1 - e^{-2.5}(1 + 2.5) = 1 - 3.5\,e^{-2.5} \approx 0.713$. With the Erlang: the same probability is $P(T_2 \le 30)$ with $T_2 \sim \text{Erlang}(2, 1/12)$, which gives the same result (`pgamma(30, 2, 1/12)`).
+3. By the memoryless property, $P(X > 17 \mid X > 10) = P(X > 7) = e^{-0.7} \approx 0.497$, the same as for a new part.
+:::
+
+---
+
+**Next post:** *The normal distribution: why it is everywhere.*
