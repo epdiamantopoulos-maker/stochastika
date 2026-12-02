@@ -1,0 +1,271 @@
+---
+title: "Η κανονική κατανομή: γιατί είναι παντού"
+description: "Η κανονική κατανομή N(μ, σ²): συνάρτηση πυκνότητας, μέση τιμή, διακύμανση, συμμετρία, τυποποίηση στην N(0, 1), ο κανόνας 68–95–99,7 και γιατί εμφανίζεται όταν αθροίζονται πολλές μικρές επιδράσεις. Με διαδραστικά γραφήματα και R."
+date: 2027-04-07
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κανονική κατανομή, κατανομή Gauss, N(μ, σ²), τυποποιημένη κανονική, τυποποίηση, z-score, Φ(z), κανόνας 68-95-99.7, καμπύλη καμπάνας, pnorm, dnorm]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Τα ύψη των ενηλίκων, τα σφάλματα μιας μέτρησης, ο χρόνος που χρειάζεται μια παρτίδα προϊόντων για να ελεγχθεί. Αν φτιάξουμε το ιστόγραμμα τέτοιων δεδομένων, βλέπουμε σχεδόν πάντα την ίδια μορφή: μια συμμετρική «καμπάνα», με τις περισσότερες τιμές κοντά στο κέντρο και όλο και λιγότερες προς τα άκρα. Η κατανομή που περιγράφει αυτή τη μορφή είναι η **κανονική κατανομή**, η σημαντικότερη κατανομή της Στατιστικής. Στο τέλος του άρθρου θα δούμε και γιατί εμφανίζεται τόσο συχνά.
+
+## Ορισμός
+
+Η κανονική κατανομή περιγράφει τυχαίες μεταβλητές που διαμορφώνονται από την επίδραση πολλών ανεξάρτητων μεταξύ τους παραγόντων, που αθροίζονται. Αν $\mu \in \mathbb{R}$ και $\sigma > 0$, λέμε ότι η $X$ ακολουθεί την κανονική κατανομή, $X \sim N(\mu, \sigma^2)$, αν η [συνάρτηση πυκνότητας πιθανότητας](../probability-density-function/index.qmd) της είναι
+
+$$f(x) = \frac{1}{\sqrt{2\pi}\,\sigma}\, e^{-\frac{(x - \mu)^2}{2\sigma^2}}, \qquad x \in \mathbb{R}.$$
+
+Προσοχή στον συμβολισμό: η δεύτερη παράμετρος στο $N(\mu, \sigma^2)$ είναι η **διακύμανση**, όχι η τυπική απόκλιση. Η $N(10, 25)$ έχει $\sigma = 5$.
+
+Από τον τύπο διαβάζουμε αμέσως τις παραμέτρους:
+
+- Αν $X \sim N(10, 25) = N(10, 5^2)$, τότε $f(x) = \frac{1}{5\sqrt{2\pi}} e^{-(x - 10)^2/50}$.
+- Αν $X \sim N(0, 2) = N\big(0, (\sqrt2)^2\big)$, τότε $f(x) = \frac{1}{2\sqrt{\pi}} e^{-x^2/4}$.
+- Αν $f(x) = \frac{1}{3\sqrt{2\pi}} e^{-(x - 2)^2/18}$, τότε $\mu = 2$ και $2\sigma^2 = 18$, άρα $X \sim N(2, 9)$.
+
+Η ειδική περίπτωση $\mu = 0$, $\sigma = 1$ λέγεται **τυποποιημένη κανονική κατανομή**, $Z \sim N(0, 1)$, με πυκνότητα $\varphi(z) = \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$.
+
+## Τα χαρακτηριστικά της
+
+Η καμπύλη είναι **συμμετρική γύρω από το $\mu$**, όπου έχει και το μέγιστό της, ύψους $\frac{1}{\sqrt{2\pi}\,\sigma}$. Έχει σημεία καμπής στα $\mu \pm \sigma$ και πλησιάζει τον άξονα χωρίς να τον αγγίζει ποτέ. Με ολοκληρώσεις αποδεικνύεται ότι
+
+$$E(X) = \mu, \qquad \operatorname{Var}(X) = \sigma^2, \qquad \gamma = \frac{E\big[(X - \mu)^3\big]}{\sigma^3} = 0, \qquad \alpha = \frac{E\big[(X - \mu)^4\big]}{\sigma^4} = 3.$$
+
+Η παράμετρος $\mu$ **μετατοπίζει** την καμπύλη, ενώ η $\sigma$ την **απλώνει**: διπλάσιο $\sigma$ σημαίνει διπλάσιο πλάτος και μισό ύψος, ώστε το εμβαδόν να μένει 1. Η τιμή $\alpha = 3$ είναι το σημείο αναφοράς για την [κύρτωση](../skewness-kurtosis/index.qmd): μια κατανομή με $\alpha > 3$ έχει βαρύτερες ουρές από την κανονική.
+
+## Τυποποίηση
+
+Η συνάρτηση κατανομής $F(x) = \int_{-\infty}^{x} f(t)\,dt$ **δεν** γράφεται σε κλειστή μορφή, γιατί το ολοκλήρωμα του $e^{-t^2}$ δεν εκφράζεται με στοιχειώδεις συναρτήσεις. Γι' αυτό ακολουθούμε δύο βήματα: ανάγουμε κάθε κανονική στην $N(0, 1)$, και τις τιμές της $N(0, 1)$ τις βρίσκουμε από πίνακα ή υπολογιστή.
+
+**Πρόταση.** Αν $X \sim N(\mu, \sigma^2)$, τότε
+
+$$Z = \frac{X - \mu}{\sigma} \sim N(0, 1).$$
+
+*Απόδειξη.* Για κάθε $x \in \mathbb{R}$, με την αλλαγή μεταβλητής $s = (t - \mu)/\sigma$, $dt = \sigma\,ds$:
+
+$$F_X(x) = \int_{-\infty}^{x} \frac{1}{\sqrt{2\pi}\,\sigma}\, e^{-\frac{(t - \mu)^2}{2\sigma^2}}\,dt = \int_{-\infty}^{(x - \mu)/\sigma} \frac{1}{\sqrt{2\pi}}\, e^{-s^2/2}\,ds = \Phi\Big(\frac{x - \mu}{\sigma}\Big),$$
+
+όπου $\Phi(z) = P(Z \le z)$ η συνάρτηση κατανομής της $N(0, 1)$. Άρα $P(Z \le z) = P(X \le \mu + \sigma z) = \Phi(z)$. $\square$
+
+Η τιμή $z = (x - \mu)/\sigma$ λέγεται **z-score**: λέει πόσες τυπικές αποκλίσεις απέχει το $x$ από τη μέση τιμή. Κάθε πιθανότητα για την $X$ γίνεται πιθανότητα για τη $Z$:
+
+$$P(a < X < b) = \Phi\Big(\frac{b - \mu}{\sigma}\Big) - \Phi\Big(\frac{a - \mu}{\sigma}\Big).$$
+
+**Συμμετρίες.** Επειδή η $\varphi$ είναι άρτια, $P(Z \le -z) = P(Z \ge z)$, δηλαδή
+
+$$\Phi(-z) = 1 - \Phi(z), \qquad P(0 < Z < z) = \Phi(z) - \tfrac12, \qquad P(-z < Z < z) = 2\Phi(z) - 1.$$
+
+Γι' αυτό αρκεί πίνακας της $\Phi(z)$ για $z \ge 0$: οι τιμές του ξεκινούν από $\Phi(0) = 0{,}5$.
+
+## Ο κανόνας 68–95–99,7
+
+Από τη σχέση $P(-z < Z < z) = 2\Phi(z) - 1$:
+
+- $P(|X - \mu| < \sigma) = 2\Phi(1) - 1 \approx$ `r pct(2 * pnorm(1) - 1, 2)`,
+- $P(|X - \mu| < 2\sigma) = 2\Phi(2) - 1 \approx$ `r pct(2 * pnorm(2) - 1, 2)`,
+- $P(|X - \mu| < 3\sigma) = 2\Phi(3) - 1 \approx$ `r pct(2 * pnorm(3) - 1, 2)`.
+
+Περίπου τα δύο τρίτα των τιμών απέχουν λιγότερο από $\sigma$ από τη μέση τιμή, και σχεδόν όλες λιγότερο από $3\sigma$. Μια τιμή με $|z| > 3$ είναι πολύ σπάνια, και συχνά είναι ένδειξη λάθους στα δεδομένα.
+
+Στο διαδραστικό επιλέξτε $\mu$, $\sigma$ και ένα διάστημα $(a, b)$. Το πάνω γράφημα δείχνει την $P(a < X < b)$ για την $X \sim N(\mu, \sigma^2)$ και το κάτω την ίδια πιθανότητα μετά την τυποποίηση. Αλλάξτε το $\sigma$ και δείτε ότι το κάτω γράφημα δεν αλλάζει σχήμα: μετακινούνται μόνο τα όρια $z$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Από την N(μ, σ²) στην N(0, 1)
+:::
+
+```{ojs}
+//| echo: false
+viewof mu56 = Inputs.range([-10, 10], {step: 0.5, value: 2, label: "μέση τιμή μ"})
+viewof sd56 = Inputs.range([0.5, 5], {step: 0.1, value: 3, label: "τυπική απόκλιση σ"})
+viewof ab56 = {
+  const a = Inputs.number({value: -1, step: 0.1, label: "a"});
+  const b = Inputs.number({value: 5, step: 0.1, label: "b"});
+  const wrap = html`<div class="ix-chips" style="display:flex;flex-wrap:wrap;gap:4px 16px">${a}${b}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => [a.value, b.value]});
+  a.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true})));
+  b.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true})));
+  return wrap;
+}
+viewof bands56 = Inputs.toggle({label: "ζώνες μ ± σ, μ ± 2σ, μ ± 3σ", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const mu = mu56, s = sd56, [a0, b0] = ab56;
+  const a = Math.min(a0, b0), b = Math.max(a0, b0);
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const phi = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+  const W = 460, H = 150, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const fm = (v, d = 4) => v.toLocaleString("el-GR", {maximumFractionDigits: d});
+  const plot = (m, sd, lo, hi, xmin, xmax, ymax) => {
+    const sx = d3.scaleLinear([xmin, xmax], [L, R]), sy = d3.scaleLinear([0, ymax], [B, T0]);
+    const f = x => phi((x - m) / sd) / sd, grid = d3.range(xmin, xmax, (xmax - xmin) / 300).concat([xmax]);
+    const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+    if (bands56) [3, 2, 1].forEach((k, i) => svg.append("rect").attr("x", sx(m - k * sd)).attr("width", sx(m + k * sd) - sx(m - k * sd)).attr("y", T0).attr("height", B - T0).attr("fill", ["#eef4fa", "#dde9f5", "#c9ddf0"][i]));
+    const lo2 = Math.max(lo, xmin), hi2 = Math.min(hi, xmax);
+    if (hi2 > lo2) {
+      const seg = [lo2, ...grid.filter(x => x > lo2 && x < hi2), hi2];
+      svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))(seg)).attr("fill", "#f28e2b").attr("opacity", 0.75);
+    }
+    svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+    svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+    d3.ticks(xmin, xmax, 8).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(fm(k)));
+    return svg.node();
+  };
+  const za = (a - mu) / s, zb = (b - mu) / s, p = Phi(zb) - Phi(za);
+  return html`<div>
+    <div class="ix-note">X ~ N(${fm(mu)}, ${fm(s * s, 2)})</div>
+    ${plot(mu, s, a, b, -25, 25, Math.max(0.2, 1.1 / (Math.sqrt(2 * Math.PI) * s)))}
+    <div class="ix-note">Z = (X − μ)/σ ~ N(0, 1)</div>
+    ${plot(0, 1, za, zb, -4, 4, 0.42)}
+    <table class="ix-tbl">
+      <tr><td>Όρια z</td><td>${fm(za, 3)} και ${fm(zb, 3)}</td></tr>
+      <tr><td>P(a < X < b) = Φ(z<sub>b</sub>) − Φ(z<sub>a</sub>)</td><td>${fm(Phi(zb))} − ${fm(Phi(za))} = <b>${fm(p)}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Γιατί είναι παντού
+
+Η απάντηση βρίσκεται στον ορισμό: η κανονική περιγράφει ποσότητες που προκύπτουν ως **άθροισμα πολλών μικρών, ανεξάρτητων επιδράσεων**. Το ύψος ενός ανθρώπου εξαρτάται από πολλά γονίδια και πολλούς περιβαλλοντικούς παράγοντες. Το σφάλμα μιας μέτρησης είναι άθροισμα πολλών μικρών αποκλίσεων. Το **κεντρικό οριακό θεώρημα**, που θα δούμε αναλυτικά σε επόμενο άρθρο, λέει ότι τέτοια αθροίσματα έχουν κατά προσέγγιση κανονική κατανομή, **όποια κι αν είναι η κατανομή των όρων**, αρκεί να έχουν πεπερασμένη διακύμανση.
+
+Δείτε το στο διαδραστικό. Αθροίζουμε $n$ ανεξάρτητες τιμές από μια κατανομή που δεν έχει καμία σχέση με την καμπάνα, και επαναλαμβάνουμε 5.000 φορές. Ήδη από $n = 5$ το ιστόγραμμα των αθροισμάτων ταιριάζει με την κανονική καμπύλη. Η εκθετική, που είναι πολύ ασύμμετρη, θέλει μεγαλύτερο $n$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Αθροίσματα πολλών μικρών επιδράσεων
+:::
+
+```{ojs}
+//| echo: false
+viewof src56 = Inputs.radio(["ζάρι", "ομοιόμορφη U(0, 1)", "εκθετική Exp(1)"], {value: "ζάρι", label: "όροι"})
+viewof n56 = Inputs.range([1, 40], {step: 1, value: 1, label: "πλήθος όρων n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = n56, R0 = 5000;
+  const gen = src56 === "ζάρι" ? (() => 1 + Math.floor(6 * Math.random())) : src56.startsWith("ομοιόμορφη") ? Math.random : (() => -Math.log(1 - Math.random()));
+  const [m1, v1] = src56 === "ζάρι" ? [3.5, 35 / 12] : src56.startsWith("ομοιόμορφη") ? [0.5, 1 / 12] : [1, 1];
+  const S = d3.range(R0).map(() => { let s = 0; for (let i = 0; i < n; i++) s += gen(); return s; });
+  const mu = n * m1, sd = Math.sqrt(n * v1);
+  const xmin = Math.min(d3.min(S), mu - 4 * sd), xmax = Math.max(d3.max(S), mu + 4 * sd);
+  const W = 460, H = 190, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [L, R]);
+  const disc = src56 === "ζάρι";
+  const bins = disc ? d3.range(n, 6 * n + 1).map(k => ({x0: k - 0.5, x1: k + 0.5, c: 0})) : d3.bin().domain([xmin, xmax]).thresholds(40)(S).map(b => ({x0: b.x0, x1: b.x1, c: b.length}));
+  if (disc) S.forEach(s => bins[s - n].c++);
+  const dens = b => b.c / R0 / (b.x1 - b.x0);
+  const pdf = x => Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(bins, dens), pdf(mu)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.3).attr("width", Math.max(0.5, sx(b.x1) - sx(b.x0) - 0.6)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  const grid = d3.range(xmin, xmax, (xmax - xmin) / 300);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(pdf(x)))(grid)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 7).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k.toLocaleString("el-GR")));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 2});
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 5.000 αθροίσματα &nbsp; <span style="color:#f28e2b">—</span> N(nμ, nσ²) = N(${fm(mu)}, ${fm(sd * sd)})</div></div>`;
+}
+```
+:::
+
+## Σε R
+
+Οι συναρτήσεις είναι `dnorm()`, `pnorm()`, `qnorm()` και `rnorm()`. Το δεύτερο όρισμα είναι η μέση τιμή και το τρίτο η **τυπική απόκλιση**, όχι η διακύμανση.
+
+```{r}
+#| label: normal-r
+# P(-1 < X < 5) για X ~ N(2, 9): απευθείας και μέσω τυποποίησης
+c(direct = pnorm(5, 2, 3) - pnorm(-1, 2, 3), via_z = pnorm(1) - pnorm(-1))
+# ο κανόνας 68-95-99,7
+round(2 * pnorm(1:3) - 1, 4)
+# έλεγχος μέσης τιμής, διακύμανσης, ασυμμετρίας και κύρτωσης με προσομοίωση
+x <- rnorm(1e6, mean = 2, sd = 3)
+z <- (x - mean(x)) / sd(x)
+c(mean = mean(x), var = var(x), skew = mean(z^3), kurt = mean(z^4))
+```
+
+Σε ένα εκατομμύριο τιμές, η κύρτωση βγαίνει `r fmt(mean(z^4), 3)`, πολύ κοντά στο 3.
+
+## Σύνοψη
+
+- $X \sim N(\mu, \sigma^2)$ έχει πυκνότητα $\frac{1}{\sqrt{2\pi}\sigma} e^{-(x - \mu)^2/(2\sigma^2)}$, συμμετρική γύρω από το $\mu$, με $E(X) = \mu$, $\operatorname{Var}(X) = \sigma^2$, $\gamma = 0$ και $\alpha = 3$.
+- Η τυποποίηση $Z = (X - \mu)/\sigma$ δίνει $Z \sim N(0, 1)$, και $P(X \le x) = \Phi\big((x - \mu)/\sigma\big)$.
+- $\Phi(-z) = 1 - \Phi(z)$, και περίπου 68%, 95% και 99,7% των τιμών βρίσκονται σε απόσταση $\sigma$, $2\sigma$ και $3\sigma$ από τη μέση τιμή.
+- Η κανονική εμφανίζεται όταν μια ποσότητα είναι άθροισμα πολλών μικρών, ανεξάρτητων επιδράσεων.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz56 = [
+  {q: "Ποια είναι η τυπική απόκλιση της N(5, 16);",
+   opts: ["4", "16", "5", "256"], ans: 0,
+   why: "Η δεύτερη παράμετρος είναι η διακύμανση σ² = 16, άρα σ = 4."},
+  {q: "Αν f(x) = e^(−(x+3)²/8) / (2√(2π)), τότε η X ακολουθεί την…",
+   opts: ["N(−3, 4)", "N(3, 4)", "N(−3, 8)", "N(−3, 2)"], ans: 0,
+   why: "μ = −3 και 2σ² = 8, άρα σ² = 4. Ο παράγοντας 1/(2√(2π)) επιβεβαιώνει ότι σ = 2."},
+  {q: "Αν Φ(1,5) = 0,9332, πόση είναι η Φ(−1,5);",
+   opts: ["0,0668", "0,9332", "−0,9332", "0,4332"], ans: 0,
+   why: "Φ(−z) = 1 − Φ(z) = 1 − 0,9332 = 0,0668."},
+  {q: "Το ύψος των φοιτητών ακολουθεί την N(175, 49). Περίπου ποιο ποσοστό έχει ύψος μεταξύ 161 και 189 cm;",
+   opts: ["95%", "68%", "99,7%", "50%"], ans: 0,
+   why: "σ = 7, άρα 161 και 189 είναι τα μ ± 2σ: περίπου 95%."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz56.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz56.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Δείξτε ότι η πυκνότητα της $N(\mu, \sigma^2)$ έχει μέγιστο στο $x = \mu$ και σημεία καμπής στα $x = \mu \pm \sigma$.
+
+**3.** Αν $X \sim N(\mu, \sigma^2)$ και $Y = aX + b$ με $a > 0$, ποια είναι η κατανομή της $Y$;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $f'(x) = -\frac{x - \mu}{\sigma^2} f(x)$, που μηδενίζεται μόνο στο $x = \mu$, είναι θετική πριν και αρνητική μετά. Παραγωγίζοντας ξανά, $f''(x) = \Big(\frac{(x - \mu)^2}{\sigma^4} - \frac{1}{\sigma^2}\Big) f(x)$, που αλλάζει πρόσημο ακριβώς όταν $(x - \mu)^2 = \sigma^2$, δηλαδή στα $x = \mu \pm \sigma$.
+3. $P(Y \le y) = P\big(X \le (y - b)/a\big) = \Phi\Big(\frac{y - b - a\mu}{a\sigma}\Big)$, άρα $Y \sim N(a\mu + b,\ a^2\sigma^2)$: ένας γραμμικός μετασχηματισμός κανονικής είναι κανονική. Η τυποποίηση είναι η ειδική περίπτωση $a = 1/\sigma$, $b = -\mu/\sigma$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Υπολογισμοί με την κανονική: πίνακας, ποσοστημόρια και λυμένες ασκήσεις.*

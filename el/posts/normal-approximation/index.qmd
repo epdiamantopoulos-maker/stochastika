@@ -1,0 +1,339 @@
+---
+title: "Προσέγγιση διωνυμικής και Poisson από την κανονική: η διόρθωση συνέχειας"
+description: "Πότε και γιατί η διωνυμική και η κατανομή Poisson προσεγγίζονται από την κανονική, η διόρθωση συνέχειας (continuity correction) και πέντε λυμένες ασκήσεις, με ένα διαδραστικό που συγκρίνει την ακριβή και την προσεγγιστική πιθανότητα."
+date: 2027-04-12
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, Ασκήσεις, R, Διαδραστικό]
+keywords: [κανονική προσέγγιση, προσέγγιση διωνυμικής, προσέγγιση Poisson, διόρθωση συνέχειας, continuity correction, N(np, npq), κεντρικό οριακό θεώρημα, de Moivre-Laplace, ασκήσεις κανονική προσέγγιση]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Αγοράζουμε 300 ολοκληρωμένα κυκλώματα, και το καθένα χαλάει μέσα στον πρώτο χρόνο με πιθανότητα 5%. Ποια είναι η πιθανότητα να χαλάσουν το πολύ 20; Με τη [διωνυμική κατανομή](../binomial-distribution/index.qmd) θα έπρεπε να αθροίσουμε 21 όρους, ο καθένας με παραγοντικά μεγάλων αριθμών. Πριν από τους υπολογιστές αυτό ήταν πρακτικά αδύνατο. Η λύση ήταν η [κανονική κατανομή](../normal-distribution/index.qmd), και η ιδέα είναι χρήσιμη ακόμα και σήμερα, γιατί δίνει γρήγορες εκτιμήσεις και εξηγεί γιατί τόσες κατανομές μοιάζουν με καμπάνα.
+
+## Γιατί λειτουργεί
+
+Μια $X \sim B(n, p)$ είναι το πλήθος των επιτυχιών σε $n$ ανεξάρτητες δοκιμές Bernoulli:
+
+$$X = X_1 + X_2 + \cdots + X_n, \qquad E(X_i) = p, \quad \operatorname{Var}(X_i) = pq, \quad q = 1 - p.$$
+
+Είναι δηλαδή άθροισμα πολλών ανεξάρτητων, ισόνομων όρων. Το **κεντρικό οριακό θεώρημα** λέει ότι ένα τέτοιο άθροισμα, κατάλληλα τυποποιημένο, συγκλίνει κατά κατανομή στην $N(0, 1)$ όταν $n \to \infty$. Στην πράξη, για μεγάλο $n$:
+
+$$X \approx N(np,\ npq).$$
+
+Για την **Poisson** το επιχείρημα είναι παρόμοιο. Αν το $\lambda$ είναι ακέραιο, μια $X \sim \text{Poisson}(\lambda)$ έχει την κατανομή του αθροίσματος $\lambda$ ανεξάρτητων $\text{Poisson}(1)$, γιατί [άθροισμα ανεξάρτητων Poisson είναι Poisson](../poisson-limit-sum/index.qmd). Άρα, για **μεγάλο $\lambda$**,
+
+$$X \approx N(\lambda,\ \lambda).$$
+
+Η προσέγγιση χρειάζεται μεγάλο $\lambda$. Δεν αρκεί να γράψουμε $\text{Poisson}(\lambda) = \lim B(n, \lambda/n)$ και να εφαρμόσουμε την κανονική προσέγγιση της διωνυμικής, γιατί εκεί $np = \lambda$ μένει σταθερό και δεν μεγαλώνει.
+
+**Πότε είναι καλή η προσέγγιση.** Ένας συνηθισμένος εμπειρικός κανόνας: για τη διωνυμική, $np > 5$ και $nq > 5$. Για την Poisson, $\lambda > 20$. Όσο πιο κοντά στο 0 ή στο 1 είναι το $p$, τόσο πιο ασύμμετρη είναι η διωνυμική και τόσο μεγαλύτερο $n$ χρειάζεται. Για παράδειγμα:
+
+- $B(300; 0{,}05)$: $np = 15$, $nq = 285$, και η $N(15;\ 14{,}25)$ ταιριάζει ικανοποιητικά.
+- $B(300; 0{,}004)$: $np = 1{,}2$, και η κανονική δεν ταιριάζει, γιατί η διωνυμική είναι έντονα ασύμμετρη. Εδώ ταιριάζει η [Poisson](../poisson-distribution/index.qmd).
+- $\text{Poisson}(49) \approx N(49, 7^2)$ ικανοποιητικά, ενώ η $\text{Poisson}(2)$ είναι πολύ ασύμμετρη για να προσεγγιστεί από την $N(2, 2)$.
+
+## Η διόρθωση συνέχειας
+
+Η διωνυμική παίρνει μόνο ακέραιες τιμές, ενώ η κανονική είναι συνεχής. Αν σχεδιάσουμε τη $P(X = k)$ ως ράβδο πλάτους 1 με κέντρο το $k$, η ράβδος καλύπτει το διάστημα $(k - \frac12, k + \frac12)$. Για να συγκρίνουμε σωστά εμβαδά, επεκτείνουμε κάθε όριο κατά μισή μονάδα. Αν $Y$ είναι η προσεγγιστική κανονική και $a$ ακέραιος:
+
+$$P(X \le a) \approx P\big(Y < a + \tfrac12\big), \qquad P(X \ge a) \approx P\big(Y > a - \tfrac12\big), \qquad P(X = a) \approx P\big(a - \tfrac12 < Y < a + \tfrac12\big).$$
+
+Για γνήσιες ανισότητες, πρώτα τις κάνουμε μη γνήσιες: $P(X < 10) = P(X \le 9)$ και $P(X > 12) = P(X \ge 13)$. Χωρίς τη διόρθωση, η $P(X = a)$ θα έβγαινε 0, γιατί για συνεχή μεταβλητή κάθε σημείο έχει πιθανότητα 0.
+
+Στο διαδραστικό επιλέξτε κατανομή και ενδεχόμενο. Οι πορτοκαλί ράβδοι είναι η ακριβής πιθανότητα και η γραμμοσκιασμένη περιοχή κάτω από την καμπύλη η προσέγγιση. Δοκιμάστε $p = 0{,}004$ και δείτε την προσέγγιση να αποτυγχάνει. Δείτε επίσης πόσο μεγαλύτερο είναι το σφάλμα χωρίς τη διόρθωση.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ακριβής πιθανότητα και κανονική προσέγγιση
+:::
+
+```{ojs}
+//| echo: false
+viewof dist58 = Inputs.radio(["Διωνυμική B(n, p)", "Poisson(λ)"], {value: "Διωνυμική B(n, p)"})
+viewof par58 = {
+  const n = Inputs.range([5, 500], {step: 1, value: 300, label: "n"});
+  const p = Inputs.range([0.002, 0.5], {step: 0.002, value: 0.05, label: "p"});
+  const l = Inputs.range([1, 120], {step: 1, value: 15, label: "λ"});
+  const wrap = html`<div>${n}${p}${l}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({n: n.value, p: p.value, l: l.value})});
+  [n, p, l].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof ev58 = Inputs.radio(["P(X ≤ a)", "P(X ≥ a)", "P(X = a)", "P(a ≤ X ≤ b)"], {value: "P(X ≤ a)", label: "ενδεχόμενο"})
+viewof ab58 = {
+  const a = Inputs.number({value: 20, step: 1, label: "a"});
+  const b = Inputs.number({value: 25, step: 1, label: "b"});
+  const wrap = html`<div class="ix-chips" style="display:flex;flex-wrap:wrap;gap:4px 16px">${a}${b}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => [Math.round(a.value), Math.round(b.value)]});
+  [a, b].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const binom = dist58.startsWith("Δ"), {n, p, l} = par58;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const pmf = binom ? (k => k < 0 || k > n ? 0 : Math.exp(lg(n + 1) - lg(k + 1) - lg(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p)))
+                    : (k => k < 0 ? 0 : Math.exp(-l + k * Math.log(l) - lg(k + 1)));
+  const mu = binom ? n * p : l, sd = Math.sqrt(binom ? n * p * (1 - p) : l);
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const N = x => 0.5 * (1 + erf((x - mu) / (sd * Math.SQRT2)));
+  const [a0, b0] = ab58, a = Math.min(a0, b0), b = Math.max(a0, b0);
+  const kmax = binom ? n : Math.ceil(l + 8 * Math.sqrt(l) + 10);
+  let lo, hi;
+  if (ev58 === "P(X ≤ a)") [lo, hi] = [0, a0];
+  else if (ev58 === "P(X ≥ a)") [lo, hi] = [a0, kmax];
+  else if (ev58 === "P(X = a)") [lo, hi] = [a0, a0];
+  else [lo, hi] = [a, b];
+  let exact = 0; for (let k = Math.max(0, lo); k <= Math.min(hi, kmax); k++) exact += pmf(k);
+  const L1 = ev58 === "P(X ≤ a)" ? -Infinity : lo - 0.5, H1 = ev58 === "P(X ≥ a)" ? Infinity : hi + 0.5;
+  const withcc = N(H1) - N(L1);
+  const L2 = ev58 === "P(X ≤ a)" ? -Infinity : lo, H2 = ev58 === "P(X ≥ a)" ? Infinity : hi;
+  const nocc = ev58 === "P(X = a)" ? 0 : N(H2) - N(L2);
+  const xmin = Math.max(-0.5, Math.floor(mu - 4.5 * sd)), xmax = Math.min(kmax + 0.5, Math.ceil(mu + 4.5 * sd) + 1);
+  const W = 460, H = 190, Lm = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [Lm, R]);
+  const ks = d3.range(Math.ceil(xmin), Math.floor(xmax) + 1);
+  const npdf = x => Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(ks, pmf), npdf(mu)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const grid = d3.range(xmin, xmax, (xmax - xmin) / 400).concat([xmax]);
+  const sl = Math.max(xmin, L1), sh = Math.min(xmax, H1);
+  if (sh > sl) svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(npdf(x)))([sl, ...grid.filter(x => x > sl && x < sh), sh])).attr("fill", "#9ecae1").attr("opacity", 0.8);
+  const bw = Math.max(1, (sx(1) - sx(0)) * 0.7);
+  ks.forEach(k => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(pmf(k))).attr("height", B - sy(pmf(k))).attr("fill", k >= lo && k <= hi ? "#f28e2b" : "#bbb"));
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(npdf(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", Lm).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 7).filter(Number.isInteger).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k.toLocaleString("el-GR")));
+  const f4 = v => v.toLocaleString("el-GR", {minimumFractionDigits: 4, maximumFractionDigits: 4});
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  const rule = binom ? (n * p > 5 && n * (1 - p) > 5 ? `<span class="ix-ok">np = ${fm(n * p)} και nq = ${fm(n * (1 - p))}: ο κανόνας ικανοποιείται.</span>` : `<span class="ix-no">np = ${fm(n * p)}, nq = ${fm(n * (1 - p))}: ο κανόνας δεν ικανοποιείται.</span>`)
+    : (l > 20 ? `<span class="ix-ok">λ = ${l} > 20: ο κανόνας ικανοποιείται.</span>` : `<span class="ix-no">λ = ${l} ≤ 20: ο κανόνας δεν ικανοποιείται.</span>`);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">■</span> ακριβής πιθανότητα &nbsp; <span style="color:#9ecae1">■</span> εμβαδόν κάτω από την N(${fm(mu)}, ${fm(sd * sd)}) με διόρθωση συνέχειας</div>
+    ${Object.assign(html`<div class="ix-note"></div>`, {innerHTML: rule})}
+    <table class="ix-tbl">
+      <tr><td>Ακριβής πιθανότητα</td><td><b>${f4(exact)}</b></td></tr>
+      <tr><td>Κανονική, με διόρθωση συνέχειας</td><td>${f4(withcc)} (σφάλμα ${f4(Math.abs(withcc - exact))})</td></tr>
+      <tr><td>Κανονική, χωρίς διόρθωση</td><td>${f4(nocc)} (σφάλμα ${f4(Math.abs(nocc - exact))})</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Λυμένες ασκήσεις
+
+Στα πεδία γράψτε την απάντηση της κανονικής προσέγγισης ως δεκαδικό ή ως ποσοστό. Γίνονται δεκτές μικρές αποκλίσεις στρογγυλοποίησης.
+
+```{ojs}
+//| echo: false
+check58 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.003, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Άσκηση 1.** Από προηγούμενες έρευνες ξέρουμε ότι το 5% ενός τύπου ολοκληρωμένων κυκλωμάτων σταματά να λειτουργεί μέσα στον πρώτο χρόνο. Αγοράζουμε μια παρτίδα 300 κυκλωμάτων. Βρείτε την πιθανότητα να σταματήσουν να λειτουργούν μέσα στον πρώτο χρόνο (α) τουλάχιστον 50, (β) το πολύ 20, (γ) λιγότερα από 10, (δ) ακριβώς 45. Στο πρώτο πεδίο γράψτε το (β) και στο δεύτερο το (γ).
+
+```{ojs}
+//| echo: false
+check58(0.9274)
+```
+
+```{ojs}
+//| echo: false
+check58(0.0726)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$X \sim B(300; 0{,}05)$ με $np = 15$ και $npq = 14{,}25$, άρα $X \approx N(15;\ 14{,}25)$ με $\sigma \approx 3{,}775$.
+
+(α) $P(X \ge 50) \approx P(Y > 49{,}5) = 1 - \Phi(9{,}14) \approx 0$.
+(β) $P(X \le 20) \approx P(Y < 20{,}5) = \Phi(1{,}46) = 0{,}9279$.
+(γ) $P(X < 10) = P(X \le 9) \approx P(Y < 9{,}5) = \Phi(-1{,}46) = 0{,}0721$.
+(δ) $P(X = 45) \approx P(44{,}5 < Y < 45{,}5) \approx 0$.
+
+Τα (α) και (δ) απέχουν πάνω από 8 τυπικές αποκλίσεις από τη μέση τιμή, οπότε η πιθανότητα είναι πρακτικά μηδέν. Οι ακριβείς διωνυμικές τιμές για τα (β) και (γ) είναι 0,9224 και 0,0650. Το σφάλμα της προσέγγισης είναι μικρό αλλά ορατό, γιατί με $np = 15$ η διωνυμική είναι ακόμη λίγο ασύμμετρη. Δοκιμάστε το στο διαδραστικό.
+:::
+
+**Άσκηση 2.** Αυτοκίνητα φτάνουν σε ένα πάρκινγκ με ρυθμό 50 την ώρα, ανεξάρτητα μεταξύ τους. Βρείτε την πιθανότητα την επόμενη ώρα να φτάσουν από 54 έως 62 αυτοκίνητα.
+
+```{ojs}
+//| echo: false
+check58(0.2718)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$X \sim \text{Poisson}(50) \approx N(50, 50)$, με $\sigma = \sqrt{50} \approx 7{,}07$. Με διόρθωση συνέχειας:
+
+$$P(54 \le X \le 62) \approx P(53{,}5 < Y < 62{,}5) = \Phi(1{,}77) - \Phi(0{,}49) = 0{,}9616 - 0{,}6879 = 0{,}2737.$$
+
+Με την R, χωρίς στρογγυλοποίηση των $z$, η προσέγγιση δίνει 0,2718 και η ακριβής τιμή είναι 0,2617.
+:::
+
+**Άσκηση 3.** Σε μια πόλη, το 46% των κατοίκων ψήφισε τον νυν δήμαρχο. Επιλέγουμε τυχαία 500 κατοίκους. Βρείτε την πιθανότητα τουλάχιστον 250 από αυτούς να τον έχουν ψηφίσει.
+
+```{ojs}
+//| echo: false
+check58(0.0401)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$X \sim B(500; 0{,}46)$, με $np = 230$ και $npq = 124{,}2$, άρα $\sigma \approx 11{,}14$.
+
+$$P(X \ge 250) \approx P(Y > 249{,}5) = 1 - \Phi\Big(\frac{249{,}5 - 230}{11{,}14}\Big) = 1 - \Phi(1{,}75) = 1 - 0{,}9599 = 0{,}0401.$$
+
+Ένα δείγμα όπου η πλειοψηφία ψήφισε τον δήμαρχο είναι λοιπόν σπάνιο, με πιθανότητα 4%, παρότι το ποσοστό του στον πληθυσμό, 46%, δεν απέχει πολύ από το 50%. Η ακριβής τιμή είναι επίσης 0,0402.
+:::
+
+**Άσκηση 4.** Το πλήθος των σεισμών μεγέθους τουλάχιστον 4,5 Ρίχτερ με επίκεντρο σε απόσταση 40 km από το κέντρο της Θεσσαλονίκης ακολουθεί κατανομή Poisson, με μέση τιμή 6,5 σεισμούς τη δεκαετία. Ποια είναι η πιθανότητα να σημειωθούν τουλάχιστον 2 τέτοιοι σεισμοί τον επόμενο χρόνο;
+
+```{ojs}
+//| echo: false
+check58(0.1386)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Σε έναν χρόνο ο ρυθμός είναι $\lambda = 6{,}5/10 = 0{,}65$. Αυτό το $\lambda$ είναι **πολύ μικρό** για κανονική προσέγγιση, οπότε υπολογίζουμε ακριβώς με την Poisson:
+
+$$P(X \ge 2) = 1 - P(X = 0) - P(X = 1) = 1 - e^{-0{,}65}(1 + 0{,}65) \approx 0{,}139.$$
+
+Η κανονική $N(0{,}65;\ 0{,}65)$ θα έδινε $P(Y > 1{,}5) \approx 0{,}146$. Το αποτέλεσμα φαίνεται κοντινό, αλλά είναι τυχαίο: η $\text{Poisson}(0{,}65)$ είναι έντονα ασύμμετρη, και για άλλα ενδεχόμενα η κανονική θα έδινε μεγάλο σφάλμα. Για παράδειγμα, θα έδινε θετική πιθανότητα σε αρνητικό πλήθος σεισμών.
+:::
+
+**Άσκηση 5.** Ένα εργοστάσιο κατασκευάζει κατά μέσο όρο 10.000 ολοκληρωμένα κυκλώματα την ημέρα, και η παραγωγή κάθε κυκλώματος είναι ανεξάρτητη από των άλλων. (α) Βρείτε την πιθανότητα σε μια ημέρα να κατασκευαστούν περισσότερα από 10.200 κυκλώματα. (β) Σε πόσες ημέρες του έτους αναμένουμε να κατασκευαστούν περισσότερα από 10.200 κυκλώματα; Στο πεδίο γράψτε το (α).
+
+```{ojs}
+//| echo: false
+check58(0.0225)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+(α) Το πλήθος είναι $X \sim \text{Poisson}(10.000) \approx N(10.000,\ 100^2)$. «Περισσότερα από 10.200» σημαίνει $X \ge 10.201$, άρα
+
+$$P(X \ge 10.201) \approx P(Y > 10.200{,}5) = 1 - \Phi(2{,}005) \approx 0{,}0225.$$
+
+(β) Αν οι ημέρες είναι ανεξάρτητες, το πλήθος τέτοιων ημερών σε 365 είναι διωνυμικό με μέση τιμή $365 \cdot 0{,}0225 \approx 8{,}2$ ημέρες.
+:::
+
+## Σε R
+
+```{r}
+#| label: approx-r
+# Άσκηση 1: ακριβώς και με κανονική προσέγγιση
+s <- sqrt(300 * 0.05 * 0.95)
+rbind(exact = c(b = pbinom(20, 300, 0.05), c = pbinom(9, 300, 0.05)),
+      normal = c(pnorm(20.5, 15, s), pnorm(9.5, 15, s)))
+# Άσκηση 2: Poisson(50)
+c(exact = ppois(62, 50) - ppois(53, 50),
+  normal = pnorm(62.5, 50, sqrt(50)) - pnorm(53.5, 50, sqrt(50)))
+# Άσκηση 3
+c(exact = 1 - pbinom(249, 500, 0.46), normal = 1 - pnorm(249.5, 230, sqrt(500 * 0.46 * 0.54)))
+# Άσκηση 4 (ακριβώς) και άσκηση 5
+c(quakes = 1 - ppois(1, 0.65), chips = 1 - pnorm(10200.5, 10000, 100))
+```
+
+Σήμερα η R υπολογίζει την ακριβή πιθανότητα αμέσως, ακόμη και για $\text{Poisson}(10.000)$, όπου η ακριβής τιμή είναι `r fmt(1 - ppois(10200, 10000), 4)`. Η κανονική προσέγγιση μένει χρήσιμη για εκτιμήσεις με το χέρι, και κυρίως γιατί είναι η πρώτη εφαρμογή του κεντρικού οριακού θεωρήματος.
+
+## Σύνοψη
+
+- Για μεγάλο $n$, $B(n, p) \approx N(np, npq)$. Εμπειρικός κανόνας: $np > 5$ και $nq > 5$.
+- Για μεγάλο $\lambda$, $\text{Poisson}(\lambda) \approx N(\lambda, \lambda)$. Εμπειρικός κανόνας: $\lambda > 20$.
+- Διόρθωση συνέχειας: $P(X \le a) \approx P(Y < a + \frac12)$, $P(X \ge a) \approx P(Y > a - \frac12)$, $P(X = a) \approx P(a - \frac12 < Y < a + \frac12)$.
+- Όταν η κατανομή είναι έντονα ασύμμετρη (μικρό $np$ ή μικρό $\lambda$), η κανονική προσέγγιση δεν είναι αξιόπιστη.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz58 = [
+  {q: "Με διόρθωση συνέχειας, η P(X < 30) για διωνυμική X προσεγγίζεται από…",
+   opts: ["P(Y < 29,5)", "P(Y < 30,5)", "P(Y < 30)", "P(Y > 29,5)"], ans: 0,
+   why: "P(X < 30) = P(X ≤ 29) ≈ P(Y < 29,5)."},
+  {q: "Σε ποια περίπτωση η κανονική προσέγγιση της B(n, p) είναι η χειρότερη;",
+   opts: ["n = 200, p = 0,01", "n = 40, p = 0,5", "n = 100, p = 0,3", "n = 500, p = 0,1"], ans: 0,
+   why: "Με np = 2 η διωνυμική είναι πολύ ασύμμετρη. Εκεί ταιριάζει η Poisson(2)."},
+  {q: "Ποια κανονική προσεγγίζει την Poisson(64);",
+   opts: ["N(64, 64), δηλαδή σ = 8", "N(64, 8)", "N(8, 64)", "N(64, 4096)"], ans: 0,
+   why: "Η Poisson έχει μέση τιμή και διακύμανση λ = 64."},
+  {q: "Γιατί χωρίς διόρθωση συνέχειας η P(X = a) θα έβγαινε 0;",
+   opts: ["Γιατί για συνεχή μεταβλητή κάθε σημείο έχει πιθανότητα 0", "Γιατί η διωνυμική δεν είναι συμμετρική", "Γιατί το a δεν είναι ακέραιο", "Γιατί η κανονική έχει άπειρο πεδίο τιμών"], ans: 0,
+   why: "P(Y = a) = 0 για την κανονική. Η διόρθωση αντιστοιχίζει την τιμή a στο διάστημα (a − ½, a + ½)."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz58.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz58.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Ένα νόμισμα ρίχνεται 100 φορές. Βρείτε με κανονική προσέγγιση την πιθανότητα να έρθουν ακριβώς 50 κορώνες, και συγκρίνετε με την ακριβή τιμή.
+
+**3.** Μια εξέταση έχει 50 ερωτήσεις πολλαπλής επιλογής με 3 απαντήσεις η καθεμία, από τις οποίες μία είναι σωστή. Ένας φοιτητής απαντά σε όλες στην τύχη. Βρείτε προσεγγιστικά την πιθανότητα να απαντήσει σωστά σε τουλάχιστον 20.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $X \sim B(100; 0{,}5) \approx N(50, 25)$, άρα $P(X = 50) \approx P(49{,}5 < Y < 50{,}5) = \Phi(0{,}1) - \Phi(-0{,}1) = 2 \cdot 0{,}5398 - 1 = 0{,}0796$. Η ακριβής τιμή είναι $\binom{100}{50} 2^{-100} \approx 0{,}0796$.
+3. $X \sim B(50, 1/3)$ με $np \approx 16{,}67$ και $npq \approx 11{,}11$, $\sigma \approx 3{,}33$. $P(X \ge 20) \approx P(Y > 19{,}5) = 1 - \Phi(0{,}85) = 0{,}1977$. Η ακριβής τιμή είναι 0,1964.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η κατανομή γάμμα και η συνάρτηση γάμμα.*
