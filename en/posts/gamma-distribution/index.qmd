@@ -1,0 +1,232 @@
+---
+title: "The gamma distribution and the gamma function"
+description: "The gamma distribution Gamma(k, λ): from the time to the k-th event to the general form with the gamma function. Density, mean, variance, special cases (exponential, Erlang, chi-square), the normal approximation, worked examples, an interactive plot and R."
+date: 2027-04-14
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [gamma distribution, gamma function, Erlang distribution, chi-square distribution, χ², shape parameter, scale parameter, rate parameter, pgamma, dgamma]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the post on [the time to the n-th event](../erlang-arrival-times/index.qmd) we saw that, in a Poisson process with rate $\lambda$, the time $T_k$ to the $k$-th event has density
+
+$$f(x) = \frac{\lambda^k x^{k-1} e^{-\lambda x}}{(k - 1)!}, \qquad x > 0.$$
+
+The formula only makes sense for integer $k$, because it contains the factorial $(k - 1)!$. Applications, however, often need similar skewed distributions of positive values with any $k > 0$: times to failure, rainfall amounts, insurance claim sizes. To get them, we replace the factorial with the **gamma function**.
+
+## The gamma function
+
+For $z > 0$ (more generally, for complex $z$ with $\operatorname{Re} z > 0$) we define
+
+$$\Gamma(z) = \int_0^{\infty} t^{z - 1} e^{-t}\,dt.$$
+
+Its basic properties:
+
+- $\Gamma(1)$ $= \int_0^\infty e^{-t}\,dt$ $= 1$.
+- $\Gamma(z + 1) = z\,\Gamma(z)$, by integration by parts:
+  $$\Gamma(z + 1) = \big[-t^z e^{-t}\big]_0^\infty + z\int_0^\infty t^{z - 1} e^{-t}\,dt = z\,\Gamma(z).$$
+- Hence, by induction, $\Gamma(n) = (n - 1)!$ for every $n = 1, 2, 3, \ldots$ The function $\Gamma$ "fills in" the factorial between the integers.
+- Euler's reflection formula, $\Gamma(z)\Gamma(1 - z)$ $= \dfrac{\pi}{\sin(\pi z)}$ for $z \notin \mathbb{Z}$, gives for $z = \frac12$ that $\Gamma\big(\tfrac12\big)^2 = \pi$, that is $\Gamma\big(\tfrac12\big) = \sqrt{\pi}$.
+
+From the last two, for example, $\Gamma\big(\tfrac52\big)$ $= \tfrac32 \cdot \tfrac12 \cdot \sqrt\pi$ $= \tfrac{3\sqrt\pi}{4}$.
+
+## The gamma distribution
+
+A continuous random variable $X$ follows the **gamma distribution** with shape parameter $k > 0$ and rate $\lambda > 0$, $X \sim \text{Gamma}(k, \lambda)$, if
+
+$$f(x) = \frac{\lambda^k x^{k - 1} e^{-\lambda x}}{\Gamma(k)}, \qquad x > 0.$$
+
+That the integral equals 1 follows from the substitution $t = \lambda x$, which gives exactly $\Gamma(k)$. In the literature we also meet the form with a **scale parameter** $\theta = 1/\lambda$:
+
+$$f(x) = \frac{x^{k - 1} e^{-x/\theta}}{\theta^k\,\Gamma(k)}, \qquad x > 0.$$
+
+It is the same distribution. What we must always check is whether the second parameter is a rate or a scale.
+
+**Properties.** With the same substitution,
+
+$$E(X^n) = \frac{\Gamma(k + n)}{\Gamma(k)\,\lambda^n}, \qquad E(X) = \frac{k}{\lambda} = k\theta, \qquad \operatorname{Var}(X) = \frac{k}{\lambda^2} = k\theta^2, \qquad \gamma = \frac{2}{\sqrt k}.$$
+
+The mean follows from $\Gamma(k + 1) = k\Gamma(k)$, and the variance from $E(X^2) = k(k + 1)/\lambda^2$. The distribution is always right-skewed, but the skewness $2/\sqrt k$ shrinks as $k$ grows.
+
+**CDF.** For integer $k$ there is a closed form, the same as for the Erlang:
+
+$$F(x) = 1 - e^{-\lambda x} \sum_{j=0}^{k - 1} \frac{(\lambda x)^j}{j!}, \qquad x > 0.$$
+
+For non-integer $k$, $F(x) = \int_0^x f(t)\,dt$ is computed numerically, as R's `pgamma()` does.
+
+## Special cases and properties
+
+- $k = 1$: $\text{Gamma}(1, \lambda)$ $= \text{Exp}(\lambda)$, the [exponential distribution](../exponential-distribution/index.qmd).
+- $k = n$ an integer: the Erlang distribution. If $X_1, \ldots, X_n$ are independent $\text{Exp}(\lambda)$, then $X_1 + \cdots + X_n \sim \text{Gamma}(n, \lambda)$. It is the continuous counterpart of the [negative binomial](../negative-binomial-distribution/index.qmd).
+- For large $n$, by the central limit theorem, $\text{Gamma}(n, \lambda)$ $\approx N\big(n/\lambda,\ n/\lambda^2\big)$.
+- $k = n/2$ and $\lambda = 1/2$: the **chi-square distribution with $n$ degrees of freedom**, $\chi^2(n)$, with density $f(x)$ $= \dfrac{x^{n/2 - 1} e^{-x/2}}{2^{n/2}\,\Gamma(n/2)}$. For $n = 2$ it is $\text{Exp}(1/2)$.
+
+The $\chi^2(n)$ is central in statistics, because if $Z_1, \ldots, Z_n$ are independent $N(0, 1)$, then $Z_1^2 + \cdots + Z_n^2 \sim \chi^2(n)$. We will use it for sampling distributions. The case $n = 1$, that $Z^2 \sim \chi^2(1)$, we will prove in the post on functions of random variables.
+
+In the interactive, change the shape $k$ and the rate $\lambda$. For $k \le 1$ the density is decreasing, and for $k > 1$ it has a peak, at $(k - 1)/\lambda$. Increase $k$ and switch on the normal approximation: the curve becomes more and more symmetric.
+
+::: {.ix-panel}
+::: {.ix-title}
+The Gamma(k, λ) family
+:::
+
+```{ojs}
+//| echo: false
+viewof k59 = Inputs.range([0.3, 30], {step: 0.1, value: 2, label: "shape k"})
+viewof l59 = Inputs.range([0.1, 5], {step: 0.1, value: 1, label: "rate λ"})
+viewof x59 = Inputs.range([0, 40], {step: 0.1, value: 3, label: "x for P(X ≤ x)"})
+viewof nrm59 = Inputs.toggle({label: "normal N(k/λ, k/λ²)", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const k = k59, lam = l59;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const f = x => x <= 0 ? 0 : Math.exp(k * Math.log(lam) + (k - 1) * Math.log(x) - lam * x - lg(k));
+  const mu = k / lam, sd = Math.sqrt(k) / lam;
+  const xmax = Math.max(mu + 4.5 * sd, 1 / lam * 3);
+  const gp = z => { if (z <= 0) return 0; let sum = 1 / k, term = 1 / k; for (let n = 1; n < 5000; n++) { term *= z / (k + n); sum += term; if (term < sum * 1e-15) break; } return Math.min(1, Math.exp(k * Math.log(z) - z - lg(k)) * sum); };
+  const F = gp(lam * x59);
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([0, xmax], [L, R]);
+  const grid = d3.range(xmax / 400, xmax, xmax / 400).concat([xmax]);
+  const ymax = Math.min(d3.max(grid, f), 3 * f(mu > 0 ? mu : 1) + 0.5) * 1.15;
+  const sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const xs = Math.min(x59, xmax);
+  if (xs > 0) svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))([grid[0], ...grid.filter(x => x < xs), xs])).attr("fill", "#f28e2b").attr("opacity", 0.6);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  if (nrm59) svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd)))(grid)).attr("fill", "none").attr("stroke", "#59a14f").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "2 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(0, xmax, 7).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US")));
+  const fm = (v, d = 3) => v.toLocaleString("en-US", {maximumFractionDigits: d});
+  const special = Math.abs(k - 1) < 1e-9 ? `Exp(${fm(lam)})` : Math.abs(lam - 0.5) < 1e-9 ? `χ²(${fm(2 * k)})` : Number.isInteger(Math.round(k * 10) / 10) ? `Erlang(${fm(k)}, ${fm(lam)})` : "";
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> density of Gamma(${fm(k)}, ${fm(lam)})${special ? ` = ${special}` : ""} &nbsp; ┆ mean${nrm59 ? html` &nbsp; <span style="color:#59a14f">- -</span> normal` : ""}</div>
+    <table class="ix-tbl">
+      <tr><td>E(X) = k/λ</td><td>${fm(mu)}</td></tr>
+      <tr><td>Var(X) = k/λ²</td><td>${fm(sd * sd)}</td></tr>
+      <tr><td>Skewness γ = 2/√k</td><td>${fm(2 / Math.sqrt(k))}</td></tr>
+      <tr><td>P(X ≤ ${fm(x59, 1)})</td><td><b>${fm(F, 4)}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Worked examples
+
+**Example 1.** When John goes fishing, he catches one fish every 30 minutes on average. What is the probability that he needs between 2 and 4 hours to catch 4 fish?
+
+The number of fish per hour is Poisson with $\lambda = 2$, so the time $T_4$ to the 4th fish is $\text{Gamma}(4, 2)$ in hours, with
+
+$$F(x) = 1 - e^{-2x}\Big(1 + 2x + \frac{(2x)^2}{2} + \frac{(2x)^3}{6}\Big).$$
+
+For $x = 4$ and $x = 2$ we find $F(4) \approx$ `r fmt(pgamma(4, 4, 2), 4)` and $F(2) \approx$ `r fmt(pgamma(2, 4, 2), 4)`, so
+
+$$P(2 \le T_4 \le 4) = F(4) - F(2) \approx `r fmt(pgamma(4, 4, 2) - pgamma(2, 4, 2), 4)`.$$
+
+In the interactive, with $k = 4$, $\lambda = 2$ and $x = 4$, you see $F(4)$.
+
+**Example 2.** At a supermarket checkout there are two people ahead of us. At that moment the cashier starts serving the first. The cashier serves customers at a rate of 3 per minute. What is the probability that we wait more than 1.5 minutes for our turn?
+
+We are served once the two customers ahead of us are done, so the waiting time is $T \sim \text{Gamma}(2, 3)$ in minutes. With $\lambda x = 4.5$:
+
+$$P(T > 1.5) = e^{-4.5}(1 + 4.5) = 5.5\,e^{-4.5} \approx `r fmt(5.5 * exp(-4.5), 4)`.$$
+
+The result does not depend on the time unit: in seconds, the rate is $1/20$ per second and we want $P(T > 90)$, with the same $\lambda x = 4.5$.
+
+## In R
+
+The functions `dgamma()`, `pgamma()`, `qgamma()` and `rgamma()` take the shape `shape` $= k$ and either the rate `rate` $= \lambda$ or the scale `scale` $= \theta$. The gamma function is `gamma()`.
+
+```{r}
+#| label: gamma-r
+# properties of the gamma function
+c(gamma(5), factorial(4), gamma(0.5)^2, pi, gamma(2.5), 3 * sqrt(pi) / 4)
+# Example 1 and Example 2
+c(fish = pgamma(4, shape = 4, rate = 2) - pgamma(2, shape = 4, rate = 2),
+  queue = 1 - pgamma(1.5, shape = 2, rate = 3))
+# sum of 5 independent Exp(2) versus Gamma(5, 2)
+s <- colSums(matrix(rexp(5 * 1e5, 2), nrow = 5))
+c(mean = mean(s), theory = 5 / 2, P_gt_3 = mean(s > 3), pgamma_gt_3 = 1 - pgamma(3, 5, 2))
+# Z^2 versus chi-square(1) = Gamma(1/2, 1/2)
+z2 <- rnorm(1e5)^2
+c(sim = mean(z2 <= 1), chisq = pchisq(1, 1), gamma = pgamma(1, 0.5, 0.5))
+```
+
+## Summary
+
+- $\Gamma(z)$ $= \int_0^\infty t^{z-1} e^{-t}\,dt$, with $\Gamma(z + 1) = z\Gamma(z)$, $\Gamma(n) = (n - 1)!$ and $\Gamma(\frac12) = \sqrt\pi$.
+- $X \sim \text{Gamma}(k, \lambda)$: $f(x)$ $= \lambda^k x^{k-1} e^{-\lambda x}/\Gamma(k)$, $E(X) = k/\lambda$, $\operatorname{Var}(X) = k/\lambda^2$. With scale $\theta = 1/\lambda$: $E(X) = k\theta$.
+- Special cases: $\text{Exp}(\lambda)$ for $k = 1$, Erlang for integer $k$, $\chi^2(n)$ for $k = n/2$ and $\lambda = 1/2$.
+- The sum of $n$ independent $\text{Exp}(\lambda)$ is $\text{Gamma}(n, \lambda)$ $\approx N(n/\lambda, n/\lambda^2)$ for large $n$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz59 = [
+  {q: "What is Γ(6)?",
+   opts: ["120", "720", "6", "24"], ans: 0,
+   why: "Γ(n) = (n − 1)!, so Γ(6) = 5! = 120."},
+  {q: "What is the mean of Gamma(3, 0.5), with rate λ = 0.5?",
+   opts: ["6", "1.5", "12", "0.5"], ans: 0,
+   why: "E(X) = k/λ = 3/0.5 = 6."},
+  {q: "Which distribution is Gamma(1, λ)?",
+   opts: ["The exponential Exp(λ)", "Chi-square χ²(1)", "The uniform", "The normal"], ans: 0,
+   why: "For k = 1, f(x) = λe^(−λx), the exponential."},
+  {q: "Which R command gives P(X ≤ 2) for X ~ Gamma(k = 3, θ = 4), with scale θ?",
+   opts: ["pgamma(2, shape = 3, scale = 4)", "pgamma(2, shape = 3, rate = 4)", "pgamma(2, 4, 3)", "dgamma(2, 3, 4)"], ans: 0,
+   why: "With scale θ we write scale = 4, or equivalently rate = 1/4. The second positional argument of pgamma is the rate."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz59.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz59.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Show that if $X \sim \text{Gamma}(k, \lambda)$, then $E(X) = k/\lambda$.
+
+**3.** A system has one main component and two spares that take over one after the other. The lifetime of each is an independent $\text{Exp}(\lambda)$ with mean 1,000 hours. What is the probability that the system works for more than 4,000 hours?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $E(X)$ $= \int_0^\infty x \frac{\lambda^k x^{k-1} e^{-\lambda x}}{\Gamma(k)}\,dx$ $= \frac{\lambda^k}{\Gamma(k)} \int_0^\infty x^k e^{-\lambda x}\,dx$. With $t = \lambda x$ the integral becomes $\Gamma(k + 1)/\lambda^{k+1}$, so $E(X)$ $= \frac{\Gamma(k + 1)}{\lambda\,\Gamma(k)}$ $= \frac{k}{\lambda}$.
+3. The total lifetime is $\text{Gamma}(3, \lambda)$ with $\lambda = 1/1000$, and $\lambda x = 4$. So $P(T > 4000)$ $= e^{-4}\big(1 + 4 + 8\big)$ $= 13e^{-4}$ $\approx 0.238$.
+:::
+
+---
+
+**Next post:** *The beta distribution: probabilities for probabilities.*

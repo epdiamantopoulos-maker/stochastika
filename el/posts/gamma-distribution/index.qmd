@@ -1,0 +1,232 @@
+---
+title: "Η κατανομή γάμμα και η συνάρτηση γάμμα"
+description: "Η κατανομή γάμμα Γ(k, λ): από τον χρόνο μέχρι το k-οστό γεγονός στη γενική μορφή με τη συνάρτηση γάμμα. Πυκνότητα, μέση τιμή, διακύμανση, ειδικές περιπτώσεις (εκθετική, Erlang, χ²), κανονική προσέγγιση, λυμένα παραδείγματα, διαδραστικό γράφημα και R."
+date: 2027-04-14
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κατανομή γάμμα, συνάρτηση γάμμα, κατανομή Erlang, κατανομή χ τετράγωνο, χ², παράμετρος σχήματος, παράμετρος κλίμακας, pgamma, dgamma, gamma distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στο άρθρο για τον [χρόνο μέχρι το n-οστό γεγονός](../erlang-arrival-times/index.qmd) είδαμε ότι, σε μια διαδικασία Poisson με ρυθμό $\lambda$, ο χρόνος $T_k$ μέχρι το $k$-οστό γεγονός έχει πυκνότητα
+
+$$f(x) = \frac{\lambda^k x^{k-1} e^{-\lambda x}}{(k - 1)!}, \qquad x > 0.$$
+
+Ο τύπος έχει νόημα για ακέραιο $k$, γιατί περιέχει το παραγοντικό $(k - 1)!$. Οι εφαρμογές όμως χρειάζονται συχνά παρόμοιες ασύμμετρες κατανομές θετικών τιμών με οποιοδήποτε $k > 0$: χρόνους μέχρι μια βλάβη, ύψη βροχόπτωσης, ποσά ασφαλιστικών αποζημιώσεων. Για να το πετύχουμε, αντικαθιστούμε το παραγοντικό με τη **συνάρτηση γάμμα**.
+
+## Η συνάρτηση γάμμα
+
+Για $z > 0$ (γενικότερα για μιγαδικούς με $\operatorname{Re} z > 0$) ορίζουμε
+
+$$\Gamma(z) = \int_0^{\infty} t^{z - 1} e^{-t}\,dt.$$
+
+Οι βασικές της ιδιότητες:
+
+- $\Gamma(1)$ $= \int_0^\infty e^{-t}\,dt$ $= 1$.
+- $\Gamma(z + 1) = z\,\Gamma(z)$, με ολοκλήρωση κατά παράγοντες:
+  $$\Gamma(z + 1) = \big[-t^z e^{-t}\big]_0^\infty + z\int_0^\infty t^{z - 1} e^{-t}\,dt = z\,\Gamma(z).$$
+- Επομένως, με επαγωγή, $\Gamma(n) = (n - 1)!$ για κάθε $n = 1, 2, 3, \ldots$ Η $\Gamma$ «γεμίζει» το παραγοντικό ανάμεσα στους ακεραίους.
+- Ο τύπος ανάκλασης του Euler, $\Gamma(z)\Gamma(1 - z)$ $= \dfrac{\pi}{\sin(\pi z)}$ για $z \notin \mathbb{Z}$, δίνει για $z = \frac12$ ότι $\Gamma\big(\tfrac12\big)^2 = \pi$, δηλαδή $\Gamma\big(\tfrac12\big) = \sqrt{\pi}$.
+
+Από τα δύο τελευταία, για παράδειγμα, $\Gamma\big(\tfrac52\big)$ $= \tfrac32 \cdot \tfrac12 \cdot \sqrt\pi$ $= \tfrac{3\sqrt\pi}{4}$.
+
+## Η κατανομή γάμμα
+
+Μια συνεχής τυχαία μεταβλητή $X$ ακολουθεί την **κατανομή γάμμα** με παράμετρο σχήματος $k > 0$ και ρυθμό $\lambda > 0$, $X \sim \text{Γάμμα}(k, \lambda)$, αν
+
+$$f(x) = \frac{\lambda^k x^{k - 1} e^{-\lambda x}}{\Gamma(k)}, \qquad x > 0.$$
+
+Ότι το ολοκλήρωμα είναι 1 προκύπτει με την αντικατάσταση $t = \lambda x$, που δίνει ακριβώς το $\Gamma(k)$. Στη βιβλιογραφία συναντάμε και τη μορφή με **παράμετρο κλίμακας** $\theta = 1/\lambda$:
+
+$$f(x) = \frac{x^{k - 1} e^{-x/\theta}}{\theta^k\,\Gamma(k)}, \qquad x > 0.$$
+
+Πρόκειται για την ίδια κατανομή. Αυτό που πρέπει να ελέγχουμε πάντα είναι αν η δεύτερη παράμετρος είναι ρυθμός ή κλίμακα.
+
+**Χαρακτηριστικά.** Με την ίδια αντικατάσταση,
+
+$$E(X^n) = \frac{\Gamma(k + n)}{\Gamma(k)\,\lambda^n}, \qquad E(X) = \frac{k}{\lambda} = k\theta, \qquad \operatorname{Var}(X) = \frac{k}{\lambda^2} = k\theta^2, \qquad \gamma = \frac{2}{\sqrt k}.$$
+
+Η μέση τιμή προκύπτει από το $\Gamma(k + 1) = k\Gamma(k)$, και η διακύμανση από το $E(X^2) = k(k + 1)/\lambda^2$. Η κατανομή είναι πάντα δεξιά ασύμμετρη, αλλά η ασυμμετρία $2/\sqrt k$ μειώνεται καθώς το $k$ μεγαλώνει.
+
+**Συνάρτηση κατανομής.** Για ακέραιο $k$ υπάρχει κλειστή μορφή, η ίδια με της Erlang:
+
+$$F(x) = 1 - e^{-\lambda x} \sum_{j=0}^{k - 1} \frac{(\lambda x)^j}{j!}, \qquad x > 0.$$
+
+Για μη ακέραιο $k$, η $F(x) = \int_0^x f(t)\,dt$ υπολογίζεται αριθμητικά, όπως κάνει η `pgamma()` της R.
+
+## Ειδικές περιπτώσεις και ιδιότητες
+
+- $k = 1$: $\text{Γάμμα}(1, \lambda)$ $= \text{Exp}(\lambda)$, η [εκθετική κατανομή](../exponential-distribution/index.qmd).
+- $k = n$ ακέραιος: η κατανομή Erlang. Αν οι $X_1, \ldots, X_n$ είναι ανεξάρτητες $\text{Exp}(\lambda)$, τότε $X_1 + \cdots + X_n \sim \text{Γάμμα}(n, \lambda)$. Είναι το συνεχές ανάλογο της [αρνητικής διωνυμικής](../negative-binomial-distribution/index.qmd).
+- Για μεγάλο $n$, από το κεντρικό οριακό θεώρημα, $\text{Γάμμα}(n, \lambda)$ $\approx N\big(n/\lambda,\ n/\lambda^2\big)$.
+- $k = n/2$ και $\lambda = 1/2$: η κατανομή **χι-τετράγωνο με $n$ βαθμούς ελευθερίας**, $\chi^2(n)$, με πυκνότητα $f(x)$ $= \dfrac{x^{n/2 - 1} e^{-x/2}}{2^{n/2}\,\Gamma(n/2)}$. Για $n = 2$ είναι η $\text{Exp}(1/2)$.
+
+Η $\chi^2(n)$ είναι βασική στη Στατιστική, γιατί αν οι $Z_1, \ldots, Z_n$ είναι ανεξάρτητες $N(0, 1)$, τότε $Z_1^2 + \cdots + Z_n^2 \sim \chi^2(n)$. Θα τη χρησιμοποιήσουμε στις δειγματικές κατανομές. Την περίπτωση $n = 1$, δηλαδή ότι $Z^2 \sim \chi^2(1)$, θα την αποδείξουμε στο άρθρο για τις συναρτήσεις τυχαίων μεταβλητών.
+
+Στο διαδραστικό αλλάξτε το σχήμα $k$ και τον ρυθμό $\lambda$. Για $k \le 1$ η πυκνότητα είναι φθίνουσα, και για $k > 1$ αποκτά κορυφή, στο $(k - 1)/\lambda$. Αυξήστε το $k$ και ενεργοποιήστε την κανονική προσέγγιση: η καμπύλη γίνεται όλο και πιο συμμετρική.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η οικογένεια Γάμμα(k, λ)
+:::
+
+```{ojs}
+//| echo: false
+viewof k59 = Inputs.range([0.3, 30], {step: 0.1, value: 2, label: "σχήμα k"})
+viewof l59 = Inputs.range([0.1, 5], {step: 0.1, value: 1, label: "ρυθμός λ"})
+viewof x59 = Inputs.range([0, 40], {step: 0.1, value: 3, label: "x για την P(X ≤ x)"})
+viewof nrm59 = Inputs.toggle({label: "κανονική N(k/λ, k/λ²)", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const k = k59, lam = l59;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const f = x => x <= 0 ? 0 : Math.exp(k * Math.log(lam) + (k - 1) * Math.log(x) - lam * x - lg(k));
+  const mu = k / lam, sd = Math.sqrt(k) / lam;
+  const xmax = Math.max(mu + 4.5 * sd, 1 / lam * 3);
+  const gp = z => { if (z <= 0) return 0; let sum = 1 / k, term = 1 / k; for (let n = 1; n < 5000; n++) { term *= z / (k + n); sum += term; if (term < sum * 1e-15) break; } return Math.min(1, Math.exp(k * Math.log(z) - z - lg(k)) * sum); };
+  const F = gp(lam * x59);
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([0, xmax], [L, R]);
+  const grid = d3.range(xmax / 400, xmax, xmax / 400).concat([xmax]);
+  const ymax = Math.min(d3.max(grid, f), 3 * f(mu > 0 ? mu : 1) + 0.5) * 1.15;
+  const sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const xs = Math.min(x59, xmax);
+  if (xs > 0) svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))([grid[0], ...grid.filter(x => x < xs), xs])).attr("fill", "#f28e2b").attr("opacity", 0.6);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  if (nrm59) svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd)))(grid)).attr("fill", "none").attr("stroke", "#59a14f").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  svg.append("line").attr("x1", sx(mu)).attr("x2", sx(mu)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "2 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(0, xmax, 7).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR")));
+  const fm = (v, d = 3) => v.toLocaleString("el-GR", {maximumFractionDigits: d});
+  const special = Math.abs(k - 1) < 1e-9 ? `Exp(${fm(lam)})` : Math.abs(lam - 0.5) < 1e-9 ? `χ²(${fm(2 * k)})` : Number.isInteger(Math.round(k * 10) / 10) ? `Erlang(${fm(k)}, ${fm(lam)})` : "";
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> πυκνότητα Γάμμα(${fm(k)}, ${fm(lam)})${special ? ` = ${special}` : ""} &nbsp; ┆ μέση τιμή${nrm59 ? html` &nbsp; <span style="color:#59a14f">- -</span> κανονική` : ""}</div>
+    <table class="ix-tbl">
+      <tr><td>E(X) = k/λ</td><td>${fm(mu)}</td></tr>
+      <tr><td>Var(X) = k/λ²</td><td>${fm(sd * sd)}</td></tr>
+      <tr><td>Ασυμμετρία γ = 2/√k</td><td>${fm(2 / Math.sqrt(k))}</td></tr>
+      <tr><td>P(X ≤ ${fm(x59, 1)})</td><td><b>${fm(F, 4)}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Λυμένα παραδείγματα
+
+**Παράδειγμα 1.** Όταν ο Γιάννης πηγαίνει για ψάρεμα, πιάνει κατά μέσο όρο ένα ψάρι ανά 30 λεπτά. Ποια είναι η πιθανότητα να χρειαστεί από 2 έως 4 ώρες για να πιάσει 4 ψάρια;
+
+Το πλήθος των ψαριών ανά ώρα είναι Poisson με $\lambda = 2$, άρα ο χρόνος $T_4$ μέχρι το 4ο ψάρι είναι $\text{Γάμμα}(4, 2)$ σε ώρες, με
+
+$$F(x) = 1 - e^{-2x}\Big(1 + 2x + \frac{(2x)^2}{2} + \frac{(2x)^3}{6}\Big).$$
+
+Για $x = 4$ και $x = 2$ βρίσκουμε $F(4) \approx$ `r fmt(pgamma(4, 4, 2), 4)` και $F(2) \approx$ `r fmt(pgamma(2, 4, 2), 4)`, άρα
+
+$$P(2 \le T_4 \le 4) = F(4) - F(2) \approx `r fmt(pgamma(4, 4, 2) - pgamma(2, 4, 2), 4)`.$$
+
+Στο διαδραστικό, με $k = 4$, $\lambda = 2$ και $x = 4$, βλέπετε την $F(4)$.
+
+**Παράδειγμα 2.** Στο ταμείο ενός σούπερ μάρκετ έχουμε δύο άτομα μπροστά μας. Εκείνη τη στιγμή η ταμίας αρχίζει να εξυπηρετεί τον πρώτο. Η ταμίας εξυπηρετεί πελάτες με ρυθμό 3 το λεπτό. Ποια είναι η πιθανότητα να περιμένουμε περισσότερο από 1,5 λεπτό μέχρι να έρθει η σειρά μας;
+
+Θα εξυπηρετηθούμε όταν τελειώσουν οι δύο πελάτες μπροστά μας, άρα ο χρόνος αναμονής είναι $T \sim \text{Γάμμα}(2, 3)$ σε λεπτά. Με $\lambda x = 4{,}5$:
+
+$$P(T > 1{,}5) = e^{-4{,}5}(1 + 4{,}5) = 5{,}5\,e^{-4{,}5} \approx `r fmt(5.5 * exp(-4.5), 4)`.$$
+
+Το αποτέλεσμα δεν εξαρτάται από τη μονάδα χρόνου: σε δευτερόλεπτα, ο ρυθμός είναι $1/20$ ανά δευτερόλεπτο και το ζητούμενο $P(T > 90)$, με το ίδιο $\lambda x = 4{,}5$.
+
+## Σε R
+
+Οι συναρτήσεις `dgamma()`, `pgamma()`, `qgamma()` και `rgamma()` δέχονται το σχήμα `shape` $= k$ και είτε τον ρυθμό `rate` $= \lambda$ είτε την κλίμακα `scale` $= \theta$. Η συνάρτηση γάμμα είναι η `gamma()`.
+
+```{r}
+#| label: gamma-r
+# ιδιότητες της συνάρτησης γάμμα
+c(gamma(5), factorial(4), gamma(0.5)^2, pi, gamma(2.5), 3 * sqrt(pi) / 4)
+# Παράδειγμα 1 και Παράδειγμα 2
+c(fish = pgamma(4, shape = 4, rate = 2) - pgamma(2, shape = 4, rate = 2),
+  queue = 1 - pgamma(1.5, shape = 2, rate = 3))
+# άθροισμα 5 ανεξάρτητων Exp(2) έναντι Γάμμα(5, 2)
+s <- colSums(matrix(rexp(5 * 1e5, 2), nrow = 5))
+c(mean = mean(s), theory = 5 / 2, P_gt_3 = mean(s > 3), pgamma_gt_3 = 1 - pgamma(3, 5, 2))
+# Z^2 έναντι χ²(1) = Γάμμα(1/2, 1/2)
+z2 <- rnorm(1e5)^2
+c(sim = mean(z2 <= 1), chisq = pchisq(1, 1), gamma = pgamma(1, 0.5, 0.5))
+```
+
+## Σύνοψη
+
+- $\Gamma(z)$ $= \int_0^\infty t^{z-1} e^{-t}\,dt$, με $\Gamma(z + 1) = z\Gamma(z)$, $\Gamma(n) = (n - 1)!$ και $\Gamma(\frac12) = \sqrt\pi$.
+- $X \sim \text{Γάμμα}(k, \lambda)$: $f(x)$ $= \lambda^k x^{k-1} e^{-\lambda x}/\Gamma(k)$, $E(X) = k/\lambda$, $\operatorname{Var}(X) = k/\lambda^2$. Με κλίμακα $\theta = 1/\lambda$: $E(X) = k\theta$.
+- Ειδικές περιπτώσεις: $\text{Exp}(\lambda)$ για $k = 1$, Erlang για ακέραιο $k$, $\chi^2(n)$ για $k = n/2$ και $\lambda = 1/2$.
+- Το άθροισμα $n$ ανεξάρτητων $\text{Exp}(\lambda)$ είναι $\text{Γάμμα}(n, \lambda)$ $\approx N(n/\lambda, n/\lambda^2)$ για μεγάλο $n$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz59 = [
+  {q: "Πόσο είναι το Γ(6);",
+   opts: ["120", "720", "6", "24"], ans: 0,
+   why: "Γ(n) = (n − 1)!, άρα Γ(6) = 5! = 120."},
+  {q: "Ποια είναι η μέση τιμή της Γάμμα(3, 0,5), με ρυθμό λ = 0,5;",
+   opts: ["6", "1,5", "12", "0,5"], ans: 0,
+   why: "E(X) = k/λ = 3/0,5 = 6."},
+  {q: "Ποια κατανομή είναι η Γάμμα(1, λ);",
+   opts: ["Η εκθετική Exp(λ)", "Η χ²(1)", "Η ομοιόμορφη", "Η κανονική"], ans: 0,
+   why: "Για k = 1, f(x) = λe^(−λx), η εκθετική."},
+  {q: "Ποια εντολή της R δίνει την P(X ≤ 2) για X ~ Γάμμα(k = 3, θ = 4), με κλίμακα θ;",
+   opts: ["pgamma(2, shape = 3, scale = 4)", "pgamma(2, shape = 3, rate = 4)", "pgamma(2, 4, 3)", "dgamma(2, 3, 4)"], ans: 0,
+   why: "Με κλίμακα θ γράφουμε scale = 4, ή ισοδύναμα rate = 1/4. Το δεύτερο όρισμα θέσης της pgamma είναι ο ρυθμός."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz59.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz59.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Δείξτε ότι αν $X \sim \text{Γάμμα}(k, \lambda)$, τότε $E(X) = k/\lambda$.
+
+**3.** Ένα σύστημα έχει ένα κύριο εξάρτημα και δύο εφεδρικά, που μπαίνουν σε λειτουργία το ένα μετά το άλλο. Η διάρκεια ζωής καθενός είναι ανεξάρτητη $\text{Exp}(\lambda)$ με μέση τιμή 1.000 ώρες. Ποια είναι η πιθανότητα το σύστημα να λειτουργήσει περισσότερο από 4.000 ώρες;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $E(X)$ $= \int_0^\infty x \frac{\lambda^k x^{k-1} e^{-\lambda x}}{\Gamma(k)}\,dx$ $= \frac{\lambda^k}{\Gamma(k)} \int_0^\infty x^k e^{-\lambda x}\,dx$. Με $t = \lambda x$ το ολοκλήρωμα γίνεται $\Gamma(k + 1)/\lambda^{k+1}$, άρα $E(X)$ $= \frac{\Gamma(k + 1)}{\lambda\,\Gamma(k)}$ $= \frac{k}{\lambda}$.
+3. Η συνολική διάρκεια είναι $\text{Γάμμα}(3, \lambda)$ με $\lambda = 1/1000$, και $\lambda x = 4$. Άρα $P(T > 4000)$ $= e^{-4}\big(1 + 4 + 8\big)$ $= 13e^{-4}$ $\approx 0{,}238$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η κατανομή βήτα: πιθανότητες για πιθανότητες.*

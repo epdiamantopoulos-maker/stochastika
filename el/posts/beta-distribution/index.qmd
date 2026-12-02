@@ -1,0 +1,270 @@
+---
+title: "Η κατανομή βήτα: πιθανότητες για πιθανότητες"
+description: "Η κατανομή βήτα Beta(α, β) στο [0, 1]: πυκνότητα, συνάρτηση βήτα, μέση τιμή, διακύμανση και σχήματα. Πώς περιγράφει μια άγνωστη πιθανότητα επιτυχίας και την k-οστή μικρότερη από n ομοιόμορφες τιμές, με διαδραστικά γραφήματα, προσομοίωση και R."
+date: 2027-04-16
+image: thumbnail.png
+categories: [Πιθανότητες, Κατανομές, R, Διαδραστικό]
+keywords: [κατανομή βήτα, συνάρτηση βήτα, διατεταγμένα δείγματα, order statistics, άγνωστη πιθανότητα επιτυχίας, Bayes, pbeta, dbeta, beta distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Η ομάδα Α νίκησε την ομάδα Β σε 7 από τους 10 αγώνες τους. Ποια είναι η πραγματική πιθανότητα $p$ να νικήσει η Α στον επόμενο αγώνα; Το $7/10$ είναι μια εκτίμηση, αλλά με τόσο λίγους αγώνες το $p$ θα μπορούσε εύκολα να είναι 0,5 ή 0,85. Χρειαζόμαστε μια κατανομή πιθανότητας για μια ποσότητα που η ίδια είναι πιθανότητα, άρα παίρνει τιμές στο $[0, 1]$. Τον ρόλο αυτό παίζει η **κατανομή βήτα**.
+
+## Ορισμός
+
+Μια συνεχής τυχαία μεταβλητή $X$ ακολουθεί την **κατανομή βήτα** με παραμέτρους σχήματος $\alpha > 0$ και $\beta > 0$, $X \sim \text{Beta}(\alpha, \beta)$, αν
+
+$$f(x) = \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\,\Gamma(\beta)}\, x^{\alpha - 1}(1 - x)^{\beta - 1} = \frac{x^{\alpha - 1}(1 - x)^{\beta - 1}}{B(\alpha, \beta)}, \qquad 0 \le x \le 1.$$
+
+Ο παρονομαστής είναι η **συνάρτηση βήτα**,
+
+$$B(\alpha, \beta) = \int_0^1 t^{\alpha - 1}(1 - t)^{\beta - 1}\,dt = \frac{\Gamma(\alpha)\,\Gamma(\beta)}{\Gamma(\alpha + \beta)},$$
+
+που εξασφαλίζει ότι το εμβαδόν είναι 1. Η τελευταία ισότητα συνδέει τη συνάρτηση βήτα με τη [συνάρτηση γάμμα](../gamma-distribution/index.qmd). Οι διαφάνειες συμβολίζουν την κατανομή $\text{Β}(\alpha, \beta)$. Εδώ γράφουμε $\text{Beta}(\alpha, \beta)$, για να μη συγχέεται με τη [διωνυμική](../binomial-distribution/index.qmd) $B(n, p)$.
+
+**Χαρακτηριστικά.**
+
+$$E(X) = \frac{\alpha}{\alpha + \beta}, \qquad \operatorname{Var}(X) = \frac{\alpha\beta}{(\alpha + \beta)^2(\alpha + \beta + 1)}.$$
+
+Για $\alpha, \beta > 1$, η [επικρατούσα τιμή](../mode-median/index.qmd) είναι $\frac{\alpha - 1}{\alpha + \beta - 2}$. Η μέση τιμή εξαρτάται μόνο από τον λόγο των $\alpha$ και $\beta$, ενώ η διακύμανση μικραίνει όσο μεγαλώνει το άθροισμα $\alpha + \beta$.
+
+**Σχήματα.** Η κατανομή βήτα είναι πολύ ευέλικτη:
+
+- $\alpha = \beta = 1$: η [ομοιόμορφη](../uniform-distribution/index.qmd) $U(0, 1)$.
+- $\alpha = \beta$: συμμετρική γύρω από το $\frac12$, όλο και πιο συγκεντρωμένη όσο μεγαλώνουν οι παράμετροι.
+- $\alpha > \beta$: η μάζα μετατοπίζεται προς το 1. Για $\alpha < \beta$, προς το 0.
+- $\alpha < 1$ ή $\beta < 1$: η πυκνότητα απειρίζεται στο 0 ή στο 1. Με $\alpha, \beta < 1$ παίρνει σχήμα «U».
+
+Στο διαδραστικό, αλλάξτε τα $\alpha$ και $\beta$. Δοκιμάστε $\alpha = \beta = 1$, μετά $\alpha = \beta = 0{,}5$, και τέλος $\alpha = 8$, $\beta = 4$ για το παράδειγμα της εισαγωγής.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η οικογένεια Beta(α, β)
+:::
+
+```{ojs}
+//| echo: false
+viewof a60 = Inputs.range([0.2, 30], {step: 0.1, value: 8, label: "α"})
+viewof b60 = Inputs.range([0.2, 30], {step: 0.1, value: 4, label: "β"})
+viewof c60 = Inputs.range([0, 1], {step: 0.01, value: 0.5, label: "c για την P(X > c)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const al = a60, be = b60;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const lB = lg(al) + lg(be) - lg(al + be);
+  const f = x => (x <= 0 || x >= 1) ? 0 : Math.exp((al - 1) * Math.log(x) + (be - 1) * Math.log(1 - x) - lB);
+  const cf = (a, b, x) => { let c = 1, d = 1 - (a + b) * x / (a + 1); d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); let h = d;
+    for (let m = 1; m <= 300; m++) { const m2 = 2 * m;
+      for (const aa of [m * (b - m) * x / ((a + m2 - 1) * (a + m2)), -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1))]) {
+        d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; h *= d * c; } }
+    return h; };
+  const cdf = x => { if (x <= 0) return 0; if (x >= 1) return 1;
+    const front = Math.exp(al * Math.log(x) + be * Math.log(1 - x) - lB);
+    return x < (al + 1) / (al + be + 2) ? front * cf(al, be, x) / al : 1 - front * cf(be, al, 1 - x) / be; };
+  const tail = 1 - Math.min(1, cdf(c60));
+  const grid = d3.range(0.0025, 1, 0.0025);
+  const mean = al / (al + be), v = al * be / ((al + be) ** 2 * (al + be + 1));
+  const ymax = Math.min(d3.max(grid, f), 12) * 1.12 || 1;
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([0, 1], [L, R]), sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))([c60, ...grid.filter(x => x > c60)])).attr("fill", "#f28e2b").attr("opacity", 0.6);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(mean)).attr("x2", sx(mean)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "2 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(0, 1.01, 0.2).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR", {maximumFractionDigits: 1})));
+  const fm = (x, d = 4) => x.toLocaleString("el-GR", {maximumFractionDigits: d});
+  const mode = al > 1 && be > 1 ? fm((al - 1) / (al + be - 2)) : "δεν ορίζεται εσωτερικά";
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> πυκνότητα Beta(${fm(al, 1)}, ${fm(be, 1)}) &nbsp; ┆ μέση τιμή &nbsp; <span style="color:#f28e2b">■</span> P(X > c)</div>
+    <table class="ix-tbl">
+      <tr><td>E(X) = α/(α + β)</td><td>${fm(mean)}</td></tr>
+      <tr><td>Τυπική απόκλιση</td><td>${fm(Math.sqrt(v))}</td></tr>
+      <tr><td>Επικρατούσα τιμή (α − 1)/(α + β − 2)</td><td>${mode}</td></tr>
+      <tr><td>P(X > ${fm(c60, 2)})</td><td><b>${fm(tail)}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Μια κατανομή για μια άγνωστη πιθανότητα
+
+Ας επιστρέψουμε στους αγώνες. Πριν από τα αποτελέσματα, ας πούμε ότι δεν έχουμε καμία προτίμηση για το $p$, οπότε το περιγράφουμε με την $U(0, 1) = \text{Beta}(1, 1)$. Η πιθανότητα να δούμε 7 νίκες σε 10 αγώνες, αν η πιθανότητα νίκης είναι $p$, είναι $\binom{10}{7} p^7 (1 - p)^3$. Από το [θεώρημα του Bayes](../bayes-theorem/index.qmd), η κατανομή του $p$ **μετά** τα δεδομένα είναι ανάλογη του γινομένου:
+
+$$f(p \mid \text{7 νίκες σε 10}) \propto 1 \cdot p^7 (1 - p)^3,$$
+
+δηλαδή είναι η $\text{Beta}(8, 4)$. Γενικά, με $k$ επιτυχίες σε $n$ δοκιμές και ομοιόμορφη αρχική κατανομή, παίρνουμε την $\text{Beta}(k + 1,\ n - k + 1)$.
+
+Τι μας λέει; Η μέση τιμή είναι $8/12 \approx 0{,}667$ και η τυπική απόκλιση περίπου `r fmt(sqrt(8 * 4 / (12^2 * 13)), 3)`. Η πιθανότητα να είναι η Α πράγματι καλύτερη, δηλαδή $p > 0{,}5$, είναι $P(X > 0{,}5) \approx$ `r fmt(1 - pbeta(0.5, 8, 4), 3)`. Με 10 αγώνες είμαστε αρκετά σίγουροι ότι η Α είναι καλύτερη, αλλά όχι βέβαιοι. Αν οι νίκες ήταν 70 σε 100, η κατανομή θα ήταν η $\text{Beta}(71, 31)$, πολύ πιο στενή, και η ίδια πιθανότητα θα ήταν `r fmt(1 - pbeta(0.5, 71, 31), 5)`.
+
+Η ιδέα αυτή είναι η βάση της **Μπεϋζιανής στατιστικής**: η άγνωστη παράμετρος έχει μια κατανομή, που ενημερώνεται με κάθε νέο δεδομένο.
+
+## Διατεταγμένες ομοιόμορφες τιμές
+
+Η κατανομή βήτα εμφανίζεται και με έναν εντελώς διαφορετικό τρόπο. Επιλέγουμε $n$ ανεξάρτητους τυχαίους αριθμούς $U_1, \ldots, U_n$ από την $U(0, 1)$ και τους ταξινομούμε: $U_{(1)} < U_{(2)} < \cdots < U_{(n)}$. Η $U_{(1)}$ είναι το ελάχιστο και η $U_{(n)}$ το μέγιστο. Τότε
+
+$$U_{(k)} \sim \text{Beta}(k,\ n + 1 - k), \qquad k = 1, \ldots, n.$$
+
+*Γιατί.* Η $k$-οστή μικρότερη τιμή είναι το πολύ $x$ αν και μόνο αν τουλάχιστον $k$ από τις $n$ τιμές είναι το πολύ $x$. Καθεμία είναι $\le x$ με πιθανότητα $x$, ανεξάρτητα από τις άλλες, άρα το πλήθος τους είναι $B(n, x)$:
+
+$$P\big(U_{(k)} \le x\big) = \sum_{j=k}^{n} \binom{n}{j} x^j (1 - x)^{n - j}.$$
+
+Παραγωγίζοντας ως προς $x$, οι όροι αλληλοαναιρούνται ανά δύο και μένει $\frac{n!}{(k - 1)!\,(n - k)!}\, x^{k - 1}(1 - x)^{n - k}$, που είναι η πυκνότητα της $\text{Beta}(k, n + 1 - k)$.
+
+Για παράδειγμα, αν επιλέξουμε 20 τυχαίους αριθμούς από την $U(0, 1)$, ο 7ος μικρότερος ακολουθεί την $\text{Beta}(7, 14)$, με μέση τιμή $7/21 = 1/3$. Γενικά, $E\big(U_{(k)}\big) = \frac{k}{n + 1}$: οι $n$ τιμές χωρίζουν κατά μέσο όρο το $[0, 1]$ σε $n + 1$ ίσα κομμάτια.
+
+Στο διαδραστικό, κάθε προσομοίωση επιλέγει $n$ τυχαίους αριθμούς και κρατά τον $k$-οστό μικρότερο. Η γραμμή πάνω δείχνει μία προσομοίωση, με τον $k$-οστό αριθμό σε πορτοκαλί.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ο k-οστός μικρότερος από n τυχαίους αριθμούς
+:::
+
+```{ojs}
+//| echo: false
+viewof os60 = {
+  const n = Inputs.range([1, 40], {step: 1, value: 20, label: "πλήθος n"});
+  const k = Inputs.range([1, 40], {step: 1, value: 7, label: "θέση k"});
+  const wrap = html`<div>${n}${k}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({n: n.value, k: Math.min(k.value, n.value)})});
+  [n, k].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof new60 = Inputs.button("Νέα προσομοίωση")
+```
+
+```{ojs}
+//| echo: false
+{
+  new60;
+  const {n, k} = os60, R0 = 5000;
+  const kth = () => { const u = d3.range(n).map(Math.random).sort((a, b) => a - b); return u; };
+  const one = kth();
+  const vals = d3.range(R0).map(() => kth()[k - 1]);
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const a = k, b = n + 1 - k, lB = lg(a) + lg(b) - lg(a + b);
+  const f = x => (x <= 0 || x >= 1) ? 0 : Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - lB);
+  const W = 460, L = 12, R = W - 10;
+  const sx = d3.scaleLinear([0, 1], [L, R]);
+  const s1 = d3.create("svg").attr("viewBox", `0 0 ${W} 40`).style("width", "100%").style("max-width", "580px");
+  s1.append("line").attr("x1", L).attr("x2", R).attr("y1", 20).attr("y2", 20).attr("stroke", "#333").attr("stroke-width", 1.5);
+  one.forEach((x, i) => s1.append("circle").attr("cx", sx(x)).attr("cy", 20).attr("r", i === k - 1 ? 8 : 5).attr("fill", i === k - 1 ? "#f28e2b" : "#4e79a7").attr("opacity", 0.85));
+  const H = 190, T0 = 8, B = H - 22;
+  const bins = d3.bin().domain([0, 1]).thresholds(d3.range(0, 1, 0.025))(vals);
+  const dens = bn => bn.length / R0 / (bn.x1 - bn.x0);
+  const grid = d3.range(0.0025, 1, 0.0025);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(bins, dens), Math.min(d3.max(grid, f), 40)) * 1.1], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(bn => svg.append("rect").attr("x", sx(bn.x0) + 0.5).attr("width", sx(bn.x1) - sx(bn.x0) - 1).attr("y", sy(dens(bn))).attr("height", B - sy(dens(bn))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(0, 1.01, 0.2).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR", {maximumFractionDigits: 1})));
+  const fm = x => x.toLocaleString("el-GR", {maximumFractionDigits: 4});
+  return html`<div>${s1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 5.000 τιμές του ${k}ου μικρότερου &nbsp; <span style="color:#c25e00">—</span> Beta(${a}, ${b})</div>
+    <table class="ix-tbl">
+      <tr><td>Μέσος όρος προσομοίωσης</td><td>${fm(d3.mean(vals))}</td></tr>
+      <tr><td>Θεωρητικά k/(n + 1)</td><td>${fm(k / (n + 1))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Σε R
+
+Οι συναρτήσεις είναι `dbeta()`, `pbeta()`, `qbeta()` και `rbeta()`, με ορίσματα `shape1` $= \alpha$ και `shape2` $= \beta$. Η συνάρτηση βήτα είναι η `beta()`.
+
+```{r}
+#| label: beta-r
+# η συνάρτηση βήτα μέσω της γάμμα
+c(beta(8, 4), gamma(8) * gamma(4) / gamma(12))
+# 7 νίκες σε 10: μέση τιμή, P(p > 0,5) και το διάστημα που περιέχει το 95% της πιθανότητας
+c(mean = 8 / 12, P_gt_half = 1 - pbeta(0.5, 8, 4), qbeta(c(0.025, 0.975), 8, 4))
+# ο 7ος μικρότερος από 20 ομοιόμορφους
+u7 <- replicate(1e4, sort(runif(20))[7])
+c(sim_mean = mean(u7), theory = 7 / 21, sim_P = mean(u7 <= 0.3), pbeta = pbeta(0.3, 7, 14))
+# η ίδια πιθανότητα μέσω της διωνυμικής: τουλάχιστον 7 από τους 20 είναι <= 0,3
+1 - pbinom(6, 20, 0.3)
+```
+
+Οι δύο τελευταίοι υπολογισμοί δίνουν τον ίδιο αριθμό, `r fmt(pbeta(0.3, 7, 14), 4)`, όπως προβλέπει η σχέση της βήτα με τη διωνυμική.
+
+## Σύνοψη
+
+- $X \sim \text{Beta}(\alpha, \beta)$ στο $[0, 1]$: $f(x)$ $= x^{\alpha - 1}(1 - x)^{\beta - 1}/B(\alpha, \beta)$, με $B(\alpha, \beta)$ $= \Gamma(\alpha)\Gamma(\beta)/\Gamma(\alpha + \beta)$.
+- $E(X) = \frac{\alpha}{\alpha + \beta}$ και $\operatorname{Var}(X)$ $= \frac{\alpha\beta}{(\alpha + \beta)^2(\alpha + \beta + 1)}$. Η $\text{Beta}(1, 1)$ είναι η $U(0, 1)$.
+- Με $k$ επιτυχίες σε $n$ δοκιμές και ομοιόμορφη αρχική κατανομή, η άγνωστη πιθανότητα επιτυχίας ακολουθεί την $\text{Beta}(k + 1, n - k + 1)$.
+- Ο $k$-οστός μικρότερος από $n$ ανεξάρτητους ομοιόμορφους αριθμούς ακολουθεί την $\text{Beta}(k, n + 1 - k)$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz60 = [
+  {q: "Ποια είναι η μέση τιμή της Beta(2, 6);",
+   opts: ["1/4", "1/3", "2/6", "1/2"], ans: 0,
+   why: "α/(α + β) = 2/8 = 1/4."},
+  {q: "Ποια κατανομή είναι η Beta(1, 1);",
+   opts: ["Η ομοιόμορφη U(0, 1)", "Η εκθετική", "Η κανονική N(0,5; 1)", "Η διωνυμική B(1; 0,5)"], ans: 0,
+   why: "Με α = β = 1, f(x) = 1 στο [0, 1]."},
+  {q: "Ένα φάρμακο είχε αποτέλεσμα σε 12 από 15 ασθενείς. Με ομοιόμορφη αρχική κατανομή, η πιθανότητα επιτυχίας ακολουθεί…",
+   opts: ["Beta(13, 4)", "Beta(12, 3)", "Beta(12, 15)", "Beta(4, 13)"], ans: 0,
+   why: "Beta(k + 1, n − k + 1) = Beta(13, 4)."},
+  {q: "Ποια κατανομή ακολουθεί το μέγιστο 5 ανεξάρτητων τιμών από την U(0, 1);",
+   opts: ["Beta(5, 1)", "Beta(1, 5)", "Beta(5, 5)", "U(0, 1)"], ans: 0,
+   why: "U(n) ~ Beta(n, 1), με πυκνότητα 5x⁴ και μέση τιμή 5/6."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz60.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz60.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Δείξτε ότι αν $X \sim \text{Beta}(\alpha, \beta)$, τότε $E(X) = \frac{\alpha}{\alpha + \beta}$.
+
+**3.** Αν η $X$ ακολουθεί την $\text{Beta}(2, 2)$, γράψτε την πυκνότητά της και βρείτε την $P(1/4 < X \le 3/4)$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $$E(X) = \frac{1}{B(\alpha, \beta)} \int_0^1 x^{\alpha}(1 - x)^{\beta - 1}\,dx = \frac{B(\alpha + 1, \beta)}{B(\alpha, \beta)},$$
+   $$\frac{B(\alpha + 1, \beta)}{B(\alpha, \beta)} = \frac{\Gamma(\alpha + 1)\Gamma(\beta)}{\Gamma(\alpha + \beta + 1)} \cdot \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\Gamma(\beta)} = \frac{\alpha}{\alpha + \beta},$$
+   από την $\Gamma(z + 1) = z\Gamma(z)$.
+3. $B(2, 2)$ $= \frac{1! \cdot 1!}{3!}$ $= \frac16$, άρα $f(x) = 6x(1 - x)$. Τότε $P(1/4 < X \le 3/4)$ $= \int_{1/4}^{3/4} 6x(1 - x)\,dx$ $= \big[3x^2 - 2x^3\big]_{1/4}^{3/4}$ $= \frac{27}{32} - \frac{5}{32}$ $= \frac{11}{16}$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Συναρτήσεις τυχαίων μεταβλητών: η E[g(X)] και η μέθοδος της CDF.*
