@@ -1,0 +1,249 @@
+---
+title: "Από την ομοιόμορφη σε κάθε κατανομή: η μέθοδος αντίστροφου μετασχηματισμού"
+description: "Πώς ένας υπολογιστής παράγει τιμές από οποιαδήποτε κατανομή ξεκινώντας από τυχαίους αριθμούς της U(0, 1): η μέθοδος αντίστροφου μετασχηματισμού, η απόδειξή της, εφαρμογές σε συνεχείς και διακριτές κατανομές και ο αντίστροφος δρόμος F(X) ~ U(0, 1), με διαδραστική προσομοίωση και R."
+date: 2027-04-21
+image: thumbnail.png
+categories: [Πιθανότητες, Προσομοίωση, R, Διαδραστικό]
+keywords: [μέθοδος αντίστροφου μετασχηματισμού, inverse transform sampling, γεννήτρια τυχαίων αριθμών, προσομοίωση Monte Carlo, ποσοστημοριακή συνάρτηση, quantile function, probability integral transform, runif, γενικευμένη αντίστροφη]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Κάθε προσομοίωση αυτού του blog, από τις ρίψεις ζαριών μέχρι τις διαδικασίες Poisson, στηρίζεται σε μια γεννήτρια τυχαίων αριθμών που δίνει τιμές της [ομοιόμορφης κατανομής](../uniform-distribution/index.qmd) $U(0, 1)$. Πώς παίρνουμε από αυτές τιμές εκθετικής, κανονικής ή οποιασδήποτε άλλης κατανομής; Στο [προηγούμενο άρθρο](../functions-of-random-variables/index.qmd) είδαμε ένα παράδειγμα: αν $U \sim U(0, 1)$, τότε $-\ln U \sim \text{Exp}(1)$. Εδώ θα δούμε ότι πίσω από αυτό κρύβεται μια γενική μέθοδος.
+
+## Η ιδέα
+
+Η [συνάρτηση κατανομής](../cumulative-distribution-function/index.qmd) $F$ μιας τυχαίας μεταβλητής παίρνει τιμές στο $[0, 1]$. Η ιδέα είναι να την «αντιστρέψουμε»: διαλέγουμε ένα τυχαίο ύψος $u$ στον κατακόρυφο άξονα και βρίσκουμε το $x$ στο οποίο η $F$ φτάνει σε αυτό το ύψος.
+
+**Θεώρημα.** Έστω $F$ μια συνεχής και γνησίως αύξουσα συνάρτηση κατανομής, με αντίστροφη $F^{-1}$. Αν $U \sim U(0, 1)$, τότε η τυχαία μεταβλητή
+
+$$X = F^{-1}(U)$$
+
+έχει συνάρτηση κατανομής την $F$.
+
+*Απόδειξη.* Επειδή η $F$ είναι γνησίως αύξουσα, $F^{-1}(U) \le x \iff U \le F(x)$. Άρα
+
+$$P(X \le x) = P\big(U \le F(x)\big) = F(x),$$
+
+γιατί για την $U(0, 1)$ ισχύει $P(U \le t) = t$ για κάθε $t \in [0, 1]$. $\square$
+
+Η $F^{-1}$ είναι η **ποσοστημοριακή συνάρτηση** (quantile function): η $F^{-1}(0{,}5)$ είναι η διάμεσος, η $F^{-1}(0{,}9)$ το 90ό εκατοστημόριο κ.ο.κ. Στην R είναι οι συναρτήσεις `q...()`: `qexp()`, `qnorm()`, `qgamma()`. Η μέθοδος λέει λοιπόν κάτι απλό: **αν βάλουμε ομοιόμορφους τυχαίους αριθμούς σε μια ποσοστημοριακή συνάρτηση, παίρνουμε τιμές της αντίστοιχης κατανομής.**
+
+Γιατί δουλεύει, διαισθητικά: εκεί όπου η $F$ ανεβαίνει απότομα, δηλαδή όπου η πυκνότητα είναι μεγάλη, ένα μεγάλο διάστημα τιμών του $u$ αντιστοιχεί σε μικρό διάστημα τιμών του $x$. Έτσι εκεί πέφτουν πολλές τιμές της $X$.
+
+## Παραδείγματα
+
+**Εκθετική.** Για την $\text{Exp}(\lambda)$, $F(x) = 1 - e^{-\lambda x}$. Λύνοντας την $u = 1 - e^{-\lambda x}$ ως προς $x$:
+
+$$F^{-1}(u) = -\frac{\ln(1 - u)}{\lambda}.$$
+
+Επειδή και η $1 - U$ είναι $U(0, 1)$, μπορούμε να γράψουμε απλούστερα $X = -\ln(U)/\lambda$. Για $\lambda = 1$ είναι το παράδειγμα του προηγούμενου άρθρου.
+
+**Ομοιόμορφη στο $(a, b)$.** $F(x) = \frac{x - a}{b - a}$, άρα $X = a + (b - a)U$.
+
+**Cauchy.** Η κατανομή Cauchy έχει $F(x) = \frac12 + \frac1\pi \arctan x$, άρα $X = \tan\big(\pi(U - \tfrac12)\big)$. Είναι μια κατανομή με τόσο βαριές ουρές που δεν έχει μέση τιμή. Θα την ξαναδούμε όταν μιλήσουμε για το πότε αποτυγχάνει το κεντρικό οριακό θεώρημα.
+
+**Weibull.** Με $F(x) = 1 - e^{-x^2}$, για $x \ge 0$, βρίσκουμε $X = \sqrt{-\ln(1 - U)}$. Η κατανομή Weibull χρησιμοποιείται για χρόνους ζωής εξαρτημάτων που φθείρονται, σε αντίθεση με την εκθετική που [δεν έχει μνήμη](../memoryless-property/index.qmd).
+
+## Διακριτές κατανομές
+
+Για διακριτή κατανομή η $F$ είναι κλιμακωτή και δεν αντιστρέφεται με τη συνήθη έννοια. Χρησιμοποιούμε τη **γενικευμένη αντίστροφη**
+
+$$F^{-1}(u) = \min\{x : F(x) \ge u\},$$
+
+δηλαδή τη μικρότερη τιμή $x$ στην οποία η $F$ φτάνει ή ξεπερνά το $u$. Το θεώρημα ισχύει και σε αυτή τη γενική μορφή, για κάθε συνάρτηση κατανομής. Στην πράξη: χωρίζουμε το $[0, 1]$ σε διαδοχικά διαστήματα με μήκη $P(X = x_1), P(X = x_2), \ldots$, και η $X$ παίρνει την τιμή του διαστήματος όπου πέφτει το $U$.
+
+- **Bernoulli($p$):** $X = 1$ αν $U \le p$ και $X = 0$ αλλιώς.
+- **Ζάρι:** $X = \lceil 6U \rceil$, γιατί καθένα από τα διαστήματα $(0, \frac16], (\frac16, \frac26], \ldots$ έχει μήκος $\frac16$.
+- **[Γεωμετρική](../geometric-distribution/index.qmd)($p$)**, με τιμές $1, 2, \ldots$: από την $P(X > k) = (1 - p)^k$ βρίσκουμε $X$ $= \Big\lceil \dfrac{\ln U}{\ln(1 - p)} \Big\rceil$.
+
+Στο διαδραστικό, κάθε πάτημα του κουμπιού παράγει νέες τιμές $u$. Τα βέλη στο πάνω γράφημα δείχνουν πώς οι πέντε τελευταίες τιμές $u$ γίνονται τιμές $x = F^{-1}(u)$, και το ιστόγραμμα κάτω συγκεντρώνει όλες τις τιμές. Αλλάξτε την κατανομή: οι ίδιοι τυχαίοι αριθμοί $u$ δίνουν τιμές της νέας κατανομής.
+
+::: {.ix-panel}
+::: {.ix-title}
+Από τυχαίους αριθμούς σε τιμές της κατανομής
+:::
+
+```{ojs}
+//| echo: false
+viewof tgt62 = Inputs.radio(["Exp(1)", "Weibull", "Cauchy", "Ζάρι"], {value: "Exp(1)", label: "κατανομή"})
+viewof N62 = {
+  let n = 200;
+  const b1 = html`<button>+1 τιμή</button>`, b2 = html`<button>+500 τιμές</button>`, b3 = html`<button>Από την αρχή</button>`;
+  const wrap = html`<div style="display:flex;flex-wrap:wrap;gap:6px">${b1}${b2}${b3}</div>`;
+  const set = v => { n = v; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  b1.onclick = () => set(n + 1); b2.onclick = () => set(n + 500); b3.onclick = () => set(5);
+  Object.defineProperty(wrap, "value", {get: () => n});
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const rng = (seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(2026);
+  const us = d3.range(N62).map(() => Math.min(Math.max(rng(), 1e-9), 1 - 1e-9));
+  const T = {
+    "Exp(1)": {F: x => x <= 0 ? 0 : 1 - Math.exp(-x), Q: u => -Math.log(1 - u), f: x => x < 0 ? 0 : Math.exp(-x), lo: 0, hi: 6, disc: false},
+    "Weibull": {F: x => x <= 0 ? 0 : 1 - Math.exp(-x * x), Q: u => Math.sqrt(-Math.log(1 - u)), f: x => x < 0 ? 0 : 2 * x * Math.exp(-x * x), lo: 0, hi: 3, disc: false},
+    "Cauchy": {F: x => 0.5 + Math.atan(x) / Math.PI, Q: u => Math.tan(Math.PI * (u - 0.5)), f: x => 1 / (Math.PI * (1 + x * x)), lo: -8, hi: 8, disc: false},
+    "Ζάρι": {F: x => Math.max(0, Math.min(1, Math.floor(x) / 6)), Q: u => Math.ceil(6 * u), f: x => 1 / 6, lo: 0, hi: 7, disc: true}
+  }[tgt62];
+  const xs = us.map(T.Q);
+  const W = 460, L = 34, R = W - 10;
+  const sx = d3.scaleLinear([T.lo, T.hi], [L, R]);
+  const H1 = 190, T1 = 10, B1 = H1 - 22;
+  const sy1 = d3.scaleLinear([0, 1], [B1, T1]);
+  const s1 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  if (T.disc) {
+    for (let k = 0; k <= 6; k++) s1.append("line").attr("x1", sx(Math.max(T.lo, k))).attr("x2", sx(Math.min(T.hi, k + 1))).attr("y1", sy1(k / 6)).attr("y2", sy1(k / 6)).attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  } else {
+    const g = d3.range(T.lo, T.hi, (T.hi - T.lo) / 400).concat([T.hi]);
+    s1.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy1(T.F(x)))(g)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  }
+  s1.append("line").attr("x1", L).attr("x2", R).attr("y1", B1).attr("y2", B1).attr("stroke", "#333");
+  s1.append("line").attr("x1", L).attr("x2", L).attr("y1", T1).attr("y2", B1).attr("stroke", "#333");
+  [0, 0.5, 1].forEach(v => s1.append("text").attr("x", L - 4).attr("y", sy1(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v.toLocaleString("el-GR")));
+  d3.ticks(T.lo, T.hi, 8).forEach(t => s1.append("text").attr("x", sx(t)).attr("y", H1 - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR")));
+  us.slice(-5).forEach((u, i) => {
+    const x = Math.max(T.lo, Math.min(T.hi, xs[xs.length - 5 + i] ?? xs[i]));
+    const op = 0.35 + 0.13 * i;
+    s1.append("line").attr("x1", L).attr("x2", sx(x)).attr("y1", sy1(u)).attr("y2", sy1(u)).attr("stroke", "#f28e2b").attr("stroke-width", 2).attr("opacity", op);
+    s1.append("line").attr("x1", sx(x)).attr("x2", sx(x)).attr("y1", sy1(u)).attr("y2", B1).attr("stroke", "#f28e2b").attr("stroke-width", 2).attr("stroke-dasharray", "4 3").attr("opacity", op);
+    s1.append("circle").attr("cx", sx(x)).attr("cy", B1).attr("r", 4).attr("fill", "#c25e00").attr("opacity", op);
+  });
+  const H2 = 150, T2 = 8, B2 = H2 - 22;
+  const s2 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H2}`).style("width", "100%").style("max-width", "580px");
+  const inR = xs.filter(x => x >= T.lo && x <= T.hi);
+  const bins = T.disc ? d3.range(1, 7).map(k => ({x0: k - 0.4, x1: k + 0.4, c: xs.filter(x => x === k).length, w: 1}))
+    : d3.bin().domain([T.lo, T.hi]).thresholds(30)(inR).map(b => ({x0: b.x0, x1: b.x1, c: b.length, w: b.x1 - b.x0}));
+  const dens = b => xs.length ? b.c / xs.length / b.w : 0;
+  const g2 = d3.range(T.lo, T.hi, (T.hi - T.lo) / 300);
+  const ymax = Math.max(d3.max(bins, dens), T.disc ? 1 / 6 : d3.max(g2, T.f)) * 1.15;
+  const sy2 = d3.scaleLinear([0, ymax], [B2, T2]);
+  bins.forEach(b => s2.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy2(dens(b))).attr("height", B2 - sy2(dens(b))).attr("fill", "#9ecae1"));
+  if (T.disc) d3.range(1, 7).forEach(k => s2.append("line").attr("x1", sx(k - 0.45)).attr("x2", sx(k + 0.45)).attr("y1", sy2(1 / 6)).attr("y2", sy2(1 / 6)).attr("stroke", "#c25e00").attr("stroke-width", 2.5));
+  else s2.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy2(T.f(x)))(g2)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  s2.append("line").attr("x1", L).attr("x2", R).attr("y1", B2).attr("y2", B2).attr("stroke", "#333");
+  d3.ticks(T.lo, T.hi, 8).forEach(t => s2.append("text").attr("x", sx(t)).attr("y", H2 - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR")));
+  const fm = v => v.toLocaleString("el-GR", {maximumFractionDigits: 3});
+  const last = us.slice(-3).map((u, i) => `u = ${fm(u)} → x = ${fm(xs[xs.length - Math.min(3, us.length) + i])}`).join(" · ");
+  return html`<div>${s1.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> συνάρτηση κατανομής F &nbsp; <span style="color:#f28e2b">→</span> οι πέντε τελευταίες τιμές u</div>
+    ${s2.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> ${xs.length.toLocaleString("el-GR")} τιμές x = F⁻¹(u) &nbsp; <span style="color:#c25e00">—</span> ${T.disc ? "πιθανότητα 1/6" : "πυκνότητα"}${tgt62 === "Cauchy" ? ` (${(xs.length - inR.length).toLocaleString("el-GR")} τιμές έξω από το γράφημα)` : ""}</div>
+    <div class="ix-note">${last}</div></div>`;
+}
+```
+:::
+
+## Ο αντίστροφος δρόμος
+
+Το θεώρημα δουλεύει και αντίστροφα. Αν η $X$ έχει συνεχή συνάρτηση κατανομής $F$, τότε
+
+$$F(X) \sim U(0, 1).$$
+
+Πράγματι, για γνησίως αύξουσα $F$ και $0 < u < 1$, $P\big(F(X) \le u\big)$ $= P\big(X \le F^{-1}(u)\big)$ $= F\big(F^{-1}(u)\big)$ $= u$. Η ιδιότητα αυτή, που στα αγγλικά λέγεται *probability integral transform*, έχει πολλές εφαρμογές. Για παράδειγμα, κάθε p-value υπολογίζεται με αυτήν: αν ισχύει η μηδενική υπόθεση, η p-value είναι ομοιόμορφη στο $(0, 1)$. Θα το δούμε στους ελέγχους υποθέσεων.
+
+## Πότε δεν αρκεί
+
+Η μέθοδος χρειάζεται να υπολογίζουμε την $F^{-1}$. Για την εκθετική ή την Cauchy αυτό είναι εύκολο, αλλά για την κανονική η $F$ [δεν έχει κλειστή μορφή](../normal-distribution/index.qmd), άρα ούτε η $F^{-1}$. Τότε έχουμε δύο επιλογές:
+
+- υπολογίζουμε την $F^{-1}$ αριθμητικά. Αυτό κάνει η `qnorm()`, και η `rnorm()` της R χρησιμοποιεί ακριβώς τη μέθοδο αντίστροφου μετασχηματισμού,
+- χρησιμοποιούμε έναν ειδικό μετασχηματισμό. Ο γνωστότερος είναι ο μετασχηματισμός **Box–Muller**: αν $U_1, U_2$ είναι ανεξάρτητες $U(0, 1)$, τότε η $Z = \sqrt{-2\ln U_1}\,\cos(2\pi U_2)$ είναι $N(0, 1)$. Με αυτόν παράγει κανονικές τιμές το διαδραστικό του άρθρου για τις [συναρτήσεις τυχαίων μεταβλητών](../functions-of-random-variables/index.qmd).
+
+## Σε R
+
+```{r}
+#| label: inverse-r
+u <- runif(1e5)
+# εκθετική Exp(2): με τη μέθοδο και με τη rexp()
+x <- -log(u) / 2
+c(mean = mean(x), theory = 1/2, P_gt_1 = mean(x > 1), exact = exp(-2))
+# κανονική: qnorm(runif(n)) δίνει N(0, 1)
+z <- qnorm(u)
+c(mean = mean(z), sd = sd(z), P_lt_196 = mean(z < 1.96))
+# ζάρι και γεωμετρική με p = 0,2
+table(ceiling(6 * u[1:6000]))
+g <- ceiling(log(u) / log(1 - 0.2))
+c(mean = mean(g), theory = 1 / 0.2)
+# ο αντίστροφος δρόμος: F(X) είναι ομοιόμορφη
+y <- rgamma(1e5, shape = 3, rate = 1)
+round(quantile(pgamma(y, 3, 1), c(0.1, 0.25, 0.5, 0.75, 0.9)), 3)
+```
+
+Τα ποσοστημόρια της $F(Y)$ βγαίνουν σχεδόν ίσα με 0,1, 0,25, 0,5, 0,75 και 0,9, όπως αναμένεται για την $U(0, 1)$.
+
+## Σύνοψη
+
+- Αν $U \sim U(0, 1)$ και $F$ μια συνάρτηση κατανομής, τότε η $X = F^{-1}(U)$ έχει συνάρτηση κατανομής $F$. Για διακριτές κατανομές χρησιμοποιούμε τη γενικευμένη αντίστροφη $\min\{x : F(x) \ge u\}$.
+- Παραδείγματα: $-\ln(U)/\lambda \sim \text{Exp}(\lambda)$, $a + (b - a)U \sim U(a, b)$, $\lceil 6U \rceil$ είναι ένα ζάρι.
+- Αντίστροφα, αν η $F$ είναι συνεχής, τότε $F(X) \sim U(0, 1)$.
+- Όταν η $F^{-1}$ δεν έχει κλειστή μορφή, την υπολογίζουμε αριθμητικά ή χρησιμοποιούμε άλλους μετασχηματισμούς, όπως τον Box–Muller για την κανονική.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz62 = [
+  {q: "Αν U ~ U(0, 1), ποια κατανομή ακολουθεί η X = −3 ln U;",
+   opts: ["Exp με μέση τιμή 3", "Exp με μέση τιμή 1/3", "U(0, 3)", "N(0, 3)"], ans: 0,
+   why: "−ln(U)/λ ~ Exp(λ), εδώ με λ = 1/3, δηλαδή μέση τιμή 3."},
+  {q: "Πώς παράγουμε μια τιμή από την U(2, 5) με ένα U ~ U(0, 1);",
+   opts: ["2 + 3U", "5U", "2U + 3", "(U − 2)/3"], ans: 0,
+   why: "a + (b − a)U = 2 + 3U."},
+  {q: "Με U = 0,42, ποιο αποτέλεσμα ζαριού δίνει η ⌈6U⌉;",
+   opts: ["3", "2", "4", "0,42"], ans: 0,
+   why: "6 · 0,42 = 2,52 και η στρογγυλοποίηση προς τα πάνω δίνει 3."},
+  {q: "Αν η X ~ N(5, 4), ποια κατανομή ακολουθεί η Φ((X − 5)/2);",
+   opts: ["U(0, 1)", "N(0, 1)", "N(5, 4)", "Exp(1)"], ans: 0,
+   why: "Είναι η F(X), όπου F η συνάρτηση κατανομής της X, άρα είναι ομοιόμορφη στο (0, 1)."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz62.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz62.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Η $X$ έχει πυκνότητα $f(x) = 2x$ για $0 \le x \le 1$. Γράψτε έναν τρόπο να παράγετε τιμές της από ένα $U \sim U(0, 1)$.
+
+**3.** Η $X$ παίρνει τις τιμές 0, 1 και 2 με πιθανότητες 0,5, 0,3 και 0,2. Περιγράψτε πώς παράγουμε τιμές της με τη μέθοδο αντίστροφου μετασχηματισμού. Ποια τιμή δίνει το $U = 0{,}9$;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $F(x) = x^2$ για $0 \le x \le 1$, άρα $F^{-1}(u) = \sqrt u$ και $X = \sqrt U$. Είναι η $\text{Beta}(2, 1)$, και, όπως είδαμε στο άρθρο για την [κατανομή βήτα](../beta-distribution/index.qmd), έχει την ίδια κατανομή με το μέγιστο δύο ανεξάρτητων ομοιόμορφων τιμών.
+3. $F(0) = 0{,}5$, $F(1) = 0{,}8$ και $F(2) = 1$. Παίρνουμε $X = 0$ αν $U \le 0{,}5$, $X = 1$ αν $0{,}5 < U \le 0{,}8$ και $X = 2$ αν $U > 0{,}8$. Για $U = 0{,}9$ παίρνουμε $X = 2$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Επαναληπτικές ασκήσεις Ι: πιθανότητες, Bayes και συνδυαστική.*

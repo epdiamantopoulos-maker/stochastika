@@ -1,0 +1,249 @@
+---
+title: "From uniform to anything: inverse transform sampling"
+description: "How a computer generates values from any distribution starting from U(0, 1) random numbers: the inverse transform method, its proof, applications to continuous and discrete distributions, and the reverse direction F(X) ~ U(0, 1), with an interactive simulation and R."
+date: 2027-04-21
+image: thumbnail.png
+categories: [Probability, Simulation, R, Interactive]
+keywords: [inverse transform sampling, inverse transform method, random number generation, Monte Carlo simulation, quantile function, probability integral transform, generalized inverse, runif, simulating random variables]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Every simulation on this blog, from dice rolls to Poisson processes, relies on a random number generator that produces values of the [uniform distribution](../uniform-distribution/index.qmd) $U(0, 1)$. How do we turn these into values of an exponential, a normal, or any other distribution? In the [previous post](../functions-of-random-variables/index.qmd) we saw one example: if $U \sim U(0, 1)$, then $-\ln U \sim \text{Exp}(1)$. Here we will see that a general method lies behind it.
+
+## The idea
+
+The [CDF](../cumulative-distribution-function/index.qmd) $F$ of a random variable takes values in $[0, 1]$. The idea is to "invert" it: pick a random height $u$ on the vertical axis and find the $x$ at which $F$ reaches that height.
+
+**Theorem.** Let $F$ be a continuous, strictly increasing CDF with inverse $F^{-1}$. If $U \sim U(0, 1)$, then the random variable
+
+$$X = F^{-1}(U)$$
+
+has CDF $F$.
+
+*Proof.* Since $F$ is strictly increasing, $F^{-1}(U) \le x \iff U \le F(x)$. So
+
+$$P(X \le x) = P\big(U \le F(x)\big) = F(x),$$
+
+because for $U(0, 1)$ we have $P(U \le t) = t$ for every $t \in [0, 1]$. $\square$
+
+$F^{-1}$ is the **quantile function**: $F^{-1}(0.5)$ is the median, $F^{-1}(0.9)$ the 90th percentile and so on. In R these are the `q...()` functions: `qexp()`, `qnorm()`, `qgamma()`. So the method says something simple: **feed uniform random numbers into a quantile function and you get values of the corresponding distribution.**
+
+Why it works, intuitively: where $F$ rises steeply, that is where the density is high, a wide range of $u$ values maps to a narrow range of $x$ values. So many values of $X$ land there.
+
+## Examples
+
+**Exponential.** For $\text{Exp}(\lambda)$, $F(x) = 1 - e^{-\lambda x}$. Solving $u = 1 - e^{-\lambda x}$ for $x$:
+
+$$F^{-1}(u) = -\frac{\ln(1 - u)}{\lambda}.$$
+
+Since $1 - U$ is also $U(0, 1)$, we can simply write $X = -\ln(U)/\lambda$. For $\lambda = 1$ this is the example from the previous post.
+
+**Uniform on $(a, b)$.** $F(x) = \frac{x - a}{b - a}$, so $X = a + (b - a)U$.
+
+**Cauchy.** The Cauchy distribution has $F(x) = \frac12 + \frac1\pi \arctan x$, so $X = \tan\big(\pi(U - \tfrac12)\big)$. Its tails are so heavy that it has no mean. We will meet it again when we discuss when the central limit theorem fails.
+
+**Weibull.** With $F(x) = 1 - e^{-x^2}$ for $x \ge 0$, we get $X = \sqrt{-\ln(1 - U)}$. The Weibull distribution models lifetimes of parts that wear out, unlike the exponential, which is [memoryless](../memoryless-property/index.qmd).
+
+## Discrete distributions
+
+For a discrete distribution $F$ is a step function and cannot be inverted in the usual sense. We use the **generalized inverse**
+
+$$F^{-1}(u) = \min\{x : F(x) \ge u\},$$
+
+the smallest value $x$ at which $F$ reaches or exceeds $u$. The theorem holds in this general form for every CDF. In practice: we split $[0, 1]$ into consecutive intervals of lengths $P(X = x_1), P(X = x_2), \ldots$, and $X$ takes the value of the interval in which $U$ falls.
+
+- **Bernoulli($p$):** $X = 1$ if $U \le p$ and $X = 0$ otherwise.
+- **Die:** $X = \lceil 6U \rceil$, since each of the intervals $(0, \frac16], (\frac16, \frac26], \ldots$ has length $\frac16$.
+- **[Geometric](../geometric-distribution/index.qmd)($p$)**, with values $1, 2, \ldots$: from $P(X > k) = (1 - p)^k$ we get $X$ $= \Big\lceil \dfrac{\ln U}{\ln(1 - p)} \Big\rceil$.
+
+In the interactive, each button press generates new values of $u$. The arrows in the top plot show how the last five values of $u$ become values $x = F^{-1}(u)$, and the histogram below collects all the values. Change the distribution: the same random numbers $u$ give values of the new distribution.
+
+::: {.ix-panel}
+::: {.ix-title}
+From random numbers to values of a distribution
+:::
+
+```{ojs}
+//| echo: false
+viewof tgt62 = Inputs.radio(["Exp(1)", "Weibull", "Cauchy", "Die"], {value: "Exp(1)", label: "distribution"})
+viewof N62 = {
+  let n = 200;
+  const b1 = html`<button>+1 value</button>`, b2 = html`<button>+500 values</button>`, b3 = html`<button>Start over</button>`;
+  const wrap = html`<div style="display:flex;flex-wrap:wrap;gap:6px">${b1}${b2}${b3}</div>`;
+  const set = v => { n = v; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  b1.onclick = () => set(n + 1); b2.onclick = () => set(n + 500); b3.onclick = () => set(5);
+  Object.defineProperty(wrap, "value", {get: () => n});
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const rng = (seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(2026);
+  const us = d3.range(N62).map(() => Math.min(Math.max(rng(), 1e-9), 1 - 1e-9));
+  const T = {
+    "Exp(1)": {F: x => x <= 0 ? 0 : 1 - Math.exp(-x), Q: u => -Math.log(1 - u), f: x => x < 0 ? 0 : Math.exp(-x), lo: 0, hi: 6, disc: false},
+    "Weibull": {F: x => x <= 0 ? 0 : 1 - Math.exp(-x * x), Q: u => Math.sqrt(-Math.log(1 - u)), f: x => x < 0 ? 0 : 2 * x * Math.exp(-x * x), lo: 0, hi: 3, disc: false},
+    "Cauchy": {F: x => 0.5 + Math.atan(x) / Math.PI, Q: u => Math.tan(Math.PI * (u - 0.5)), f: x => 1 / (Math.PI * (1 + x * x)), lo: -8, hi: 8, disc: false},
+    "Die": {F: x => Math.max(0, Math.min(1, Math.floor(x) / 6)), Q: u => Math.ceil(6 * u), f: x => 1 / 6, lo: 0, hi: 7, disc: true}
+  }[tgt62];
+  const xs = us.map(T.Q);
+  const W = 460, L = 34, R = W - 10;
+  const sx = d3.scaleLinear([T.lo, T.hi], [L, R]);
+  const H1 = 190, T1 = 10, B1 = H1 - 22;
+  const sy1 = d3.scaleLinear([0, 1], [B1, T1]);
+  const s1 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H1}`).style("width", "100%").style("max-width", "580px");
+  if (T.disc) {
+    for (let k = 0; k <= 6; k++) s1.append("line").attr("x1", sx(Math.max(T.lo, k))).attr("x2", sx(Math.min(T.hi, k + 1))).attr("y1", sy1(k / 6)).attr("y2", sy1(k / 6)).attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  } else {
+    const g = d3.range(T.lo, T.hi, (T.hi - T.lo) / 400).concat([T.hi]);
+    s1.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy1(T.F(x)))(g)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  }
+  s1.append("line").attr("x1", L).attr("x2", R).attr("y1", B1).attr("y2", B1).attr("stroke", "#333");
+  s1.append("line").attr("x1", L).attr("x2", L).attr("y1", T1).attr("y2", B1).attr("stroke", "#333");
+  [0, 0.5, 1].forEach(v => s1.append("text").attr("x", L - 4).attr("y", sy1(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v.toLocaleString("en-US")));
+  d3.ticks(T.lo, T.hi, 8).forEach(t => s1.append("text").attr("x", sx(t)).attr("y", H1 - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US")));
+  us.slice(-5).forEach((u, i) => {
+    const x = Math.max(T.lo, Math.min(T.hi, xs[xs.length - 5 + i] ?? xs[i]));
+    const op = 0.35 + 0.13 * i;
+    s1.append("line").attr("x1", L).attr("x2", sx(x)).attr("y1", sy1(u)).attr("y2", sy1(u)).attr("stroke", "#f28e2b").attr("stroke-width", 2).attr("opacity", op);
+    s1.append("line").attr("x1", sx(x)).attr("x2", sx(x)).attr("y1", sy1(u)).attr("y2", B1).attr("stroke", "#f28e2b").attr("stroke-width", 2).attr("stroke-dasharray", "4 3").attr("opacity", op);
+    s1.append("circle").attr("cx", sx(x)).attr("cy", B1).attr("r", 4).attr("fill", "#c25e00").attr("opacity", op);
+  });
+  const H2 = 150, T2 = 8, B2 = H2 - 22;
+  const s2 = d3.create("svg").attr("viewBox", `0 0 ${W} ${H2}`).style("width", "100%").style("max-width", "580px");
+  const inR = xs.filter(x => x >= T.lo && x <= T.hi);
+  const bins = T.disc ? d3.range(1, 7).map(k => ({x0: k - 0.4, x1: k + 0.4, c: xs.filter(x => x === k).length, w: 1}))
+    : d3.bin().domain([T.lo, T.hi]).thresholds(30)(inR).map(b => ({x0: b.x0, x1: b.x1, c: b.length, w: b.x1 - b.x0}));
+  const dens = b => xs.length ? b.c / xs.length / b.w : 0;
+  const g2 = d3.range(T.lo, T.hi, (T.hi - T.lo) / 300);
+  const ymax = Math.max(d3.max(bins, dens), T.disc ? 1 / 6 : d3.max(g2, T.f)) * 1.15;
+  const sy2 = d3.scaleLinear([0, ymax], [B2, T2]);
+  bins.forEach(b => s2.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy2(dens(b))).attr("height", B2 - sy2(dens(b))).attr("fill", "#9ecae1"));
+  if (T.disc) d3.range(1, 7).forEach(k => s2.append("line").attr("x1", sx(k - 0.45)).attr("x2", sx(k + 0.45)).attr("y1", sy2(1 / 6)).attr("y2", sy2(1 / 6)).attr("stroke", "#c25e00").attr("stroke-width", 2.5));
+  else s2.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy2(T.f(x)))(g2)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  s2.append("line").attr("x1", L).attr("x2", R).attr("y1", B2).attr("y2", B2).attr("stroke", "#333");
+  d3.ticks(T.lo, T.hi, 8).forEach(t => s2.append("text").attr("x", sx(t)).attr("y", H2 - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US")));
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const last = us.slice(-3).map((u, i) => `u = ${fm(u)} → x = ${fm(xs[xs.length - Math.min(3, us.length) + i])}`).join(" · ");
+  return html`<div>${s1.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> CDF F &nbsp; <span style="color:#f28e2b">→</span> the last five values of u</div>
+    ${s2.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> ${xs.length.toLocaleString("en-US")} values x = F⁻¹(u) &nbsp; <span style="color:#c25e00">—</span> ${T.disc ? "probability 1/6" : "density"}${tgt62 === "Cauchy" ? ` (${(xs.length - inR.length).toLocaleString("en-US")} values outside the plot)` : ""}</div>
+    <div class="ix-note">${last}</div></div>`;
+}
+```
+:::
+
+## The reverse direction
+
+The theorem also works backwards. If $X$ has a continuous CDF $F$, then
+
+$$F(X) \sim U(0, 1).$$
+
+Indeed, for strictly increasing $F$ and $0 < u < 1$, $P\big(F(X) \le u\big)$ $= P\big(X \le F^{-1}(u)\big)$ $= F\big(F^{-1}(u)\big)$ $= u$. This property, the *probability integral transform*, has many uses. For example, every p-value relies on it: when the null hypothesis is true, the p-value is uniform on $(0, 1)$. We will see this in hypothesis testing.
+
+## When it is not enough
+
+The method needs us to compute $F^{-1}$. For the exponential or the Cauchy that is easy, but for the normal $F$ [has no closed form](../normal-distribution/index.qmd), so neither does $F^{-1}$. Then we have two options:
+
+- compute $F^{-1}$ numerically. That is what `qnorm()` does, and R's `rnorm()` uses exactly the inverse transform method by default,
+- use a special transformation. The best known is the **Box–Muller** transform: if $U_1, U_2$ are independent $U(0, 1)$, then $Z = \sqrt{-2\ln U_1}\,\cos(2\pi U_2)$ is $N(0, 1)$. That is how the interactive in the post on [functions of random variables](../functions-of-random-variables/index.qmd) generates normal values.
+
+## In R
+
+```{r}
+#| label: inverse-r
+u <- runif(1e5)
+# exponential Exp(2): by the method and with rexp()
+x <- -log(u) / 2
+c(mean = mean(x), theory = 1/2, P_gt_1 = mean(x > 1), exact = exp(-2))
+# normal: qnorm(runif(n)) gives N(0, 1)
+z <- qnorm(u)
+c(mean = mean(z), sd = sd(z), P_lt_196 = mean(z < 1.96))
+# a die and a geometric with p = 0.2
+table(ceiling(6 * u[1:6000]))
+g <- ceiling(log(u) / log(1 - 0.2))
+c(mean = mean(g), theory = 1 / 0.2)
+# the reverse direction: F(X) is uniform
+y <- rgamma(1e5, shape = 3, rate = 1)
+round(quantile(pgamma(y, 3, 1), c(0.1, 0.25, 0.5, 0.75, 0.9)), 3)
+```
+
+The quantiles of $F(Y)$ come out almost exactly at 0.1, 0.25, 0.5, 0.75 and 0.9, as expected for $U(0, 1)$.
+
+## Summary
+
+- If $U \sim U(0, 1)$ and $F$ is a CDF, then $X = F^{-1}(U)$ has CDF $F$. For discrete distributions we use the generalized inverse $\min\{x : F(x) \ge u\}$.
+- Examples: $-\ln(U)/\lambda \sim \text{Exp}(\lambda)$, $a + (b - a)U \sim U(a, b)$, and $\lceil 6U \rceil$ is a die.
+- Conversely, if $F$ is continuous, then $F(X) \sim U(0, 1)$.
+- When $F^{-1}$ has no closed form, we compute it numerically or use other transforms, such as Box–Muller for the normal.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz62 = [
+  {q: "If U ~ U(0, 1), which distribution does X = −3 ln U follow?",
+   opts: ["Exp with mean 3", "Exp with mean 1/3", "U(0, 3)", "N(0, 3)"], ans: 0,
+   why: "−ln(U)/λ ~ Exp(λ), here with λ = 1/3, that is mean 3."},
+  {q: "How do we generate a value from U(2, 5) using U ~ U(0, 1)?",
+   opts: ["2 + 3U", "5U", "2U + 3", "(U − 2)/3"], ans: 0,
+   why: "a + (b − a)U = 2 + 3U."},
+  {q: "With U = 0.42, which die outcome does ⌈6U⌉ give?",
+   opts: ["3", "2", "4", "0.42"], ans: 0,
+   why: "6 · 0.42 = 2.52, and rounding up gives 3."},
+  {q: "If X ~ N(5, 4), which distribution does Φ((X − 5)/2) follow?",
+   opts: ["U(0, 1)", "N(0, 1)", "N(5, 4)", "Exp(1)"], ans: 0,
+   why: "It is F(X), where F is the CDF of X, so it is uniform on (0, 1)."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz62.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz62.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** $X$ has density $f(x) = 2x$ for $0 \le x \le 1$. Write down a way to generate its values from $U \sim U(0, 1)$.
+
+**3.** $X$ takes the values 0, 1 and 2 with probabilities 0.5, 0.3 and 0.2. Describe how to generate its values with the inverse transform method. Which value does $U = 0.9$ give?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $F(x) = x^2$ for $0 \le x \le 1$, so $F^{-1}(u) = \sqrt u$ and $X = \sqrt U$. This is $\text{Beta}(2, 1)$, and, as we saw in the post on the [beta distribution](../beta-distribution/index.qmd), it has the same distribution as the maximum of two independent uniform values.
+3. $F(0) = 0.5$, $F(1) = 0.8$ and $F(2) = 1$. We take $X = 0$ if $U \le 0.5$, $X = 1$ if $0.5 < U \le 0.8$ and $X = 2$ if $U > 0.8$. For $U = 0.9$ we get $X = 2$.
+:::
+
+---
+
+**Next post:** *Review problems I: probability, Bayes and counting.*

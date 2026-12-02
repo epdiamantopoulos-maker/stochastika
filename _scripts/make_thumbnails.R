@@ -606,6 +606,49 @@ thumbs[["functions-of-random-variables"]] <- function() {
   segments(0, 0, 2.1, 0, lwd = 4, col = ink); segments(0, 0, 0, 4.4, lwd = 4, col = ink)
 }
 
+thumbs[["inverse-transform-sampling"]] <- function() {
+  blank(c(-0.25, 4.2), c(-0.08, 1.05))
+  x <- seq(0, 4.2, length.out = 300)
+  lines(x, 1 - exp(-x), lwd = 10, col = col["blue"])
+  for (u in c(0.2, 0.45, 0.7, 0.88)) {
+    x0 <- -log(1 - u)
+    arrows(0, u, x0, u, lwd = 4, length = 0.12, col = col["orange"])
+    segments(x0, u, x0, 0, lwd = 4, lty = 2, col = col["orange"])
+    points(x0, 0, pch = 19, cex = 2.4, col = col["red"])
+  }
+  segments(0, 0, 4.2, 0, lwd = 4, col = ink); segments(0, 0, 0, 1.02, lwd = 4, col = ink)
+}
+
+thumbs[["review-problems-1"]] <- function() {
+  blank(c(-0.3, 6.3), c(-0.3, 4.3))
+  for (i in 0:6) segments(i, 0, i, 4, lwd = 3, col = a(ink, 0.25))
+  for (j in 0:4) segments(0, j, 6, j, lwd = 3, col = a(ink, 0.25))
+  path <- rbind(c(0,0), c(1,0), c(1,1), c(2,1), c(3,1), c(3,2), c(4,2), c(4,3), c(5,3), c(6,3), c(6,4))
+  lines(path, lwd = 12, col = col["orange"])
+  points(4, 2, pch = 19, cex = 4, col = col["blue"])
+  points(c(0, 6), c(0, 4), pch = 19, cex = 3, col = ink)
+}
+
+thumbs[["review-problems-2"]] <- function() {
+  blank(c(-0.5, 12.5), c(0, 0.42))
+  k <- 0:12
+  rect(k - 0.42, 0, k - 0.14, dbinom(k, 10, 0.3), col = col["blue"], border = NA)
+  rect(k - 0.14, 0, k + 0.14, dpois(k, 4), col = col["orange"], border = NA)
+  rect(k + 0.14, 0, k + 0.42, ifelse(k >= 1, dgeom(k - 1, 0.35), 0), col = col["green"], border = NA)
+  segments(-0.5, 0, 12.5, 0, lwd = 4, col = ink)
+}
+
+thumbs[["review-problems-3"]] <- function() {
+  set.seed(7); s <- colSums(matrix(runif(39 * 4000, 25 - 2.6, 25 + 2.6), nrow = 39))
+  h <- hist(s, breaks = seq(940, 1010, by = 2.5), plot = FALSE)
+  blank(c(940, 1010), c(0, max(h$density) * 1.1))
+  rect(h$breaks[-length(h$breaks)] + 0.2, 0, h$breaks[-1] - 0.2, h$density, col = a(col["blue"], 0.45), border = NA)
+  x <- seq(940, 1010, length.out = 300)
+  lines(x, dnorm(x, 975, 1.5 * sqrt(39)), lwd = 9, col = col["blue"])
+  segments(1000, 0, 1000, max(h$density) * 1.05, lwd = 6, lty = 2, col = col["red"])
+  segments(940, 0, 1010, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

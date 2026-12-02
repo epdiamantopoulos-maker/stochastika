@@ -1,0 +1,359 @@
+---
+title: "Review problems III: continuous distributions and the normal approximation"
+description: "Eight worked review problems on continuous distributions: densities, the exponential, normal and gamma distributions, transformations leading to the chi-square, and applications of the central limit theorem, with answer checks, a simulation and R."
+date: 2027-04-28
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [review problems, continuous distribution problems, normal distribution problems, gamma distribution problems, central limit theorem problems, chi-square with two degrees of freedom, transformation of random variables, worked exam problems]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The third and last part of the review problems covers continuous distributions: the [exponential](../exponential-distribution/index.qmd), the [normal](../normal-distribution/index.qmd) and the [gamma](../gamma-distribution/index.qmd). It also includes problems on [functions of random variables](../functions-of-random-variables/index.qmd), and two problems in which a sum of many independent terms is approximated by the normal.
+
+In the boxes, enter the answer as a decimal, a fraction or a percentage.
+
+```{ojs}
+//| echo: false
+check65 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: a density with an unknown constant
+
+The function $f(x) = c\,x(1 - x)$, for $0 \le x \le 1$ (and 0 elsewhere), is the probability density function of a random variable $X$.
+(a) Show that $c = 6$.
+(b) Compute $P\big(X \in (1/4, 3/4]\big)$.
+
+```{ojs}
+//| echo: false
+check65(11 / 16)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) The integral must equal 1: $\int_0^1 c\,x(1 - x)\,dx$ $= c\Big(\frac12 - \frac13\Big)$ $= \frac c6$ $= 1$, so $c = 6$. This is the [beta distribution](../beta-distribution/index.qmd) $\text{Beta}(2, 2)$.
+
+(b)
+
+$$P\Big(\frac14 < X \le \frac34\Big) = \int_{1/4}^{3/4} 6x(1 - x)\,dx = \Big[3x^2 - 2x^3\Big]_{1/4}^{3/4} = \frac{27}{32} - \frac{5}{32} = \frac{11}{16}.$$
+:::
+
+## Problem 2: spare parts from two factories
+
+90% of the spare parts of a device last more than 200 hours. The parts are made in two factories, A and B. All parts from A last more than 200 hours, while the lifetime of parts from B has density $f(x) = \frac{1}{300} e^{-x/300}$, for $x > 0$. What share of the parts comes from each factory?
+
+```{ojs}
+//| echo: false
+check65(0.7945)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+For B the lifetime is exponential with mean 300 hours, so $P(X > 200 \mid B)$ $= e^{-200/300}$ $= e^{-2/3}$ $\approx 0.5134$. If $a$ is the share from A, by total probability
+
+$$0.9 = a \cdot 1 + (1 - a)\, e^{-2/3} \quad\Rightarrow\quad a = \frac{0.9 - e^{-2/3}}{1 - e^{-2/3}} \approx 0.794.$$
+
+So about 79.4% of the parts come from A and 20.6% from B. Enter the share of A in the box.
+:::
+
+## Problem 3: the bore of a cylinder
+
+The inner diameter $X$ (in cm) of an engine cylinder follows $N(10, 9 \cdot 10^{-4})$. Find the share of cylinders with diameter
+(a) less than 9.95 cm,
+(b) between 9.95 and 10.06 cm.
+(c) If we pick 10 cylinders, what is the probability that exactly 3 of them have a diameter between 9.95 and 10.06 cm?
+Enter (a) in the first box and (b) in the second.
+
+```{ojs}
+//| echo: false
+check65(0.0478)
+```
+
+```{ojs}
+//| echo: false
+check65(0.9295)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The variance is $9 \cdot 10^{-4}$, so $\sigma = 0.03$ cm.
+
+(a) $z = (9.95 - 10)/0.03 \approx -1.67$ and $P(X < 9.95)$ $= \Phi(-1.67)$ $\approx 0.0475$, about 4.8%.
+(b) For 10.06, $z = 2$, so $P(9.95 < X < 10.06)$ $= \Phi(2) - \Phi(-1.67)$ $\approx 0.9772 - 0.0475$ $= 0.9297$.
+(c) Each cylinder falls in the interval with probability $p \approx 0.93$, independently of the others, so the count is $B(10, p)$:
+
+$$P(Y = 3) = \binom{10}{3} p^3 (1 - p)^7 \approx 8.4 \cdot 10^{-7}.$$
+
+The probability is tiny, because almost all cylinders fall in that interval: 9 or 10 out of 10 is far more likely.
+:::
+
+## Problem 4: the supermarket queue
+
+At a supermarket checkout there are two people ahead of us, and at that moment the cashier starts serving the first. The cashier takes 2 minutes per customer on average, and service times are independent and exponential. What is the probability that we wait more than 5 minutes for our turn?
+
+```{ojs}
+//| echo: false
+check65(3.5 * Math.exp(-2.5))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The service rate is $\lambda = 1/2$ customers per minute. We wait for two services, so the waiting time is $T \sim \text{Gamma}(2, 1/2)$. With $\lambda x = 2.5$:
+
+$$P(T > 5) = e^{-2.5}\,(1 + 2.5) = 3.5\,e^{-2.5} \approx 0.287.$$
+:::
+
+## Problem 5: a transformation to chi-square(2)
+
+Let $\theta > 0$ and let $X$ have density
+
+$$f_X(x) = \frac{\theta}{(1 + x)^{1 + \theta}}, \qquad x > 0.$$
+
+Show that $Y = 2\theta \ln(1 + X)$ follows $\chi^2(2)$, that is, it has density $\frac12 e^{-y/2}$ for $y > 0$.
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+First we find $P(X > x)$. For $x > 0$,
+
+$$P(X > x) = \int_x^\infty \frac{\theta}{(1 + t)^{1 + \theta}}\,dt = \Big[-(1 + t)^{-\theta}\Big]_x^\infty = (1 + x)^{-\theta}.$$
+
+$Y$ takes values in $(0, \infty)$, and $2\theta\ln(1 + x)$ is strictly increasing. For $y > 0$,
+
+$$P(Y > y) = P\big(\ln(1 + X) > y/(2\theta)\big) = P\big(X > e^{y/(2\theta)} - 1\big) = \big(e^{y/(2\theta)}\big)^{-\theta} = e^{-y/2}.$$
+
+So $F_Y(y) = 1 - e^{-y/2}$ and $f_Y(y) = \frac12 e^{-y/2}$: $\text{Exp}(1/2)$, which is $\chi^2(2)$.
+:::
+
+## Problem 6: another transformation to chi-square(2)
+
+The random variable $X$ has density $f_X(x) = e^{-(x - \theta)}$ for $x > \theta$. Show that $Y = 2(X - \theta)$ follows $\chi^2(2)$.
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+For $y > 0$:
+
+$$P(Y > y) = P\Big(X > \theta + \frac y2\Big) = \int_{\theta + y/2}^{\infty} e^{-(x - \theta)}\,dx = e^{-y/2},$$
+
+so, as in the previous problem, $Y \sim \text{Exp}(1/2) = \chi^2(2)$.
+
+In the slides the density is given for $0 < x < \theta$. There, however, its integral is $e^{\theta} - 1$, not 1, so it is not a density. The correct range is $x > \theta$: $X$ is an $\text{Exp}(1)$ shifted by $\theta$. Also, the density of $\chi^2(2)$ is $\frac12 e^{-x/2}$, not $2e^{-x/2}$.
+:::
+
+## Problem 7: how many bales fit on a truck
+
+A truck carries bales of compressed paper. The weight of each bale is a random variable with mean 25 kg and standard deviation 1.5 kg, independently of the others. At most how many bales can the truck carry so that, with probability 95%, the total load is under 1 tonne?
+
+```{ojs}
+//| echo: false
+check65(39)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+With $n$ bales, the total weight $S_n$ has mean $25n$ and variance $1.5^2 n$. By the central limit theorem, $S_n \approx N(25n, 2.25n)$. We want
+
+$$P(S_n < 1000) \approx \Phi\Big(\frac{1000 - 25n}{1.5\sqrt n}\Big) \ge 0.95 \quad\iff\quad \frac{1000 - 25n}{1.5\sqrt n} \ge 1.645.$$
+
+For $n = 39$: $\frac{25}{1.5 \cdot 6.245}$ $\approx 2.67 \ge 1.645$, while for $n = 40$ the fraction is 0. So the truck can carry **at most 39** bales, with $P(S_{39} < 1000) \approx 0.996$.
+
+The answer depends mainly on the mean: with 40 bales the expected load is exactly 1 tonne, and the probability of exceeding it is 50%.
+:::
+
+In the interactive, each bale's weight is simulated from a uniform distribution with mean 25 kg and standard deviation 1.5 kg, so not from a normal. Even so, the total weight is almost exactly normal. Change the number of bales and see how the probability of staying under 1 tonne changes.
+
+::: {.ix-panel}
+::: {.ix-title}
+The truck's load
+:::
+
+```{ojs}
+//| echo: false
+viewof n65 = Inputs.range([30, 42], {step: 1, value: 39, label: "number of bales n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const n = n65, R0 = 10000, h = 1.5 * Math.sqrt(3);
+  const S = d3.range(R0).map(() => { let s = 0; for (let i = 0; i < n; i++) s += 25 - h + 2 * h * Math.random(); return s; });
+  const mu = 25 * n, sd = 1.5 * Math.sqrt(n);
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const xmin = Math.min(mu - 4 * sd, 990), xmax = Math.max(mu + 4 * sd, 1010);
+  const W = 460, H = 190, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [L, R]);
+  const bins = d3.bin().domain([xmin, xmax]).thresholds(40)(S);
+  const dens = b => b.length / R0 / (b.x1 - b.x0);
+  const pdf = x => Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(bins, dens), pdf(mu)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", b.x1 <= 1000 ? "#9ecae1" : "#f28e2b"));
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(pdf(x)))(d3.range(xmin, xmax, (xmax - xmin) / 300))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(1000)).attr("x2", sx(1000)).attr("y1", T0).attr("y2", B).attr("stroke", "#c62828").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 6).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US")));
+  const sim = S.filter(s => s < 1000).length / R0, nor = Phi((1000 - mu) / sd);
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 4});
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span>/<span style="color:#f28e2b">■</span> 10,000 simulated loads (kg) &nbsp; <span style="color:#4e79a7">—</span> N(25n, 2.25n) &nbsp; <span style="color:#c62828">┆</span> 1,000 kg</div>
+    <table class="ix-tbl">
+      <tr><td>P(S < 1,000), simulation</td><td>${fm(sim)}</td></tr>
+      <tr><td>P(S < 1,000), normal approximation</td><td>${fm(nor)}</td></tr>
+      <tr><td>Target 0.95</td><td>${nor >= 0.95 ? html`<span class="ix-ok">✓ met</span>` : html`<span class="ix-no">✗ not met</span>`}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Problem 8: machines in a mine
+
+100 mining machines work independently in a mine. The amount of ore (in tonnes) that each machine extracts has density $f(x) = \frac16 x^3 e^{-x}$, for $x > 0$.
+(a) Compute the probability that the 100 machines extract at least 420 tonnes.
+(b) How many machines must be added so that at least 420 tonnes are extracted with probability 97.5%?
+Enter (a) in the first box and, in the second, the number of machines to add.
+
+```{ojs}
+//| echo: false
+check65(0.1587)
+```
+
+```{ojs}
+//| echo: false
+check65(16)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The density is $\frac{x^3 e^{-x}}{\Gamma(4)}$, since $\Gamma(4) = 3! = 6$, so each machine's output is $\text{Gamma}(4, 1)$, with mean $4$ and variance $4$ tonnes. This is what the hint in the slides refers to: $\int_0^\infty x^{z - 1} e^{-x}\,dx$ $= \Gamma(z)$.
+
+(a) The total $S$ of the 100 machines has mean 400 and variance 400, so $\sigma = 20$. By the central limit theorem,
+
+$$P(S \ge 420) \approx 1 - \Phi\Big(\frac{420 - 400}{20}\Big) = 1 - \Phi(1) \approx 0.159.$$
+
+In fact, as a sum of independent gammas with the same rate, $S$ is exactly $\text{Gamma}(400, 1)$, and the exact probability is also 0.159.
+
+(b) With $n$ machines, $S \approx N(4n, 4n)$. We want $P(S \ge 420) \ge 0.975$, that is
+
+$$\frac{4n - 420}{2\sqrt n} \ge 1.96.$$
+
+For $n = 115$ the left side is $\approx 1.87$, while for $n = 116$ it is $\approx 2.04$. So 116 machines are needed, that is **16 more**.
+:::
+
+## In R
+
+```{r}
+#| label: review3-r
+# Problems 1 and 2
+c(ex1 = integrate(function(x) 6 * x * (1 - x), 1/4, 3/4)$value,
+  ex2_A = (0.9 - exp(-2/3)) / (1 - exp(-2/3)))
+# Problem 3
+p <- pnorm(10.06, 10, 0.03) - pnorm(9.95, 10, 0.03)
+c(a = pnorm(9.95, 10, 0.03), b = p, c = dbinom(3, 10, p))
+# Problem 4
+1 - pgamma(5, shape = 2, rate = 1/2)
+# Problem 5: simulation with θ = 2, from P(X > x) = (1 + x)^(-θ)
+theta <- 2; X <- runif(1e5)^(-1 / theta) - 1
+Y <- 2 * theta * log(1 + X)
+c(mean_Y = mean(Y), chisq2_mean = 2, P_Y_gt_3 = mean(Y > 3), exact = exp(-1.5))
+# Problem 7: probability for n = 38, ..., 41
+sapply(38:41, function(n) pnorm(1000, 25 * n, 1.5 * sqrt(n)))
+# Problem 8: normal approximation and exact gamma
+c(normal = 1 - pnorm(1), exact = 1 - pgamma(420, shape = 400, rate = 1))
+sapply(114:117, function(n) 1 - pgamma(420, shape = 4 * n))
+```
+
+In Problem 5 we generate values of $X$ with the [inverse transform method](../inverse-transform-sampling/index.qmd): from $P(X > x) = (1 + x)^{-\theta}$ we get $X = U^{-1/\theta} - 1$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz65 = [
+  {q: "If X ~ N(10, 9 · 10⁻⁴), what is the standard deviation?",
+   opts: ["0.03", "0.0009", "0.3", "0.09"], ans: 0,
+   why: "σ = √(9 · 10⁻⁴) = 3 · 10⁻² = 0.03."},
+  {q: "The sum of 50 independent values with mean 2 and variance 3 is approximately…",
+   opts: ["N(100, 150)", "N(100, 3)", "N(2, 3/50)", "N(100, 1/150)"], ans: 0,
+   why: "Mean 50 · 2 = 100 and variance 50 · 3 = 150."},
+  {q: "Which distribution is χ²(2)?",
+   opts: ["Exp(1/2)", "Exp(2)", "N(0, 2)", "Gamma(2, 1)"], ans: 0,
+   why: "χ²(2) = Gamma(1, 1/2) = Exp(1/2), with mean 2."},
+  {q: "If f(x) = x⁴ e^(−x)/24 for x > 0, what is the mean?",
+   opts: ["5", "4", "24", "1/5"], ans: 0,
+   why: "It is Gamma(5, 1), since Γ(5) = 24, with mean k/λ = 5."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz65.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz65.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** In Problem 3, which diameter $d$ is exceeded by only 1% of cylinders?
+
+**3.** In Problem 7, if the standard deviation of the weight were 3 kg instead of 1.5 kg, would the answer change?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. We want the 99th percentile: $d$ $= 10 + 0.03 \cdot 2.326$ $\approx 10.07$ cm.
+3. For $n = 39$ we would get $\frac{25}{3\sqrt{39}}$ $\approx 1.33 < 1.645$, so 39 bales are not enough. For $n = 38$, $\frac{50}{3\sqrt{38}} \approx 2.70$, so the answer becomes 38. More uncertainty in the weights means a larger safety margin.
+:::
+
+---
+
+**Next post:** *Samples and statistics.*
