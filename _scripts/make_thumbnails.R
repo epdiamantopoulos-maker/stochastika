@@ -570,6 +570,42 @@ thumbs[["normal-approximation"]] <- function() {
   segments(3, 0, 21, 0, lwd = 4, col = ink)
 }
 
+thumbs[["gamma-distribution"]] <- function() {
+  x <- seq(0.01, 14, length.out = 500)
+  blank(c(0, 14), c(0, 0.47))
+  ks <- c(1.5, 2.5, 4, 8); cs <- col[c("blue", "teal", "green", "orange")]
+  for (i in seq_along(ks)) {
+    y <- dgamma(x, ks[i], 1)
+    polygon(c(0, x, 14), c(0, pmin(y, 0.55), 0), col = a(cs[i], 0.18), border = NA)
+    lines(x, pmin(y, 0.55), lwd = 8, col = cs[i])
+  }
+  segments(0, 0, 14, 0, lwd = 4, col = ink)
+}
+
+thumbs[["beta-distribution"]] <- function() {
+  x <- seq(0.005, 0.995, length.out = 400)
+  blank(c(0, 1), c(0, 3.4))
+  pars <- list(c(0.5, 0.5), c(2, 2), c(8, 4), c(2, 6))
+  cs <- col[c("purple", "teal", "orange", "blue")]
+  for (i in seq_along(pars)) lines(x, pmin(dbeta(x, pars[[i]][1], pars[[i]][2]), 3.3), lwd = 8, col = cs[i])
+  segments(0, 0, 1, 0, lwd = 4, col = ink); segments(0, 0, 0, 3.3, lwd = 3, col = a(ink, 0.4)); segments(1, 0, 1, 3.3, lwd = 3, col = a(ink, 0.4))
+}
+
+thumbs[["functions-of-random-variables"]] <- function() {
+  blank(c(-0.3, 2.2), c(-0.35, 4.6))
+  x <- seq(0, 2, length.out = 200)
+  bx <- seq(0, 1.9, by = 0.1)
+  rect(bx + 0.01, -0.3, bx + 0.09, -0.3 + 0.25, col = col["blue"], border = NA)
+  by <- seq(0, 3.8, by = 0.2); h <- 0.25 / (2 * sqrt(by + 0.1)) * 1.1
+  rect(-0.28, by + 0.02, -0.28 + h, by + 0.18, col = col["orange"], border = NA)
+  lines(x, x^2, lwd = 10, col = ink)
+  for (x0 in c(0.5, 1, 1.5)) {
+    segments(x0, 0, x0, x0^2, lwd = 3, lty = 2, col = a(ink, 0.5))
+    segments(x0, x0^2, 0, x0^2, lwd = 3, lty = 2, col = a(ink, 0.5))
+  }
+  segments(0, 0, 2.1, 0, lwd = 4, col = ink); segments(0, 0, 0, 4.4, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

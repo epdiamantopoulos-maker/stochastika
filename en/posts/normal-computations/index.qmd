@@ -141,8 +141,8 @@ check57(0.1056)
 ::: {.callout-tip collapse="true"}
 ## Solution
 
-(a) $P(Z < -1.25) = \Phi(-1.25) = 1 - \Phi(1.25) = 1 - 0.8944 = 0.1056$.
-(b) $\Phi(0) - \Phi(-1.25) = 0.5 - 0.1056 = 0.3944$.
+(a) $P(Z < -1.25)$ $= \Phi(-1.25)$ $= 1 - \Phi(1.25)$ $= 1 - 0.8944$ $= 0.1056$.
+(b) $\Phi(0) - \Phi(-1.25)$ $= 0.5 - 0.1056$ $= 0.3944$.
 (c) $1 - \Phi(-1.25) = \Phi(1.25) = 0.8944$: by symmetry, the area to the right of $-1.25$ equals the area to the left of $1.25$.
 :::
 
@@ -204,7 +204,7 @@ check57(2.42)
 (c) $P(Z > z) = 0.0078$ means $\Phi(z) = 0.9922$, and $\Phi(2.42) = 0.9922$, so $z = 2.42$.
 :::
 
-**Example 5.** The figure shows the density $f(x) = \frac{1}{15\sqrt{2\pi}} e^{-(x - 100)^2/450}$, and the area to the left of a point $x$ is $0.8$. Find $x$.
+**Example 5.** The figure shows the density $f(x)$ $= \frac{1}{15\sqrt{2\pi}} e^{-(x - 100)^2/450}$, and the area to the left of a point $x$ is $0.8$. Find $x$.
 
 ```{r}
 #| label: fig-p5
@@ -249,8 +249,8 @@ check57(0.1733)
 ::: {.callout-tip collapse="true"}
 ## Solution
 
-(a) $z = (120 - 96)/17 \approx 1.41$ and $P(X \ge 120) = 1 - \Phi(1.41) = 1 - 0.9207 = 0.0793$, about 8%.
-(b) $z = (80 - 96)/17 \approx -0.94$ and $P(X \le 80) = \Phi(-0.94) = 1 - 0.8264 = 0.1736$, about 17%.
+(a) $z = (120 - 96)/17 \approx 1.41$ and $P(X \ge 120)$ $= 1 - \Phi(1.41)$ $= 1 - 0.9207$ $= 0.0793$, about 8%.
+(b) $z = (80 - 96)/17 \approx -0.94$ and $P(X \le 80)$ $= \Phi(-0.94)$ $= 1 - 0.8264$ $= 0.1736$, about 17%.
 
 In R, without rounding $z$, the values are 0.0790 and 0.1733.
 :::
@@ -329,8 +329,8 @@ quiz57 = [
 ::: {.callout-tip collapse="true"}
 ## Answers
 
-2. $P(0 < Z < 1) = 0.3413$, $P(1 < Z < 2) = 0.1359$, $P(2 < Z < 3) = 0.0214$. By symmetry, $P(-1 < Z < 1) = 2 \cdot 0.3413 = 0.6826$, $P(-2 < Z < 2) = 2(0.3413 + 0.1359) = 0.9544$ and $P(-3 < Z < 3) = 2(0.3413 + 0.1359 + 0.0214) = 0.9972$: the 68–95–99.7 rule.
-3. $\Phi(z) = 0.2546 < 0.5$, so $\Phi(-z) = 0.7454 = \Phi(0.66)$ and $z = -0.66$. The area is $\Phi(1.2) - \Phi(-0.6) = 0.8849 - 0.2743 = 0.6106$.
+2. $P(0 < Z < 1) = 0.3413$, $P(1 < Z < 2) = 0.1359$, $P(2 < Z < 3) = 0.0214$. By symmetry, $P(-1 < Z < 1)$ $= 2 \cdot 0.3413$ $= 0.6826$, $P(-2 < Z < 2)$ $= 2(0.3413 + 0.1359)$ $= 0.9544$ and $P(-3 < Z < 3)$ $= 2(0.3413 + 0.1359 + 0.0214)$ $= 0.9972$: the 68–95–99.7 rule.
+3. $\Phi(z) = 0.2546 < 0.5$, so $\Phi(-z) = 0.7454 = \Phi(0.66)$ and $z = -0.66$. The area is $\Phi(1.2) - \Phi(-0.6)$ $= 0.8849 - 0.2743$ $= 0.6106$.
 :::
 
 ---

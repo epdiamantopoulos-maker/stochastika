@@ -1,0 +1,270 @@
+---
+title: "The beta distribution: probabilities for probabilities"
+description: "The beta distribution Beta(α, β) on [0, 1]: density, the beta function, mean, variance and shapes. How it describes an unknown probability of success and the k-th smallest of n uniform values, with interactive plots, simulation and R."
+date: 2027-04-16
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [beta distribution, beta function, order statistics, unknown probability of success, Bayesian updating, uniform prior, pbeta, dbeta, beta distribution mean and variance]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Team A beat team B in 7 of their 10 games. What is the true probability $p$ that A wins the next game? The ratio $7/10$ is an estimate, but with so few games $p$ could easily be 0.5 or 0.85. We need a probability distribution for a quantity that is itself a probability, so it takes values in $[0, 1]$. That is the role of the **beta distribution**.
+
+## Definition
+
+A continuous random variable $X$ follows the **beta distribution** with shape parameters $\alpha > 0$ and $\beta > 0$, $X \sim \text{Beta}(\alpha, \beta)$, if
+
+$$f(x) = \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\,\Gamma(\beta)}\, x^{\alpha - 1}(1 - x)^{\beta - 1} = \frac{x^{\alpha - 1}(1 - x)^{\beta - 1}}{B(\alpha, \beta)}, \qquad 0 \le x \le 1.$$
+
+The denominator is the **beta function**,
+
+$$B(\alpha, \beta) = \int_0^1 t^{\alpha - 1}(1 - t)^{\beta - 1}\,dt = \frac{\Gamma(\alpha)\,\Gamma(\beta)}{\Gamma(\alpha + \beta)},$$
+
+which makes the area equal to 1. The last identity links the beta function with the [gamma function](../gamma-distribution/index.qmd). We write $\text{Beta}(\alpha, \beta)$ rather than $B(\alpha, \beta)$ for the distribution, so as not to confuse it with the [binomial](../binomial-distribution/index.qmd) $B(n, p)$.
+
+**Properties.**
+
+$$E(X) = \frac{\alpha}{\alpha + \beta}, \qquad \operatorname{Var}(X) = \frac{\alpha\beta}{(\alpha + \beta)^2(\alpha + \beta + 1)}.$$
+
+For $\alpha, \beta > 1$, the [mode](../mode-median/index.qmd) is $\frac{\alpha - 1}{\alpha + \beta - 2}$. The mean depends only on the ratio of $\alpha$ to $\beta$, while the variance shrinks as the sum $\alpha + \beta$ grows.
+
+**Shapes.** The beta distribution is very flexible:
+
+- $\alpha = \beta = 1$: the [uniform](../uniform-distribution/index.qmd) $U(0, 1)$.
+- $\alpha = \beta$: symmetric about $\frac12$, more and more concentrated as the parameters grow.
+- $\alpha > \beta$: the mass moves towards 1. For $\alpha < \beta$, towards 0.
+- $\alpha < 1$ or $\beta < 1$: the density blows up at 0 or at 1. With $\alpha, \beta < 1$ it takes a "U" shape.
+
+In the interactive, change $\alpha$ and $\beta$. Try $\alpha = \beta = 1$, then $\alpha = \beta = 0.5$, and finally $\alpha = 8$, $\beta = 4$ for the example in the introduction.
+
+::: {.ix-panel}
+::: {.ix-title}
+The Beta(α, β) family
+:::
+
+```{ojs}
+//| echo: false
+viewof a60 = Inputs.range([0.2, 30], {step: 0.1, value: 8, label: "α"})
+viewof b60 = Inputs.range([0.2, 30], {step: 0.1, value: 4, label: "β"})
+viewof c60 = Inputs.range([0, 1], {step: 0.01, value: 0.5, label: "c for P(X > c)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const al = a60, be = b60;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const lB = lg(al) + lg(be) - lg(al + be);
+  const f = x => (x <= 0 || x >= 1) ? 0 : Math.exp((al - 1) * Math.log(x) + (be - 1) * Math.log(1 - x) - lB);
+  const cf = (a, b, x) => { let c = 1, d = 1 - (a + b) * x / (a + 1); d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); let h = d;
+    for (let m = 1; m <= 300; m++) { const m2 = 2 * m;
+      for (const aa of [m * (b - m) * x / ((a + m2 - 1) * (a + m2)), -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1))]) {
+        d = 1 + aa * d; d = 1 / (Math.abs(d) < 1e-300 ? 1e-300 : d); c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; h *= d * c; } }
+    return h; };
+  const cdf = x => { if (x <= 0) return 0; if (x >= 1) return 1;
+    const front = Math.exp(al * Math.log(x) + be * Math.log(1 - x) - lB);
+    return x < (al + 1) / (al + be + 2) ? front * cf(al, be, x) / al : 1 - front * cf(be, al, 1 - x) / be; };
+  const tail = 1 - Math.min(1, cdf(c60));
+  const grid = d3.range(0.0025, 1, 0.0025);
+  const mean = al / (al + be), v = al * be / ((al + be) ** 2 * (al + be + 1));
+  const ymax = Math.min(d3.max(grid, f), 12) * 1.12 || 1;
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([0, 1], [L, R]), sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(f(x)))([c60, ...grid.filter(x => x > c60)])).attr("fill", "#f28e2b").attr("opacity", 0.6);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", sx(mean)).attr("x2", sx(mean)).attr("y1", T0).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "2 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(0, 1.01, 0.2).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US", {maximumFractionDigits: 1})));
+  const fm = (x, d = 4) => x.toLocaleString("en-US", {maximumFractionDigits: d});
+  const mode = al > 1 && be > 1 ? fm((al - 1) / (al + be - 2)) : "not in the interior";
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> density of Beta(${fm(al, 1)}, ${fm(be, 1)}) &nbsp; ┆ mean &nbsp; <span style="color:#f28e2b">■</span> P(X > c)</div>
+    <table class="ix-tbl">
+      <tr><td>E(X) = α/(α + β)</td><td>${fm(mean)}</td></tr>
+      <tr><td>Standard deviation</td><td>${fm(Math.sqrt(v))}</td></tr>
+      <tr><td>Mode (α − 1)/(α + β − 2)</td><td>${mode}</td></tr>
+      <tr><td>P(X > ${fm(c60, 2)})</td><td><b>${fm(tail)}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## A distribution for an unknown probability
+
+Back to the games. Before seeing any results, suppose we have no preference about $p$, so we describe it with $U(0, 1) = \text{Beta}(1, 1)$. The probability of seeing 7 wins in 10 games, if the win probability is $p$, is $\binom{10}{7} p^7 (1 - p)^3$. By [Bayes' theorem](../bayes-theorem/index.qmd), the distribution of $p$ **after** the data is proportional to the product:
+
+$$f(p \mid \text{7 wins in 10}) \propto 1 \cdot p^7 (1 - p)^3,$$
+
+which is $\text{Beta}(8, 4)$. In general, with $k$ successes in $n$ trials and a uniform prior, we get $\text{Beta}(k + 1,\ n - k + 1)$.
+
+What does it tell us? The mean is $8/12 \approx 0.667$ and the standard deviation about `r fmt(sqrt(8 * 4 / (12^2 * 13)), 3)`. The probability that A really is the better team, $p > 0.5$, is $P(X > 0.5) \approx$ `r fmt(1 - pbeta(0.5, 8, 4), 3)`. After 10 games we are fairly confident that A is better, but not certain. Had it been 70 wins in 100, the distribution would be $\text{Beta}(71, 31)$, much narrower, and the same probability would be `r fmt(1 - pbeta(0.5, 71, 31), 5)`.
+
+This idea is the basis of **Bayesian statistics**: the unknown parameter has a distribution, which is updated with every new piece of data.
+
+## Sorted uniform values
+
+The beta distribution also appears in a completely different way. We draw $n$ independent random numbers $U_1, \ldots, U_n$ from $U(0, 1)$ and sort them: $U_{(1)} < U_{(2)} < \cdots < U_{(n)}$. $U_{(1)}$ is the minimum and $U_{(n)}$ the maximum. Then
+
+$$U_{(k)} \sim \text{Beta}(k,\ n + 1 - k), \qquad k = 1, \ldots, n.$$
+
+*Why.* The $k$-th smallest value is at most $x$ if and only if at least $k$ of the $n$ values are at most $x$. Each is $\le x$ with probability $x$, independently of the others, so their number is $B(n, x)$:
+
+$$P\big(U_{(k)} \le x\big) = \sum_{j=k}^{n} \binom{n}{j} x^j (1 - x)^{n - j}.$$
+
+Differentiating with respect to $x$, the terms cancel in pairs and we are left with $\frac{n!}{(k - 1)!\,(n - k)!}\, x^{k - 1}(1 - x)^{n - k}$, the density of $\text{Beta}(k, n + 1 - k)$.
+
+For example, if we draw 20 random numbers from $U(0, 1)$, the 7th smallest follows $\text{Beta}(7, 14)$, with mean $7/21 = 1/3$. In general, $E\big(U_{(k)}\big) = \frac{k}{n + 1}$: on average, the $n$ values split $[0, 1]$ into $n + 1$ equal pieces.
+
+In the interactive, each simulation draws $n$ random numbers and keeps the $k$-th smallest. The strip at the top shows one simulation, with the $k$-th number in orange.
+
+::: {.ix-panel}
+::: {.ix-title}
+The k-th smallest of n random numbers
+:::
+
+```{ojs}
+//| echo: false
+viewof os60 = {
+  const n = Inputs.range([1, 40], {step: 1, value: 20, label: "count n"});
+  const k = Inputs.range([1, 40], {step: 1, value: 7, label: "position k"});
+  const wrap = html`<div>${n}${k}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({n: n.value, k: Math.min(k.value, n.value)})});
+  [n, k].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof new60 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  new60;
+  const {n, k} = os60, R0 = 5000;
+  const kth = () => { const u = d3.range(n).map(Math.random).sort((a, b) => a - b); return u; };
+  const one = kth();
+  const vals = d3.range(R0).map(() => kth()[k - 1]);
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const a = k, b = n + 1 - k, lB = lg(a) + lg(b) - lg(a + b);
+  const f = x => (x <= 0 || x >= 1) ? 0 : Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - lB);
+  const W = 460, L = 12, R = W - 10;
+  const sx = d3.scaleLinear([0, 1], [L, R]);
+  const s1 = d3.create("svg").attr("viewBox", `0 0 ${W} 40`).style("width", "100%").style("max-width", "580px");
+  s1.append("line").attr("x1", L).attr("x2", R).attr("y1", 20).attr("y2", 20).attr("stroke", "#333").attr("stroke-width", 1.5);
+  one.forEach((x, i) => s1.append("circle").attr("cx", sx(x)).attr("cy", 20).attr("r", i === k - 1 ? 8 : 5).attr("fill", i === k - 1 ? "#f28e2b" : "#4e79a7").attr("opacity", 0.85));
+  const H = 190, T0 = 8, B = H - 22;
+  const bins = d3.bin().domain([0, 1]).thresholds(d3.range(0, 1, 0.025))(vals);
+  const dens = bn => bn.length / R0 / (bn.x1 - bn.x0);
+  const grid = d3.range(0.0025, 1, 0.0025);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(bins, dens), Math.min(d3.max(grid, f), 40)) * 1.1], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(bn => svg.append("rect").attr("x", sx(bn.x0) + 0.5).attr("width", sx(bn.x1) - sx(bn.x0) - 1).attr("y", sy(dens(bn))).attr("height", B - sy(dens(bn))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(f(x)))(grid)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(0, 1.01, 0.2).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US", {maximumFractionDigits: 1})));
+  const fm = x => x.toLocaleString("en-US", {maximumFractionDigits: 4});
+  return html`<div>${s1.node()}${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 5,000 values of the ${k}-th smallest &nbsp; <span style="color:#c25e00">—</span> Beta(${a}, ${b})</div>
+    <table class="ix-tbl">
+      <tr><td>Simulation average</td><td>${fm(d3.mean(vals))}</td></tr>
+      <tr><td>Theory k/(n + 1)</td><td>${fm(k / (n + 1))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## In R
+
+The functions are `dbeta()`, `pbeta()`, `qbeta()` and `rbeta()`, with arguments `shape1` $= \alpha$ and `shape2` $= \beta$. The beta function is `beta()`.
+
+```{r}
+#| label: beta-r
+# the beta function via the gamma function
+c(beta(8, 4), gamma(8) * gamma(4) / gamma(12))
+# 7 wins in 10: mean, P(p > 0.5) and the interval holding 95% of the probability
+c(mean = 8 / 12, P_gt_half = 1 - pbeta(0.5, 8, 4), qbeta(c(0.025, 0.975), 8, 4))
+# the 7th smallest of 20 uniforms
+u7 <- replicate(1e4, sort(runif(20))[7])
+c(sim_mean = mean(u7), theory = 7 / 21, sim_P = mean(u7 <= 0.3), pbeta = pbeta(0.3, 7, 14))
+# the same probability via the binomial: at least 7 of the 20 are <= 0.3
+1 - pbinom(6, 20, 0.3)
+```
+
+The last two calculations give the same number, `r fmt(pbeta(0.3, 7, 14), 4)`, as the link between the beta and the binomial predicts.
+
+## Summary
+
+- $X \sim \text{Beta}(\alpha, \beta)$ on $[0, 1]$: $f(x)$ $= x^{\alpha - 1}(1 - x)^{\beta - 1}/B(\alpha, \beta)$, with $B(\alpha, \beta)$ $= \Gamma(\alpha)\Gamma(\beta)/\Gamma(\alpha + \beta)$.
+- $E(X) = \frac{\alpha}{\alpha + \beta}$ and $\operatorname{Var}(X)$ $= \frac{\alpha\beta}{(\alpha + \beta)^2(\alpha + \beta + 1)}$. $\text{Beta}(1, 1)$ is $U(0, 1)$.
+- With $k$ successes in $n$ trials and a uniform prior, the unknown probability of success follows $\text{Beta}(k + 1, n - k + 1)$.
+- The $k$-th smallest of $n$ independent uniform numbers follows $\text{Beta}(k, n + 1 - k)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz60 = [
+  {q: "What is the mean of Beta(2, 6)?",
+   opts: ["1/4", "1/3", "2/6", "1/2"], ans: 0,
+   why: "α/(α + β) = 2/8 = 1/4."},
+  {q: "Which distribution is Beta(1, 1)?",
+   opts: ["The uniform U(0, 1)", "The exponential", "The normal N(0.5, 1)", "The binomial B(1, 0.5)"], ans: 0,
+   why: "With α = β = 1, f(x) = 1 on [0, 1]."},
+  {q: "A drug worked in 12 of 15 patients. With a uniform prior, the probability of success follows…",
+   opts: ["Beta(13, 4)", "Beta(12, 3)", "Beta(12, 15)", "Beta(4, 13)"], ans: 0,
+   why: "Beta(k + 1, n − k + 1) = Beta(13, 4)."},
+  {q: "Which distribution does the maximum of 5 independent U(0, 1) values follow?",
+   opts: ["Beta(5, 1)", "Beta(1, 5)", "Beta(5, 5)", "U(0, 1)"], ans: 0,
+   why: "U(n) ~ Beta(n, 1), with density 5x⁴ and mean 5/6."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz60.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz60.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Show that if $X \sim \text{Beta}(\alpha, \beta)$, then $E(X) = \frac{\alpha}{\alpha + \beta}$.
+
+**3.** If $X$ follows $\text{Beta}(2, 2)$, write down its density and find $P(1/4 < X \le 3/4)$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $$E(X) = \frac{1}{B(\alpha, \beta)} \int_0^1 x^{\alpha}(1 - x)^{\beta - 1}\,dx = \frac{B(\alpha + 1, \beta)}{B(\alpha, \beta)},$$
+   $$\frac{B(\alpha + 1, \beta)}{B(\alpha, \beta)} = \frac{\Gamma(\alpha + 1)\Gamma(\beta)}{\Gamma(\alpha + \beta + 1)} \cdot \frac{\Gamma(\alpha + \beta)}{\Gamma(\alpha)\Gamma(\beta)} = \frac{\alpha}{\alpha + \beta},$$
+   by $\Gamma(z + 1) = z\Gamma(z)$.
+3. $B(2, 2)$ $= \frac{1! \cdot 1!}{3!}$ $= \frac16$, so $f(x) = 6x(1 - x)$. Then $P(1/4 < X \le 3/4)$ $= \int_{1/4}^{3/4} 6x(1 - x)\,dx$ $= \big[3x^2 - 2x^3\big]_{1/4}^{3/4}$ $= \frac{27}{32} - \frac{5}{32}$ $= \frac{11}{16}$.
+:::
+
+---
+
+**Next post:** *Functions of random variables: E[g(X)] and the CDF method.*

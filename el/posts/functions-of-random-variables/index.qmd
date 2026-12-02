@@ -1,0 +1,262 @@
+---
+title: "Συναρτήσεις τυχαίων μεταβλητών: η E[g(X)] και η μέθοδος της CDF"
+description: "Πώς βρίσκουμε τη μέση τιμή και την κατανομή της Y = g(X): ο τύπος της E[g(X)], γιατί E[g(X)] ≠ g(E[X]), η συνάρτηση μάζας μιας διακριτής g(X), η μέθοδος της συνάρτησης κατανομής και ο τύπος για μονότονες g, με λυμένα παραδείγματα, προσομοίωση και R."
+date: 2027-04-19
+image: thumbnail.png
+categories: [Πιθανότητες, Τυχαίες μεταβλητές, R, Διαδραστικό]
+keywords: [συναρτήσεις τυχαίων μεταβλητών, μετασχηματισμός τυχαίας μεταβλητής, μέθοδος συνάρτησης κατανομής, CDF method, μέση τιμή συνάρτησης, LOTUS, ανισότητα Jensen, κατανομή του X², χ²(1), αντίστροφη εκθετική]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Η απόσταση που χρειάζεται ένα αυτοκίνητο για να σταματήσει από τη στιγμή που πατιέται το φρένο εξαρτάται από την ταχύτητα $x$. Σε μια μελέτη δίνεται από τον τύπο $g(x) = 0{,}008\,x^2$ μέτρα, με το $x$ σε km/h. Αν η ταχύτητα είναι τυχαία μεταβλητή $X$, τυχαία είναι και η απόσταση $Y = g(X)$. Πώς βρίσκουμε τη μέση τιμή της, ή ολόκληρη την κατανομή της; Τέτοια ερωτήματα εμφανίζονται παντού: η ισχύς είναι ανάλογη του τετραγώνου της τάσης, το εμβαδόν ενός κύκλου του τετραγώνου της ακτίνας, και κάθε τυποποίηση είναι συνάρτηση μιας τυχαίας μεταβλητής.
+
+## Η μέση τιμή της g(X)
+
+Για να βρούμε την $E\big(g(X)\big)$ **δεν** χρειάζεται να ξέρουμε την κατανομή της $Y$. Αρκεί να σταθμίσουμε τις τιμές $g(x)$ με την κατανομή της $X$:
+
+$$E\big(g(X)\big) = \int_{-\infty}^{\infty} g(x)\,f(x)\,dx \quad \text{(συνεχής)}, \qquad E\big(g(X)\big) = \sum_x g(x)\,f_X(x) \quad \text{(διακριτή)}.$$
+
+**Παράδειγμα 1.** Στη μελέτη του φρεναρίσματος, η ταχύτητα τη στιγμή που πατιέται το φρένο βρέθηκε ότι ακολουθεί την [ομοιόμορφη κατανομή](../uniform-distribution/index.qmd) $U(100, 140)$. Ποια είναι η αναμενόμενη απόσταση ακινητοποίησης;
+
+$$E(Y) = \int_{100}^{140} 0{,}008\,x^2 \cdot \frac{1}{40}\,dx = \frac{0{,}008}{40} \cdot \frac{140^3 - 100^3}{3} \approx `r fmt(0.008 / 40 * (140^3 - 100^3) / 3, 1)` \text{ m}.$$
+
+Η μέση ταχύτητα είναι $E(X) = 120$ km/h, και $g(120)$ $= 0{,}008 \cdot 120^2$ $= 115{,}2$ m. Άρα
+
+$$E\big(g(X)\big) \ne g\big(E(X)\big).$$
+
+Δεν είναι σύμπτωση. Η μέση τιμή «περνά μέσα» σε μια συνάρτηση για **κάθε** κατανομή της $X$ μόνο όταν η $g$ είναι γραμμική, $g(x) = ax + b$, οπότε $E(aX + b) = aE(X) + b$. Για κυρτή $g$, όπως η $x^2$, ισχύει πάντα $E\big(g(X)\big) \ge g\big(E(X)\big)$, η **ανισότητα του Jensen**. Για $g(x) = x^2$ είναι η γνωστή σχέση $E(X^2) - \big(E(X)\big)^2$ $= \operatorname{Var}(X) \ge 0$. Στην πράξη: αν υπολογίσουμε την απόσταση φρεναρίσματος στη μέση ταχύτητα, **υποεκτιμούμε** τη μέση απόσταση.
+
+## Διακριτή g(X): η συνάρτηση μάζας
+
+Αν η $X$ είναι διακριτή, η $Y = g(X)$ είναι επίσης διακριτή, με τιμές τα $g(x)$. Η πιθανότητα μιας τιμής $y$ είναι το άθροισμα των πιθανοτήτων όλων των $x$ που απεικονίζονται σε αυτήν:
+
+$$f_Y(y) = P(Y = y) = \sum_{x:\ g(x) = y} f_X(x).$$
+
+**Παράδειγμα 2.** Η $X$ παίρνει τις τιμές $-1, 0, 1, 2, 3$, καθεμία με πιθανότητα $1/5$. Βρείτε τη συνάρτηση μάζας της $Y = |X|$.
+
+Οι τιμές της $Y$ είναι $0, 1, 2, 3$. Το $y = 1$ προέρχεται από δύο τιμές, το $x = -1$ και το $x = 1$, άρα
+
+$$P(Y = 0) = \tfrac15, \qquad P(Y = 1) = \tfrac25, \qquad P(Y = 2) = \tfrac15, \qquad P(Y = 3) = \tfrac15.$$
+
+**Παράδειγμα 3.** Η $X$ παίρνει τις τιμές $0, \frac\pi4, \frac\pi2, \frac{3\pi}4, \pi$, καθεμία με πιθανότητα $1/5$. Βρείτε την $E(\sin X)$.
+
+$$E(\sin X) = \frac15\Big(0 + \frac{\sqrt2}{2} + 1 + \frac{\sqrt2}{2} + 0\Big) = \frac{1 + \sqrt2}{5} \approx 0{,}483.$$
+
+## Συνεχής g(X): η μέθοδος της συνάρτησης κατανομής
+
+Για συνεχή $X$, η πιο ασφαλής μέθοδος είναι να βρούμε πρώτα τη [συνάρτηση κατανομής](../cumulative-distribution-function/index.qmd) της $Y$ και μετά να παραγωγίσουμε:
+
+1. Βρίσκουμε τις δυνατές τιμές της $Y$.
+2. Για κάθε $y$, γράφουμε το ενδεχόμενο $\{Y \le y\} = \{g(X) \le y\}$ ως ενδεχόμενο για τη $X$ και εκφράζουμε την $F_Y(y)$ μέσω της $F_X$.
+3. Παραγωγίζουμε: $f_Y(y) = F_Y'(y)$.
+
+**Παράδειγμα 4.** Αν $X \sim \text{Exp}(\lambda)$, βρείτε την κατανομή της $Y = 1/X$.
+
+Η $Y$ παίρνει θετικές τιμές. Για $y > 0$, επειδή η $1/x$ είναι φθίνουσα στο $(0, \infty)$,
+
+$$F_Y(y) = P(1/X \le y) = P(X \ge 1/y) = e^{-\lambda/y}.$$
+
+Παραγωγίζοντας, $f_Y(y)$ $= e^{-\lambda/y} \cdot \dfrac{\lambda}{y^2}$, για $y > 0$. Είναι η **αντίστροφη εκθετική κατανομή**, που χρησιμοποιείται για παράδειγμα σε μοντέλα ασύρματων τηλεπικοινωνιών με εξασθένηση σήματος (fading).
+
+**Παράδειγμα 5.** Αν $X \sim U(0, 1)$, βρείτε την $E(Y)$, την $F_Y$ και την $f_Y$ της $Y = e^X$.
+
+Η $Y$ παίρνει τιμές στο $[1, e]$, και $E(Y)$ $= \int_0^1 e^x\,dx$ $= e - 1$ $\approx 1{,}718$. Για $1 \le y \le e$,
+
+$$F_Y(y) = P(e^X \le y) = P(X \le \ln y) = \ln y, \qquad f_Y(y) = \frac1y.$$
+
+**Παράδειγμα 6.** Αν $X \sim U(0, 1)$, δείξτε ότι η $Y = -\ln X$ ακολουθεί την $\text{Exp}(1)$.
+
+Η $Y$ παίρνει τιμές στο $(0, \infty)$. Για $y > 0$,
+
+$$F_Y(y) = P(-\ln X \le y) = P(X \ge e^{-y}) = 1 - e^{-y},$$
+
+η συνάρτηση κατανομής της $\text{Exp}(1)$. Το αποτέλεσμα αυτό είναι η βάση της **μεθόδου αντίστροφου μετασχηματισμού**, του επόμενου άρθρου: από ομοιόμορφους τυχαίους αριθμούς παράγουμε τιμές οποιασδήποτε κατανομής.
+
+## Ο τύπος για μονότονες συναρτήσεις
+
+Όταν η $g$ είναι γνησίως μονότονη και παραγωγίσιμη, τα βήματα της μεθόδου δίνουν έναν γενικό τύπο.
+
+**Θεώρημα.** Αν η $X$ είναι συνεχής με πυκνότητα $f_X$ και η $g$ είναι γνησίως μονότονη και συνεχώς παραγωγίσιμη στο πεδίο τιμών της $X$, τότε η $Y = g(X)$ έχει πυκνότητα
+
+$$f_Y(y) = f_X\big(g^{-1}(y)\big)\,\left|\frac{d}{dy}\, g^{-1}(y)\right|.$$
+
+*Απόδειξη.* Αν η $g$ είναι αύξουσα, τότε $\{g(X) \le y\} = \{X \le g^{-1}(y)\}$, άρα
+
+$$F_Y(y) = F_X\big(g^{-1}(y)\big) \quad\Rightarrow\quad f_Y(y) = f_X\big(g^{-1}(y)\big)\,\frac{d}{dy}g^{-1}(y),$$
+
+με θετική παράγωγο. Αν η $g$ είναι φθίνουσα, τότε $\{g(X) \le y\} = \{X \ge g^{-1}(y)\}$, άρα
+
+$$F_Y(y) = 1 - F_X\big(g^{-1}(y)\big) \quad\Rightarrow\quad f_Y(y) = -f_X\big(g^{-1}(y)\big)\,\frac{d}{dy}g^{-1}(y),$$
+
+όπου τώρα η παράγωγος είναι αρνητική. Και στις δύο περιπτώσεις παίρνουμε την απόλυτη τιμή. $\square$
+
+Για το Παράδειγμα 6: $g(x) = -\ln x$ είναι φθίνουσα, $g^{-1}(y) = e^{-y}$ και $\big|\frac{d}{dy}e^{-y}\big| = e^{-y}$, άρα $f_Y(y) = 1 \cdot e^{-y}$. Με τον ίδιο τρόπο, αν $X \sim N(\mu, \sigma^2)$ και $Z = (X - \mu)/\sigma$, τότε $g^{-1}(z) = \mu + \sigma z$ και $f_Z(z)$ $= \sigma f_X(\mu + \sigma z)$ $= \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$: είναι η [τυποποίηση](../normal-distribution/index.qmd).
+
+**Όταν η g δεν είναι μονότονη.** Ο τύπος δεν εφαρμόζεται, αλλά η μέθοδος της συνάρτησης κατανομής εξακολουθεί να λειτουργεί. Το σημαντικότερο παράδειγμα: αν $Z \sim N(0, 1)$, ποια είναι η κατανομή της $Y = Z^2$; Για $y > 0$,
+
+$$F_Y(y) = P(Z^2 \le y) = P(-\sqrt y \le Z \le \sqrt y) = 2\Phi(\sqrt y) - 1,$$
+
+και παραγωγίζοντας,
+
+$$f_Y(y) = 2\varphi(\sqrt y) \cdot \frac{1}{2\sqrt y} = \frac{1}{\sqrt{2\pi y}}\, e^{-y/2}, \qquad y > 0.$$
+
+Αυτή είναι η πυκνότητα της $\chi^2(1)$ $= \text{Γάμμα}\big(\tfrac12, \tfrac12\big)$, όπως αναφέραμε στο άρθρο για την [κατανομή γάμμα](../gamma-distribution/index.qmd). Γενικά, όταν σε ένα $y$ αντιστοιχούν πολλά $x_i$, οι συνεισφορές τους προστίθενται: $f_Y(y) = \sum_i f_X(x_i)/|g'(x_i)|$.
+
+Στο διαδραστικό επιλέξτε την κατανομή της $X$ και τη συνάρτηση $g$. Το ιστόγραμμα είναι 20.000 προσομοιωμένες τιμές της $Y = g(X)$ και η καμπύλη η πυκνότητα που δίνει ο τύπος. Ο πίνακας συγκρίνει την $E\big(g(X)\big)$ με την $g\big(E(X)\big)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η κατανομή της Y = g(X)
+:::
+
+```{ojs}
+//| echo: false
+viewof X61 = Inputs.radio(["U(0, 1)", "Exp(1)", "N(0, 1)"], {value: "N(0, 1)", label: "X"})
+viewof g61 = Inputs.radio(["x²", "eˣ", "−ln x", "2x + 1"], {value: "x²", label: "g(x)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const Xs = {
+    "U(0, 1)": {r: () => Math.random(), f: x => (x > 0 && x < 1) ? 1 : 0, mean: 0.5, pos: true},
+    "Exp(1)": {r: () => -Math.log(1 - Math.random()), f: x => x > 0 ? Math.exp(-x) : 0, mean: 1, pos: true},
+    "N(0, 1)": {r: () => { const u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }, f: x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), mean: 0, pos: false}
+  };
+  const gs = {
+    "x²": {g: x => x * x, inv: y => y > 0 ? [Math.sqrt(y), -Math.sqrt(y)] : [], dinv: y => 1 / (2 * Math.sqrt(y))},
+    "eˣ": {g: Math.exp, inv: y => y > 0 ? [Math.log(y)] : [], dinv: y => 1 / y},
+    "−ln x": {g: x => -Math.log(x), inv: y => [Math.exp(-y)], dinv: y => Math.exp(-y)},
+    "2x + 1": {g: x => 2 * x + 1, inv: y => [(y - 1) / 2], dinv: y => 0.5}
+  };
+  const E = {"U(0, 1)": {"x²": [1 / 3], "eˣ": [Math.E - 1], "−ln x": [1], "2x + 1": [2]},
+             "Exp(1)": {"x²": [2], "eˣ": [Infinity], "−ln x": [0.5772156649], "2x + 1": [3]},
+             "N(0, 1)": {"x²": [1], "eˣ": [Math.exp(0.5)], "2x + 1": [1]}};
+  const X = Xs[X61], G = gs[g61];
+  if (!X.pos && g61 === "−ln x") return html`<div class="ix-note"><span class="ix-no">Η −ln x ορίζεται μόνο για x > 0, ενώ η N(0, 1) παίρνει και αρνητικές τιμές.</span> Επιλέξτε άλλη συνάρτηση ή άλλη κατανομή.</div>`;
+  const ys = d3.range(20000).map(() => G.g(X.r()));
+  const fy = y => d3.sum(G.inv(y), x => X.f(x)) * Math.abs(G.dinv(y));
+  const sorted = ys.slice().sort((a, b) => a - b);
+  const xmin = g61 === "2x + 1" ? sorted[Math.floor(0.002 * ys.length)] : (g61 === "eˣ" && X61 !== "N(0, 1)") ? 1 : 0;
+  const top = X61 === "U(0, 1)" ? sorted[ys.length - 1] : sorted[Math.floor(0.985 * ys.length)];
+  const xmax = top + (top - xmin) * 0.03;
+  const inR = ys.filter(y => y >= xmin && y <= xmax);
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [L, R]);
+  const bins = d3.bin().domain([xmin, xmax]).thresholds(40)(inR);
+  const dens = b => b.length / ys.length / (b.x1 - b.x0);
+  const grid = d3.range(xmin + (xmax - xmin) / 600, xmax, (xmax - xmin) / 600);
+  const ymax = Math.max(d3.max(bins, dens), d3.max(grid.filter(y => y > xmin + (xmax - xmin) * 0.02), fy) || 0) * 1.1;
+  const sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line().x(y => sx(y)).y(y => sy(fy(y)))(grid)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 7).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("el-GR")));
+  const fm = v => Number.isFinite(v) ? v.toLocaleString("el-GR", {maximumFractionDigits: 3}) : "∞ (δεν υπάρχει)";
+  const ex = E[X61][g61][0];
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 20.000 τιμές της Y = g(X) &nbsp; <span style="color:#c25e00">—</span> f<sub>Y</sub>(y) = Σ f<sub>X</sub>(x<sub>i</sub>) / |g′(x<sub>i</sub>)|</div>
+    <table class="ix-tbl">
+      <tr><td>E(g(X)), θεωρητικά</td><td><b>${fm(ex)}</b></td></tr>
+      <tr><td>Μέσος όρος των 20.000 τιμών</td><td>${fm(d3.mean(ys))}</td></tr>
+      <tr><td>g(E(X)) = g(${fm(X.mean)})</td><td>${fm(G.g(X.mean))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Με $X \sim \text{Exp}(1)$ και $g(x) = e^x$ η μέση τιμή δεν υπάρχει, γιατί το ολοκλήρωμα $\int_0^\infty e^x e^{-x}\,dx$ απειρίζεται. Ο μέσος όρος της προσομοίωσης αλλάζει πολύ από τη μια επανάληψη στην άλλη: είναι το πρώτο σημάδι ότι κάτι τέτοιο συμβαίνει.
+
+## Σε R
+
+```{r}
+#| label: functions-r
+# Παράδειγμα 1: E(g(X)) με ολοκλήρωση και με προσομοίωση, έναντι g(E(X))
+g <- function(x) 0.008 * x^2
+c(integral = integrate(function(x) g(x) * dunif(x, 100, 140), 100, 140)$value,
+  simulation = mean(g(runif(1e6, 100, 140))), g_of_mean = g(120))
+# Παράδειγμα 3
+mean(sin(c(0, pi/4, pi/2, 3*pi/4, pi)))
+# Παράδειγμα 6: -ln U ~ Exp(1)
+y <- -log(runif(1e5))
+c(mean = mean(y), P_gt_2 = mean(y > 2), exact = exp(-2))
+# Z^2 ~ χ²(1)
+z2 <- rnorm(1e5)^2
+c(sim = mean(z2 <= 2), formula = 2 * pnorm(sqrt(2)) - 1, chisq = pchisq(2, 1))
+```
+
+## Σύνοψη
+
+- $E\big(g(X)\big) = \int g(x) f(x)\,dx$ ή $\sum_x g(x) f_X(x)$: δεν χρειάζεται η κατανομή της $g(X)$.
+- Γενικά $E\big(g(X)\big) \ne g\big(E(X)\big)$. Η ισότητα ισχύει για κάθε κατανομή μόνο όταν η $g$ είναι γραμμική.
+- Για διακριτή $X$: $f_Y(y) = \sum_{x:\,g(x) = y} f_X(x)$. Για συνεχή: βρίσκουμε την $F_Y(y) = P(g(X) \le y)$ και παραγωγίζουμε.
+- Για γνησίως μονότονη $g$: $f_Y(y)$ $= f_X\big(g^{-1}(y)\big)\,\big|\frac{d}{dy}g^{-1}(y)\big|$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz61 = [
+  {q: "Αν E(X) = 3 και Var(X) = 4, πόση είναι η E(X²);",
+   opts: ["13", "9", "4", "7"], ans: 0,
+   why: "E(X²) = Var(X) + (E(X))² = 4 + 9 = 13. Όχι 9 = (E(X))²."},
+  {q: "Αν X ~ U(0, 2), ποια είναι η E(X²);",
+   opts: ["4/3", "1", "2", "2/3"], ans: 0,
+   why: "∫₀² x² · ½ dx = 8/6 = 4/3, μεγαλύτερο από το (E(X))² = 1."},
+  {q: "Η X παίρνει τις τιμές −2, −1, 0, 1, 2 με πιθανότητα 1/5 η καθεμία. Πόση είναι η P(X² = 1);",
+   opts: ["2/5", "1/5", "1/2", "4/5"], ans: 0,
+   why: "X² = 1 για X = −1 και για X = 1: 1/5 + 1/5 = 2/5."},
+  {q: "Αν η X έχει πυκνότητα f_X και Y = 3X + 2, ποια είναι η f_Y(y);",
+   opts: ["f_X((y − 2)/3) / 3", "3 f_X(y) + 2", "f_X(3y + 2)", "f_X((y − 2)/3)"], ans: 0,
+   why: "g⁻¹(y) = (y − 2)/3 με παράγωγο 1/3, άρα f_Y(y) = f_X((y − 2)/3) · 1/3."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz61.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz61.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** Αν $X \sim \text{Exp}(\lambda)$, βρείτε τη συνάρτηση κατανομής και την πυκνότητα της $Y = X^3$.
+
+**3.** Αν $X \sim U(-1, 1)$, βρείτε την κατανομή της $Y = X^2$. Είναι ομοιόμορφη;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Η $Y$ παίρνει τιμές στο $(0, \infty)$ και η $x^3$ είναι αύξουσα, άρα για $y > 0$: $F_Y(y)$ $= P(X \le y^{1/3})$ $= 1 - e^{-\lambda y^{1/3}}$ και $f_Y(y)$ $= \frac{\lambda}{3} y^{-2/3} e^{-\lambda y^{1/3}}$.
+3. Για $0 \le y \le 1$: $F_Y(y)$ $= P(-\sqrt y \le X \le \sqrt y)$ $= \frac{2\sqrt y}{2}$ $= \sqrt y$, άρα $f_Y(y) = \frac{1}{2\sqrt y}$. Δεν είναι ομοιόμορφη: οι τιμές συγκεντρώνονται κοντά στο 0, γιατί το τετράγωνο ενός αριθμού του $(-1, 1)$ είναι μικρότερο από τον ίδιο κατ' απόλυτη τιμή. Είναι η $\text{Beta}\big(\frac12, 1\big)$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Από την ομοιόμορφη σε κάθε κατανομή: η μέθοδος αντίστροφου μετασχηματισμού.*

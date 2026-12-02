@@ -1,0 +1,264 @@
+---
+title: "Functions of random variables: E[g(X)] and the CDF method"
+description: "How to find the mean and the distribution of Y = g(X): the formula for E[g(X)], why E[g(X)] ≠ g(E[X]), the pmf of a discrete g(X), the CDF method and the change-of-variables formula for monotone g, with worked examples, simulation and R."
+date: 2027-04-19
+image: thumbnail.png
+categories: [Probability, Random variables, R, Interactive]
+keywords: [functions of random variables, transformation of random variables, CDF method, change of variables, LOTUS, law of the unconscious statistician, Jensen inequality, distribution of X squared, chi-square with one degree of freedom, inverse exponential distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The distance a car needs to stop from the moment the brake is pressed depends on its speed $x$. In one study it is given by $g(x) = 0.008\,x^2$ metres, with $x$ in km/h. If the speed is a random variable $X$, the distance $Y = g(X)$ is random too. How do we find its mean, or its whole distribution? Such questions are everywhere: power is proportional to the square of the voltage, the area of a circle to the square of its radius, and every standardization is a function of a random variable.
+
+## The mean of g(X)
+
+To find $E\big(g(X)\big)$ we do **not** need the distribution of $Y$. It is enough to weight the values $g(x)$ by the distribution of $X$:
+
+$$E\big(g(X)\big) = \int_{-\infty}^{\infty} g(x)\,f(x)\,dx \quad \text{(continuous)}, \qquad E\big(g(X)\big) = \sum_x g(x)\,f_X(x) \quad \text{(discrete)}.$$
+
+This rule is sometimes called the *law of the unconscious statistician* (LOTUS).
+
+**Example 1.** In the braking study, the speed at the moment the brake is pressed was found to follow the [uniform distribution](../uniform-distribution/index.qmd) $U(100, 140)$. What is the expected stopping distance?
+
+$$E(Y) = \int_{100}^{140} 0.008\,x^2 \cdot \frac{1}{40}\,dx = \frac{0.008}{40} \cdot \frac{140^3 - 100^3}{3} \approx `r fmt(0.008 / 40 * (140^3 - 100^3) / 3, 1)` \text{ m}.$$
+
+The mean speed is $E(X) = 120$ km/h, and $g(120) = 0.008 \cdot 120^2 = 115.2$ m. So
+
+$$E\big(g(X)\big) \ne g\big(E(X)\big).$$
+
+This is no coincidence. The mean "passes through" a function for **every** distribution of $X$ only when $g$ is linear, $g(x) = ax + b$, in which case $E(aX + b) = aE(X) + b$. For a convex $g$, such as $x^2$, we always have $E\big(g(X)\big) \ge g\big(E(X)\big)$: **Jensen's inequality**. For $g(x) = x^2$ it is the familiar $E(X^2) - \big(E(X)\big)^2$ $= \operatorname{Var}(X) \ge 0$. In practice: if we compute the stopping distance at the average speed, we **underestimate** the average stopping distance.
+
+## Discrete g(X): the pmf
+
+If $X$ is discrete, $Y = g(X)$ is discrete too, with values $g(x)$. The probability of a value $y$ is the sum of the probabilities of all the $x$ that map to it:
+
+$$f_Y(y) = P(Y = y) = \sum_{x:\ g(x) = y} f_X(x).$$
+
+**Example 2.** $X$ takes the values $-1, 0, 1, 2, 3$, each with probability $1/5$. Find the pmf of $Y = |X|$.
+
+The values of $Y$ are $0, 1, 2, 3$. The value $y = 1$ comes from two values, $x = -1$ and $x = 1$, so
+
+$$P(Y = 0) = \tfrac15, \qquad P(Y = 1) = \tfrac25, \qquad P(Y = 2) = \tfrac15, \qquad P(Y = 3) = \tfrac15.$$
+
+**Example 3.** $X$ takes the values $0, \frac\pi4, \frac\pi2, \frac{3\pi}4, \pi$, each with probability $1/5$. Find $E(\sin X)$.
+
+$$E(\sin X) = \frac15\Big(0 + \frac{\sqrt2}{2} + 1 + \frac{\sqrt2}{2} + 0\Big) = \frac{1 + \sqrt2}{5} \approx 0.483.$$
+
+## Continuous g(X): the CDF method
+
+For continuous $X$, the safest method is to find the [CDF](../cumulative-distribution-function/index.qmd) of $Y$ first and then differentiate:
+
+1. Find the possible values of $Y$.
+2. For each $y$, write the event $\{Y \le y\} = \{g(X) \le y\}$ as an event about $X$ and express $F_Y(y)$ through $F_X$.
+3. Differentiate: $f_Y(y) = F_Y'(y)$.
+
+**Example 4.** If $X \sim \text{Exp}(\lambda)$, find the distribution of $Y = 1/X$.
+
+$Y$ takes positive values. For $y > 0$, since $1/x$ is decreasing on $(0, \infty)$,
+
+$$F_Y(y) = P(1/X \le y) = P(X \ge 1/y) = e^{-\lambda/y}.$$
+
+Differentiating, $f_Y(y)$ $= e^{-\lambda/y} \cdot \dfrac{\lambda}{y^2}$, for $y > 0$. This is the **inverse exponential distribution**, used for example in models of wireless communication with signal fading.
+
+**Example 5.** If $X \sim U(0, 1)$, find $E(Y)$, $F_Y$ and $f_Y$ for $Y = e^X$.
+
+$Y$ takes values in $[1, e]$, and $E(Y)$ $= \int_0^1 e^x\,dx$ $= e - 1$ $\approx 1.718$. For $1 \le y \le e$,
+
+$$F_Y(y) = P(e^X \le y) = P(X \le \ln y) = \ln y, \qquad f_Y(y) = \frac1y.$$
+
+**Example 6.** If $X \sim U(0, 1)$, show that $Y = -\ln X$ follows $\text{Exp}(1)$.
+
+$Y$ takes values in $(0, \infty)$. For $y > 0$,
+
+$$F_Y(y) = P(-\ln X \le y) = P(X \ge e^{-y}) = 1 - e^{-y},$$
+
+the CDF of $\text{Exp}(1)$. This result is the basis of the **inverse transform method**, the subject of the next post: from uniform random numbers we generate values from any distribution.
+
+## The formula for monotone functions
+
+When $g$ is strictly monotone and differentiable, the steps of the method give a general formula.
+
+**Theorem.** If $X$ is continuous with density $f_X$ and $g$ is strictly monotone and continuously differentiable on the range of $X$, then $Y = g(X)$ has density
+
+$$f_Y(y) = f_X\big(g^{-1}(y)\big)\,\left|\frac{d}{dy}\, g^{-1}(y)\right|.$$
+
+*Proof.* If $g$ is increasing, then $\{g(X) \le y\} = \{X \le g^{-1}(y)\}$, so
+
+$$F_Y(y) = F_X\big(g^{-1}(y)\big) \quad\Rightarrow\quad f_Y(y) = f_X\big(g^{-1}(y)\big)\,\frac{d}{dy}g^{-1}(y),$$
+
+with a positive derivative. If $g$ is decreasing, then $\{g(X) \le y\} = \{X \ge g^{-1}(y)\}$, so
+
+$$F_Y(y) = 1 - F_X\big(g^{-1}(y)\big) \quad\Rightarrow\quad f_Y(y) = -f_X\big(g^{-1}(y)\big)\,\frac{d}{dy}g^{-1}(y),$$
+
+where the derivative is now negative. In both cases we get the absolute value. $\square$
+
+For Example 6: $g(x) = -\ln x$ is decreasing, $g^{-1}(y) = e^{-y}$ and $\big|\frac{d}{dy}e^{-y}\big| = e^{-y}$, so $f_Y(y) = 1 \cdot e^{-y}$. In the same way, if $X \sim N(\mu, \sigma^2)$ and $Z = (X - \mu)/\sigma$, then $g^{-1}(z) = \mu + \sigma z$ and $f_Z(z)$ $= \sigma f_X(\mu + \sigma z)$ $= \frac{1}{\sqrt{2\pi}} e^{-z^2/2}$: this is [standardization](../normal-distribution/index.qmd).
+
+**When g is not monotone.** The formula does not apply, but the CDF method still works. The most important example: if $Z \sim N(0, 1)$, what is the distribution of $Y = Z^2$? For $y > 0$,
+
+$$F_Y(y) = P(Z^2 \le y) = P(-\sqrt y \le Z \le \sqrt y) = 2\Phi(\sqrt y) - 1,$$
+
+and differentiating,
+
+$$f_Y(y) = 2\varphi(\sqrt y) \cdot \frac{1}{2\sqrt y} = \frac{1}{\sqrt{2\pi y}}\, e^{-y/2}, \qquad y > 0.$$
+
+This is the density of $\chi^2(1)$ $= \text{Gamma}\big(\tfrac12, \tfrac12\big)$, as mentioned in the post on the [gamma distribution](../gamma-distribution/index.qmd). In general, when several $x_i$ map to the same $y$, their contributions add up: $f_Y(y) = \sum_i f_X(x_i)/|g'(x_i)|$.
+
+In the interactive, choose the distribution of $X$ and the function $g$. The histogram shows 20,000 simulated values of $Y = g(X)$ and the curve the density given by the formula. The table compares $E\big(g(X)\big)$ with $g\big(E(X)\big)$.
+
+::: {.ix-panel}
+::: {.ix-title}
+The distribution of Y = g(X)
+:::
+
+```{ojs}
+//| echo: false
+viewof X61 = Inputs.radio(["U(0, 1)", "Exp(1)", "N(0, 1)"], {value: "N(0, 1)", label: "X"})
+viewof g61 = Inputs.radio(["x²", "eˣ", "−ln x", "2x + 1"], {value: "x²", label: "g(x)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const Xs = {
+    "U(0, 1)": {r: () => Math.random(), f: x => (x > 0 && x < 1) ? 1 : 0, mean: 0.5, pos: true},
+    "Exp(1)": {r: () => -Math.log(1 - Math.random()), f: x => x > 0 ? Math.exp(-x) : 0, mean: 1, pos: true},
+    "N(0, 1)": {r: () => { const u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }, f: x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), mean: 0, pos: false}
+  };
+  const gs = {
+    "x²": {g: x => x * x, inv: y => y > 0 ? [Math.sqrt(y), -Math.sqrt(y)] : [], dinv: y => 1 / (2 * Math.sqrt(y))},
+    "eˣ": {g: Math.exp, inv: y => y > 0 ? [Math.log(y)] : [], dinv: y => 1 / y},
+    "−ln x": {g: x => -Math.log(x), inv: y => [Math.exp(-y)], dinv: y => Math.exp(-y)},
+    "2x + 1": {g: x => 2 * x + 1, inv: y => [(y - 1) / 2], dinv: y => 0.5}
+  };
+  const E = {"U(0, 1)": {"x²": [1 / 3], "eˣ": [Math.E - 1], "−ln x": [1], "2x + 1": [2]},
+             "Exp(1)": {"x²": [2], "eˣ": [Infinity], "−ln x": [0.5772156649], "2x + 1": [3]},
+             "N(0, 1)": {"x²": [1], "eˣ": [Math.exp(0.5)], "2x + 1": [1]}};
+  const X = Xs[X61], G = gs[g61];
+  if (!X.pos && g61 === "−ln x") return html`<div class="ix-note"><span class="ix-no">−ln x is defined only for x > 0, but N(0, 1) also takes negative values.</span> Choose another function or distribution.</div>`;
+  const ys = d3.range(20000).map(() => G.g(X.r()));
+  const fy = y => d3.sum(G.inv(y), x => X.f(x)) * Math.abs(G.dinv(y));
+  const sorted = ys.slice().sort((a, b) => a - b);
+  const xmin = g61 === "2x + 1" ? sorted[Math.floor(0.002 * ys.length)] : (g61 === "eˣ" && X61 !== "N(0, 1)") ? 1 : 0;
+  const top = X61 === "U(0, 1)" ? sorted[ys.length - 1] : sorted[Math.floor(0.985 * ys.length)];
+  const xmax = top + (top - xmin) * 0.03;
+  const inR = ys.filter(y => y >= xmin && y <= xmax);
+  const W = 460, H = 200, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [L, R]);
+  const bins = d3.bin().domain([xmin, xmax]).thresholds(40)(inR);
+  const dens = b => b.length / ys.length / (b.x1 - b.x0);
+  const grid = d3.range(xmin + (xmax - xmin) / 600, xmax, (xmax - xmin) / 600);
+  const ymax = Math.max(d3.max(bins, dens), d3.max(grid.filter(y => y > xmin + (xmax - xmin) * 0.02), fy) || 0) * 1.1;
+  const sy = d3.scaleLinear([0, ymax], [B, T0]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", sx(b.x0) + 0.5).attr("width", Math.max(0, sx(b.x1) - sx(b.x0) - 1)).attr("y", sy(dens(b))).attr("height", B - sy(dens(b))).attr("fill", "#9ecae1"));
+  svg.append("path").attr("d", d3.line().x(y => sx(y)).y(y => sy(fy(y)))(grid)).attr("fill", "none").attr("stroke", "#c25e00").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 7).forEach(t => svg.append("text").attr("x", sx(t)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(t.toLocaleString("en-US")));
+  const fm = v => Number.isFinite(v) ? v.toLocaleString("en-US", {maximumFractionDigits: 3}) : "∞ (does not exist)";
+  const ex = E[X61][g61][0];
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> 20,000 values of Y = g(X) &nbsp; <span style="color:#c25e00">—</span> f<sub>Y</sub>(y) = Σ f<sub>X</sub>(x<sub>i</sub>) / |g′(x<sub>i</sub>)|</div>
+    <table class="ix-tbl">
+      <tr><td>E(g(X)), exact</td><td><b>${fm(ex)}</b></td></tr>
+      <tr><td>Average of the 20,000 values</td><td>${fm(d3.mean(ys))}</td></tr>
+      <tr><td>g(E(X)) = g(${fm(X.mean)})</td><td>${fm(G.g(X.mean))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $X \sim \text{Exp}(1)$ and $g(x) = e^x$ the mean does not exist, because the integral $\int_0^\infty e^x e^{-x}\,dx$ diverges. The simulated average changes a lot from one run to the next: that is the first sign that something like this is going on.
+
+## In R
+
+```{r}
+#| label: functions-r
+# Example 1: E(g(X)) by integration and by simulation, versus g(E(X))
+g <- function(x) 0.008 * x^2
+c(integral = integrate(function(x) g(x) * dunif(x, 100, 140), 100, 140)$value,
+  simulation = mean(g(runif(1e6, 100, 140))), g_of_mean = g(120))
+# Example 3
+mean(sin(c(0, pi/4, pi/2, 3*pi/4, pi)))
+# Example 6: -ln U ~ Exp(1)
+y <- -log(runif(1e5))
+c(mean = mean(y), P_gt_2 = mean(y > 2), exact = exp(-2))
+# Z^2 ~ chi-square(1)
+z2 <- rnorm(1e5)^2
+c(sim = mean(z2 <= 2), formula = 2 * pnorm(sqrt(2)) - 1, chisq = pchisq(2, 1))
+```
+
+## Summary
+
+- $E\big(g(X)\big) = \int g(x) f(x)\,dx$ or $\sum_x g(x) f_X(x)$: the distribution of $g(X)$ is not needed.
+- In general $E\big(g(X)\big) \ne g\big(E(X)\big)$. Equality holds for every distribution only when $g$ is linear.
+- For discrete $X$: $f_Y(y) = \sum_{x:\,g(x) = y} f_X(x)$. For continuous: find $F_Y(y) = P(g(X) \le y)$ and differentiate.
+- For strictly monotone $g$: $f_Y(y)$ $= f_X\big(g^{-1}(y)\big)\,\big|\frac{d}{dy}g^{-1}(y)\big|$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz61 = [
+  {q: "If E(X) = 3 and Var(X) = 4, what is E(X²)?",
+   opts: ["13", "9", "4", "7"], ans: 0,
+   why: "E(X²) = Var(X) + (E(X))² = 4 + 9 = 13. Not 9 = (E(X))²."},
+  {q: "If X ~ U(0, 2), what is E(X²)?",
+   opts: ["4/3", "1", "2", "2/3"], ans: 0,
+   why: "∫₀² x² · ½ dx = 8/6 = 4/3, larger than (E(X))² = 1."},
+  {q: "X takes the values −2, −1, 0, 1, 2 with probability 1/5 each. What is P(X² = 1)?",
+   opts: ["2/5", "1/5", "1/2", "4/5"], ans: 0,
+   why: "X² = 1 for X = −1 and for X = 1: 1/5 + 1/5 = 2/5."},
+  {q: "If X has density f_X and Y = 3X + 2, what is f_Y(y)?",
+   opts: ["f_X((y − 2)/3) / 3", "3 f_X(y) + 2", "f_X(3y + 2)", "f_X((y − 2)/3)"], ans: 0,
+   why: "g⁻¹(y) = (y − 2)/3 with derivative 1/3, so f_Y(y) = f_X((y − 2)/3) · 1/3."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz61.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz61.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** If $X \sim \text{Exp}(\lambda)$, find the CDF and the density of $Y = X^3$.
+
+**3.** If $X \sim U(-1, 1)$, find the distribution of $Y = X^2$. Is it uniform?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $Y$ takes values in $(0, \infty)$ and $x^3$ is increasing, so for $y > 0$: $F_Y(y)$ $= P(X \le y^{1/3})$ $= 1 - e^{-\lambda y^{1/3}}$ and $f_Y(y)$ $= \frac{\lambda}{3} y^{-2/3} e^{-\lambda y^{1/3}}$.
+3. For $0 \le y \le 1$: $F_Y(y)$ $= P(-\sqrt y \le X \le \sqrt y)$ $= \frac{2\sqrt y}{2}$ $= \sqrt y$, so $f_Y(y) = \frac{1}{2\sqrt y}$. It is not uniform: the values pile up near 0, because the square of a number in $(-1, 1)$ is smaller than the number itself in absolute value. It is $\text{Beta}\big(\frac12, 1\big)$.
+:::
+
+---
+
+**Next post:** *From uniform to anything: inverse transform sampling.*
