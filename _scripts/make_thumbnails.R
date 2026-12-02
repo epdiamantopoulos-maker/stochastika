@@ -537,6 +537,39 @@ thumbs[["exponential-exercises"]] <- function() {
   segments(0, 0, 8, 0, lwd = 4, col = ink)
 }
 
+thumbs[["normal-distribution"]] <- function() {
+  x <- seq(-3.6, 3.6, length.out = 500)
+  blank(c(-3.6, 3.6), c(0, 0.44))
+  for (k in 3:1) {
+    xs <- x[abs(x) <= k]
+    polygon(c(-k, xs, k), c(0, dnorm(xs), 0), col = a(col["blue"], c(0.25, 0.25, 0.3)[k]), border = NA)
+  }
+  lines(x, dnorm(x), lwd = 10, col = ink)
+  segments(0, 0, 0, dnorm(0), lwd = 4, lty = 2, col = col["orange"])
+  segments(-3.6, 0, 3.6, 0, lwd = 4, col = ink)
+}
+
+thumbs[["normal-computations"]] <- function() {
+  blank(c(0, 10), c(0, 1))
+  x <- seq(0.3, 9.7, length.out = 400); f <- function(x) 0.85 * exp(-(x - 5)^2 / 2.2)
+  xs <- x[x <= 3.6]
+  polygon(c(0.3, xs, 3.6), c(0.05, 0.05 + f(xs), 0.05), col = a(col["orange"], 0.8), border = NA)
+  lines(x, 0.05 + f(x), lwd = 9, col = ink)
+  segments(0.3, 0.05, 9.7, 0.05, lwd = 4, col = ink)
+  for (i in 0:3) for (j in 0:2) rect(6.6 + i * 0.75, 0.58 + j * 0.13, 7.3 + i * 0.75, 0.69 + j * 0.13,
+    col = if (i == 2 && j == 1) col["orange"] else a(col["blue"], 0.25), border = "white", lwd = 2)
+}
+
+thumbs[["normal-approximation"]] <- function() {
+  n <- 30; p <- 0.4; k <- 0:n; m <- n * p; s <- sqrt(n * p * (1 - p))
+  blank(c(3, 21), c(0, 0.17))
+  rect(k - 0.38, 0, k + 0.38, dbinom(k, n, p), col = ifelse(k <= 13, col["orange"], col["grey"]), border = NA)
+  x <- seq(3, 21, length.out = 400)
+  lines(x, dnorm(x, m, s), lwd = 9, col = col["blue"])
+  segments(13.5, 0, 13.5, 0.16, lwd = 5, lty = 2, col = col["red"])
+  segments(3, 0, 21, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

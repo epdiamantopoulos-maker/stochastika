@@ -1,0 +1,338 @@
+---
+title: "Working with the normal: the table, percentiles and worked problems"
+description: "How to find normal probabilities with the N(0, 1) table and with R: standardization, symmetry, the inverse problem and percentiles, with an interactive z-table and worked problems with answer checks."
+date: 2027-04-09
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [standard normal table, z-table, z-score, standardization, normal percentiles, normal distribution exercises, pnorm, qnorm, NORM.DIST, inverse normal]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../normal-distribution/index.qmd) we saw that every probability about a normal random variable reduces to values of $\Phi(z) = P(Z \le z)$, the CDF of $N(0, 1)$. Here we learn to find them in practice: with the table, as in an exam, and with a computer, as at work. We also solve the inverse problem, which asks for $z$ or $x$ when the probability is given.
+
+## The N(0, 1) table
+
+The table gives $\Phi(z)$, the area to the **left** of $z$, for $z$ with two decimals. The row gives $z$ to one decimal and the column the second decimal. For example, $\Phi(1.25)$ is in row 1.2 and column 0.05: $\Phi(1.25) = 0.8944$.
+
+Since $N(0, 1)$ is symmetric, half the table is enough, for $0 \le z \le 3.49$. Everything else follows from three relations:
+
+$$P(Z > z) = 1 - \Phi(z), \qquad \Phi(-z) = 1 - \Phi(z), \qquad P(a < Z < b) = \Phi(b) - \Phi(a).$$
+
+For $X \sim N(\mu, \sigma^2)$ we standardize first, $z = (x - \mu)/\sigma$. The habit that prevents most mistakes: **sketch the curve first and shade the area you want**. If the area is more than half, the probability must come out above 0.5.
+
+In the interactive, choose what you are looking for and enter the values. You see the area, the steps of the calculation and the part of the table where the value sits.
+
+::: {.ix-panel}
+::: {.ix-title}
+The N(0, 1) table, step by step
+:::
+
+```{ojs}
+//| echo: false
+viewof kind57 = Inputs.radio(["P(Z < z)", "P(Z > z)", "P(a < Z < b)", "z with P(Z < z) = p"], {value: "P(Z < z)"})
+viewof z57 = Inputs.number([-3.49, 3.49], {value: -1.25, step: 0.01, label: "z (or a)"})
+viewof b57 = Inputs.number([-3.49, 3.49], {value: 0, step: 0.01, label: "b"})
+viewof p57 = Inputs.number([0.0002, 0.9998], {value: 0.305, step: 0.0001, label: "p"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const r2 = v => Math.round(v * 100) / 100, cl = v => Math.max(-3.49, Math.min(3.49, v));
+  const f4 = v => v.toLocaleString("en-US", {minimumFractionDigits: 4, maximumFractionDigits: 4});
+  const f2 = v => v.toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const T = z => Number(Phi(Math.abs(z)).toFixed(4));
+  const look = z => z >= 0 ? `Φ(${f2(z)}) = ${f4(T(z))}` : `Φ(${f2(z)}) = 1 − Φ(${f2(-z)}) = 1 − ${f4(T(z))} = ${f4(1 - T(z))}`;
+  const val = z => z >= 0 ? T(z) : 1 - T(z);
+  let lo = -4, hi = 4, steps, res, cells = [];
+  if (kind57 === "P(Z < z)") {
+    const z = r2(cl(z57)); hi = z; cells = [Math.abs(z)];
+    steps = [`P(Z < ${f2(z)}) = ` + look(z)]; res = val(z);
+  } else if (kind57 === "P(Z > z)") {
+    const z = r2(cl(z57)); lo = z; cells = [Math.abs(z)];
+    res = 1 - val(z);
+    steps = [look(z), `P(Z > ${f2(z)}) = 1 − ${f4(val(z))} = ${f4(res)}`];
+  } else if (kind57 === "P(a < Z < b)") {
+    const a = r2(cl(Math.min(z57, b57))), b = r2(cl(Math.max(z57, b57))); lo = a; hi = b; cells = [Math.abs(a), Math.abs(b)];
+    res = val(b) - val(a);
+    steps = [look(b), look(a), `P(${f2(a)} < Z < ${f2(b)}) = ${f4(val(b))} − ${f4(val(a))} = ${f4(res)}`];
+  } else {
+    const p = Math.min(0.9998, Math.max(0.0002, p57)), q = p >= 0.5 ? p : 1 - p;
+    let best = 0; for (let k = 0; k <= 349; k++) if (Math.abs(T(k / 100) - q) < Math.abs(T(best / 100) - q)) best = k;
+    const zz = best / 100, z = p >= 0.5 ? zz : -zz; hi = z; cells = [zz]; res = z;
+    steps = p >= 0.5 ? [`We look inside the table for the value closest to ${f4(p)}: Φ(${f2(zz)}) = ${f4(T(zz))}.`, `So z ≈ ${f2(z)}.`]
+      : [`Since p < 0.5, z is negative. From Φ(z) = ${f4(p)} we get Φ(−z) = 1 − ${f4(p)} = ${f4(q)}.`, `In the table, Φ(${f2(zz)}) = ${f4(T(zz))}, so −z ≈ ${f2(zz)} and z ≈ ${f2(z)}.`];
+  }
+  const W = 460, H = 160, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([-4, 4], [L, R]), sy = d3.scaleLinear([0, 0.42], [B, T0]);
+  const phi = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), grid = d3.range(-4, 4.001, 0.02);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const seg = [lo, ...grid.filter(x => x > lo && x < hi), hi];
+  if (hi > lo) svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(phi(x)))(seg)).attr("fill", "#f28e2b").attr("opacity", 0.75);
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(phi(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(-4, 5).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(String(k).replace("-", "−")));
+  const tbl = zc => {
+    const row = Math.floor(zc * 10 + 1e-9) / 10, col = Math.round((zc - row) * 100);
+    const rows = [row - 0.1, row, row + 0.1].filter(r => r >= -1e-9 && r <= 3.41);
+    const c0 = Math.max(0, Math.min(5, col - 2)), cols = d3.range(c0, c0 + 5);
+    return html`<div style="overflow-x:auto"><table class="ix-tbl" style="font-size:0.85em;width:auto">
+      <tr><td><b>z</b></td>${cols.map(c => html`<td style="padding:3px 5px"><b>.0${c}</b></td>`)}</tr>
+      ${rows.map(r => html`<tr><td><b>${r.toLocaleString("en-US", {minimumFractionDigits: 1, maximumFractionDigits: 1})}</b></td>${cols.map(c => {
+        const on = Math.abs(r - row) < 1e-9 && c === col;
+        return html`<td style="padding:3px 5px;${on ? "background:#f28e2b;color:#fff;font-weight:bold" : ""}">${f4(Phi(r + c / 100)).replace("0.", ".")}</td>`;
+      })}</tr>`)}
+    </table></div>`;
+  };
+  return html`<div>${svg.node()}
+    <div class="ix-note">${steps.map(s => html`<div>${s}</div>`)}</div>
+    <div style="margin:6px 0"><b>Result: ${kind57.startsWith("z with") ? "z ≈ " + f2(res) : f4(res)}</b></div>
+    ${cells.map(tbl)}</div>`;
+}
+```
+:::
+
+## Worked examples
+
+In the boxes, enter the answer as a decimal or a percentage. Small rounding differences, like those from the table, are accepted.
+
+```{ojs}
+//| echo: false
+check57 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Example 1.** If $Z \sim N(0, 1)$, find (a) $P(Z < -1.25)$, (b) $P(-1.25 < Z < 0)$, (c) $P(Z > -1.25)$. Enter (a) in the box.
+
+```{ojs}
+//| echo: false
+check57(0.1056)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $P(Z < -1.25) = \Phi(-1.25) = 1 - \Phi(1.25) = 1 - 0.8944 = 0.1056$.
+(b) $\Phi(0) - \Phi(-1.25) = 0.5 - 0.1056 = 0.3944$.
+(c) $1 - \Phi(-1.25) = \Phi(1.25) = 0.8944$: by symmetry, the area to the right of $-1.25$ equals the area to the left of $1.25$.
+:::
+
+**Example 2.** The height of adult men in a population is normally distributed with mean 177 cm and standard deviation 8 cm. What share is shorter than 170 cm?
+
+```{ojs}
+//| echo: false
+check57(0.1908)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$X \sim N(177, 8^2)$ and $z = (170 - 177)/8 = -0.875$. The table has values for $z = -0.87$ and $-0.88$, giving $0.1922$ and $0.1894$. Their average gives $P(X < 170) \approx 0.1908$, about 19%. R gives $0.1908$.
+
+Watch the notation $N(177, 8^2)$: if we write $N(177, 8)$, the 8 is read as the **variance**, so $\sigma = \sqrt8 \approx 2.83$ and the answer becomes 0.7%.
+:::
+
+**Example 3.** The weight of people aged 20–29 is normally distributed with mean 73.9 kg and standard deviation 11.3 kg. What share weighs (a) less than 80 kg? (b) more than 80 kg? Enter (a) in the box.
+
+```{ojs}
+//| echo: false
+check57(0.7054)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$z = (80 - 73.9)/11.3 \approx 0.54$.
+(a) $P(X < 80) = \Phi(0.54) = 0.7054$, about 70.5%.
+(b) $P(X > 80) = 1 - 0.7054 = 0.2946$, about 29.5%.
+:::
+
+## The inverse problem: percentiles
+
+Often we know the probability and want the value. If $P(Z < z_p) = p$, then $z_p$ is the **$p$-quantile** (percentile) of $N(0, 1)$. We find it by looking **inside** the table for the value closest to $p$ and reading off its row and column. If $p < 0.5$, $z_p$ is negative and we look for $1 - p$. For $X \sim N(\mu, \sigma^2)$, we undo the standardization:
+
+$$x_p = \mu + \sigma z_p.$$
+
+Useful quantiles: $z_{0.95} = 1.645$, $z_{0.975} = 1.96$ and $z_{0.995} = 2.576$. We will meet them again in confidence intervals.
+
+**Example 4.** Find the number $z$ for which (a) $P(Z < z) = 0.305$, (b) $P(Z < z) = 0.9664$, (c) $P(Z > z) = 0.0078$. Enter (a) in the first box and (c) in the second.
+
+```{ojs}
+//| echo: false
+check57(-0.51)
+```
+
+```{ojs}
+//| echo: false
+check57(2.42)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $0.305 < 0.5$, so $z < 0$ and $\Phi(-z) = 0.695$. In the table, $\Phi(0.51) = 0.6950$, so $z = -0.51$.
+(b) $\Phi(1.83) = 0.9664$, so $z = 1.83$.
+(c) $P(Z > z) = 0.0078$ means $\Phi(z) = 0.9922$, and $\Phi(2.42) = 0.9922$, so $z = 2.42$.
+:::
+
+**Example 5.** The figure shows the density $f(x) = \frac{1}{15\sqrt{2\pi}} e^{-(x - 100)^2/450}$, and the area to the left of a point $x$ is $0.8$. Find $x$.
+
+```{r}
+#| label: fig-p5
+#| echo: false
+#| fig-width: 6
+#| fig-height: 2.6
+#| fig-alt: "Density of N(100, 225) with an area of 0.8 shaded to the left of the point x."
+par(mar = c(2.5, 1, 0.5, 1), mgp = c(1.5, 0.5, 0))
+xs <- seq(40, 160, length.out = 400); q <- qnorm(0.8, 100, 15)
+plot(xs, dnorm(xs, 100, 15), type = "n", axes = FALSE, xlab = "", ylab = "")
+polygon(c(40, xs[xs <= q], q), c(0, dnorm(xs[xs <= q], 100, 15), 0), col = "#9ecae1", border = NA)
+lines(xs, dnorm(xs, 100, 15), lwd = 2.5, col = "#4e79a7")
+axis(1, at = c(55, 70, 85, 100, 115, 130, 145)); abline(h = 0)
+text(85, 0.006, "0.8", cex = 1.3); mtext("x", side = 1, at = q, line = 0.3, col = "#c25e00", font = 2)
+```
+
+```{ojs}
+//| echo: false
+check57(112.62)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+From the formula, $\mu = 100$ and $2\sigma^2 = 450$, so $\sigma = 15$. We want the 80th percentile. In the table, the closest value to 0.8 is $\Phi(0.84) = 0.7995$, so $z_{0.8} \approx 0.84$ and
+
+$$x = 100 + 15 \cdot 0.84 = 112.6.$$
+:::
+
+**Example 6.** The time a visitor spends at Thessaloniki zoo is normally distributed with mean 96 minutes and standard deviation 17 minutes. What share of visitors stays (a) at least 120 minutes? (b) at most 80 minutes? Enter (a) in the first box and (b) in the second.
+
+```{ojs}
+//| echo: false
+check57(0.0790)
+```
+
+```{ojs}
+//| echo: false
+check57(0.1733)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $z = (120 - 96)/17 \approx 1.41$ and $P(X \ge 120) = 1 - \Phi(1.41) = 1 - 0.9207 = 0.0793$, about 8%.
+(b) $z = (80 - 96)/17 \approx -0.94$ and $P(X \le 80) = \Phi(-0.94) = 1 - 0.8264 = 0.1736$, about 17%.
+
+In R, without rounding $z$, the values are 0.0790 and 0.1733.
+:::
+
+## In R and in a spreadsheet
+
+`pnorm(x, μ, σ)` gives $P(X \le x)$ and `qnorm(p, μ, σ)` the $p$-quantile. In Excel and LibreOffice Calc the corresponding functions are `NORM.DIST(x; μ; σ; 1)` and `NORM.INV(p; μ; σ)` (with commas instead of semicolons in English-locale Excel).
+
+```{r}
+#| label: normal-comp-r
+# Example 1
+c(a = pnorm(-1.25), b = pnorm(0) - pnorm(-1.25), c = 1 - pnorm(-1.25))
+# Examples 2 and 3
+c(height = pnorm(170, 177, 8), weight_lt80 = pnorm(80, 73.9, 11.3))
+# Example 4: the inverse problem
+qnorm(c(0.305, 0.9664, 1 - 0.0078))
+# Examples 5 and 6
+c(x80 = qnorm(0.8, 100, 15), zoo_a = 1 - pnorm(120, 96, 17), zoo_b = pnorm(80, 96, 17))
+```
+
+## Summary
+
+- The table gives $\Phi(z) = P(Z \le z)$ for $z \ge 0$. For negative $z$, use $\Phi(-z) = 1 - \Phi(z)$.
+- For $X \sim N(\mu, \sigma^2)$, standardize first: $z = (x - \mu)/\sigma$.
+- In the inverse problem, look for the probability inside the table, then $x_p = \mu + \sigma z_p$.
+- In R: `pnorm()` for probabilities, `qnorm()` for quantiles, with the standard deviation as the third argument.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz57 = [
+  {q: "If Φ(0.91) = 0.8186, what is P(Z > −0.91)?",
+   opts: ["0.8186", "0.1814", "0.6372", "0.3186"], ans: 0,
+   why: "By symmetry, P(Z > −0.91) = P(Z < 0.91) = 0.8186."},
+  {q: "If X ~ N(50, 100), what is the z-score of x = 35?",
+   opts: ["−1.5", "−0.15", "−15", "1.5"], ans: 0,
+   why: "σ = √100 = 10, so z = (35 − 50)/10 = −1.5."},
+  {q: "Which R command gives P(X > 80) for X ~ N(70, 25)?",
+   opts: ["1 - pnorm(80, 70, 5)", "1 - pnorm(80, 70, 25)", "pnorm(80, 70, 5)", "qnorm(80, 70, 5)"], ans: 0,
+   why: "pnorm gives P(X ≤ x) and takes the standard deviation σ = 5."},
+  {q: "If the 90th percentile of N(0, 1) is 1.28, what is the 90th percentile of N(20, 16)?",
+   opts: ["25.12", "40.48", "21.28", "21.6"], ans: 0,
+   why: "x = μ + σz = 20 + 4 · 1.28 = 25.12."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz57.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz57.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** If $Z \sim N(0, 1)$, find $P(0 < Z < 1)$, $P(1 < Z < 2)$, $P(2 < Z < 3)$, and from them $P(-1 < Z < 1)$, $P(-2 < Z < 2)$ and $P(-3 < Z < 3)$.
+
+**3.** On the standard normal curve, the area to the left of a point $z$ is $0.2546$. Find $z$. What is the area between $-0.6$ and $1.2$?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P(0 < Z < 1) = 0.3413$, $P(1 < Z < 2) = 0.1359$, $P(2 < Z < 3) = 0.0214$. By symmetry, $P(-1 < Z < 1) = 2 \cdot 0.3413 = 0.6826$, $P(-2 < Z < 2) = 2(0.3413 + 0.1359) = 0.9544$ and $P(-3 < Z < 3) = 2(0.3413 + 0.1359 + 0.0214) = 0.9972$: the 68–95–99.7 rule.
+3. $\Phi(z) = 0.2546 < 0.5$, so $\Phi(-z) = 0.7454 = \Phi(0.66)$ and $z = -0.66$. The area is $\Phi(1.2) - \Phi(-0.6) = 0.8849 - 0.2743 = 0.6106$.
+:::
+
+---
+
+**Next post:** *Approximating the binomial and Poisson by the normal: the continuity correction.*

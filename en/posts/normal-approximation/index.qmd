@@ -1,0 +1,339 @@
+---
+title: "Approximating the binomial and Poisson by the normal: the continuity correction"
+description: "When and why the binomial and Poisson distributions can be approximated by the normal, the continuity correction, and five worked problems, with an interactive that compares the exact and the approximate probability."
+date: 2027-04-12
+image: thumbnail.png
+categories: [Probability, Distributions, Exercises, R, Interactive]
+keywords: [normal approximation, normal approximation to the binomial, normal approximation to the Poisson, continuity correction, N(np, npq), central limit theorem, de Moivre-Laplace, normal approximation exercises]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+We buy 300 integrated circuits, and each one fails within the first year with probability 5%. What is the probability that at most 20 fail? With the [binomial distribution](../binomial-distribution/index.qmd) we would have to add up 21 terms, each with factorials of large numbers. Before computers this was practically impossible. The way out was the [normal distribution](../normal-distribution/index.qmd), and the idea is still useful today: it gives quick estimates, and it explains why so many distributions look like a bell.
+
+## Why it works
+
+A random variable $X \sim B(n, p)$ is the number of successes in $n$ independent Bernoulli trials:
+
+$$X = X_1 + X_2 + \cdots + X_n, \qquad E(X_i) = p, \quad \operatorname{Var}(X_i) = pq, \quad q = 1 - p.$$
+
+So it is a sum of many independent, identically distributed terms. The **central limit theorem** says that such a sum, suitably standardized, converges in distribution to $N(0, 1)$ as $n \to \infty$. In practice, for large $n$:
+
+$$X \approx N(np,\ npq).$$
+
+For the **Poisson** the argument is similar. If $\lambda$ is an integer, $X \sim \text{Poisson}(\lambda)$ has the distribution of a sum of $\lambda$ independent $\text{Poisson}(1)$ variables, because [a sum of independent Poissons is Poisson](../poisson-limit-sum/index.qmd). So, for **large $\lambda$**,
+
+$$X \approx N(\lambda,\ \lambda).$$
+
+The approximation needs a large $\lambda$. It is not enough to write $\text{Poisson}(\lambda) = \lim B(n, \lambda/n)$ and apply the normal approximation to the binomial, because there $np = \lambda$ stays fixed and does not grow.
+
+**When the approximation is good.** A common rule of thumb: for the binomial, $np > 5$ and $nq > 5$. For the Poisson, $\lambda > 20$. The closer $p$ is to 0 or 1, the more skewed the binomial and the larger the $n$ it needs. For example:
+
+- $B(300, 0.05)$: $np = 15$, $nq = 285$, and $N(15, 14.25)$ fits reasonably well.
+- $B(300, 0.004)$: $np = 1.2$, and the normal does not fit, because the binomial is strongly skewed. Here the [Poisson](../poisson-distribution/index.qmd) fits.
+- $\text{Poisson}(49) \approx N(49, 7^2)$ reasonably well, while $\text{Poisson}(2)$ is too skewed to be approximated by $N(2, 2)$.
+
+## The continuity correction
+
+The binomial takes only integer values, while the normal is continuous. If we draw $P(X = k)$ as a bar of width 1 centred at $k$, the bar covers the interval $(k - \frac12, k + \frac12)$. To compare areas properly, we extend each limit by half a unit. If $Y$ is the approximating normal and $a$ an integer:
+
+$$P(X \le a) \approx P\big(Y < a + \tfrac12\big), \qquad P(X \ge a) \approx P\big(Y > a - \tfrac12\big), \qquad P(X = a) \approx P\big(a - \tfrac12 < Y < a + \tfrac12\big).$$
+
+Strict inequalities are made non-strict first: $P(X < 10) = P(X \le 9)$ and $P(X > 12) = P(X \ge 13)$. Without the correction, $P(X = a)$ would come out as 0, because every single point has probability 0 for a continuous variable.
+
+In the interactive, choose a distribution and an event. The orange bars are the exact probability and the shaded region under the curve the approximation. Try $p = 0.004$ and watch the approximation fail. Notice also how much larger the error is without the correction.
+
+::: {.ix-panel}
+::: {.ix-title}
+Exact probability and normal approximation
+:::
+
+```{ojs}
+//| echo: false
+viewof dist58 = Inputs.radio(["Binomial B(n, p)", "Poisson(λ)"], {value: "Binomial B(n, p)"})
+viewof par58 = {
+  const n = Inputs.range([5, 500], {step: 1, value: 300, label: "n"});
+  const p = Inputs.range([0.002, 0.5], {step: 0.002, value: 0.05, label: "p"});
+  const l = Inputs.range([1, 120], {step: 1, value: 15, label: "λ"});
+  const wrap = html`<div>${n}${p}${l}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => ({n: n.value, p: p.value, l: l.value})});
+  [n, p, l].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+viewof ev58 = Inputs.radio(["P(X ≤ a)", "P(X ≥ a)", "P(X = a)", "P(a ≤ X ≤ b)"], {value: "P(X ≤ a)", label: "event"})
+viewof ab58 = {
+  const a = Inputs.number({value: 20, step: 1, label: "a"});
+  const b = Inputs.number({value: 25, step: 1, label: "b"});
+  const wrap = html`<div class="ix-chips" style="display:flex;flex-wrap:wrap;gap:4px 16px">${a}${b}</div>`;
+  Object.defineProperty(wrap, "value", {get: () => [Math.round(a.value), Math.round(b.value)]});
+  [a, b].forEach(el => el.addEventListener("input", () => wrap.dispatchEvent(new Event("input", {bubbles: true}))));
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const binom = dist58.startsWith("B"), {n, p, l} = par58;
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const pmf = binom ? (k => k < 0 || k > n ? 0 : Math.exp(lg(n + 1) - lg(k + 1) - lg(n - k + 1) + k * Math.log(p) + (n - k) * Math.log(1 - p)))
+                    : (k => k < 0 ? 0 : Math.exp(-l + k * Math.log(l) - lg(k + 1)));
+  const mu = binom ? n * p : l, sd = Math.sqrt(binom ? n * p * (1 - p) : l);
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const N = x => 0.5 * (1 + erf((x - mu) / (sd * Math.SQRT2)));
+  const [a0, b0] = ab58, a = Math.min(a0, b0), b = Math.max(a0, b0);
+  const kmax = binom ? n : Math.ceil(l + 8 * Math.sqrt(l) + 10);
+  let lo, hi;
+  if (ev58 === "P(X ≤ a)") [lo, hi] = [0, a0];
+  else if (ev58 === "P(X ≥ a)") [lo, hi] = [a0, kmax];
+  else if (ev58 === "P(X = a)") [lo, hi] = [a0, a0];
+  else [lo, hi] = [a, b];
+  let exact = 0; for (let k = Math.max(0, lo); k <= Math.min(hi, kmax); k++) exact += pmf(k);
+  const L1 = ev58 === "P(X ≤ a)" ? -Infinity : lo - 0.5, H1 = ev58 === "P(X ≥ a)" ? Infinity : hi + 0.5;
+  const withcc = N(H1) - N(L1);
+  const L2 = ev58 === "P(X ≤ a)" ? -Infinity : lo, H2 = ev58 === "P(X ≥ a)" ? Infinity : hi;
+  const nocc = ev58 === "P(X = a)" ? 0 : N(H2) - N(L2);
+  const xmin = Math.max(-0.5, Math.floor(mu - 4.5 * sd)), xmax = Math.min(kmax + 0.5, Math.ceil(mu + 4.5 * sd) + 1);
+  const W = 460, H = 190, Lm = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleLinear([xmin, xmax], [Lm, R]);
+  const ks = d3.range(Math.ceil(xmin), Math.floor(xmax) + 1);
+  const npdf = x => Math.exp(-((x - mu) ** 2) / (2 * sd * sd)) / (Math.sqrt(2 * Math.PI) * sd);
+  const sy = d3.scaleLinear([0, Math.max(d3.max(ks, pmf), npdf(mu)) * 1.1], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const grid = d3.range(xmin, xmax, (xmax - xmin) / 400).concat([xmax]);
+  const sl = Math.max(xmin, L1), sh = Math.min(xmax, H1);
+  if (sh > sl) svg.append("path").attr("d", d3.area().x(x => sx(x)).y0(B).y1(x => sy(npdf(x)))([sl, ...grid.filter(x => x > sl && x < sh), sh])).attr("fill", "#9ecae1").attr("opacity", 0.8);
+  const bw = Math.max(1, (sx(1) - sx(0)) * 0.7);
+  ks.forEach(k => svg.append("rect").attr("x", sx(k) - bw / 2).attr("width", bw).attr("y", sy(pmf(k))).attr("height", B - sy(pmf(k))).attr("fill", k >= lo && k <= hi ? "#f28e2b" : "#bbb"));
+  svg.append("path").attr("d", d3.line().x(x => sx(x)).y(x => sy(npdf(x)))(grid)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", Lm).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.ticks(xmin, xmax, 7).filter(Number.isInteger).forEach(k => svg.append("text").attr("x", sx(k)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(k.toLocaleString("en-US")));
+  const f4 = v => v.toLocaleString("en-US", {minimumFractionDigits: 4, maximumFractionDigits: 4});
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 3});
+  const rule = binom ? (n * p > 5 && n * (1 - p) > 5 ? `<span class="ix-ok">np = ${fm(n * p)} and nq = ${fm(n * (1 - p))}: the rule of thumb holds.</span>` : `<span class="ix-no">np = ${fm(n * p)}, nq = ${fm(n * (1 - p))}: the rule of thumb fails.</span>`)
+    : (l > 20 ? `<span class="ix-ok">λ = ${l} > 20: the rule of thumb holds.</span>` : `<span class="ix-no">λ = ${l} ≤ 20: the rule of thumb fails.</span>`);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">■</span> exact probability &nbsp; <span style="color:#9ecae1">■</span> area under N(${fm(mu)}, ${fm(sd * sd)}) with continuity correction</div>
+    ${Object.assign(html`<div class="ix-note"></div>`, {innerHTML: rule})}
+    <table class="ix-tbl">
+      <tr><td>Exact probability</td><td><b>${f4(exact)}</b></td></tr>
+      <tr><td>Normal, with continuity correction</td><td>${f4(withcc)} (error ${f4(Math.abs(withcc - exact))})</td></tr>
+      <tr><td>Normal, without correction</td><td>${f4(nocc)} (error ${f4(Math.abs(nocc - exact))})</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Worked problems
+
+In the boxes, enter the normal-approximation answer as a decimal or a percentage. Small rounding differences are accepted.
+
+```{ojs}
+//| echo: false
+check58 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.003, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**Problem 1.** Earlier studies show that 5% of a type of integrated circuit stops working within the first year. We buy a batch of 300 circuits. Find the probability that, within the first year, (a) at least 50 stop working, (b) at most 20, (c) fewer than 10, (d) exactly 45. Enter (b) in the first box and (c) in the second.
+
+```{ojs}
+//| echo: false
+check58(0.9274)
+```
+
+```{ojs}
+//| echo: false
+check58(0.0726)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$X \sim B(300, 0.05)$ with $np = 15$ and $npq = 14.25$, so $X \approx N(15, 14.25)$ with $\sigma \approx 3.775$.
+
+(a) $P(X \ge 50) \approx P(Y > 49.5) = 1 - \Phi(9.14) \approx 0$.
+(b) $P(X \le 20) \approx P(Y < 20.5) = \Phi(1.46) = 0.9279$.
+(c) $P(X < 10) = P(X \le 9) \approx P(Y < 9.5) = \Phi(-1.46) = 0.0721$.
+(d) $P(X = 45) \approx P(44.5 < Y < 45.5) \approx 0$.
+
+(a) and (d) lie more than 8 standard deviations from the mean, so the probability is practically zero. The exact binomial values for (b) and (c) are 0.9224 and 0.0650. The approximation error is small but visible, because with $np = 15$ the binomial is still slightly skewed. Try it in the interactive.
+:::
+
+**Problem 2.** Cars arrive at a car park at a rate of 50 per hour, independently of each other. Find the probability that between 54 and 62 cars arrive in the next hour.
+
+```{ojs}
+//| echo: false
+check58(0.2718)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$X \sim \text{Poisson}(50) \approx N(50, 50)$, with $\sigma = \sqrt{50} \approx 7.07$. With the continuity correction:
+
+$$P(54 \le X \le 62) \approx P(53.5 < Y < 62.5) = \Phi(1.77) - \Phi(0.49) = 0.9616 - 0.6879 = 0.2737.$$
+
+In R, without rounding the $z$ values, the approximation gives 0.2718 and the exact value is 0.2617.
+:::
+
+**Problem 3.** In a city, 46% of residents voted for the current mayor. We pick 500 residents at random. Find the probability that at least 250 of them voted for the mayor.
+
+```{ojs}
+//| echo: false
+check58(0.0401)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$X \sim B(500, 0.46)$, with $np = 230$ and $npq = 124.2$, so $\sigma \approx 11.14$.
+
+$$P(X \ge 250) \approx P(Y > 249.5) = 1 - \Phi\Big(\frac{249.5 - 230}{11.14}\Big) = 1 - \Phi(1.75) = 1 - 0.9599 = 0.0401.$$
+
+So a sample in which the majority voted for the mayor is rare, with probability 4%, even though the mayor's share in the population, 46%, is not far from 50%. The exact value is also 0.0402.
+:::
+
+**Problem 4.** The number of earthquakes of magnitude at least 4.5 with an epicentre within 40 km of central Thessaloniki follows a Poisson distribution, with a mean of 6.5 earthquakes per decade. What is the probability of at least 2 such earthquakes next year?
+
+```{ojs}
+//| echo: false
+check58(0.1386)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+In one year the rate is $\lambda = 6.5/10 = 0.65$. This $\lambda$ is **far too small** for a normal approximation, so we compute exactly with the Poisson:
+
+$$P(X \ge 2) = 1 - P(X = 0) - P(X = 1) = 1 - e^{-0.65}(1 + 0.65) \approx 0.139.$$
+
+The normal $N(0.65, 0.65)$ would give $P(Y > 1.5) \approx 0.146$. That looks close, but only by chance: $\text{Poisson}(0.65)$ is strongly skewed, and for other events the normal would give a large error. For example, it would put positive probability on a negative number of earthquakes.
+:::
+
+**Problem 5.** A factory makes 10,000 integrated circuits a day on average, and each circuit is produced independently of the others. (a) Find the probability that more than 10,200 circuits are made in a day. (b) On how many days a year do we expect more than 10,200 circuits? Enter (a) in the box.
+
+```{ojs}
+//| echo: false
+check58(0.0225)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) The count is $X \sim \text{Poisson}(10{,}000) \approx N(10{,}000,\ 100^2)$. "More than 10,200" means $X \ge 10{,}201$, so
+
+$$P(X \ge 10{,}201) \approx P(Y > 10{,}200.5) = 1 - \Phi(2.005) \approx 0.0225.$$
+
+(b) If days are independent, the number of such days out of 365 is binomial with mean $365 \cdot 0.0225 \approx 8.2$ days.
+:::
+
+## In R
+
+```{r}
+#| label: approx-r
+# Problem 1: exact and normal approximation
+s <- sqrt(300 * 0.05 * 0.95)
+rbind(exact = c(b = pbinom(20, 300, 0.05), c = pbinom(9, 300, 0.05)),
+      normal = c(pnorm(20.5, 15, s), pnorm(9.5, 15, s)))
+# Problem 2: Poisson(50)
+c(exact = ppois(62, 50) - ppois(53, 50),
+  normal = pnorm(62.5, 50, sqrt(50)) - pnorm(53.5, 50, sqrt(50)))
+# Problem 3
+c(exact = 1 - pbinom(249, 500, 0.46), normal = 1 - pnorm(249.5, 230, sqrt(500 * 0.46 * 0.54)))
+# Problem 4 (exact) and Problem 5
+c(quakes = 1 - ppois(1, 0.65), chips = 1 - pnorm(10200.5, 10000, 100))
+```
+
+Today R computes the exact probability instantly, even for $\text{Poisson}(10{,}000)$, where the exact value is `r fmt(1 - ppois(10200, 10000), 4)`. The normal approximation remains useful for estimates by hand, and above all because it is the first application of the central limit theorem.
+
+## Summary
+
+- For large $n$, $B(n, p) \approx N(np, npq)$. Rule of thumb: $np > 5$ and $nq > 5$.
+- For large $\lambda$, $\text{Poisson}(\lambda) \approx N(\lambda, \lambda)$. Rule of thumb: $\lambda > 20$.
+- Continuity correction: $P(X \le a) \approx P(Y < a + \frac12)$, $P(X \ge a) \approx P(Y > a - \frac12)$, $P(X = a) \approx P(a - \frac12 < Y < a + \frac12)$.
+- When the distribution is strongly skewed (small $np$ or small $\lambda$), the normal approximation is not reliable.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz58 = [
+  {q: "With the continuity correction, P(X < 30) for a binomial X is approximated by…",
+   opts: ["P(Y < 29.5)", "P(Y < 30.5)", "P(Y < 30)", "P(Y > 29.5)"], ans: 0,
+   why: "P(X < 30) = P(X ≤ 29) ≈ P(Y < 29.5)."},
+  {q: "In which case is the normal approximation to B(n, p) the worst?",
+   opts: ["n = 200, p = 0.01", "n = 40, p = 0.5", "n = 100, p = 0.3", "n = 500, p = 0.1"], ans: 0,
+   why: "With np = 2 the binomial is very skewed. Poisson(2) fits there."},
+  {q: "Which normal approximates Poisson(64)?",
+   opts: ["N(64, 64), that is σ = 8", "N(64, 8)", "N(8, 64)", "N(64, 4096)"], ans: 0,
+   why: "The Poisson has mean and variance both equal to λ = 64."},
+  {q: "Why would P(X = a) come out as 0 without the continuity correction?",
+   opts: ["Because every point has probability 0 for a continuous variable", "Because the binomial is not symmetric", "Because a is not an integer", "Because the normal has an infinite range"], ans: 0,
+   why: "P(Y = a) = 0 for the normal. The correction maps the value a to the interval (a − ½, a + ½)."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz58.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz58.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** A coin is tossed 100 times. Use the normal approximation to find the probability of exactly 50 heads, and compare it with the exact value.
+
+**3.** An exam has 50 multiple-choice questions with 3 answers each, one of them correct. A student answers all of them at random. Find, approximately, the probability of at least 20 correct answers.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $X \sim B(100, 0.5) \approx N(50, 25)$, so $P(X = 50) \approx P(49.5 < Y < 50.5) = \Phi(0.1) - \Phi(-0.1) = 2 \cdot 0.5398 - 1 = 0.0796$. The exact value is $\binom{100}{50} 2^{-100} \approx 0.0796$.
+3. $X \sim B(50, 1/3)$ with $np \approx 16.67$ and $npq \approx 11.11$, $\sigma \approx 3.33$. $P(X \ge 20) \approx P(Y > 19.5) = 1 - \Phi(0.85) = 0.1977$. The exact value is 0.1964.
+:::
+
+---
+
+**Next post:** *The gamma distribution and the gamma function.*
