@@ -1,0 +1,336 @@
+---
+title: "Review problems I: probability, Bayes and counting"
+description: "Five worked review problems in basic probability: conditional probability and independence, total probability and Bayes' theorem, lattice paths, a dice game and a model of production faults, with answer checks, a simulation and R."
+date: 2027-04-23
+image: thumbnail.png
+categories: [Probability, Exercises, R, Interactive]
+keywords: [probability review problems, worked problems, Bayes theorem, total probability, conditional probability, independence, combinations, lattice paths, geometric series, exam problems]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+This post starts a series of three posts with review problems covering the whole of probability. The problems are at exam level and combine ideas from different posts. In this first part we need [conditional probability](../conditional-probability/index.qmd), [independence](../independence/index.qmd), [total probability](../total-probability/index.qmd), [Bayes' theorem](../bayes-theorem/index.qmd) and [combinations](../combinations/index.qmd).
+
+Try each problem on your own first, then open the solution. In the boxes, enter the answer as a decimal, a fraction or a percentage.
+
+```{ojs}
+//| echo: false
+check63 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: red and green balls
+
+A bag has 1 red and 2 green balls. We draw a ball. If it is red, we put it back in the bag; if it is green, we do not. Then we draw a second ball.
+(a) Find the probability that the second ball is red.
+(b) Someone does the experiment and tells us that the second ball was red. What is the probability that the first was red too?
+(c) Are the events "the first ball is red" and "the second ball is red" independent?
+Enter (a) in the first box and (b) in the second.
+
+```{ojs}
+//| echo: false
+check63(4 / 9)
+```
+
+```{ojs}
+//| echo: false
+check63(1 / 4)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Let $R_1$, $R_2$ be the events "the first / the second ball is red". We have $P(R_1) = \frac13$.
+
+- If the first is red, it goes back in the bag, so $P(R_2 \mid R_1) = \frac13$.
+- If the first is green, 1 red and 1 green remain, so $P(R_2 \mid R_1') = \frac12$.
+
+(a) By total probability,
+
+$$P(R_2) = \frac13 \cdot \frac13 + \frac23 \cdot \frac12 = \frac19 + \frac39 = \frac49.$$
+
+(b) By Bayes' theorem,
+
+$$P(R_1 \mid R_2) = \frac{P(R_1)\,P(R_2 \mid R_1)}{P(R_2)} = \frac{1/9}{4/9} = \frac14.$$
+
+(c) $P(R_1)\,P(R_2)$ $= \frac13 \cdot \frac49$ $= \frac{4}{27}$, while $P(R_1 \cap R_2)$ $= \frac19$ $= \frac{3}{27}$. Since they differ, the events are **not** independent: the first draw changes the contents of the bag. Equivalently, $P(R_1 \mid R_2)$ $= \frac14 \ne \frac13$ $= P(R_1)$: learning that the second was red makes it more likely that the first was green, because then the red ball had a better chance of being drawn.
+:::
+
+## Problem 2: an insurance company
+
+An insurance company classifies its customers as good, average or bad drivers. The probability of being involved in an accident within a year is 0.05, 0.15 and 0.3 respectively. 20% of customers are good drivers, 50% average and 30% bad.
+(a) What share of customers has an accident within a year?
+(b) A customer had no accident during the year. What is the probability that they are a good driver?
+Enter (a) in the first box and (b) in the second.
+
+```{ojs}
+//| echo: false
+check63(0.175)
+```
+
+```{ojs}
+//| echo: false
+check63(0.19 / 0.825)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Let $G$, $M$, $B$ be the three categories and $A$ an accident.
+
+(a) Total probability:
+
+$$P(A) = 0.2 \cdot 0.05 + 0.5 \cdot 0.15 + 0.3 \cdot 0.3 = 0.01 + 0.075 + 0.09 = 0.175.$$
+
+(b) $P(A') = 1 - 0.175 = 0.825$, and by Bayes' theorem
+
+$$P(G \mid A') = \frac{P(G)\,P(A' \mid G)}{P(A')} = \frac{0.2 \cdot 0.95}{0.825} = \frac{0.19}{0.825} \approx 0.230.$$
+
+A year without an accident raises the probability of being a good driver only from 20% to 23%, because most average and bad drivers have no accident in a given year either.
+:::
+
+## Problem 3: lattice paths
+
+(a) In how many ways can we go from the point $(0, 0)$ to $(100, 100)$ of a Cartesian grid, taking unit steps up or to the right?
+(b) How many of these paths pass through the point $(80, 70)$?
+(c) If we pick a path at random, what is the probability that it passes through $(80, 70)$?
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) Each path has 200 steps, 100 to the right and 100 up. A path is fully determined by which 100 of the 200 steps go right, so the number is
+
+$$\binom{200}{100} \approx 9.05 \cdot 10^{58}.$$
+
+(b) From $(0, 0)$ to $(80, 70)$ there are $\binom{150}{80}$ paths, and from $(80, 70)$ to $(100, 100)$, with 20 steps right and 30 up, there are $\binom{50}{20}$. By the [counting principle](../counting-principle/index.qmd):
+
+$$\binom{150}{80}\binom{50}{20} \approx 3.14 \cdot 10^{57}.$$
+
+(c) Their ratio is about `r fmt(choose(150, 80) * choose(50, 20) / choose(200, 100), 4)`: roughly one path in 29 passes through that point.
+:::
+
+## Problem 4: who rolls a 6 first
+
+Two players, A and B, take turns rolling a die, A first. Whoever rolls a 6 first wins.
+(a) Find the probability that A wins on their second roll.
+(b) Find the probability that A eventually wins.
+Enter (a) in the first box and (b) in the second.
+
+```{ojs}
+//| echo: false
+check63(25 / 216)
+```
+
+```{ojs}
+//| echo: false
+check63(6 / 11)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) A's second roll is the third roll of the game. For A to win then, A must not roll a 6 on the first roll, B must not on the second, and A must on the third. The rolls are independent, so
+
+$$P = \frac56 \cdot \frac56 \cdot \frac16 = \frac{25}{216} \approx 0.116.$$
+
+(b) A wins on their $k$-th roll, roll $2k - 1$ of the game, with probability $\big(\frac56\big)^{2k - 2} \frac16$. These events are disjoint, so we sum the geometric series:
+
+$$P(\text{A wins}) = \sum_{k=1}^{\infty} \Big(\frac{25}{36}\Big)^{k - 1} \frac16 = \frac{1/6}{1 - 25/36} = \frac{6}{11} \approx 0.545.$$
+
+A has an advantage because they play first. A shorter route: if $p = P(\text{A wins})$, then $p = \frac16 + \frac56 (1 - p)$, because if A fails on the first roll, B is now in A's position. Solving, $p = 6/11$.
+:::
+
+In the interactive we play the game many times. The chart shows on which roll each game ended: A wins on odd rolls and B on even ones.
+
+::: {.ix-panel}
+::: {.ix-title}
+Who rolls a 6 first?
+:::
+
+```{ojs}
+//| echo: false
+viewof n63 = {
+  let n = 100;
+  const b1 = html`<button>+10 games</button>`, b2 = html`<button>+1,000 games</button>`, b3 = html`<button>Start over</button>`;
+  const wrap = html`<div style="display:flex;flex-wrap:wrap;gap:6px">${b1}${b2}${b3}</div>`;
+  const set = v => { n = v; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  b1.onclick = () => set(n + 10); b2.onclick = () => set(n + 1000); b3.onclick = () => set(0);
+  Object.defineProperty(wrap, "value", {get: () => n});
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const rng = (seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(63);
+  const games = d3.range(n63).map(() => { let r = 1; while (Math.floor(6 * rng()) !== 5) r++; return r; });
+  const K = 16, counts = d3.range(1, K + 1).map(r => games.filter(g => r < K ? g === r : g >= K).length);
+  const theo = d3.range(1, K + 1).map(r => r < K ? Math.pow(5 / 6, r - 1) / 6 : Math.pow(5 / 6, K - 1));
+  const W = 460, H = 190, L = 12, R = W - 10, T0 = 8, B = H - 22;
+  const sx = d3.scaleBand(d3.range(1, K + 1), [L, R]).padding(0.15);
+  const ymax = Math.max(n63 ? d3.max(counts) / n63 : 0, d3.max(theo)) * 1.15;
+  const sy = d3.scaleLinear([0, ymax], [B, T0]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  counts.forEach((c, i) => { const r = i + 1, h = n63 ? c / n63 : 0;
+    svg.append("rect").attr("x", sx(r)).attr("width", sx.bandwidth()).attr("y", sy(h)).attr("height", B - sy(h)).attr("fill", r % 2 ? "#4e79a7" : "#f28e2b");
+    svg.append("line").attr("x1", sx(r)).attr("x2", sx(r) + sx.bandwidth()).attr("y1", sy(theo[i])).attr("y2", sy(theo[i])).attr("stroke", "#333").attr("stroke-width", 2);
+    svg.append("text").attr("x", sx(r) + sx.bandwidth() / 2).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(r < K ? r : K + "+"); });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const winsA = games.filter(g => g % 2 === 1).length;
+  const fm = v => v.toLocaleString("en-US", {maximumFractionDigits: 4});
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">■</span> A wins &nbsp; <span style="color:#f28e2b">■</span> B wins &nbsp; — theoretical probability (5/6)<sup>r−1</sup>·1/6 &nbsp; (horizontal axis: throw r)</div>
+    <table class="ix-tbl">
+      <tr><td>Games</td><td>${n63.toLocaleString("en-US")}</td></tr>
+      <tr><td>Share of wins for A</td><td><b>${n63 ? fm(winsA / n63) : "–"}</b> (theory 6/11 ≈ 0.5455)</td></tr>
+      <tr><td>A won on their 2nd throw (3rd of the game)</td><td>${n63 ? fm(games.filter(g => g === 3).length / n63) : "–"} (theory 25/216 ≈ 0.1157)</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Problem 5: faults on a production line
+
+Two kinds of fault, A and B, can occur in a production process, each with probability 1/4. The two faults cannot occur together. If fault A occurs, each item is defective with probability 50%, and if fault B occurs, with probability 75%. If no fault occurs, no item is defective. We pick 5 items from the production.
+(a) What is the probability that 2 of them are defective?
+(b) What is the probability that at most one is defective?
+(c) If none of the 5 is defective, what is the probability that no fault occurred?
+Enter (a), (b) and (c) in the boxes.
+
+```{ojs}
+//| echo: false
+check63(0.1000977)
+```
+
+```{ojs}
+//| echo: false
+check63(0.5507812)
+```
+
+```{ojs}
+//| echo: false
+check63(0.9841422)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Let $X$ be the number of defective items among the 5. Given the fault, the items are independent, so $X$ is [binomial](../binomial-distribution/index.qmd): $B(5, 0.5)$ if A occurred, $B(5, 0.75)$ if B occurred, and $X = 0$ if no fault occurred, which has probability $1 - \frac14 - \frac14 = \frac12$. We apply total probability.
+
+(a)
+
+$$P(X = 2) = \frac14 \binom52 0.5^5 + \frac14 \binom52 0.75^2\, 0.25^3 + \frac12 \cdot 0 = \frac14 \cdot 0.3125 + \frac14 \cdot 0.0879 \approx 0.1001.$$
+
+(b) Under A, $P(X \le 1)$ $= (1 + 5) \cdot 0.5^5$ $= 0.1875$. Under B, $P(X \le 1)$ $= 0.25^5 + 5 \cdot 0.75 \cdot 0.25^4$ $= 0.015625$. With no fault, $P(X \le 1) = 1$. So
+
+$$P(X \le 1) = \frac14 \cdot 0.1875 + \frac14 \cdot 0.015625 + \frac12 \approx 0.5508.$$
+
+(c) Bayes' theorem, with $P(X = 0)$ $= \frac14 \cdot 0.5^5 + \frac14 \cdot 0.25^5 + \frac12$ $\approx 0.5081$:
+
+$$P(\text{no fault} \mid X = 0) = \frac{1/2}{0.5081} \approx 0.984.$$
+:::
+
+## In R
+
+```{r}
+#| label: review1-r
+# Problem 1: simulating the ball experiment
+sim1 <- replicate(1e5, {
+  first <- sample(c("R", "G", "G"), 1)
+  bag <- if (first == "R") c("R", "G", "G") else c("R", "G")
+  c(first == "R", sample(bag, 1) == "R")
+})
+c(P_R2 = mean(sim1[2, ]), P_R1_given_R2 = mean(sim1[1, sim1[2, ]]))
+# Problem 3
+c(all = choose(200, 100), through = choose(150, 80) * choose(50, 20))
+# Problem 5
+pA <- dbinom(0:5, 5, 0.5); pB <- dbinom(0:5, 5, 0.75); pN <- c(1, rep(0, 5))
+p <- 0.25 * pA + 0.25 * pB + 0.5 * pN
+c(a = p[3], b = sum(p[1:2]), c = 0.5 / p[1])
+```
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz63 = [
+  {q: "In Problem 1, if the balls were always drawn with replacement, what would P(2nd red | 1st red) be?",
+   opts: ["1/3", "1/4", "1/2", "4/9"], ans: 0,
+   why: "With replacement the draws are independent, so the probability is 1/3 whatever the first ball was."},
+  {q: "In Problem 4, what is the probability that B wins?",
+   opts: ["5/11", "1/2", "6/11", "5/6"], ans: 0,
+   why: "The game ends with probability 1, so P(B) = 1 − 6/11 = 5/11."},
+  {q: "How many up-or-right paths lead from (0, 0) to (3, 2)?",
+   opts: ["10", "6", "5", "32"], ans: 0,
+   why: "5 steps, 3 of them to the right: C(5, 3) = 10."},
+  {q: "In Problem 2, what is P(bad driver | accident)?",
+   opts: ["0.09/0.175 ≈ 0.514", "0.3", "0.09", "0.3/0.175"], ans: 0,
+   why: "Bayes: 0.3 · 0.3 / 0.175 ≈ 0.514. About half of those with an accident are bad drivers."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz63.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz63.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+**2.** In Problem 4, what is the probability that the game lasts more than 6 rolls?
+
+**3.** In Problem 5, what is the probability that fault B occurred, if all 5 items are defective?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. None of the first 6 rolls may be a 6: $(5/6)^6 \approx 0.335$.
+3. $P(X = 5)$ $= \frac14 \cdot 0.5^5 + \frac14 \cdot 0.75^5$ $\approx 0.0078 + 0.0593$ $= 0.0671$, and $P(B \mid X = 5)$ $= 0.0593/0.0671$ $\approx 0.884$.
+:::
+
+---
+
+**Next post:** *Review problems II: discrete distributions.*
