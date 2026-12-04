@@ -687,6 +687,41 @@ thumbs[["quartiles-boxplot"]] <- function() {
   segments(-0.5, 0.6, 8, 0.6, lwd = 4, col = ink)
 }
 
+thumbs[["sample-variance-skewness-kurtosis"]] <- function() {
+  x <- seq(0, 8, length.out = 300)
+  blank(c(-0.3, 8), c(0, 0.6))
+  polygon(c(x, rev(x)), c(dgamma(x, 2, 1.2), rep(0, 300)), col = a(col["blue"], 0.35), border = NA)
+  lines(x, dgamma(x, 2, 1.2), lwd = 8, col = col["blue"])
+  m <- 2 / 1.2; s <- sqrt(2) / 1.2
+  segments(m, 0, m, 0.5, lwd = 7, col = col["orange"])
+  arrows(m - s, 0.47, m + s, 0.47, code = 3, length = 0.25, lwd = 6, col = col["orange"])
+  segments(-0.3, 0, 8, 0, lwd = 4, col = ink)
+}
+
+thumbs[["descriptive-statistics-exercises"]] <- function() {
+  blank(c(0, 10), c(0, 6))
+  h <- c(1.2, 2.6, 3.8, 3.1, 1.9, 0.9)
+  rect(0.6 + 0:5 * 0.8, 3, 1.4 + 0:5 * 0.8, 3 + h * 0.7, col = a(col["blue"], 0.45), border = "white", lwd = 4)
+  segments(5.5, 4, 6.4, 4, lwd = 6, col = ink); segments(8.6, 4, 9.5, 4, lwd = 6, col = ink)
+  rect(6.4, 3.3, 8.6, 4.7, col = a(col["green"], 0.45), border = ink, lwd = 6)
+  segments(7.3, 3.3, 7.3, 4.7, lwd = 10, col = ink)
+  for (i in 0:2) { rect(0.6, 0.4 + i * 0.75, 9.4, 0.95 + i * 0.75, col = if (i %% 2) a(ink, 0.08) else "white", border = a(ink, 0.3), lwd = 3)
+  }
+  points(c(7, 7.8, 8.6), c(0.68, 1.43, 2.18), pch = 15, cex = 3, col = col[c("orange", "blue", "green")])
+}
+
+thumbs[["samples-and-statistics"]] <- function() {
+  blank(c(0, 20), c(0, 12.5))
+  set.seed(4)
+  band <- rep(1:4, times = c(2, 3, 4, 3))
+  tint <- c(col["orange"], col["blue"], col["green"], "#8a5a9e")
+  for (r in 1:12) for (cc in 1:20) {
+    on <- runif(1) < 0.12
+    rect(cc - 0.9, 12.5 - r, cc - 0.1, 13.3 - r, border = NA,
+         col = if (on) tint[band[r]] else a(tint[band[r]], 0.22))
+  }
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

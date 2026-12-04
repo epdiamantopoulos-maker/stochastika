@@ -1,0 +1,315 @@
+---
+title: "Sample variance, skewness and kurtosis in practice"
+description: "The mean absolute deviation, variance and standard deviation of a sample, skewness and kurtosis coefficients from data, why R divides by n − 1, and how to read the shape of a histogram from the numbers, with worked problems, a simulation and R."
+date: 2027-05-07
+image: thumbnail.png
+categories: [Statistics, Descriptive statistics, R, Interactive]
+keywords: [sample variance, standard deviation, mean absolute deviation, MAD, skewness coefficient, kurtosis coefficient, central moments, leptokurtic, platykurtic, n minus 1]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+sk <- function(x) { m <- mean(x); s <- sqrt(mean((x - m)^2))
+  c(g = mean((x - m)^3) / s^3, a = mean((x - m)^4) / s^4) }
+set.seed(8)
+sims <- list(A = rchisq(2000, 8), B = rexp(2000), C = rnorm(2000), D = rchisq(2000, 4))
+ga <- sapply(sims, sk)
+ord <- c("D", "C", "B", "A") # row order in the problem's table
+```
+
+In the [previous post](../quartiles-boxplot/index.qmd) we measured spread by position: the range and the interquartile range. Here we measure it by **distances from the mean**, and with the same distances, cubed and raised to the fourth power, we describe the **shape** of a sample. The definitions for random variables appeared in the posts on [variance](../variance/index.qmd) and on [skewness and kurtosis](../skewness-kurtosis/index.qmd). Now we apply them to data.
+
+## Three measures of distance from the mean
+
+Let $x_1, \ldots, x_n$ be the observations and $\bar x$ their mean. The deviations $x_k - \bar x$ always sum to zero, so their average tells us nothing. To stop positive and negative deviations from cancelling, we take absolute values or squares.
+
+- **Mean absolute deviation**:
+$$\text{MAD} = \frac1n \sum_{k=1}^n |x_k - \bar x|.$$
+- **Variance**:
+$$s^2 = \frac1n \sum_{k=1}^n (x_k - \bar x)^2.$$
+- **Standard deviation**, the square root of the variance:
+$$s = \sqrt{s^2}.$$
+
+All three describe how far the observations lie from their mean. The standard deviation has the same units as the data, while the variance has squared units. For hand calculation the following formula is often handy:
+
+$$s^2 = \frac1n \sum_{k=1}^n x_k^2 - \bar x^2,$$
+
+the counterpart of $\operatorname{Var}(X)$ $= E(X^2) - [E(X)]^2$.
+
+::: {.callout-note}
+## $n$ or $n - 1$?
+
+Here we divide by $n$, as in the course slides. R's `var()` and `sd()`, like most software, divide by $n - 1$. The $n - 1$ version is called the **sample variance** and is often also written $s^2$. When we want to estimate the variance of the **population** from a sample, dividing by $n - 1$ corrects a systematic underestimate. Why this happens is the subject of the post on unbiasedness, in the estimation section. For large $n$ the difference is negligible: the ratio of the two is $n/(n-1)$.
+:::
+
+**Problem 1.** Find the variance and the standard deviation of the 20 observations
+
+$$1, 0, 1, 1, 1, 5, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 4, 2, 3.$$
+
+**Solution.** The sum is 40, so $\bar x = 40/20 = 2$. With a frequency table the calculation is quick:
+
+| $x_i$ | $n_i$ | $n_i(x_i - \bar x)^2$ | $n_i\lvert x_i - \bar x\rvert$ |
+|:-:|:-:|:-:|:-:|
+| 0 | 2 | 8 | 4 |
+| 1 | 7 | 7 | 7 |
+| 2 | 4 | 0 | 0 |
+| 3 | 4 | 4 | 4 |
+| 4 | 2 | 8 | 4 |
+| 5 | 1 | 9 | 3 |
+| Total | 20 | 36 | 22 |
+
+So $s^2 = 36/20 = 1.8$ and $s = \sqrt{1.8} \approx 1.342$. The mean absolute deviation is $22/20 = 1.1$. R's `var(x)` would give $36/19 \approx 1.895$.
+
+## Skewness and kurtosis of a sample
+
+A frequency distribution is called **symmetric** when there is a vertical axis that acts as a mirror: one half of the distribution is the reflection of the other. The normal distribution is the classic example, but a far more "irregular" distribution can also be symmetric.
+
+To measure departure from symmetry and the weight of the tails we use the sample **central moments**,
+
+$$\mu_k = \frac1n \sum_{i=1}^n (x_i - \bar x)^k, \quad k = 1, 2, \ldots$$
+
+$\mu_2$ is the variance $s^2$. From the third and fourth moments we define:
+
+- the **skewness coefficient**
+$$\gamma = \frac{\mu_3}{s^3} = \frac1n \sum_{i=1}^n \left(\frac{x_i - \bar x}{s}\right)^3,$$
+- the **kurtosis coefficient**
+$$\alpha = \frac{\mu_4}{s^4} = \frac1n \sum_{i=1}^n \left(\frac{x_i - \bar x}{s}\right)^4.$$
+
+The literature also uses the forms $\gamma = \mu_3 / \mu_2^{3/2}$ and $\alpha = \mu_4 / \mu_2^2$. Since $s^2$ is defined here with division by $n$, we have $s^2 = \mu_2$ and the two forms agree. If a program uses $s$ with $n - 1$, its values differ slightly.
+
+The interpretation is the same as for random variables:
+
+- $\gamma > 0$: tail to the right; $\gamma < 0$: tail to the left; $\gamma \approx 0$: roughly symmetric data,
+- $\alpha \approx 3$: tails like the normal (**mesokurtic**); $\alpha > 3$: heavier tails (**leptokurtic**); $\alpha < 3$: lighter tails (**platykurtic**).
+
+For the data of Problem 1 we find $\sum n_i (x_i - \bar x)^3 = 24$ and $\sum n_i (x_i - \bar x)^4 = 156$, so $\mu_3 = 1.2$ and $\mu_4 = 7.8$. Hence
+
+$$\gamma = \frac{1.2}{1.8^{3/2}} \approx 0.497, \qquad \alpha = \frac{7.8}{1.8^2} \approx 2.41.$$
+
+Mild positive skewness, mostly due to the 5, and tails lighter than the normal's.
+
+## How reliable are these numbers?
+
+The kurtosis coefficient raises deviations to the fourth power, so one or two extreme observations can change it a lot. In the interactive, choose a population and a sample size and press "New sample" repeatedly. Compare the sample values with the population values in the right-hand column. With $n = 30$, the kurtosis of a sample from an exponential population, where $\alpha = 9$, often comes out below 6. With $n = 2000$ it settles down.
+
+::: {.ix-panel}
+::: {.ix-title}
+Sample measures by simulation
+:::
+
+```{ojs}
+//| echo: false
+dist69 = new Map([
+  ["Normal N(0, 1)", {key: "norm", mu: 0, v: 1, g: 0, a: 3}],
+  ["Uniform U(0, 1)", {key: "unif", mu: 0.5, v: 1 / 12, g: 0, a: 1.8}],
+  ["Exponential Exp(1)", {key: "exp", mu: 1, v: 1, g: 2, a: 9}],
+  ["Chi-square, 4 degrees of freedom", {key: "chi4", mu: 4, v: 8, g: Math.SQRT2, a: 6}],
+  ["Laplace (double exponential)", {key: "lap", mu: 0, v: 2, g: 0, a: 6}]
+])
+viewof d69 = Inputs.select(dist69, {label: "Population"})
+viewof n69 = Inputs.range([10, 2000], {step: 10, value: 30, label: "Sample size n"})
+viewof seed69 = {
+  const b = html`<button>New sample</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace("-", "−");
+  // seeded mulberry32 generator
+  let t = (seed69 * 7919 + n69 * 31) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const gen = {norm: nrm, unif: rnd, exp: () => -Math.log(1 - rnd()),
+    chi4: () => { let s = 0; for (let i = 0; i < 4; i++) { const z = nrm(); s += z * z; } return s; },
+    lap: () => Math.log(1 - rnd()) - Math.log(1 - rnd())}[d69.key];
+  const x = Array.from({length: n69}, gen), n = x.length, m = d3.mean(x);
+  const mom = k => d3.mean(x, v => (v - m) ** k);
+  const m2 = mom(2), s = Math.sqrt(m2), g = mom(3) / s ** 3, a = mom(4) / s ** 4, mad = d3.mean(x, v => Math.abs(v - m));
+  const lo = d3.min(x), hi = d3.max(x);
+  const W = 460, H = 190, L = 30, R = W - 10, B = 22;
+  const bins = d3.bin().thresholds(Math.min(40, Math.ceil(1 + Math.log2(n)) * 2))(x);
+  const xs = d3.scaleLinear().domain([lo, hi]).nice().range([L, R]), ys = d3.scaleLinear().domain([0, d3.max(bins, b => b.length) * 1.1]).range([H - B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", xs(b.x0) + 0.5).attr("width", Math.max(0, xs(b.x1) - xs(b.x0) - 1)).attr("y", ys(b.length)).attr("height", ys(0) - ys(b.length)).attr("fill", "#9ecae1"));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(0)).attr("y2", ys(0)).attr("stroke", "#333");
+  xs.ticks(7).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  svg.append("rect").attr("x", xs(m - s)).attr("width", xs(m + s) - xs(m - s)).attr("y", 8).attr("height", ys(0) - 8).attr("fill", "#f28e2b").attr("opacity", 0.12);
+  svg.append("line").attr("x1", xs(m)).attr("x2", xs(m)).attr("y1", 8).attr("y2", ys(0)).attr("stroke", "#f28e2b").attr("stroke-width", 2);
+  const row = (lab, v, th) => html`<tr><td>${lab}</td><td>${fm(v)}</td><td>${th === null ? "" : fm(th)}</td></tr>`;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl"><tr><th></th><th>sample</th><th>population</th></tr>
+      ${row("Mean", m, d69.mu)}
+      ${row("MAD", mad, null)}
+      ${row("s² (divide by n)", m2, d69.v)}
+      ${row("s² (divide by n − 1)", m2 * n / (n - 1), d69.v)}
+      ${row("s", s, Math.sqrt(d69.v))}
+      ${row("Skewness γ", g, d69.g)}
+      ${row("Kurtosis α", a, d69.a)}
+    </table>
+    <div class="ix-note">The orange line is the mean and the shaded band is x̄ ± s, which here contains ${fm(100 * x.filter(v => Math.abs(v - m) <= s).length / n, 1)}% of the observations.</div></div>`;
+}
+```
+:::
+
+## Worked problem: shape from numbers
+
+**Problem 2.** The four histograms show four samples of 2000 observations each. Match the skewness and kurtosis values in the table to the histograms.
+
+```{r}
+#| label: match-fig
+#| echo: false
+#| fig-width: 8
+#| fig-height: 4.4
+#| fig-alt: "Four histograms of samples of 2000 observations, labelled A to D: one right-skewed with a mild tail, one strongly skewed starting at zero, one symmetric and bell-shaped, and one right-skewed with a more pronounced tail."
+par(mfrow = c(2, 2), mar = c(2.5, 2.5, 2, 1))
+for (k in names(sims)) hist(sims[[k]], breaks = 40, col = "#9ecae1", border = "white",
+                           main = k, xlab = "", ylab = "")
+```
+
+| Skewness $\gamma$ | Kurtosis $\alpha$ |
+|:-:|:-:|
+| `r fmt(ga["g", ord[1]])` | `r fmt(ga["a", ord[1]])` |
+| `r fmt(ga["g", ord[2]])` | `r fmt(ga["a", ord[2]])` |
+| `r fmt(ga["g", ord[3]])` | `r fmt(ga["a", ord[3]])` |
+| `r fmt(ga["g", ord[4]])` | `r fmt(ga["a", ord[4]])` |
+
+**Solution.** Start with what stands out most.
+
+- **C** is the only symmetric histogram, so it gets the only skewness near 0: $\gamma = `r fmt(ga["g", "C"])`$, $\alpha = `r fmt(ga["a", "C"])`$, close to the normal's 3.
+- A, B and D all have a right tail. **B** peaks at zero and falls away steeply: it is the most skewed, with the longest tail, so $\gamma = `r fmt(ga["g", "B"])`$ and $\alpha = `r fmt(ga["a", "B"])`$.
+- Between A and D, **D** has its peak closer to the origin and a longer tail relative to its width: $\gamma = `r fmt(ga["g", "D"])`$, $\alpha = `r fmt(ga["a", "D"])`$. **A** is the most "rounded" of the three: $\gamma = `r fmt(ga["g", "A"])`$, $\alpha = `r fmt(ga["a", "A"])`$.
+
+The samples come from a chi-square with 8 degrees of freedom (A), an exponential (B), a normal (C) and a chi-square with 4 degrees of freedom (D). The population values are $\gamma = 1, \sqrt2 \approx 1.41, 2, 0$ for A, D, B, C respectively, and $\alpha = 4.5,\ 6,\ 9,\ 3$. The sample values are close but, as the simulation showed, kurtosis often comes out lower than the true value.
+
+## In R
+
+Base R has no built-in functions for skewness and kurtosis. They exist in the `moments` and `e1071` packages, but two lines are enough to write them exactly as defined.
+
+```{r}
+#| label: moments-r
+x <- c(1, 0, 1, 1, 1, 5, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 4, 2, 3)
+n <- length(x)
+m2 <- sum((x - mean(x))^2) / n     # variance, dividing by n
+c(var_n = m2, sd_n = sqrt(m2), var_R = var(x), MAD = mean(abs(x - mean(x))))
+mu <- function(k) mean((x - mean(x))^k)     # central moment of order k
+c(gamma = mu(3) / mu(2)^1.5, alpha = mu(4) / mu(2)^2)
+```
+
+## Summary
+
+- $\text{MAD}$ $= \frac1n \sum |x_k - \bar x|$, $s^2 = \frac1n \sum (x_k - \bar x)^2$, $s = \sqrt{s^2}$. R divides by $n - 1$ in `var()` and `sd()`.
+- With the central moments $\mu_k$: skewness $\gamma = \mu_3 / s^3$ and kurtosis $\alpha = \mu_4 / s^4$.
+- $\gamma > 0$ means a tail to the right. $\alpha > 3$ means heavier tails than the normal.
+- In small samples skewness, and kurtosis in particular, vary a lot from sample to sample.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz69 = [
+  {q: "We add 10 to every observation in a sample. What happens to the standard deviation?",
+   opts: ["It stays the same", "It increases by 10", "It increases by √10"], ans: 0,
+   why: "Every observation and the mean shift by 10, so the deviations xₖ − x̄ do not change."},
+  {q: "Every observation is multiplied by 3. What happens to the variance?",
+   opts: ["It is multiplied by 9", "It is multiplied by 3", "It stays the same"], ans: 0,
+   why: "Each deviation triples, so each square is multiplied by 9. The standard deviation triples."},
+  {q: "A sample of waiting times has γ = 1.9 and α = 8.4. Which description fits?",
+   opts: ["Many short waits and a few very long ones", "Roughly symmetric, like a normal", "A tail to the left"], ans: 0,
+   why: "Large positive skewness and kurtosis well above 3: a long right tail, as in the exponential (γ = 2, α = 9)."},
+  {q: "Which of these always holds for a sample?",
+   opts: ["MAD ≤ s", "MAD ≥ s", "MAD = 0.8 s"], ans: 0,
+   why: "The mean of the |xₖ − x̄| is at most the square root of the mean of their squares (an inequality of means). For normal data MAD ≈ 0.8 s, but that does not hold in general."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz69.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz69.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check69 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Find the variance (dividing by $n$) of the observations $2, 4, 4, 4, 5, 5, 7, 9$.
+
+```{ojs}
+//| echo: false
+check69(4)
+```
+
+**3.** For the same observations, find the mean absolute deviation.
+
+```{ojs}
+//| echo: false
+check69(1.5)
+```
+
+**4.** A sample has $n = 10$, $\sum x_k = 50$ and $\sum x_k^2 = 290$. Find the standard deviation with the shortcut formula, dividing by $n$ and by $n - 1$.
+
+**5.** The course slides contain a matching exercise with samples from a normal, a double exponential (Laplace), a Cauchy and a Weibull distribution and the $(\gamma, \alpha)$ pairs $(69.9,\ 6693)$, $(0.06,\ 5.90)$, $(0.03,\ 2.96)$ and $(1.08,\ 4.46)$. Which pair belongs to which distribution? Why does the Cauchy give such large values?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\bar x = 40/8 = 5$. Squared deviations: $9, 1, 1, 1, 0, 0, 4, 16$, summing to 32. So $s^2 = 32/8 = 4$ and $s = 2$.
+3. Absolute deviations: $3, 1, 1, 1, 0, 0, 2, 4$, summing to 12. $\text{MAD} = 12/8 = 1.5$, smaller than $s = 2$.
+4. $\bar x = 5$ and $s^2 = 290/10 - 5^2 = 4$, so $s = 2$. With $n - 1$: $s^2 = 40/9 \approx 4.44$ and $s \approx 2.11$, since $\sum (x_k - \bar x)^2$ $= 290 - 10 \cdot 25$ $= 40$.
+5. The normal gets $(0.03,\ 2.96)$: symmetric with $\alpha \approx 3$. The double exponential is also symmetric but heavy-tailed ($\alpha = 6$ in the population), so $(0.06,\ 5.90)$. The Weibull is the only clearly skewed one, so $(1.08,\ 4.46)$. The Cauchy gets $(69.9,\ 6693)$. The Cauchy has neither a mean nor a variance: every sample contains a few huge values that dominate the moments.
+:::
+
+---
+
+**Next post:** *Worked problems: descriptive statistics.*
