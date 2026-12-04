@@ -836,6 +836,39 @@ thumbs[["unbiased-estimators"]] <- function() {
   segments(0, 0, 100, 0, lwd = 4, col = ink)
 }
 
+thumbs[["consistency-efficiency-bias-variance"]] <- function() {
+  d <- seq(2.2, 12, length.out = 300); k <- 4
+  v <- 2 * k / d^2; b2 <- (k / d - 1)^2
+  blank(c(2.2, 12), c(0, 1.3))
+  polygon(c(d, rev(d)), c(v, rep(0, length(d))), col = a(col["blue"], 0.45), border = NA)
+  polygon(c(d, rev(d)), c(v + b2, rev(v)), col = a(col["orange"], 0.55), border = NA)
+  lines(d, v + b2, lwd = 8, col = ink)
+  points(6, 2 * k / 36 + (k / 6 - 1)^2, pch = 19, cex = 4, col = col["green"])
+  segments(2.2, 0, 12, 0, lwd = 4, col = ink)
+}
+
+thumbs[["point-estimation-in-practice"]] <- function() {
+  blank(c(0, 10), c(0, 6))
+  est <- c(2.2, 4.1, 3.0, 4.6); se <- c(0.5, 0.9, 0.35, 0.7); x <- c(2, 4, 6, 8)
+  cs <- c(col["blue"], col["orange"], col["green"], col["purple"])
+  for (i in 1:4) {
+    segments(x[i], est[i] - 2 * se[i], x[i], est[i] + 2 * se[i], lwd = 8, col = a(cs[i], 0.6))
+    points(x[i], est[i], pch = 19, cex = 5, col = cs[i])
+  }
+  segments(0.5, 0.3, 9.5, 0.3, lwd = 4, col = ink)
+}
+
+thumbs[["method-of-moments"]] <- function() {
+  x <- seq(0.01, 16, length.out = 300)
+  blank(c(0, 16), c(0, 0.25))
+  set.seed(3); y <- rgamma(400, 2, 0.5)
+  h <- hist(y[y < 16], breaks = seq(0, 16, 1.6), plot = FALSE)
+  rect(h$breaks[-length(h$breaks)] + 0.08, 0, h$breaks[-1] - 0.08, h$density * mean(y < 16), col = a(col["teal"], 0.6), border = NA)
+  lines(x, dgamma(x, 2, 0.5), lwd = 8, col = col["green"])
+  segments(4, 0, 4, 0.23, lwd = 5, lty = 2, col = col["red"])
+  segments(0, 0, 16, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

@@ -1,0 +1,309 @@
+---
+title: "Η μέθοδος των ροπών"
+description: "Η πιο παλιά γενική μέθοδος κατασκευής εκτιμητών: εξισώνουμε τις ροπές του πληθυσμού με τις ροπές του δείγματος και λύνουμε. Παραδείγματα για Poisson, εκθετική, κανονική, ομοιόμορφη και γάμμα, γιατί οι εκτιμητές είναι συνεπείς, και πότε δίνουν αδύνατες εκτιμήσεις, με διαδραστικά και R."
+date: 2027-06-16
+image: thumbnail.png
+categories: [Στατιστική, Εκτιμητική, R, Διαδραστικό]
+keywords: [μέθοδος των ροπών, method of moments, δειγματικές ροπές, ροπές πληθυσμού, εκτιμητής ροπών, κατανομή γάμμα εκτίμηση, ομοιόμορφη κατανομή εκτίμηση, Pearson, συνέπεια, εκτιμητική]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+wait <- c(7.3, 2.6, 5.2, 4.2, 0.9, 0.9, 9.6, 0, 0.3, 0.5, 0.3, 1.7, 0.7, 17.7, 2.4, 0.8, 1.6, 5.1, 5, 7.3,
+          3.7, 0.6, 8.6, 3.4, 2.4, 7.4, 0.6, 5.8, 3.2, 13.9, 11.5, 4, 2.5, 6.4, 1.4, 6.2, 2.7, 11.9, 2.2, 3.8)
+```
+
+Μέχρι τώρα οι εκτιμητές που είδαμε ήταν «φυσικοί»: ο $\bar x$ για τη μέση τιμή, το $\max x_i$ για το άνω όριο μιας ομοιόμορφης. Τι κάνουμε όμως όταν η παράμετρος δεν έχει προφανή εκτιμητή, όπως η παράμετρος σχήματος $k$ της [κατανομής γάμμα](../gamma-distribution/index.qmd); Χρειαζόμαστε μια **γενική μέθοδο** που να παράγει εκτιμητές για οποιοδήποτε μοντέλο. Η πρώτη τέτοια μέθοδος, από τον Karl Pearson στα τέλη του 19ου αιώνα, είναι η **μέθοδος των ροπών**.
+
+## Η ιδέα
+
+Η **ροπή τάξης $k$** μιας τυχαίας μεταβλητής είναι η $\mu_k = E(X^k)$. Σε ένα παραμετρικό μοντέλο $f(x; \theta)$, οι ροπές είναι συναρτήσεις της παραμέτρου, $\mu_k = \mu_k(\theta)$. Οι αντίστοιχες **δειγματικές ροπές** είναι
+
+$$m_k = \frac1n \sum_{i=1}^n x_i^k, \qquad \text{π.χ. } m_1 = \bar x, \quad m_2 = \frac1n \sum x_i^2.$$
+
+Από τον [νόμο των μεγάλων αριθμών](../weak-strong-law-of-large-numbers/index.qmd), κάθε $m_k$ πλησιάζει το $\mu_k$ καθώς το $n$ μεγαλώνει. Η μέθοδος των ροπών παίρνει αυτή την προσέγγιση ως ισότητα: αν το μοντέλο έχει $r$ άγνωστες παραμέτρους, γράφουμε $r$ εξισώσεις
+
+$$\mu_1(\theta) = m_1, \quad \mu_2(\theta) = m_2, \quad \ldots, \quad \mu_r(\theta) = m_r$$
+
+και τις λύνουμε ως προς $\theta$. Η λύση $\tilde\theta$ είναι ο **εκτιμητής ροπών**. Αντί για τη δεύτερη ροπή μπορούμε ισοδύναμα να εξισώσουμε τις διακυμάνσεις, γιατί $\operatorname{Var}(X)$ $= \mu_2 - \mu_1^2$ και $m_2 - \bar x^2$ $= \frac1n \sum (x_i - \bar x)^2$ $= S_n^2$.
+
+## Παραδείγματα με μία παράμετρο
+
+- **Poisson$(\lambda)$**: $E(X) = \lambda$, άρα $\tilde\lambda = \bar x$.
+- **Εκθετική$(\lambda)$**: $E(X) = 1/\lambda$, άρα $1/\tilde\lambda = \bar x$ και $\tilde\lambda = 1/\bar x$.
+- **$U(0, \theta)$**: $E(X) = \theta/2$, άρα $\tilde\theta = 2\bar x$, ο εκτιμητής που συγκρίναμε με το μέγιστο στα [προηγούμενα άρθρα](../consistency-efficiency-bias-variance/index.qmd).
+
+Η μέθοδος δουλεύει και για κατανομές χωρίς όνομα. Έστω η διακριτή μεταβλητή $X$ με
+
+| $x$ | 0 | 1 | 2 | 3 |
+|:--|:--:|:--:|:--:|:--:|
+| $P(X = x)$ | $2\theta/3$ | $\theta/3$ | $2(1 - \theta)/3$ | $(1 - \theta)/3$ |
+
+όπου $0 \le \theta \le 1$. Η μέση τιμή είναι
+
+$$E(X) = 0 \cdot \frac{2\theta}{3} + 1 \cdot \frac{\theta}{3} + 2 \cdot \frac{2(1 - \theta)}{3} + 3 \cdot \frac{1 - \theta}{3} = \frac73 - 2\theta.$$
+
+Για το δείγμα $3, 0, 2, 1, 3, 2, 1, 0, 2, 1$ έχουμε $\bar x = 1{,}5$, και από την εξίσωση $\frac73 - 2\tilde\theta = 1{,}5$ βρίσκουμε $\tilde\theta = 5/12 \approx 0{,}417$. Θα ξαναδούμε το ίδιο παράδειγμα με τη μέθοδο μέγιστης πιθανοφάνειας, που δίνει άλλη εκτίμηση.
+
+## Παραδείγματα με δύο παραμέτρους
+
+**Κανονική $N(\mu, \sigma^2)$.** Εξισώνουμε μέση τιμή και διακύμανση: $\tilde\mu = \bar x$ και $\tilde\sigma^2$ $= S_n^2$ $= \frac1n \sum (x_i - \bar x)^2$. Ο εκτιμητής ροπών της διακύμανσης διαιρεί με $n$, άρα είναι ελαφρά [μεροληπτικός](../unbiased-estimators/index.qmd).
+
+**Ομοιόμορφη $U(a, b)$.** Ισχύει $E(X) = \frac{a+b}{2}$ και $\operatorname{Var}(X)$ $= \frac{(b - a)^2}{12}$. Από τις εξισώσεις $\frac{a+b}{2} = \bar x$ και $\frac{b-a}{2\sqrt3} = S_n$:
+
+$$\tilde a = \bar x - \sqrt3\,S_n, \qquad \tilde b = \bar x + \sqrt3\,S_n.$$
+
+**Γάμμα$(k, \lambda)$.** Εδώ $E(X) = k/\lambda$ και $\operatorname{Var}(X) = k/\lambda^2$. Διαιρώντας κατά μέλη, $\lambda = E(X)/\operatorname{Var}(X)$, και τελικά
+
+$$\tilde\lambda = \frac{\bar x}{S_n^2}, \qquad \tilde k = \frac{\bar x^2}{S_n^2}.$$
+
+Για τους 40 χρόνους αναμονής του [πρώτου άρθρου της ενότητας](../statistical-models-parameters/index.qmd), $\bar x = 4{,}41$ και $S_n^2 = 16{,}34$, άρα $\tilde k = 1{,}19$ και $\tilde\lambda = 0{,}270$. Η εκτίμηση του $k$ είναι κοντά στο 1, την τιμή που αντιστοιχεί στην εκθετική: τα δεδομένα δεν απομακρύνονται πολύ από το απλούστερο μοντέλο. Στο διαδραστικό, προσπαθήστε να ταιριάξετε την πυκνότητα γάμμα με τα μάτια, και μετά δείτε ποια καμπύλη δίνουν οι ροπές.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ταίριασμα της Γάμμα(k, λ) στους χρόνους αναμονής
+:::
+
+```{ojs}
+//| echo: false
+wait86 = [7.3, 2.6, 5.2, 4.2, 0.9, 0.9, 9.6, 0, 0.3, 0.5, 0.3, 1.7, 0.7, 17.7, 2.4, 0.8, 1.6, 5.1, 5, 7.3, 3.7, 0.6, 8.6, 3.4, 2.4, 7.4, 0.6, 5.8, 3.2, 13.9, 11.5, 4, 2.5, 6.4, 1.4, 6.2, 2.7, 11.9, 2.2, 3.8]
+viewof k86 = Inputs.range([0.3, 5], {step: 0.01, value: 3, label: "Σχήμα k"})
+viewof l86 = Inputs.range([0.05, 1.5], {step: 0.005, value: 0.5, label: "Ρυθμός λ"})
+viewof mom86 = Inputs.toggle({label: "Δείξε την εκτίμηση ροπών", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const x = wait86, n = x.length, m = d3.mean(x), S2 = d3.mean(x, v => (v - m) ** 2);
+  const kt = m * m / S2, lt = m / S2;
+  const lgam = z => { const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + g + 0.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const pdf = (v, k, l) => v <= 0 ? (k < 1 ? NaN : k === 1 ? l : 0) : Math.exp(k * Math.log(l) + (k - 1) * Math.log(v) - l * v - lgam(k));
+  const W = 460, H = 210, L = 12, R = W - 10, B = H - 22, bw = 1.5, hi = 19.5;
+  const xs = d3.scaleLinear([0, hi], [L, R]);
+  const bins = d3.bin().domain([0, hi]).thresholds(d3.range(0, hi, bw))(x);
+  const g = d3.range(0.05, hi, 0.05);
+  const ys = d3.scaleLinear([0, 0.3], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", xs(b.x0) + 0.5).attr("width", Math.max(0, xs(b.x1) - xs(b.x0) - 1)).attr("y", ys(b.length / n / bw)).attr("height", B - ys(b.length / n / bw)).attr("fill", "#9ecae1"));
+  const curve = (k, l, col, dash) => svg.append("path").attr("d", d3.line().defined(v => Number.isFinite(pdf(v, k, l))).x(v => xs(v)).y(v => ys(pdf(v, k, l)))(g)).attr("fill", "none").attr("stroke", col).attr("stroke-width", 2.4).attr("stroke-dasharray", dash);
+  curve(k86, l86, "#c62828", null);
+  if (mom86) curve(kt, lt, "#2e7d32", "6 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [0, 5, 10, 15].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", v === 0 ? "start" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> δεδομένα &nbsp; <span style="color:#c62828">━</span> οι τιμές σας ${mom86 ? html`&nbsp; <span style="color:#2e7d32">╍</span> εκτίμηση ροπών` : ""}</div>
+    <table class="ix-tbl"><tr><th></th><th>Μέση τιμή</th><th>Διακύμανση</th></tr>
+      <tr><td>Δείγμα (x̄ και Sₙ²)</td><td>${fm(m, 2)}</td><td>${fm(S2, 2)}</td></tr>
+      <tr><td>Το μοντέλο σας (k/λ και k/λ²)</td><td>${fm(k86 / l86, 2)}</td><td>${fm(k86 / l86 ** 2, 2)}</td></tr>
+      ${mom86 ? html`<tr style="font-weight:600;background:#eaf5e9"><td>Εκτίμηση ροπών: k̃ = ${fm(kt)}, λ̃ = ${fm(lt)}</td><td>${fm(kt / lt, 2)}</td><td>${fm(kt / lt ** 2, 2)}</td></tr>` : ""}
+    </table></div>`;
+}
+```
+:::
+
+## Γιατί οι εκτιμητές ροπών είναι συνεπείς
+
+Όταν οι εξισώσεις έχουν λύση της μορφής $\tilde\theta = h(m_1, \ldots, m_r)$, με $h$ συνεχή συνάρτηση, η συνέπεια προκύπτει άμεσα. Από τον νόμο των μεγάλων αριθμών $m_k \to \mu_k$, και αφού η $h$ είναι συνεχής, $h(m_1, \ldots, m_r) \to h(\mu_1, \ldots, \mu_r)$ $= \theta$. Όλοι οι εκτιμητές του άρθρου είναι λοιπόν συνεπείς. Δεν είναι όμως κατ' ανάγκη αμερόληπτοι: $1/\bar x$, $S_n^2$, $\bar x^2/S_n^2$ είναι όλοι μεροληπτικοί.
+
+## Πότε η μέθοδος δυσκολεύεται
+
+Η μέθοδος των ροπών είναι απλή και σχεδόν πάντα δίνει κλειστούς τύπους. Έχει όμως αδυναμίες:
+
+- **Αδύνατες εκτιμήσεις.** Οι εξισώσεις δεν «ξέρουν» τους περιορισμούς του μοντέλου. Στην $U(0, \theta)$, αν $2\bar x < \max x_i$, η εκτίμηση λέει ότι το άνω όριο είναι **μικρότερο** από μια τιμή που παρατηρήσαμε. Στην $U(a, b)$, μπορεί $\tilde a > \min x_i$ ή $\tilde b < \max x_i$.
+- **Χαμηλή αποτελεσματικότητα.** Είδαμε ότι στην $U(0, \theta)$ ο $2\bar x$ έχει πολύ μεγαλύτερη διακύμανση από τον εκτιμητή με το μέγιστο. Οι ροπές δεν χρησιμοποιούν πάντα όλη την πληροφορία του δείγματος.
+- **Ευαισθησία σε ακραίες τιμές.** Οι ανώτερες ροπές, $m_2$, $m_3$, επηρεάζονται πολύ από λίγες μεγάλες παρατηρήσεις.
+- **Ροπές που δεν υπάρχουν.** Για την [κατανομή Cauchy](../cauchy-heavy-tails/index.qmd) δεν υπάρχει καν μέση τιμή, άρα η μέθοδος δεν εφαρμόζεται.
+
+Στο διαδραστικό, παίρνουμε δείγματα από $U(0, 10)$ και εκτιμούμε τα $a$ και $b$ με τις ροπές. Το παράδοξο είναι ότι οι αδύνατες εκτιμήσεις γίνονται **συχνότερες** όσο μεγαλώνει το δείγμα. Ο λόγος: οι ακραίες παρατηρήσεις πλησιάζουν τα άκρα $0$ και $10$ με ταχύτητα $1/n$, ενώ οι εκτιμήσεις ροπών τα πλησιάζουν πιο αργά, με ταχύτητα $1/\sqrt n$, οπότε όλο και πιο συχνά οι ακραίες παρατηρήσεις βγαίνουν έξω από το εκτιμώμενο διάστημα.
+
+::: {.ix-panel}
+::: {.ix-title}
+Εκτίμηση ροπών για την U(a, b): δείγμα από U(0, 10)
+:::
+
+```{ojs}
+//| echo: false
+viewof n86 = Inputs.range([3, 100], {step: 1, value: 10, label: "Μέγεθος δείγματος n"})
+viewof seed86 = {
+  const b = html`<button>Νέο δείγμα</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString().replace(".", ",").replace("-", "−");
+  let t = (seed86 * 2654435761 + n86 * 40503) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const mom = x => { const m = d3.mean(x), s = Math.sqrt(d3.mean(x, v => (v - m) ** 2)); return [m - Math.sqrt(3) * s, m + Math.sqrt(3) * s]; };
+  const n = n86, x = Array.from({length: n}, () => 10 * rnd()), [a, b] = mom(x), lo = d3.min(x), hi = d3.max(x);
+  const impossible = a > lo || b < hi;
+  let cnt = 0; const R = 2000;
+  for (let r = 0; r < R; r++) { const y = Array.from({length: n}, () => 10 * rnd()), [ya, yb] = mom(y); if (ya > d3.min(y) || yb < d3.max(y)) cnt++; }
+  const W = 400, H = 132, L = 14, Rr = W - 14;
+  const xs = d3.scaleLinear([-2, 12], [L, Rr]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", xs(0)).attr("width", xs(10) - xs(0)).attr("y", 20).attr("height", 14).attr("fill", "#ddd");
+  svg.append("text").attr("x", xs(5)).attr("y", 14).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text("αληθινό [0, 10]");
+  svg.append("rect").attr("x", xs(a)).attr("width", xs(b) - xs(a)).attr("y", 48).attr("height", 14).attr("fill", impossible ? "#f4a6a6" : "#a8d5a2");
+  svg.append("text").attr("x", xs((a + b) / 2)).attr("y", 76).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#333").text("εκτίμηση ροπών [ã, b̃]");
+  x.forEach(v => svg.append("circle").attr("cx", xs(v)).attr("cy", 96).attr("r", 3.5).attr("fill", (v < a || v > b) ? "#c62828" : "#555"));
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", 108).attr("y2", 108).attr("stroke", "#333");
+  [0, 5, 10].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", 126).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Εκτιμήσεις ã και b̃</td><td>${fm(a)} και ${fm(b)}</td></tr>
+      <tr><td>Ελάχιστη και μέγιστη παρατήρηση</td><td>${fm(lo)} και ${fm(hi)}</td></tr>
+      <tr><td>Αυτό το δείγμα</td><td>${impossible ? html`<span class="ix-no">αδύνατη εκτίμηση</span>` : html`<span class="ix-ok">εντάξει</span>`}</td></tr>
+      <tr><td>Αδύνατες εκτιμήσεις σε 2000 δείγματα μεγέθους ${n}</td><td><b>${fm(100 * cnt / R, 1)}%</b></td></tr>
+    </table>
+    <div class="ix-note">Με κόκκινο οι παρατηρήσεις που πέφτουν έξω από το εκτιμώμενο διάστημα.</div></div>`;
+}
+```
+:::
+
+Τι κάνουμε στην πράξη; Οι εκτιμητές ροπών χρησιμοποιούνται συχνά ως **αρχικές τιμές**: είναι εύκολοι στον υπολογισμό και βρίσκονται κοντά στη σωστή περιοχή. Από εκεί, μια πιο αποτελεσματική μέθοδος, η **μέγιστη πιθανοφάνεια**, βελτιώνει την εκτίμηση. Αυτό είναι το θέμα των επόμενων άρθρων.
+
+## Σε R
+
+```{r}
+#| label: mom-r
+# γάμμα: εκτίμηση ροπών για τους χρόνους αναμονής (Sₙ² με διαίρεση με n)
+m <- mean(wait); S2 <- mean((wait - m)^2)
+c(k = m^2 / S2, lambda = m / S2)
+# ομοιόμορφη U(a, b): συχνότητα αδύνατων εκτιμήσεων για διάφορα n
+impossible <- function(n, R = 20000) {
+  X <- matrix(runif(R * n, 0, 10), ncol = n); m <- rowMeans(X); s <- sqrt(rowMeans((X - m)^2))
+  mean(m - sqrt(3) * s > apply(X, 1, min) | m + sqrt(3) * s < apply(X, 1, max))
+}
+sapply(c(5, 10, 20, 50), impossible)
+# η κατανομή με παράμετρο θ: εκτίμηση από E(X) = 7/3 − 2θ
+x <- c(3, 0, 2, 1, 3, 2, 1, 0, 2, 1); (7 / 3 - mean(x)) / 2
+```
+
+## Σύνοψη
+
+- Η μέθοδος των ροπών εξισώνει τις ροπές του μοντέλου $\mu_k(\theta)$ με τις δειγματικές ροπές $m_k$, όσες εξισώσεις όσες και οι άγνωστες παράμετροι, και λύνει ως προς $\theta$.
+- Δίνει απλούς τύπους: $\bar x$ για Poisson, $1/\bar x$ για εκθετική, $\bar x \pm \sqrt3 S_n$ για $U(a, b)$, $\bar x^2/S_n^2$ και $\bar x/S_n^2$ για γάμμα.
+- Οι εκτιμητές είναι **συνεπείς**, λόγω του νόμου των μεγάλων αριθμών, αλλά συνήθως **μεροληπτικοί**.
+- Μπορεί να δώσει αδύνατες εκτιμήσεις και δεν είναι πάντα αποτελεσματική. Συχνά χρησιμοποιείται ως αφετηρία για τη μέγιστη πιθανοφάνεια.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz86 = [
+  {q: "Πόσες εξισώσεις ροπών χρειαζόμαστε για ένα μοντέλο με δύο άγνωστες παραμέτρους;",
+   opts: ["Δύο", "Μία", "Όσες είναι οι παρατηρήσεις"], ans: 0,
+   why: "Μία εξίσωση για κάθε άγνωστη παράμετρο, συνήθως με τις πρώτες ροπές."},
+  {q: "Ποιος είναι ο εκτιμητής ροπών της διακύμανσης σ² στην κανονική;",
+   opts: ["(1/n) Σ (xᵢ − x̄)²", "(1/(n − 1)) Σ (xᵢ − x̄)²", "(1/n) Σ xᵢ²"], ans: 0,
+   why: "m₂ − x̄² = (1/n) Σ (xᵢ − x̄)², δηλαδή διαίρεση με n, άρα ελαφρά μεροληπτικός."},
+  {q: "Γιατί οι εκτιμητές ροπών είναι συνήθως συνεπείς;",
+   opts: ["Γιατί οι δειγματικές ροπές συγκλίνουν στις ροπές του πληθυσμού (νόμος μεγάλων αριθμών)", "Γιατί είναι αμερόληπτοι", "Γιατί έχουν την ελάχιστη διακύμανση"], ans: 0,
+   why: "Αν οι mₖ συγκλίνουν και ο εκτιμητής είναι συνεχής συνάρτησή τους, συγκλίνει κι αυτός."},
+  {q: "Για ποια κατανομή δεν εφαρμόζεται η μέθοδος των ροπών;",
+   opts: ["Cauchy", "Γάμμα", "Poisson"], ans: 0,
+   why: "Η Cauchy δεν έχει μέση τιμή, άρα δεν υπάρχει ροπή να εξισώσουμε."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz86.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz86.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check86 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Δείγμα από γάμμα κατανομή έχει $\bar x = 6$ και $S_n^2 = 12$. Ποια είναι η εκτίμηση ροπών του σχήματος $k$;
+
+```{ojs}
+//| echo: false
+check86(3)
+```
+
+**3.** Δείγμα από $U(a, b)$ έχει $\bar x = 5$ και $S_n = 2$. Ποια είναι η εκτίμηση ροπών του $b$;
+
+```{ojs}
+//| echo: false
+check86(5 + 2 * Math.sqrt(3))
+```
+
+**4.** Η τυχαία μεταβλητή $X$ έχει πυκνότητα $f(x; \theta) = \theta x^{\theta - 1}$ για $0 < x < 1$, με $\theta > 0$. Βρείτε τον εκτιμητή ροπών του $\theta$. Ποια εκτίμηση δίνει το δείγμα $0{,}8;\ 0{,}6;\ 0{,}9;\ 0{,}7$;
+
+```{ojs}
+//| echo: false
+check86(3)
+```
+
+**5.** Στην $U(0, \theta)$, το δείγμα $1, 2, 9$ δίνει $\tilde\theta = 2\bar x$. Είναι η εκτίμηση δυνατή; Γιατί;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\tilde k = \bar x^2/S_n^2 = 36/12 = 3$ (και $\tilde\lambda = 6/12 = 0{,}5$).
+3. $\tilde b$ $= \bar x + \sqrt3\,S_n$ $= 5 + 2\sqrt3$ $\approx 8{,}46$.
+4. $E(X)$ $= \int_0^1 x \cdot \theta x^{\theta - 1}\,dx$ $= \frac{\theta}{\theta + 1}$. Από την εξίσωση $\frac{\theta}{\theta+1} = \bar x$ βρίσκουμε $\tilde\theta$ $= \frac{\bar x}{1 - \bar x}$. Εδώ $\bar x = 0{,}75$, άρα $\tilde\theta = 0{,}75/0{,}25 = 3$.
+5. $\bar x = 4$, άρα $\tilde\theta = 8$. Όμως έχουμε παρατηρήσει την τιμή 9, ενώ στο μοντέλο καμία τιμή δεν ξεπερνά το $\theta$. Η εκτίμηση είναι αδύνατη: το $\theta$ είναι σίγουρα τουλάχιστον 9.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μέγιστη πιθανοφάνεια: η ιδέα πίσω από την πιο διαδεδομένη μέθοδο.*

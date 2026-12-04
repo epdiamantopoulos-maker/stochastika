@@ -1,0 +1,286 @@
+---
+title: "Συνέπεια, αποτελεσματικότητα και ο συμβιβασμός μεροληψίας–διακύμανσης"
+description: "Τα κριτήρια ενός καλού εκτιμητή πέρα από την αμεροληψία: η συνέπεια και το κριτήριο συνέπειας, η αποτελεσματικότητα, το μέσο τετραγωνικό σφάλμα MSE = διακύμανση + μεροληψία², και γιατί ένας μεροληπτικός εκτιμητής μπορεί να είναι καλύτερος από έναν αμερόληπτο, με προσομοιώσεις και R."
+date: 2027-06-11
+image: thumbnail.png
+categories: [Στατιστική, Εκτιμητική, R, Διαδραστικό]
+keywords: [συνεπής εκτιμητής, συνέπεια, κριτήριο συνέπειας, αποτελεσματικότητα, σχετική αποτελεσματικότητα, μέσο τετραγωνικό σφάλμα, MSE, συμβιβασμός μεροληψίας διακύμανσης, bias variance tradeoff, ομοιόμορφη κατανομή μέγιστο]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στο [προηγούμενο άρθρο](../unbiased-estimators/index.qmd) είδαμε την αμεροληψία και κλείσαμε με δύο παραδείγματα που έδειχναν ότι δεν αρκεί. Εδώ συμπληρώνουμε τα κριτήρια: τη **συνέπεια**, δηλαδή τι γίνεται όταν το δείγμα μεγαλώνει, την **αποτελεσματικότητα**, δηλαδή πόσο απλώνονται οι εκτιμήσεις, και το **μέσο τετραγωνικό σφάλμα**, που ενώνει μεροληψία και διασπορά σε έναν αριθμό.
+
+## Συνέπεια
+
+Ένας εκτιμητής $\hat\theta_n$ της παραμέτρου $\theta$ λέγεται **συνεπής** (consistent) όταν συγκλίνει κατά πιθανότητα στο $\theta$:
+
+$$\operatorname*{plim}_{n\to\infty} \hat\theta_n = \theta, \quad \text{δηλαδή} \quad \lim_{n\to\infty} P(|\hat\theta_n - \theta| > \varepsilon) = 0 \ \text{ για κάθε } \varepsilon > 0.$$
+
+Με λόγια: όσο μεγαλώνει το δείγμα, τόσο πιο απίθανο γίνεται η εκτίμηση να απέχει από την παράμετρο περισσότερο από οποιαδήποτε απόσταση $\varepsilon$ διαλέξουμε. Είναι η ελάχιστη απαίτηση από έναν εκτιμητή: περισσότερα δεδομένα πρέπει να δίνουν καλύτερη εκτίμηση.
+
+**Ο δειγματικός μέσος είναι συνεπής για το $\mu$.** Από την [ανισότητα Chebyshev](../markov-chebyshev-inequalities/index.qmd), αφού $E(\bar X) = \mu$ και $\operatorname{Var}(\bar X)$ $= \sigma^2/n$,
+
+$$P(|\bar X - \mu| > \varepsilon) \le \frac{\sigma^2}{n\varepsilon^2} \xrightarrow{\,n\to\infty\,} 0.$$
+
+Αυτό είναι ακριβώς ο [ασθενής νόμος των μεγάλων αριθμών](../weak-strong-law-of-large-numbers/index.qmd). Η ίδια απόδειξη γίνεται και με το [ΚΟΘ](../central-limit-theorem/index.qmd), από την προσέγγιση $P(|\bar X - \mu| > \varepsilon)$ $\approx 2\bigl(1 - \Phi(\sqrt n\,\varepsilon/\sigma)\bigr) \to 0$. Η Chebyshev όμως δίνει ένα φράγμα που ισχύει ακριβώς, για κάθε $n$, και όχι μόνο κατά προσέγγιση.
+
+## Το κριτήριο συνέπειας
+
+Η ίδια ιδέα δίνει ένα πρακτικό κριτήριο. Αν
+
+$$\lim_{n\to\infty} E(\hat\theta_n) = \theta \quad \text{και} \quad \lim_{n\to\infty} \operatorname{Var}(\hat\theta_n) = 0,$$
+
+τότε ο $\hat\theta_n$ είναι συνεπής. Ο εκτιμητής δηλαδή μπορεί να είναι μεροληπτικός, αρκεί η μεροληψία να σβήνει καθώς $n \to \infty$ (**ασυμπτωτικά αμερόληπτος**) και η διασπορά του να μηδενίζεται. Τρία παραδείγματα:
+
+- Ο $S_n^2 = \frac1n \sum (X_k - \bar X)^2$ έχει $E(S_n^2)$ $= \frac{n-1}{n}\sigma^2 \to \sigma^2$, και για κανονικό πληθυσμό $\operatorname{Var}(S_n^2)$ $= \frac{2(n-1)}{n^2}\sigma^4 \to 0$. Είναι λοιπόν συνεπής, παρόλο που είναι μεροληπτικός. Το ίδιο ισχύει, με $\operatorname{Var}(s_n^2)$ $= \frac{2\sigma^4}{n-1}$, για τον αμερόληπτο $s_n^2$.
+- Ο $T_n = \bar X + 1/n$ έχει μεροληψία $1/n \to 0$ και διακύμανση $\sigma^2/n \to 0$: συνεπής αλλά μεροληπτικός.
+- Ο $T_2 = (X_1 + X_2)/2$ είναι αμερόληπτος, αλλά η διακύμανσή του μένει $\sigma^2/2$ για κάθε $n$. Δεν είναι συνεπής: η πιθανότητα $P(|T_2 - \mu| > \varepsilon)$ δεν εξαρτάται καν από το $n$.
+
+Η αμεροληψία και η συνέπεια είναι λοιπόν **ανεξάρτητες** ιδιότητες: καμία δεν συνεπάγεται την άλλη.
+
+## Αποτελεσματικότητα
+
+Ας γυρίσουμε στο παράδειγμα της $U(0, \theta)$. Έχουμε δύο αμερόληπτους εκτιμητές του $\theta$, τον $2\bar X$ και τον $\frac{n+1}{n}M$, όπου $M = \max X_i$. Ποιος είναι καλύτερος; Αφού και οι δύο πέφτουν κατά μέσο όρο σωστά, προτιμάμε αυτόν με τη **μικρότερη διακύμανση**:
+
+$$\operatorname{Var}(2\bar X) = 4 \cdot \frac{\theta^2/12}{n} = \frac{\theta^2}{3n}, \qquad \operatorname{Var}\!\left(\frac{n+1}{n} M\right) = \frac{\theta^2}{n(n+2)}.$$
+
+Ο λόγος των δύο διακυμάνσεων είναι η **σχετική αποτελεσματικότητα** (relative efficiency):
+
+$$\frac{\operatorname{Var}(2\bar X)}{\operatorname{Var}\!\left(\frac{n+1}{n} M\right)} = \frac{n + 2}{3}.$$
+
+Για $n = 5$ ο εκτιμητής με το μέγιστο έχει διακύμανση 2,3 φορές μικρότερη, για $n = 100$ 34 φορές μικρότερη. Η διαφορά μεγαλώνει με το $n$, γιατί η διακύμανση του $2\bar X$ μικραίνει σαν $1/n$, ενώ του διορθωμένου μεγίστου σαν $1/n^2$. Ένας εκτιμητής λέγεται **αποτελεσματικότερος** από έναν άλλο όταν έχει μικρότερη διακύμανση. Θα δούμε αργότερα ότι, κάτω από κάποιες συνθήκες, υπάρχει ένα κάτω φράγμα για τη διακύμανση κάθε αμερόληπτου εκτιμητή, το φράγμα Cramér–Rao.
+
+## Μέσο τετραγωνικό σφάλμα
+
+Τι γίνεται όταν συγκρίνουμε έναν αμερόληπτο εκτιμητή με έναν μεροληπτικό; Χρειαζόμαστε ένα μέτρο που να λαμβάνει υπόψη και τα δύο. Το πιο συνηθισμένο είναι το **μέσο τετραγωνικό σφάλμα** (mean squared error):
+
+$$\operatorname{MSE}(\hat\theta) = E\bigl[(\hat\theta - \theta)^2\bigr].$$
+
+Γράφοντας $\hat\theta - \theta$ $= \bigl(\hat\theta - E\hat\theta\bigr) + \bigl(E\hat\theta - \theta\bigr)$ και αναπτύσσοντας, ο μεικτός όρος έχει μέση τιμή μηδέν, και παίρνουμε τη θεμελιώδη διάσπαση
+
+$$\operatorname{MSE}(\hat\theta) = \operatorname{Var}(\hat\theta) + \operatorname{Bias}(\hat\theta)^2.$$
+
+Για έναν αμερόληπτο εκτιμητή το MSE είναι απλώς η διακύμανση. Ένας μεροληπτικός εκτιμητής μπορεί όμως να έχει **μικρότερο** MSE από έναν αμερόληπτο, αν «πληρώνει» λίγη μεροληψία για να κερδίσει πολλή διακύμανση. Αυτός είναι ο **συμβιβασμός μεροληψίας–διακύμανσης** (bias–variance trade-off). Στο διαδραστικό, συγκρίνουμε τρεις εκτιμητές του $\theta = 10$ στην $U(0, \theta)$: τον $2\bar X$, το σκέτο μέγιστο $M$ και το διορθωμένο $\frac{n+1}{n}M$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Τρεις εκτιμητές του θ = 10 στην U(0, θ)
+:::
+
+```{ojs}
+//| echo: false
+viewof n84 = Inputs.range([2, 40], {step: 1, value: 5, label: "Μέγεθος δείγματος n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString().replace(".", ",").replace("-", "−");
+  let t = (n84 * 2246822519) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const th = 10, n = n84, R = 4000, est = {mean: [], max: [], cor: []};
+  for (let r = 0; r < R; r++) {
+    let s = 0, m = 0;
+    for (let i = 0; i < n; i++) { const u = th * rnd(); s += u; if (u > m) m = u; }
+    est.mean.push(2 * s / n); est.max.push(m); est.cor.push((n + 1) / n * m);
+  }
+  const names = [["mean", "2x̄", "#4e79a7"], ["max", "max xᵢ", "#f28e2b"], ["cor", "(n + 1)/n · max xᵢ", "#59a14f"]];
+  const lo = 0, hi = 20, nb = 80, bw = (hi - lo) / nb;
+  const dens = a => { const c = new Array(nb).fill(0); a.forEach(v => { const i = Math.floor((v - lo) / bw); if (i >= 0 && i < nb) c[i]++; }); return c.map(v => v / R / bw); };
+  const curves = names.map(([k]) => dens(est[k])), ymax = Math.min(d3.max(curves.flat()) * 1.08, 3);
+  const W = 460, H = 200, L = 12, Rr = W - 10, B = H - 22;
+  const xs = d3.scaleLinear([lo, hi], [L, Rr]), ys = d3.scaleLinear([0, ymax], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  curves.forEach((c, j) => svg.append("path").attr("d", d3.line().x((d, i) => xs(lo + (i + 0.5) * bw)).y(d => ys(d))(c)).attr("fill", "none").attr("stroke", names[j][2]).attr("stroke-width", 2.2));
+  svg.append("line").attr("x1", xs(th)).attr("x2", xs(th)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [0, 5, 10, 15, 20].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", v === 0 ? "start" : v === 20 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  const st = k => { const a = est[k], b = d3.mean(a) - th, v = d3.variance(a); return {b, sd: Math.sqrt(v), mse: d3.mean(a, x => (x - th) ** 2)}; };
+  const S = Object.fromEntries(names.map(([k]) => [k, st(k)]));
+  const best = names.reduce((a, b) => S[a[0]].mse <= S[b[0]].mse ? a : b)[0];
+  return html`<div>${svg.node()}
+    <table class="ix-tbl"><tr><th>Εκτιμητής</th><th>Μεροληψία</th><th>MSE</th></tr>
+    ${names.map(([k, lab, c]) => html`<tr style="${k === best ? "font-weight:600;background:#eaf5e9" : ""}"><td><span style="color:${c}">━</span> ${lab}</td><td>${fm(S[k].b)}</td><td>${fm(S[k].mse)}</td></tr>`)}</table>
+    <div class="ix-note">Από 4000 δείγματα μεγέθους n = ${n}. Θεωρητικά MSE: ${fm(100 / (3 * n))}, ${fm(200 / ((n + 1) * (n + 2)))} και ${fm(100 / (n * (n + 2)))}.</div></div>`;
+}
+```
+:::
+
+Το σκέτο μέγιστο είναι μεροληπτικό, αλλά για $n \ge 3$ έχει μικρότερο MSE από τον αμερόληπτο $2\bar X$: η μεροληψία του είναι μικρή σε σύγκριση με το πόσο λιγότερο απλώνεται. Το διορθωμένο μέγιστο είναι καλύτερο και από τα δύο. Μάλιστα, ανάμεσα σε όλους τους εκτιμητές της μορφής $cM$, το ελάχιστο MSE το δίνει ο $\frac{n+2}{n+1}M$, που είναι ελαφρά μεροληπτικός.
+
+## Διαίρεση με n − 1, n ή n + 1;
+
+Το πιο διάσημο παράδειγμα του συμβιβασμού αφορά πάλι τη διακύμανση. Για δείγμα από κανονικό πληθυσμό, το άθροισμα $Q = \sum (X_k - \bar X)^2$ έχει $Q/\sigma^2 \sim \chi^2(n-1)$, άρα $E(Q) = (n-1)\sigma^2$ και $\operatorname{Var}(Q)$ $= 2(n-1)\sigma^4$. Για τον εκτιμητή $Q/d$, με διαιρέτη $d$,
+
+$$\operatorname{MSE}\!\left(\frac{Q}{d}\right) = \underbrace{\frac{2(n-1)}{d^2}\sigma^4}_{\text{διακύμανση}} + \underbrace{\left(\frac{n-1}{d} - 1\right)^2 \sigma^4}_{\text{μεροληψία}^2}.$$
+
+Με $d = n - 1$ η μεροληψία μηδενίζεται, αλλά το MSE ελαχιστοποιείται στο $d = n + 1$. Ο αμερόληπτος $s_n^2$ έχει το **μεγαλύτερο** MSE από τους τρεις διαιρέτες $n - 1$, $n$ και $n + 1$. Στο διαδραστικό φαίνεται πώς μοιράζεται το MSE σε διακύμανση και μεροληψία για κάθε διαιρέτη.
+
+::: {.ix-panel}
+::: {.ix-title}
+MSE του Σ(xₖ − x̄)²/d ως εκτιμητή του σ², κανονικός πληθυσμός
+:::
+
+```{ojs}
+//| echo: false
+viewof n84b = Inputs.range([3, 30], {step: 1, value: 5, label: "Μέγεθος δείγματος n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const n = n84b, k = n - 1;
+  const vr = d => 2 * k / (d * d), b2 = d => (k / d - 1) ** 2, mse = d => vr(d) + b2(d);
+  const d0 = Math.max(1, n - 3), d1 = n + 5, ds = d3.range(d0, d1 + 0.001, 0.05);
+  const W = 460, H = 210, L = 40, R = W - 10, B = H - 24;
+  const ymax = Math.min(d3.max(ds, mse), 4 * mse(n - 1)) * 1.05;
+  const xs = d3.scaleLinear([d0, d1], [L, R]), ys = d3.scaleLinear([0, ymax], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = (f, g, col) => svg.append("path").attr("d", d3.area().x(d => xs(d)).y0(d => ys(g(d))).y1(d => ys(f(d)))(ds)).attr("fill", col).attr("opacity", 0.55);
+  area(vr, () => 0, "#9ecae1"); area(mse, vr, "#fdae6b");
+  svg.append("path").attr("d", d3.line().x(d => xs(d)).y(d => ys(mse(d)))(ds)).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2);
+  for (const [d, lab, col] of [[n - 1, "n − 1", "#4e79a7"], [n, "n", "#666"], [n + 1, "n + 1", "#2e7d32"]]) {
+    svg.append("circle").attr("cx", xs(d)).attr("cy", ys(mse(d))).attr("r", 4.5).attr("fill", col);
+    svg.append("text").attr("x", xs(d)).attr("y", ys(mse(d)) - 9).attr("text-anchor", "middle").style("font", "bold 12px sans-serif").attr("fill", col).text(lab);
+  }
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(6).filter(Number.isInteger).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  ys.ticks(4).forEach(v => svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> διακύμανση &nbsp; <span style="color:#fdae6b">■</span> μεροληψία² &nbsp; οριζόντια: ο διαιρέτης d &nbsp; κατακόρυφα: MSE σε μονάδες σ⁴. Με d = n − 1 ο εκτιμητής είναι αμερόληπτος, με d = n + 1 έχει το ελάχιστο MSE.</div>
+    <table class="ix-tbl"><tr><th>d</th><th>Μεροληψία²</th><th>Διακύμ.</th><th>MSE</th></tr>
+    ${[[n - 1, "n − 1"], [n, "n"], [n + 1, "n + 1"]].map(([d, lab]) => html`<tr><td style="white-space:nowrap">${lab}</td><td>${fm(b2(d))}</td><td>${fm(vr(d))}</td><td><b>${fm(mse(d))}</b></td></tr>`)}</table></div>`;
+}
+```
+:::
+
+Γιατί τότε όλοι διαιρούν με $n - 1$; Πρώτον, οι διαφορές είναι μικρές όταν το $n$ δεν είναι πολύ μικρό. Δεύτερον, ο $s_n^2$ είναι αυτός που εμφανίζεται στην [κατανομή t](../chi-square-t-f-distributions/index.qmd) και στα διαστήματα εμπιστοσύνης. Τρίτον, το ότι ο $d = n + 1$ είναι βέλτιστος ισχύει για **κανονικό** πληθυσμό, ενώ η αμεροληψία του $s_n^2$ ισχύει για κάθε πληθυσμό. Το μάθημα όμως είναι γενικό: η αμεροληψία δεν είναι ιερή, και στη σύγχρονη στατιστική και στη μηχανική μάθηση πολλές μέθοδοι (ridge, lasso, «συρρίκνωση») δέχονται σκόπιμα λίγη μεροληψία για να μειώσουν τη διασπορά.
+
+## Σε R
+
+```{r}
+#| label: mse-r
+# U(0, θ), θ = 10, n = 5: μεροληψία, τυπικό σφάλμα και MSE τριών εκτιμητών
+n <- 5; U <- matrix(runif(1e5 * n, 0, 10), ncol = n); M <- apply(U, 1, max)
+E <- cbind(twice_mean = 2 * rowMeans(U), max = M, corrected = (n + 1) / n * M)
+round(apply(E, 2, function(e) c(bias = mean(e) - 10, se = sd(e), mse = mean((e - 10)^2))), 3)
+# κανονικός πληθυσμός με σ² = 1: MSE του Q/d για d = n − 1, n, n + 1
+X <- matrix(rnorm(1e5 * n), ncol = n); Q <- rowSums((X - rowMeans(X))^2)
+sapply(c(n - 1, n, n + 1), function(d) mean((Q / d - 1)^2))
+```
+
+## Σύνοψη
+
+- **Συνέπεια**: $P(|\hat\theta_n - \theta| > \varepsilon) \to 0$. Αρκεί η μεροληψία και η διακύμανση να τείνουν στο 0 (κριτήριο συνέπειας).
+- Αμεροληψία και συνέπεια είναι ανεξάρτητες ιδιότητες: ο $T_2 = (X_1 + X_2)/2$ είναι αμερόληπτος αλλά όχι συνεπής, ο $\bar X + 1/n$ συνεπής αλλά μεροληπτικός.
+- Ανάμεσα σε αμερόληπτους εκτιμητές, **αποτελεσματικότερος** είναι αυτός με τη μικρότερη διακύμανση.
+- $\operatorname{MSE}$ $= \operatorname{Var} + \operatorname{Bias}^2$. Ένας μεροληπτικός εκτιμητής μπορεί να έχει μικρότερο MSE από έναν αμερόληπτο: αυτός είναι ο συμβιβασμός μεροληψίας–διακύμανσης.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz84 = [
+  {q: "Ο T₂ = (X₁ + X₂)/2 είναι εκτιμητής του μ. Ποιο ισχύει;",
+   opts: ["Είναι αμερόληπτος αλλά όχι συνεπής", "Είναι συνεπής αλλά όχι αμερόληπτος", "Είναι αμερόληπτος και συνεπής"], ans: 0,
+   why: "E(T₂) = μ, αλλά Var(T₂) = σ²/2 για κάθε n, άρα δεν πλησιάζει το μ όσο μεγαλώνει το δείγμα."},
+  {q: "Ένας εκτιμητής έχει μεροληψία 2 και διακύμανση 5. Πόσο είναι το MSE του;",
+   opts: ["9", "7", "5"], ans: 0,
+   why: "MSE = Var + Bias² = 5 + 4 = 9."},
+  {q: "Για κανονικό πληθυσμό, ποιος διαιρέτης του Σ(Xₖ − X̄)² δίνει το μικρότερο MSE για το σ²;",
+   opts: ["n + 1", "n − 1", "n"], ans: 0,
+   why: "Ο n − 1 μηδενίζει τη μεροληψία, αλλά ο n + 1 μειώνει τη διακύμανση τόσο, ώστε το συνολικό MSE να είναι το ελάχιστο."},
+  {q: "Η μεροληψία ενός εκτιμητή είναι 1/n και η διακύμανσή του 3/n. Είναι συνεπής;",
+   opts: ["Ναι, από το κριτήριο συνέπειας", "Όχι, γιατί είναι μεροληπτικός", "Δεν μπορούμε να ξέρουμε"], ans: 0,
+   why: "Η μέση τιμή τείνει στο θ και η διακύμανση στο 0, άρα ο εκτιμητής είναι συνεπής."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz84.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz84.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check84 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Για δείγμα μεγέθους $n = 10$ από $U(0, \theta)$, πόσες φορές μεγαλύτερη είναι η διακύμανση του $2\bar X$ από τη διακύμανση του $\frac{n+1}{n}\max X_i$;
+
+```{ojs}
+//| echo: false
+check84(4)
+```
+
+**3.** Κανονικός πληθυσμός με $\sigma^2 = 4$, δείγματα μεγέθους $n = 5$. Πόσο είναι το MSE του $S_n^2$ (διαίρεση με $n$) ως εκτιμητή του $\sigma^2$;
+
+```{ojs}
+//| echo: false
+check84(5.76)
+```
+
+**4.** Σε έναν πληθυσμό μια ιδιότητα εμφανίζεται με άγνωστη πιθανότητα $p$. Σε $n$ αντικείμενα, $X$ έχουν την ιδιότητα. Δείξτε ότι η $\hat p = X/n$ είναι αμερόληπτη και συνεπής για το $p$.
+
+**5.** Χρησιμοποιώντας τη διάσπαση του MSE, εξηγήστε γιατί για έναν αμερόληπτο εκτιμητή η συνέπεια ισοδυναμεί, στην πράξη, με το $\operatorname{Var}(\hat\theta_n) \to 0$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Ο λόγος είναι $(n + 2)/3 = 12/3 = 4$.
+3. $\operatorname{MSE}$ $= \operatorname{Var} + \operatorname{Bias}^2$ $= \frac{2(n-1)}{n^2}\sigma^4 + \frac{\sigma^4}{n^2}$ $= \frac{2n - 1}{n^2}\sigma^4$ $= \frac{9}{25} \cdot 16$ $= 5{,}76$. Για σύγκριση, ο αμερόληπτος $s_n^2$ έχει $\operatorname{MSE}$ $= \frac{2\sigma^4}{n-1}$ $= 8$.
+4. $X \sim \text{Bin}(n, p)$, άρα $E(\hat p) = np/n = p$ και $\operatorname{Var}(\hat p)$ $= \frac{np(1-p)}{n^2}$ $= \frac{p(1-p)}{n} \to 0$. Από το κριτήριο συνέπειας, η $\hat p$ είναι συνεπής.
+5. Για αμερόληπτο εκτιμητή $\operatorname{MSE}$ $= \operatorname{Var}$. Από την ανισότητα Markov για την $(\hat\theta_n - \theta)^2$, $P(|\hat\theta_n - \theta| > \varepsilon) \le \operatorname{MSE}/\varepsilon^2$ $= \operatorname{Var}(\hat\theta_n)/\varepsilon^2$, οπότε αν η διακύμανση τείνει στο 0 ο εκτιμητής είναι συνεπής. Το αντίστροφο δεν ισχύει πάντα, αλλά στα συνηθισμένα παραδείγματα η συνέπεια συνοδεύεται από διακύμανση που μηδενίζεται.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Σημειακή εκτίμηση στατιστικών παραμέτρων.*

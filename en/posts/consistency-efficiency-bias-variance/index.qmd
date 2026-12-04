@@ -1,0 +1,286 @@
+---
+title: "Consistency, efficiency and the bias–variance trade-off"
+description: "The criteria for a good estimator beyond unbiasedness: consistency and the consistency criterion, efficiency, the mean squared error MSE = variance + bias², and why a biased estimator can beat an unbiased one, with simulations and R."
+date: 2027-06-11
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [consistent estimator, consistency, consistency criterion, efficiency, relative efficiency, mean squared error, MSE, bias variance trade-off, uniform distribution maximum]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../unbiased-estimators/index.qmd) we met unbiasedness and closed with two examples showing that it is not enough. Here we complete the criteria: **consistency**, i.e. what happens as the sample grows, **efficiency**, i.e. how much the estimates spread, and the **mean squared error**, which combines bias and spread into a single number.
+
+## Consistency
+
+An estimator $\hat\theta_n$ of the parameter $\theta$ is called **consistent** when it converges in probability to $\theta$:
+
+$$\operatorname*{plim}_{n\to\infty} \hat\theta_n = \theta, \quad \text{i.e.} \quad \lim_{n\to\infty} P(|\hat\theta_n - \theta| > \varepsilon) = 0 \ \text{ for every } \varepsilon > 0.$$
+
+In words: as the sample grows, it becomes ever less likely that the estimate is further from the parameter than any distance $\varepsilon$ we choose. It is the minimum we ask of an estimator: more data should give a better estimate.
+
+**The sample mean is consistent for $\mu$.** By [Chebyshev's inequality](../markov-chebyshev-inequalities/index.qmd), since $E(\bar X) = \mu$ and $\operatorname{Var}(\bar X)$ $= \sigma^2/n$,
+
+$$P(|\bar X - \mu| > \varepsilon) \le \frac{\sigma^2}{n\varepsilon^2} \xrightarrow{\,n\to\infty\,} 0.$$
+
+This is exactly the [weak law of large numbers](../weak-strong-law-of-large-numbers/index.qmd). The same argument can be made with the [CLT](../central-limit-theorem/index.qmd), from the approximation $P(|\bar X - \mu| > \varepsilon)$ $\approx 2\bigl(1 - \Phi(\sqrt n\,\varepsilon/\sigma)\bigr) \to 0$. Chebyshev, however, gives a bound that holds exactly, for every $n$, not just approximately.
+
+## The consistency criterion
+
+The same idea gives a practical criterion. If
+
+$$\lim_{n\to\infty} E(\hat\theta_n) = \theta \quad \text{and} \quad \lim_{n\to\infty} \operatorname{Var}(\hat\theta_n) = 0,$$
+
+then $\hat\theta_n$ is consistent. So the estimator may be biased, as long as the bias vanishes as $n \to \infty$ (**asymptotically unbiased**) and its variance goes to zero. Three examples:
+
+- $S_n^2 = \frac1n \sum (X_k - \bar X)^2$ has $E(S_n^2)$ $= \frac{n-1}{n}\sigma^2 \to \sigma^2$, and for a normal population $\operatorname{Var}(S_n^2)$ $= \frac{2(n-1)}{n^2}\sigma^4 \to 0$. So it is consistent, even though it is biased. The same holds, with $\operatorname{Var}(s_n^2)$ $= \frac{2\sigma^4}{n-1}$, for the unbiased $s_n^2$.
+- $T_n = \bar X + 1/n$ has bias $1/n \to 0$ and variance $\sigma^2/n \to 0$: consistent but biased.
+- $T_2 = (X_1 + X_2)/2$ is unbiased, but its variance stays $\sigma^2/2$ for every $n$. It is not consistent: the probability $P(|T_2 - \mu| > \varepsilon)$ does not even depend on $n$.
+
+Unbiasedness and consistency are therefore **independent** properties: neither implies the other.
+
+## Efficiency
+
+Let's return to the $U(0, \theta)$ example. We have two unbiased estimators of $\theta$, $2\bar X$ and $\frac{n+1}{n}M$, where $M = \max X_i$. Which is better? Since both land right on average, we prefer the one with the **smaller variance**:
+
+$$\operatorname{Var}(2\bar X) = 4 \cdot \frac{\theta^2/12}{n} = \frac{\theta^2}{3n}, \qquad \operatorname{Var}\!\left(\frac{n+1}{n} M\right) = \frac{\theta^2}{n(n+2)}.$$
+
+The ratio of the two variances is the **relative efficiency**:
+
+$$\frac{\operatorname{Var}(2\bar X)}{\operatorname{Var}\!\left(\frac{n+1}{n} M\right)} = \frac{n + 2}{3}.$$
+
+For $n = 5$ the estimator based on the maximum has a variance 2.3 times smaller, for $n = 100$ 34 times smaller. The gap grows with $n$, because the variance of $2\bar X$ shrinks like $1/n$, while that of the corrected maximum shrinks like $1/n^2$. An estimator is called **more efficient** than another when it has a smaller variance. We will see later that, under some conditions, there is a lower bound on the variance of every unbiased estimator, the Cramér–Rao bound.
+
+## Mean squared error
+
+What happens when we compare an unbiased estimator with a biased one? We need a measure that takes both into account. The most common one is the **mean squared error**:
+
+$$\operatorname{MSE}(\hat\theta) = E\bigl[(\hat\theta - \theta)^2\bigr].$$
+
+Writing $\hat\theta - \theta$ $= \bigl(\hat\theta - E\hat\theta\bigr) + \bigl(E\hat\theta - \theta\bigr)$ and expanding, the cross term has expectation zero, and we get the fundamental decomposition
+
+$$\operatorname{MSE}(\hat\theta) = \operatorname{Var}(\hat\theta) + \operatorname{Bias}(\hat\theta)^2.$$
+
+For an unbiased estimator the MSE is simply the variance. But a biased estimator can have a **smaller** MSE than an unbiased one, if it "pays" a little bias to gain a lot of variance. This is the **bias–variance trade-off**. In the interactive, we compare three estimators of $\theta = 10$ in $U(0, \theta)$: $2\bar X$, the plain maximum $M$ and the corrected $\frac{n+1}{n}M$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Three estimators of θ = 10 in U(0, θ)
+:::
+
+```{ojs}
+//| echo: false
+viewof n84 = Inputs.range([2, 40], {step: 1, value: 5, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString().replace("-", "−");
+  let t = (n84 * 2246822519) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const th = 10, n = n84, R = 4000, est = {mean: [], max: [], cor: []};
+  for (let r = 0; r < R; r++) {
+    let s = 0, m = 0;
+    for (let i = 0; i < n; i++) { const u = th * rnd(); s += u; if (u > m) m = u; }
+    est.mean.push(2 * s / n); est.max.push(m); est.cor.push((n + 1) / n * m);
+  }
+  const names = [["mean", "2x̄", "#4e79a7"], ["max", "max xᵢ", "#f28e2b"], ["cor", "(n + 1)/n · max xᵢ", "#59a14f"]];
+  const lo = 0, hi = 20, nb = 80, bw = (hi - lo) / nb;
+  const dens = a => { const c = new Array(nb).fill(0); a.forEach(v => { const i = Math.floor((v - lo) / bw); if (i >= 0 && i < nb) c[i]++; }); return c.map(v => v / R / bw); };
+  const curves = names.map(([k]) => dens(est[k])), ymax = Math.min(d3.max(curves.flat()) * 1.08, 3);
+  const W = 460, H = 200, L = 12, Rr = W - 10, B = H - 22;
+  const xs = d3.scaleLinear([lo, hi], [L, Rr]), ys = d3.scaleLinear([0, ymax], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  curves.forEach((c, j) => svg.append("path").attr("d", d3.line().x((d, i) => xs(lo + (i + 0.5) * bw)).y(d => ys(d))(c)).attr("fill", "none").attr("stroke", names[j][2]).attr("stroke-width", 2.2));
+  svg.append("line").attr("x1", xs(th)).attr("x2", xs(th)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [0, 5, 10, 15, 20].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", v === 0 ? "start" : v === 20 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  const st = k => { const a = est[k], b = d3.mean(a) - th, v = d3.variance(a); return {b, sd: Math.sqrt(v), mse: d3.mean(a, x => (x - th) ** 2)}; };
+  const S = Object.fromEntries(names.map(([k]) => [k, st(k)]));
+  const best = names.reduce((a, b) => S[a[0]].mse <= S[b[0]].mse ? a : b)[0];
+  return html`<div>${svg.node()}
+    <table class="ix-tbl"><tr><th>Estimator</th><th>Bias</th><th>MSE</th></tr>
+    ${names.map(([k, lab, c]) => html`<tr style="${k === best ? "font-weight:600;background:#eaf5e9" : ""}"><td><span style="color:${c}">━</span> ${lab}</td><td>${fm(S[k].b)}</td><td>${fm(S[k].mse)}</td></tr>`)}</table>
+    <div class="ix-note">From 4000 samples of size n = ${n}. Theoretical MSE: ${fm(100 / (3 * n))}, ${fm(200 / ((n + 1) * (n + 2)))} and ${fm(100 / (n * (n + 2)))}.</div></div>`;
+}
+```
+:::
+
+The plain maximum is biased, but for $n \ge 3$ it has a smaller MSE than the unbiased $2\bar X$: its bias is small compared with how much less it spreads. The corrected maximum beats both. In fact, among all estimators of the form $cM$, the smallest MSE is achieved by $\frac{n+2}{n+1}M$, which is slightly biased.
+
+## Divide by n − 1, n or n + 1?
+
+The most famous example of the trade-off concerns the variance again. For a sample from a normal population, the sum $Q = \sum (X_k - \bar X)^2$ has $Q/\sigma^2 \sim \chi^2(n-1)$, so $E(Q) = (n-1)\sigma^2$ and $\operatorname{Var}(Q)$ $= 2(n-1)\sigma^4$. For the estimator $Q/d$, with divisor $d$,
+
+$$\operatorname{MSE}\!\left(\frac{Q}{d}\right) = \underbrace{\frac{2(n-1)}{d^2}\sigma^4}_{\text{variance}} + \underbrace{\left(\frac{n-1}{d} - 1\right)^2 \sigma^4}_{\text{bias}^2}.$$
+
+With $d = n - 1$ the bias vanishes, but the MSE is minimized at $d = n + 1$. The unbiased $s_n^2$ has the **largest** MSE of the three divisors $n - 1$, $n$ and $n + 1$. The interactive shows how the MSE splits into variance and bias for each divisor.
+
+::: {.ix-panel}
+::: {.ix-title}
+MSE of Σ(xₖ − x̄)²/d as an estimator of σ², normal population
+:::
+
+```{ojs}
+//| echo: false
+viewof n84b = Inputs.range([3, 30], {step: 1, value: 5, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const n = n84b, k = n - 1;
+  const vr = d => 2 * k / (d * d), b2 = d => (k / d - 1) ** 2, mse = d => vr(d) + b2(d);
+  const d0 = Math.max(1, n - 3), d1 = n + 5, ds = d3.range(d0, d1 + 0.001, 0.05);
+  const W = 460, H = 210, L = 40, R = W - 10, B = H - 24;
+  const ymax = Math.min(d3.max(ds, mse), 4 * mse(n - 1)) * 1.05;
+  const xs = d3.scaleLinear([d0, d1], [L, R]), ys = d3.scaleLinear([0, ymax], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = (f, g, col) => svg.append("path").attr("d", d3.area().x(d => xs(d)).y0(d => ys(g(d))).y1(d => ys(f(d)))(ds)).attr("fill", col).attr("opacity", 0.55);
+  area(vr, () => 0, "#9ecae1"); area(mse, vr, "#fdae6b");
+  svg.append("path").attr("d", d3.line().x(d => xs(d)).y(d => ys(mse(d)))(ds)).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2);
+  for (const [d, lab, col] of [[n - 1, "n − 1", "#4e79a7"], [n, "n", "#666"], [n + 1, "n + 1", "#2e7d32"]]) {
+    svg.append("circle").attr("cx", xs(d)).attr("cy", ys(mse(d))).attr("r", 4.5).attr("fill", col);
+    svg.append("text").attr("x", xs(d)).attr("y", ys(mse(d)) - 9).attr("text-anchor", "middle").style("font", "bold 12px sans-serif").attr("fill", col).text(lab);
+  }
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(6).filter(Number.isInteger).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  ys.ticks(4).forEach(v => svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> variance &nbsp; <span style="color:#fdae6b">■</span> bias² &nbsp; horizontal: the divisor d &nbsp; vertical: MSE in units of σ⁴. With d = n − 1 the estimator is unbiased, with d = n + 1 it has the minimum MSE.</div>
+    <table class="ix-tbl"><tr><th>d</th><th>Bias²</th><th>Variance</th><th>MSE</th></tr>
+    ${[[n - 1, "n − 1"], [n, "n"], [n + 1, "n + 1"]].map(([d, lab]) => html`<tr><td style="white-space:nowrap">${lab}</td><td>${fm(b2(d))}</td><td>${fm(vr(d))}</td><td><b>${fm(mse(d))}</b></td></tr>`)}</table></div>`;
+}
+```
+:::
+
+So why does everyone divide by $n - 1$? First, the differences are small unless $n$ is very small. Second, $s_n^2$ is the one that appears in the [t distribution](../chi-square-t-f-distributions/index.qmd) and in confidence intervals. Third, the optimality of $d = n + 1$ holds for a **normal** population, while the unbiasedness of $s_n^2$ holds for every population. But the lesson is general: unbiasedness is not sacred, and in modern statistics and machine learning many methods (ridge, lasso, "shrinkage") deliberately accept a little bias to reduce variance.
+
+## In R
+
+```{r}
+#| label: mse-r
+# U(0, θ), θ = 10, n = 5: bias, standard error and MSE of three estimators
+n <- 5; U <- matrix(runif(1e5 * n, 0, 10), ncol = n); M <- apply(U, 1, max)
+E <- cbind(twice_mean = 2 * rowMeans(U), max = M, corrected = (n + 1) / n * M)
+round(apply(E, 2, function(e) c(bias = mean(e) - 10, se = sd(e), mse = mean((e - 10)^2))), 3)
+# normal population with σ² = 1: MSE of Q/d for d = n − 1, n, n + 1
+X <- matrix(rnorm(1e5 * n), ncol = n); Q <- rowSums((X - rowMeans(X))^2)
+sapply(c(n - 1, n, n + 1), function(d) mean((Q / d - 1)^2))
+```
+
+## Summary
+
+- **Consistency**: $P(|\hat\theta_n - \theta| > \varepsilon) \to 0$. It suffices that the bias and the variance tend to 0 (consistency criterion).
+- Unbiasedness and consistency are independent properties: $T_2 = (X_1 + X_2)/2$ is unbiased but not consistent, $\bar X + 1/n$ is consistent but biased.
+- Among unbiased estimators, the **more efficient** is the one with the smaller variance.
+- $\operatorname{MSE}$ $= \operatorname{Var} + \operatorname{Bias}^2$. A biased estimator can have a smaller MSE than an unbiased one: this is the bias–variance trade-off.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz84 = [
+  {q: "T₂ = (X₁ + X₂)/2 is an estimator of μ. Which is true?",
+   opts: ["It is unbiased but not consistent", "It is consistent but not unbiased", "It is unbiased and consistent"], ans: 0,
+   why: "E(T₂) = μ, but Var(T₂) = σ²/2 for every n, so it does not approach μ as the sample grows."},
+  {q: "An estimator has bias 2 and variance 5. What is its MSE?",
+   opts: ["9", "7", "5"], ans: 0,
+   why: "MSE = Var + Bias² = 5 + 4 = 9."},
+  {q: "For a normal population, which divisor of Σ(Xₖ − X̄)² gives the smallest MSE for σ²?",
+   opts: ["n + 1", "n − 1", "n"], ans: 0,
+   why: "n − 1 removes the bias, but n + 1 reduces the variance so much that the total MSE is the smallest."},
+  {q: "An estimator has bias 1/n and variance 3/n. Is it consistent?",
+   opts: ["Yes, by the consistency criterion", "No, because it is biased", "We cannot tell"], ans: 0,
+   why: "Its mean tends to θ and its variance to 0, so the estimator is consistent."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz84.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz84.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check84 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For a sample of size $n = 10$ from $U(0, \theta)$, how many times larger is the variance of $2\bar X$ than the variance of $\frac{n+1}{n}\max X_i$?
+
+```{ojs}
+//| echo: false
+check84(4)
+```
+
+**3.** Normal population with $\sigma^2 = 4$, samples of size $n = 5$. What is the MSE of $S_n^2$ (dividing by $n$) as an estimator of $\sigma^2$?
+
+```{ojs}
+//| echo: false
+check84(5.76)
+```
+
+**4.** In a population, a property occurs with unknown probability $p$. Among $n$ items, $X$ have the property. Show that $\hat p = X/n$ is unbiased and consistent for $p$.
+
+**5.** Using the MSE decomposition, explain why for an unbiased estimator consistency amounts, in practice, to $\operatorname{Var}(\hat\theta_n) \to 0$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The ratio is $(n + 2)/3 = 12/3 = 4$.
+3. $\operatorname{MSE}$ $= \operatorname{Var} + \operatorname{Bias}^2$ $= \frac{2(n-1)}{n^2}\sigma^4 + \frac{\sigma^4}{n^2}$ $= \frac{2n - 1}{n^2}\sigma^4$ $= \frac{9}{25} \cdot 16$ $= 5.76$. For comparison, the unbiased $s_n^2$ has $\operatorname{MSE}$ $= \frac{2\sigma^4}{n-1}$ $= 8$.
+4. $X \sim \text{Bin}(n, p)$, so $E(\hat p) = np/n = p$ and $\operatorname{Var}(\hat p)$ $= \frac{np(1-p)}{n^2}$ $= \frac{p(1-p)}{n} \to 0$. By the consistency criterion, $\hat p$ is consistent.
+5. For an unbiased estimator $\operatorname{MSE}$ $= \operatorname{Var}$. By Markov's inequality for $(\hat\theta_n - \theta)^2$, $P(|\hat\theta_n - \theta| > \varepsilon) \le \operatorname{MSE}/\varepsilon^2$ $= \operatorname{Var}(\hat\theta_n)/\varepsilon^2$, so if the variance tends to 0 the estimator is consistent. The converse does not always hold, but in the usual examples consistency comes with a variance that vanishes.
+:::
+
+---
+
+**Next post:** *Point estimation of parameters.*
