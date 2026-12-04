@@ -1,0 +1,309 @@
+---
+title: "Quartiles, box plots and outliers"
+description: "The range, the quartiles and the interquartile range of a sample, percentiles, the box plot and the 1.5·IQR rule for outliers and extreme values, with a worked problem, an interactive box plot and R."
+date: 2027-05-05
+image: thumbnail.png
+categories: [Statistics, Descriptive statistics, R, Interactive]
+keywords: [quartiles, interquartile range, IQR, box plot, box and whisker plot, outliers, extreme values, percentiles, deciles, range, measures of spread, 1.5 IQR rule]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Two classes sit the same exam and both average 12 out of 20. In the first, every score is between 10 and 14; in the second, scores range from 3 to 20. The [mean](../arithmetic-harmonic-geometric-mean/index.qmd) sees no difference. That is why, next to measures of location, we need **measures of spread** (or dispersion), which describe how widely the observations are scattered.
+
+## Measures of spread
+
+The main measures of spread are:
+
+- the **range** $R$,
+- the **interquartile range** $IR$ (often written IQR),
+- the **mean absolute deviation** (MAD),
+- the **variance** and the **standard deviation**.
+
+This post covers the first two, which depend on the positions of the observations after sorting. The other three, which measure distances from the mean, are the subject of the next post.
+
+The **range** of a sample is the difference between its largest and smallest values,
+
+$$R = \max - \min.$$
+
+The range of $-2, 0, 5, 4, 9, 11$ is $11 - (-2) = 13$. It is simple, but it depends only on the two most extreme values: a single faulty measurement is enough to change it completely.
+
+## Quartiles
+
+The **quartiles** split the sorted data into four equal parts. The second quartile is the median. The **first quartile** $Q_1$ and the **third quartile** $Q_3$ lie at 25% and 75% of the distribution:
+
+- $Q_1$ is at position $(n + 1)/4$ of the sorted observations,
+- $Q_3$ is at position $3(n + 1)/4$.
+
+If the position is not an integer, we take the average of the observations at the two neighbouring positions, just as for the median. Half of the observations lie between $Q_1$ and $Q_3$, and the length of that interval is the **interquartile range**
+
+$$IR = Q_3 - Q_1.$$
+
+Unlike the range, $IR$ is not affected by extreme values: if the largest observation is multiplied by ten, $IR$ stays the same.
+
+Other **quantiles** are defined in the same way:
+
+- **quintiles**, at 20%, 40%, 60% and 80%, at positions $\alpha(n + 1)/5$, $\alpha = 1, \ldots, 4$,
+- **deciles**, at 10%, …, 90%, at positions $\alpha(n + 1)/10$, $\alpha = 1, \ldots, 9$,
+- **percentiles**, at 1%, …, 99%, at positions $\alpha(n + 1)/100$, $\alpha = 1, \ldots, 99$.
+
+::: {.callout-note}
+## One quartile, many rules
+
+There is no single rule for quartiles. The rule used in the course takes the average of the two neighbours when the position is not an integer. Other rules interpolate linearly: for position 5.25 they take $x_{(5)} + 0.25\,(x_{(6)} - x_{(5)})$. R offers nine variants in `quantile()`, and its default uses position $1 + (n - 1)p$ instead of $(n + 1)p$. In small samples the answers differ slightly. In large samples the difference is negligible.
+:::
+
+## The box plot
+
+The **box plot** (or box-and-whisker plot) is a simple chart built from five numbers: the minimum, $Q_1$, the median, $Q_3$ and the maximum.
+
+- A rectangle, the "box", runs from $Q_1$ to $Q_3$, so its length is $IR$ and it contains half of the observations.
+- The median is drawn as a thick line inside the box.
+- Two line segments, the "whiskers", run from the box to the maximum and to the minimum.
+
+At a glance we see the centre, the spread and the skewness: if the median is close to $Q_1$ and the right whisker is long, the distribution has a tail to the right.
+
+## Outliers and extreme values
+
+An observation is called:
+
+- an **outlier** when its distance from the nearest quartile is greater than $1.5 \cdot IR$,
+- an **extreme value** when that distance is greater than $3 \cdot IR$.
+
+Equivalently, outliers are the values outside the "fences" $Q_1 - 1.5\,IR$ and $Q_3 + 1.5\,IR$. In the most common form of the box plot, Tukey's, which is also what R draws, the whiskers stop at the most distant observation **inside** the fences, and outliers are drawn separately as points. This turns the box plot into a tool for spotting them.
+
+An outlier is not automatically a mistake. It may be a recording error, but it may also be the most interesting observation in the sample. The box plot shows you where to look; it does not tell you what to delete.
+
+## Worked problem
+
+**Problem.** (a) Find the first and third quartiles and the interquartile range of the 20 observations
+
+$$0, 0, 1, 1, 1, 2, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 2, 7, 2.$$
+
+(b) Draw the box plot. Are there any outliers or extreme values?
+
+**Solution.** (a) We sort:
+
+$$\underbrace{0, 0, 0, 1, 1}_{1\text{–}5},\ \underbrace{1, 1, 1, 1, 2}_{6\text{–}10},\ \underbrace{2, 2, 2, 2, 2}_{11\text{–}15},\ \underbrace{3, 3, 3, 4, 7}_{16\text{–}20}.$$
+
+- $Q_1$: position $21/4 = 5.25$, so $Q_1$ $= (x_{(5)} + x_{(6)})/2$ $= (1 + 1)/2$ $= 1$.
+- Median: position $21/2 = 10.5$, so $(x_{(10)} + x_{(11)})/2$ $= (2 + 2)/2$ $= 2$.
+- $Q_3$: position $63/4 = 15.75$, so $Q_3$ $= (x_{(15)} + x_{(16)})/2$ $= (2 + 3)/2$ $= 2.5$.
+
+Therefore $IR = 2.5 - 1 = 1.5$.
+
+(b) The outlier fences are $1 - 1.5 \cdot 1.5 = -1.25$ and $2.5 + 2.25 = 4.75$. The value 7 is $4.5 > 2.25$ away from $Q_3$, so it is an **outlier**. To be an extreme value its distance would have to exceed $3 \cdot 1.5 = 4.5$. The distance is exactly $4.5$, so 7 sits on the boundary and is **not** classed as extreme. In Tukey's box plot the right whisker stops at 4 and 7 is drawn as a point.
+
+The interactive shows this solution. Change 7 to 8 and it becomes an extreme value. Switch the quartile rule and watch $Q_3$ move. Try your own data too.
+
+::: {.ix-panel}
+::: {.ix-title}
+Quartiles, box plot and fences
+:::
+
+```{ojs}
+//| echo: false
+viewof raw68 = Inputs.textarea({label: "Data", value: "0, 0, 1, 1, 1, 2, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 2, 7, 2", rows: 2, width: "100%"})
+viewof rule68 = Inputs.radio(new Map([["course rule", "slides"], ["interpolate at (n + 1)p", "t6"], ["R default", "t7"]]), {value: "slides", label: "Quartile rule"})
+viewof wh68 = Inputs.radio(new Map([["Tukey: up to 1.5·IQR", "tukey"], ["to min and max", "minmax"]]), {value: "tukey", label: "Whiskers"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (+v.toFixed(3)).toString().replace("-", "−");
+  const x = raw68.split(/[\s;]+|,\s*/).filter(s => s !== "").map(s => Number(s.replace("−", "-"))).filter(Number.isFinite).sort((a, b) => a - b);
+  const n = x.length;
+  if (n < 4) return html`<div class="ix-note">Enter at least four values, separated by commas or spaces.</div>`;
+  const at = i => x[Math.min(n, Math.max(1, i)) - 1];
+  // position and value of each quantile under the chosen rule
+  const q = p => {
+    if (rule68 === "slides") { const h = (n + 1) * p; return {h, v: Number.isInteger(h) ? at(h) : (at(Math.floor(h)) + at(Math.ceil(h))) / 2}; }
+    const h = rule68 === "t6" ? (n + 1) * p : 1 + (n - 1) * p, hc = Math.min(n, Math.max(1, h)), lo = Math.floor(hc);
+    return {h, v: at(lo) + (hc - lo) * (at(lo + 1 > n ? n : lo + 1) - at(lo))};
+  };
+  const Q1 = q(0.25), Me = q(0.5), Q3 = q(0.75), IR = Q3.v - Q1.v;
+  const fl = Q1.v - 1.5 * IR, fu = Q3.v + 1.5 * IR, el = Q1.v - 3 * IR, eu = Q3.v + 3 * IR;
+  const out = x.filter(v => v < fl || v > fu), ext = x.filter(v => v < el || v > eu);
+  const inside = x.filter(v => v >= fl && v <= fu);
+  const wlo = wh68 === "tukey" ? d3.min(inside) : x[0], whi = wh68 === "tukey" ? d3.max(inside) : x[n - 1];
+  const W = 460, H = 190, L = 18, R = W - 18;
+  const lo0 = Math.min(x[0], fl), hi0 = Math.max(x[n - 1], fu), pad = (hi0 - lo0) * 0.05 || 1;
+  const xs = d3.scaleLinear().domain([lo0 - pad, hi0 + pad]).range([L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const t = (xx, y, s, c = "#666", w = "normal") => svg.append("text").attr("x", xx).attr("y", y).attr("text-anchor", "middle").style("font", `${w} 10px sans-serif`).attr("fill", c).text(s);
+  // top: the observations as stacked dots
+  const cnt = new Map(), yd = 60;
+  x.forEach(v => { const c = (cnt.get(v) || 0) + 1; cnt.set(v, c);
+    svg.append("circle").attr("cx", xs(v)).attr("cy", yd - 7 * (c - 1)).attr("r", 3.2)
+      .attr("fill", ext.includes(v) ? "#c62828" : out.includes(v) ? "#f28e2b" : "#4e79a7"); });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", yd + 6).attr("y2", yd + 6).attr("stroke", "#ccc");
+  // bottom: the box plot
+  const yb = 118, bh = 30;
+  for (const [f, c] of [[fl, "#f28e2b"], [fu, "#f28e2b"], [el, "#c62828"], [eu, "#c62828"]])
+    if (f >= lo0 - pad && f <= hi0 + pad) svg.append("line").attr("x1", xs(f)).attr("x2", xs(f)).attr("y1", yb - bh / 2 - 8).attr("y2", yb + bh / 2 + 8).attr("stroke", c).attr("stroke-dasharray", "3 3");
+  svg.append("line").attr("x1", xs(wlo)).attr("x2", xs(Q1.v)).attr("y1", yb).attr("y2", yb).attr("stroke", "#333");
+  svg.append("line").attr("x1", xs(Q3.v)).attr("x2", xs(whi)).attr("y1", yb).attr("y2", yb).attr("stroke", "#333");
+  for (const w of [wlo, whi]) svg.append("line").attr("x1", xs(w)).attr("x2", xs(w)).attr("y1", yb - 8).attr("y2", yb + 8).attr("stroke", "#333");
+  svg.append("rect").attr("x", xs(Q1.v)).attr("width", Math.max(1, xs(Q3.v) - xs(Q1.v))).attr("y", yb - bh / 2).attr("height", bh).attr("fill", "#9ecae1").attr("stroke", "#333");
+  svg.append("line").attr("x1", xs(Me.v)).attr("x2", xs(Me.v)).attr("y1", yb - bh / 2).attr("y2", yb + bh / 2).attr("stroke", "#333").attr("stroke-width", 3);
+  if (wh68 === "tukey") out.forEach(v => svg.append("circle").attr("cx", xs(v)).attr("cy", yb).attr("r", 4).attr("fill", "none").attr("stroke", ext.includes(v) ? "#c62828" : "#f28e2b").attr("stroke-width", 2));
+  t(xs(Q1.v), yb + bh / 2 + 14, "Q₁"); t(xs(Me.v), yb - bh / 2 - 4, "Me"); t(xs(Q3.v), yb + bh / 2 + 14, "Q₃");
+  xs.ticks(8).forEach(v => t(xs(v), H - 4, fm(v)));
+  const pos = o => rule68 === "t7" ? fm(o.h) + " (1 + (n − 1)p)" : fm(o.h);
+  return html`<div>${svg.node()}
+    <div class="ix-note">Sorted (n = ${n}): ${x.map(fm).join(", ")}</div>
+    <table class="ix-tbl">
+      <tr><th></th><th>position</th><th>value</th></tr>
+      <tr><td>Q₁</td><td>${pos(Q1)}</td><td>${fm(Q1.v)}</td></tr>
+      <tr><td>Median</td><td>${pos(Me)}</td><td>${fm(Me.v)}</td></tr>
+      <tr><td>Q₃</td><td>${pos(Q3)}</td><td>${fm(Q3.v)}</td></tr>
+      <tr><td>IQR = Q₃ − Q₁</td><td></td><td>${fm(IR)}</td></tr>
+      <tr><td><span style="color:#f28e2b">┆</span> 1.5·IQR fences</td><td></td><td>${fm(fl)} and ${fm(fu)}</td></tr>
+      <tr><td><span style="color:#c62828">┆</span> 3·IQR fences</td><td></td><td>${fm(el)} and ${fm(eu)}</td></tr>
+    </table>
+    <div class="ix-note"><span style="color:#f28e2b">●</span> Outliers: ${out.filter(v => !ext.includes(v)).map(fm).join(", ") || "none"}. <span style="color:#c62828">●</span> Extreme: ${ext.map(fm).join(", ") || "none"}.</div></div>`;
+}
+```
+:::
+
+With the course rule, $Q_3 = 2.5$. Interpolating at position $15.75$ gives $2 + 0.75 \cdot 1 = 2.75$, and R's default gives $2.25$. The value 7 is an outlier under all three rules.
+
+## In R
+
+`summary()` gives the five numbers plus the mean, using the default rule of `quantile()`. `fivenum()` gives Tukey's "hinges", which here coincide with the course rule.
+
+```{r}
+#| label: quartiles-r
+x <- c(0, 0, 1, 1, 1, 2, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 2, 7, 2)
+sort(x)
+summary(x)
+# interpolation at position (n + 1)p, and Tukey's hinges
+quantile(x, c(0.25, 0.75), type = 6)
+fivenum(x)
+# outliers by the 1.5 IR rule
+boxplot.stats(x)$out
+```
+
+```{r}
+#| label: boxplot-r
+#| fig-width: 7
+#| fig-height: 2.4
+#| fig-alt: "Horizontal box plot of the 20 scores: the box runs from 1 to 2.5 with median 2, whiskers from 0 to 4, and 7 drawn as a separate point."
+par(mar = c(4, 1, 1, 1))
+boxplot(x, col = "olivedrab", horizontal = TRUE, xlab = "Scores")
+```
+
+## Summary
+
+- Range $R = \max - \min$: simple, but it depends only on the two extreme values.
+- $Q_1$ and $Q_3$ sit at positions $(n + 1)/4$ and $3(n + 1)/4$ of the sorted data. Half of the observations lie between them, and $IR = Q_3 - Q_1$.
+- The box plot is built from the five numbers $\min, Q_1, \text{median}, Q_3, \max$.
+- Outlier: more than $1.5 \cdot IR$ from the nearest quartile. Extreme value: more than $3 \cdot IR$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz68 = [
+  {q: "In a sample with n = 39, at which position of the sorted data is Q₁?",
+   opts: ["10", "9.75", "10.5", "13"], ans: 0,
+   why: "(n + 1)/4 = 40/4 = 10, an integer, so Q₁ = x₍₁₀₎."},
+  {q: "The largest observation in a sample is doubled. Which measure is certain to change?",
+   opts: ["The range", "The interquartile range", "The median"], ans: 0,
+   why: "The range depends on the maximum. Q₁, Q₃ and the median depend on the middle positions (for n large enough)."},
+  {q: "Q₁ = 20, Q₃ = 30. Which of these values is an outlier but not an extreme value?",
+   opts: ["50", "44", "62", "12"], ans: 0,
+   why: "IR = 10. Outlier: above 30 + 15 = 45 or below 20 − 15 = 5. Extreme: above 30 + 30 = 60 or below −10. So 50 is an outlier, 62 is extreme, and 44 and 12 are inside the fences."},
+  {q: "In a box plot the median is very close to Q₁ and the right whisker is very long. What does this show?",
+   opts: ["Positive skewness (tail to the right)", "Negative skewness", "Symmetry"], ans: 0,
+   why: "The small values are bunched together and the large ones spread far out: a tail to the right."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz68.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz68.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check68 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For the observations $2, 4, 4, 5, 7, 8, 9, 11, 30$, find the interquartile range using the course rule.
+
+```{ojs}
+//| echo: false
+check68(6)
+```
+
+**3.** For the same sample, what is the upper fence for extreme values, $Q_3 + 3 \cdot IR$? Is 30 an extreme value?
+
+```{ojs}
+//| echo: false
+check68(28)
+```
+
+**4.** In a sample of 199 students, at which position of the sorted scores is the 90th percentile? And the 3rd decile?
+
+**5.** Construct a sample of 7 values with $IR = 0$. What happens to the outlier rule then? Check your answer in the interactive.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $n = 9$. $Q_1$: position $10/4 = 2.5$, so $(4 + 4)/2 = 4$. $Q_3$: position $7.5$, so $(9 + 11)/2 = 10$. $IR = 10 - 4 = 6$.
+3. $10 + 3 \cdot 6 = 28$. The value 30 exceeds it, so it is an extreme value (and of course an outlier, since $30 > 10 + 9 = 19$).
+4. Position $90 \cdot 200/100 = 180$ for the 90th percentile and $3 \cdot 200/10 = 60$ for the 3rd decile. Both are integers, so the quantiles are the observations $x_{(180)}$ and $x_{(60)}$.
+5. For $n = 7$ the quartile positions are $8/4 = 2$ and $24/4 = 6$, so $Q_1 = x_{(2)}$ and $Q_3 = x_{(6)}$. It is enough for the observations in positions 2 to 6 to be equal, e.g. $1, 3, 3, 3, 3, 3, 8$. Then $IR = 0$, both fences coincide with 3, and **every** value other than 3 is classed as extreme, even 1. The rule stops making sense when the data contain many tied values.
+:::
+
+---
+
+**Next post:** *Sample variance, skewness and kurtosis in practice.*
