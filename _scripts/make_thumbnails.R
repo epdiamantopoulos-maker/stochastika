@@ -804,6 +804,38 @@ thumbs[["limit-theorems-exercises"]] <- function() {
   segments(-3.5, 0, 3.5, 0, lwd = 4, col = ink)
 }
 
+thumbs[["statistical-models-parameters"]] <- function() {
+  blank(c(0, 12), c(0, 0.36))
+  set.seed(4); x <- rexp(60, 0.3)
+  h <- hist(x[x < 12], breaks = seq(0, 12, 1.5), plot = FALSE)
+  rect(h$breaks[-length(h$breaks)] + 0.08, 0, h$breaks[-1] - 0.08, h$density, col = a(col["teal"], 0.6), border = NA)
+  xx <- seq(0, 12, length.out = 200)
+  lines(xx, dexp(xx, 0.15), lwd = 5, col = a(col["blue"], 0.35), lty = 2)
+  lines(xx, dexp(xx, 0.3), lwd = 8, col = col["red"])
+  segments(0, 0, 12, 0, lwd = 4, col = ink)
+}
+
+thumbs[["estimators-and-estimates"]] <- function() {
+  x <- seq(-1.6, 1.6, length.out = 300)
+  blank(c(-1.6, 1.6), c(0, 1.9))
+  lines(x, dnorm(x, 0, 0.22), lwd = 8, col = col["blue"])
+  lines(x, dnorm(x, 0, 0.42), lwd = 8, col = col["green"])
+  lines(x, dnorm(x, 0, 0.75), lwd = 8, col = col["orange"])
+  segments(0, 0, 0, 1.85, lwd = 4, lty = 2, col = ink)
+  segments(-1.6, 0, 1.6, 0, lwd = 4, col = ink)
+}
+
+thumbs[["unbiased-estimators"]] <- function() {
+  blank(c(0, 100), c(0, 6))
+  set.seed(7); n <- 4; r <- 1:100
+  ss <- replicate(100, { x <- rnorm(n, 0, 2); sum((x - mean(x))^2) })
+  segments(0, 4, 100, 4, lwd = 4, lty = 2, col = ink)
+  segments(0, 3, 100, 3, lwd = 3, lty = 3, col = col["orange"])
+  lines(r, cumsum(ss / n) / r, lwd = 8, col = col["orange"])
+  lines(r, cumsum(ss / (n - 1)) / r, lwd = 8, col = col["blue"])
+  segments(0, 0, 100, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
