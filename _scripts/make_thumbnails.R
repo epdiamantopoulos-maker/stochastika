@@ -752,6 +752,32 @@ thumbs[["markov-chebyshev-inequalities"]] <- function() {
   segments(0.8, 0, 5, 0, lwd = 4, col = ink); segments(1, 0, 1, 1.05, lwd = 4, col = ink)
 }
 
+thumbs[["weak-strong-law-of-large-numbers"]] <- function() {
+  set.seed(11); n <- 1:3000
+  blank(log(c(1, 3000)), c(0.15, 0.85))
+  segments(0, 0.5, log(3000), 0.5, lwd = 5, lty = 2, col = ink)
+  cl <- col[c("blue", "orange", "green")]
+  for (k in 1:3) lines(log(n), cumsum(rbinom(3000, 1, 0.5)) / n, lwd = 7, col = cl[k])
+}
+
+thumbs[["central-limit-theorem"]] <- function() {
+  k <- 0:20; p <- dbinom(k, 20, 0.3)
+  blank(c(-0.5, 16), c(0, max(p) * 1.15))
+  rect(k - 0.45, 0, k + 0.45, p, col = a(col["blue"], 0.45), border = NA)
+  x <- seq(-0.5, 16, length.out = 300)
+  lines(x, dnorm(x, 6, sqrt(4.2)), lwd = 8, col = col["orange"])
+  segments(-0.5, 0, 16, 0, lwd = 4, col = ink)
+}
+
+thumbs[["cauchy-heavy-tails"]] <- function() {
+  x <- seq(-7, 7, length.out = 400)
+  blank(c(-7, 7), c(0, 0.42))
+  polygon(c(x, rev(x)), c(dcauchy(x), rep(0, 400)), col = a(col["orange"], 0.3), border = NA)
+  lines(x, dnorm(x), lwd = 7, lty = 2, col = ink)
+  lines(x, dcauchy(x), lwd = 8, col = col["orange"])
+  segments(-7, 0, 7, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

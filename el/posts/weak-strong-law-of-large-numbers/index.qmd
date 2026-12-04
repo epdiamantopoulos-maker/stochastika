@@ -1,0 +1,312 @@
+---
+title: "Ο νόμος των μεγάλων αριθμών: ασθενής και ισχυρός"
+description: "Σύγκλιση κατά πιθανότητα και σχεδόν βέβαιη σύγκλιση, οι ιδιότητες του plim, απόδειξη του ασθενούς νόμου των μεγάλων αριθμών με την ανισότητα Chebyshev, ο νόμος για σχετικές συχνότητες και ο ισχυρός νόμος, με προσομοιώσεις και R."
+date: 2027-05-21
+image: thumbnail.png
+categories: [Πιθανότητες, Δειγματοληψία, R, Διαδραστικό]
+keywords: [νόμος των μεγάλων αριθμών, ασθενής νόμος, ισχυρός νόμος, σύγκλιση κατά πιθανότητα, σχεδόν βέβαιη σύγκλιση, plim, ανισότητα Chebyshev, σχετική συχνότητα, Borel-Cantelli]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στο [πρώτο άρθρο για τον νόμο των μεγάλων αριθμών](../law-of-large-numbers/index.qmd) είδαμε τον νόμο να δουλεύει: οι μέσοι όροι πολλών επαναλήψεων πλησιάζουν την αναμενόμενη τιμή. Εδώ τον διατυπώνουμε με ακρίβεια και τον αποδεικνύουμε. Για να γίνει αυτό, πρέπει πρώτα να πούμε τι σημαίνει μια ακολουθία **τυχαίων** μεταβλητών να «συγκλίνει». Η απάντηση δεν είναι μία, και η διαφορά ανάμεσα στις δύο κυριότερες απαντήσεις είναι ακριβώς η διαφορά ανάμεσα στον ασθενή και στον ισχυρό νόμο.
+
+## Όριο κατά πιθανότητα
+
+Για μια ακολουθία αριθμών $x_n \to x$ σημαίνει ότι τελικά τα $x_n$ βρίσκονται όσο κοντά θέλουμε στο $x$. Για τυχαίες μεταβλητές δεν μπορούμε να το απαιτήσουμε με σιγουριά. Μπορούμε όμως να απαιτήσουμε να γίνεται όλο και πιο **απίθανο** οι $X_n$ να είναι μακριά από το όριο.
+
+::: {.callout-important}
+## Ορισμός
+
+Η ακολουθία τυχαίων μεταβλητών $X_n$ **συγκλίνει κατά πιθανότητα** στην $X$ αν για κάθε $\varepsilon > 0$
+
+$$\lim_{n \to \infty} P\big(|X_n - X| \ge \varepsilon\big) = 0.$$
+
+Γράφουμε $X_n \xrightarrow{P} X$ ή $\operatorname{plim}_{n \to \infty} X_n$ $= X$.
+:::
+
+**Παράδειγμα.** Έστω $X_n = 1$ με πιθανότητα $1/n$ και $X_n = 0$ με πιθανότητα $1 - 1/n$. Ποιο είναι το όριο των $X_n$; Για κάθε $0 < \varepsilon \le 1$,
+
+$$P(|X_n - 0| \ge \varepsilon) = P(X_n = 1) = \frac1n \to 0,$$
+
+άρα $\operatorname{plim} X_n = 0$. Η $X_n$ μπορεί να πάρει την τιμή 1 για οποιοδήποτε $n$, αλλά όλο και πιο σπάνια.
+
+Το όριο κατά πιθανότητα έχει τις ιδιότητες που περιμένουμε από ένα όριο:
+
+- $\operatorname{plim}(a X_n + b)$ $= a \operatorname{plim} X_n + b$,
+- αν $X_n \xrightarrow{P} X$ και η $g$ είναι συνεχής, τότε $\operatorname{plim} g(X_n) = g(X)$,
+- αν $X_n \xrightarrow{P} X$, $Y_n \xrightarrow{P} Y$ και η $g$ είναι συνεχής, τότε $\operatorname{plim} g(X_n, Y_n)$ $= g(X, Y)$. Για παράδειγμα, $\operatorname{plim}(X_n Y_n) = XY$ και $\operatorname{plim}(X_n / Y_n) = X/Y$ αν $Y \ne 0$.
+
+Προσοχή όμως: η σύγκλιση κατά πιθανότητα **δεν** συνεπάγεται σύγκλιση των μέσων τιμών. Αν $X_n = n$ με πιθανότητα $1/n$ και 0 αλλιώς, τότε πάλι $\operatorname{plim} X_n = 0$, αλλά $E(X_n) = 1$ για κάθε $n$. Η σπάνια αλλά τεράστια τιμή κρατά τη μέση τιμή στο 1.
+
+## Ο ασθενής νόμος των μεγάλων αριθμών
+
+::: {.callout-important}
+## Ασθενής νόμος των μεγάλων αριθμών
+
+Αν $X_1, X_2, \ldots$ είναι ανεξάρτητες τυχαίες μεταβλητές με την ίδια κατανομή, μέση τιμή $\mu$ και πεπερασμένη διακύμανση $\sigma^2$, τότε
+
+$$\operatorname{plim}_{n \to \infty} \bar X_n = \mu, \qquad \text{δηλαδή} \qquad P\big(|\bar X_n - \mu| \ge \varepsilon\big) \to 0 \text{ για κάθε } \varepsilon > 0.$$
+:::
+
+**Απόδειξη.** Ο [δειγματικός μέσος](../sampling-distribution-of-the-mean/index.qmd) έχει $E(\bar X_n) = \mu$ και $\operatorname{Var}(\bar X_n)$ $= \sigma^2/n$. Από την [ανισότητα Chebyshev](../markov-chebyshev-inequalities/index.qmd),
+
+$$P\big(|\bar X_n - \mu| \ge \varepsilon\big) \le \frac{\operatorname{Var}(\bar X_n)}{\varepsilon^2} = \frac{\sigma^2}{n \varepsilon^2} \xrightarrow[n \to \infty]{} 0. \qquad \blacksquare$$
+
+Η απόδειξη δίνει και κάτι πρακτικό: ένα **εγγυημένο** μέγεθος δείγματος. Για να είναι $P(|\bar X_n - \mu| \ge \varepsilon) \le \delta$, αρκεί $n \ge \sigma^2/(\delta \varepsilon^2)$. Ο νόμος ισχύει και χωρίς πεπερασμένη διακύμανση, αρκεί να υπάρχει η μέση τιμή, αλλά η απόδειξη τότε είναι δυσκολότερη.
+
+**Ο νόμος για σχετικές συχνότητες.** Αν επαναλαμβάνουμε ένα πείραμα και $X_i = 1$ όταν συμβαίνει ένα ενδεχόμενο $A$ με πιθανότητα $p$, τότε ο $\bar X_n = \hat p_n$ είναι η **σχετική συχνότητα** του $A$, με $\sigma^2 = p(1 - p) \le 1/4$. Άρα
+
+$$P\big(|\hat p_n - p| \ge \varepsilon\big) \le \frac{p(1 - p)}{n\varepsilon^2} \le \frac{1}{4n\varepsilon^2} \to 0.$$
+
+Αυτός είναι ο νόμος του Bernoulli (1713), η πρώτη μορφή του νόμου των μεγάλων αριθμών: η σχετική συχνότητα συγκλίνει κατά πιθανότητα στην πιθανότητα. Δικαιολογεί τη [στατιστική ερμηνεία της πιθανότητας](../probability-definition/index.qmd) ως ορίου σχετικών συχνοτήτων.
+
+Στο διαδραστικό, εκτιμάμε την $P(|\bar X_n - \mu| \ge \varepsilon)$ με 2000 προσομοιώσεις για κάθε $n$ και τη συγκρίνουμε με το φράγμα του Chebyshev. Η πραγματική πιθανότητα πέφτει στο μηδέν πολύ πιο γρήγορα από το φράγμα, αλλά το φράγμα αρκεί για την απόδειξη.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η πιθανότητα P(|X̄ₙ − μ| ≥ ε) και το φράγμα Chebyshev
+:::
+
+```{ojs}
+//| echo: false
+pop75 = new Map([
+  ["Κέρμα (Bernoulli, p = 0,5)", {key: "coin", mu: 0.5, v: 0.25}],
+  ["Ζάρι", {key: "die", mu: 3.5, v: 35 / 12}],
+  ["Εκθετική με μέση τιμή 1", {key: "exp", mu: 1, v: 1}]
+])
+viewof pp75 = Inputs.select(pop75, {label: "Πληθυσμός"})
+viewof eps75 = Inputs.range([0.05, 1], {step: 0.05, value: 0.2, label: "ε"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  let t = (Math.round(eps75 * 100) * 7919 + pp75.mu * 977) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gen = {coin: () => rnd() < 0.5 ? 1 : 0, die: () => 1 + Math.floor(6 * rnd()), exp: () => -Math.log(1 - rnd())}[pp75.key];
+  const ns = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+  const R = 2000;
+  const est = ns.map(n => { let c = 0; for (let r = 0; r < R; r++) { let s = 0; for (let i = 0; i < n; i++) s += gen(); if (Math.abs(s / n - pp75.mu) >= eps75 - 1e-12) c++; } return c / R; });
+  const bnd = ns.map(n => Math.min(1, pp75.v / (n * eps75 * eps75)));
+  const W = 460, H = 200, L = 34, Rr = W - 10, B = H - 24;
+  const xs = d3.scaleLog([1, 500], [L, Rr]), ys = d3.scaleLinear([0, 1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  const line = d3.line().x((d, i) => xs(ns[i])).y(d => ys(d));
+  svg.append("path").attr("d", line(bnd)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.5);
+  svg.append("path").attr("d", line(est)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  est.forEach((d, i) => svg.append("circle").attr("cx", xs(ns[i])).attr("cy", ys(d)).attr("r", 3).attr("fill", "#4e79a7"));
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [1, 10, 100, 500].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", v === 500 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  const nReq = Math.ceil(pp75.v / (0.05 * eps75 * eps75));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> P(|X̄ₙ − μ| ≥ ε) από 2000 προσομοιώσεις &nbsp; <span style="color:#f28e2b">—</span> φράγμα σ²/(nε²). Ο οριζόντιος άξονας (n) είναι λογαριθμικός.</div>
+    <table class="ix-tbl">
+      <tr><td>Για n = 100: προσομοίωση</td><td>${fm(est[ns.indexOf(100)])}</td></tr>
+      <tr><td>Για n = 100: φράγμα Chebyshev</td><td>${fm(bnd[ns.indexOf(100)])}</td></tr>
+      <tr><td>Εγγυημένο n ώστε P(|X̄ₙ − μ| ≥ ε) ≤ 0,05</td><td>${nReq.toLocaleString("el-GR")}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Σχεδόν βέβαιη σύγκλιση και ο ισχυρός νόμος
+
+Ο ασθενής νόμος μιλά για **κάθε $n$ χωριστά**: για μεγάλο $n$, είναι απίθανο ο $\bar X_n$ να απέχει πολύ από το $\mu$. Δεν λέει όμως τι γίνεται με **μία** συγκεκριμένη ακολουθία πειραμάτων καθώς τη συνεχίζουμε επ' άπειρον. Θα μπορούσε, σε μια σειρά ρίψεων ενός κέρματος, η σχετική συχνότητα να απομακρύνεται από το $1/2$ ξανά και ξανά, όλο και πιο σπάνια αλλά για πάντα;
+
+::: {.callout-important}
+## Ορισμός
+
+Η $X_n$ **συγκλίνει σχεδόν βεβαίως** στην $X$ αν
+
+$$P\Big(\lim_{n \to \infty} X_n = X\Big) = 1.$$
+:::
+
+Εδώ η πιθανότητα αφορά ολόκληρη την ακολουθία: με πιθανότητα 1, η ακολουθία αριθμών $X_1(\omega), X_2(\omega), \ldots$ που παίρνουμε σε ένα πείραμα συγκλίνει με τη συνηθισμένη έννοια. Η σχεδόν βέβαιη σύγκλιση συνεπάγεται τη σύγκλιση κατά πιθανότητα, αλλά όχι αντίστροφα.
+
+::: {.callout-important}
+## Ισχυρός νόμος των μεγάλων αριθμών (Kolmogorov)
+
+Αν $X_1, X_2, \ldots$ είναι ανεξάρτητες τυχαίες μεταβλητές με την ίδια κατανομή και πεπερασμένη μέση τιμή $\mu$, τότε $\bar X_n \to \mu$ σχεδόν βεβαίως.
+:::
+
+Ο ισχυρός νόμος είναι αυτός που δικαιολογεί πλήρως την εμπειρία μας: σε μία (σχεδόν κάθε) σειρά ρίψεων, η σχετική συχνότητα των κορωνών **τελικά** σταθεροποιείται στο $1/2$ και δεν ξαναφεύγει. Η απόδειξή του είναι πιο απαιτητική και ξεφεύγει από τον σκοπό του μαθήματος.
+
+**Ένα παράδειγμα για τη διαφορά.** Πάρτε **ανεξάρτητες** $X_n$ με $P(X_n = 1) = 1/n$ και $X_n = 0$ αλλιώς, όπως στο πρώτο παράδειγμα. Τότε $X_n \xrightarrow{P} 0$. Όμως το αναμενόμενο πλήθος των άσων ως το $n$ είναι $1 + 1/2 + \cdots + 1/n \approx \ln n$, που τείνει στο άπειρο. Πράγματι, με πιθανότητα 1 εμφανίζονται **άπειροι** άσοι (λήμμα Borel–Cantelli), άρα η ακολουθία δεν συγκλίνει σχεδόν ποτέ στο 0. Αν αντίθετα $P(X_n = 1) = 1/n^2$, το αναμενόμενο πλήθος άσων είναι πεπερασμένο ($\sum 1/n^2 = \pi^2/6$), εμφανίζονται μόνο πεπερασμένοι άσοι, και $X_n \to 0$ σχεδόν βεβαίως.
+
+Στο διαδραστικό, κάθε γραμμή είναι μία ακολουθία $X_1, \ldots, X_{10000}$, και κάθε κουκκίδα ένας άσος. Με $p_n = 1/n$ οι άσοι αραιώνουν αλλά συνεχίζουν να εμφανίζονται σε όλο το μήκος, σε κάθε ακολουθία. Με $p_n = 1/n^2$ σταματούν πολύ νωρίς.
+
+::: {.ix-panel}
+::: {.ix-title}
+Κατά πιθανότητα χωρίς σχεδόν βεβαίως
+:::
+
+```{ojs}
+//| echo: false
+viewof pn75 = Inputs.radio(new Map([["pₙ = 1/n", 1], ["pₙ = 1/n²", 2]]), {value: 1, label: "P(Xₙ = 1)"})
+viewof seed75 = {
+  const b = html`<button>Νέες ακολουθίες</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  let t = (seed75 * 48271 + pn75 * 131) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const N = 10000, K = 8;
+  const rows = d3.range(K).map(() => d3.range(1, N + 1).filter(n => rnd() < 1 / n ** pn75));
+  const W = 460, H = 26 * K + 30, L = 10, R = W - 10;
+  const xs = d3.scaleLog([1, N], [L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  rows.forEach((ones, k) => {
+    const y = 14 + 26 * k;
+    svg.append("line").attr("x1", L).attr("x2", R).attr("y1", y).attr("y2", y).attr("stroke", "#ddd");
+    ones.forEach(n => svg.append("circle").attr("cx", xs(n)).attr("cy", y).attr("r", 3.5).attr("fill", n > 100 ? "#c62828" : "#4e79a7"));
+  });
+  [1, 10, 100, 1000, 10000].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", v === 1 ? "start" : v === 10000 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v.toLocaleString("el-GR")));
+  const late = d3.mean(rows, r => r.filter(n => n > 100).length);
+  const exp = pn75 === 1 ? d3.sum(d3.range(101, N + 1), n => 1 / n) : d3.sum(d3.range(101, N + 1), n => 1 / n ** 2);
+  return html`<div>${svg.node()}
+    <div class="ix-note">Κόκκινοι: άσοι μετά το n = 100. Μέσο πλήθος ανά ακολουθία: <b>${late.toFixed(2).replace(".", ",")}</b> (θεωρητικά ${exp.toFixed(2).replace(".", ",")}). Ο οριζόντιος άξονας είναι λογαριθμικός.</div></div>`;
+}
+```
+:::
+
+Με $p_n = 1/n$ περιμένουμε περίπου $\ln(10000/100) \approx 4{,}6$ άσους μετά το $n = 100$ σε κάθε ακολουθία, και αν συνεχίζαμε, θα εμφανίζονταν για πάντα. Με $p_n = 1/n^2$ περιμένουμε μόλις $0{,}01$. Και στις δύο περιπτώσεις $P(X_n = 1) \to 0$, δηλαδή υπάρχει σύγκλιση κατά πιθανότητα, αλλά μόνο στη δεύτερη συγκλίνει και κάθε ακολουθία.
+
+## Σε R
+
+```{r}
+#| label: lln-r
+# Φράγμα Chebyshev και προσομοίωση για τη σχετική συχνότητα κορωνών, eps = 0,05
+eps <- 0.05; n <- c(100, 500, 2000)
+sim <- sapply(n, function(k) mean(abs(rbinom(10000, k, 0.5) / k - 0.5) >= eps))
+rbind(n = n, simulation = sim, chebyshev = pmin(1, 0.25 / (n * eps^2)))
+# εγγυημένο n ώστε P(|p_hat - p| >= 0,05) <= 0,05
+ceiling(1 / (4 * 0.05 * eps^2))
+# ανεξάρτητες X_n ~ Bernoulli(1/n): πλήθος άσων μετά το n = 100, σε 5 ακολουθίες
+replicate(5, sum(runif(9900) < 1 / (101:10000)))
+```
+
+## Σύνοψη
+
+- $X_n \xrightarrow{P} X$ σημαίνει $P(|X_n - X| \ge \varepsilon) \to 0$ για κάθε $\varepsilon > 0$. Το plim συμπεριφέρεται σαν συνηθισμένο όριο σε συνεχείς συναρτήσεις, αλλά δεν συνεπάγεται σύγκλιση των μέσων τιμών.
+- Ασθενής νόμος: $\operatorname{plim} \bar X_n = \mu$. Με πεπερασμένη διακύμανση αποδεικνύεται από τον Chebyshev, με $P(|\bar X_n - \mu| \ge \varepsilon) \le \sigma^2/(n\varepsilon^2)$.
+- Για σχετικές συχνότητες, $P(|\hat p_n - p| \ge \varepsilon) \le 1/(4n\varepsilon^2)$.
+- Ισχυρός νόμος: $\bar X_n \to \mu$ σχεδόν βεβαίως, δηλαδή σε σχεδόν κάθε ακολουθία πειραμάτων. Η σχεδόν βέβαιη σύγκλιση είναι ισχυρότερη από τη σύγκλιση κατά πιθανότητα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz75 = [
+  {q: "Αν plim Xₙ = 2 και plim Yₙ = 3, πόσο είναι το plim(Xₙ² + Yₙ);",
+   opts: ["7", "13", "5", "Δεν ορίζεται"], ans: 0,
+   why: "Η g(x, y) = x² + y είναι συνεχής, άρα plim g(Xₙ, Yₙ) = g(2, 3) = 4 + 3 = 7."},
+  {q: "Xₙ = n² με πιθανότητα 1/n και 0 αλλιώς. Τι ισχύει;",
+   opts: ["plim Xₙ = 0, αλλά E(Xₙ) → ∞", "plim Xₙ = ∞", "plim Xₙ = 0 και E(Xₙ) → 0"], ans: 0,
+   why: "P(|Xₙ| ≥ ε) = 1/n → 0, ενώ E(Xₙ) = n² · 1/n = n → ∞. Η σύγκλιση κατά πιθανότητα δεν ελέγχει τις σπάνιες τεράστιες τιμές."},
+  {q: "Ποια υπόθεση χρησιμοποιήσαμε για να αποδείξουμε τον ασθενή νόμο με τον Chebyshev, που ο ίδιος ο νόμος δεν χρειάζεται;",
+   opts: ["Πεπερασμένη διακύμανση", "Ανεξαρτησία", "Ίδια μέση τιμή"], ans: 0,
+   why: "Ο νόμος ισχύει με ανεξάρτητες ισόνομες μεταβλητές με πεπερασμένη μέση τιμή. Η πεπερασμένη διακύμανση απλώς κάνει την απόδειξη μιας γραμμής."},
+  {q: "Ποια σύγκλιση είναι ισχυρότερη;",
+   opts: ["Η σχεδόν βέβαιη: συνεπάγεται την κατά πιθανότητα", "Η κατά πιθανότητα: συνεπάγεται τη σχεδόν βέβαιη", "Είναι ισοδύναμες"], ans: 0,
+   why: "Το παράδειγμα με pₙ = 1/n δείχνει σύγκλιση κατά πιθανότητα χωρίς σχεδόν βέβαιη σύγκλιση."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz75.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz75.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check75 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Οι $X_i$ είναι ανεξάρτητες με $\sigma = 2$. Τι φράγμα δίνει η ανισότητα Chebyshev για την $P(|\bar X_{100} - \mu| \ge 0{,}5)$;
+
+```{ojs}
+//| echo: false
+check75(0.16)
+```
+
+**3.** Πόσες ρίψεις ενός νομίσματος εγγυώνται, σύμφωνα με τον Chebyshev, ότι η σχετική συχνότητα των κορωνών θα απέχει λιγότερο από $0{,}05$ από την πραγματική πιθανότητα με πιθανότητα τουλάχιστον $0{,}95$, όποια κι αν είναι η πιθανότητα $p$;
+
+```{ojs}
+//| echo: false
+check75(2000)
+```
+
+**4.** Δείξτε ότι αν $\operatorname{plim} \bar X_n = \mu$ και $\mu \ne 0$, τότε $\operatorname{plim} 1/\bar X_n$ $= 1/\mu$. Ποια ιδιότητα του plim χρησιμοποιήσατε;
+
+**5.** Ο ασθενής νόμος λέει ότι για $n = 10^6$ ρίψεις ενός ζαριού η πιθανότητα ο μέσος όρος να απέχει από το 3,5 περισσότερο από $0{,}01$ είναι μικρή. Λέει ότι αν μετά από 100 ρίψεις ο μέσος είναι 4, οι επόμενες ρίψεις θα «διορθώσουν» την απόκλιση;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\sigma^2/(n\varepsilon^2)$ $= 4/(100 \cdot 0{,}25)$ $= 0{,}16$.
+3. Θέλουμε $1/(4n \cdot 0{,}05^2) \le 0{,}05$, δηλαδή $n \ge 1/(4 \cdot 0{,}0025 \cdot 0{,}05)$ $= 2000$. Με την κανονική προσέγγιση θα αρκούσαν περίπου 385.
+4. Η $g(x) = 1/x$ είναι συνεχής στο $\mu \ne 0$, άρα από την ιδιότητα των συνεχών συναρτήσεων $\operatorname{plim} g(\bar X_n)$ $= g(\mu)$ $= 1/\mu$.
+5. Όχι. Οι επόμενες ρίψεις είναι ανεξάρτητες από τις προηγούμενες και έχουν πάλι μέση τιμή 3,5. Ο μέσος όρος πλησιάζει το 3,5 επειδή η αρχική απόκλιση των 100 ρίψεων «αραιώνει» μέσα σε όλο και περισσότερες ρίψεις, όχι επειδή αντισταθμίζεται (η πλάνη του τζογαδόρου).
+:::
+
+---
+
+**Επόμενο άρθρο:** *Το κεντρικό οριακό θεώρημα: γιατί η κανονική εμφανίζεται παντού.*
