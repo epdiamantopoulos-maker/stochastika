@@ -1,0 +1,319 @@
+---
+title: "Simulating the limit theorems in R"
+description: "A practical guide to simulating the law of large numbers and the central limit theorem in R: set.seed, replicate, matrices with rowMeans, running means with cumsum, histograms and QQ-plots of standardized means, and how many repetitions you need for a given precision."
+date: 2027-05-31
+image: thumbnail.png
+categories: [Statistics, Simulation, R, Interactive]
+keywords: [simulation in R, Monte Carlo, replicate, rowMeans, set.seed, cumsum, QQ-plot, qqnorm, law of large numbers, central limit theorem, number of repetitions]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Earlier in this section we saw the [law of large numbers](../weak-strong-law-of-large-numbers/index.qmd) and the [CLT](../central-limit-theorem/index.qmd) through interactives. Here we learn to run the same experiments ourselves in R, with a few lines of code. The techniques are general: with them you can check almost any result in probability, before or instead of proving it.
+
+## The basic tools
+
+Three things are needed in almost every simulation.
+
+**Random numbers.** For each distribution R has an `r...` function: `runif`, `rnorm`, `rexp`, `rbinom`, `rpois`, `rcauchy` and others. The first argument is always the number of values. For a die we use `sample()`.
+
+**Reproducibility.** `set.seed()` fixes the starting point of the generator. With the same seed, the code gives the same results every time, so someone else can check them.
+
+**Repetition.** `replicate(R, expression)` evaluates the expression $R$ times and returns the results as a vector.
+
+```{r}
+#| label: basics
+set.seed(1)
+sample(1:6, 10, replace = TRUE)          # 10 die rolls
+round(rexp(5, rate = 2), 3)              # 5 values from Exp(2)
+# 10000 times: the mean of 30 die rolls
+xbar <- replicate(10000, mean(sample(1:6, 30, replace = TRUE)))
+c(mean = mean(xbar), sd = sd(xbar), theory = sqrt(35 / 12) / sqrt(30))
+```
+
+The standard deviation of the 10,000 means agrees with the [standard error](../sampling-distribution-of-the-mean/index.qmd) $\sigma/\sqrt n$.
+
+**Matrices instead of loops.** `replicate()` is convenient but not always fast. When all samples have the same size, it is much quicker to fill a matrix with $R$ rows and $n$ columns and take the row means with `rowMeans()`:
+
+```{r}
+#| label: matrix
+R <- 10000; n <- 30
+X <- matrix(sample(1:6, R * n, replace = TRUE), nrow = R)  # each row is one sample
+xbar2 <- rowMeans(X)
+c(mean = mean(xbar2), sd = sd(xbar2))
+system.time(replicate(R, mean(sample(1:6, n, replace = TRUE))))["elapsed"]
+system.time(rowMeans(matrix(sample(1:6, R * n, replace = TRUE), nrow = R)))["elapsed"]
+```
+
+## The law of large numbers
+
+The **running mean** $\bar X_k = (X_1 + \cdots + X_k)/k$ for $k = 1, \ldots, N$ takes one line: `cumsum(x) / seq_along(x)`. With `matplot()` we plot many sequences together.
+
+```{r}
+#| label: lln-paths
+#| fig-width: 7
+#| fig-height: 3.4
+#| fig-alt: "Five paths of the running mean of die rolls on a logarithmic axis, starting scattered and converging to 3.5."
+running_mean <- function(x) cumsum(x) / seq_along(x)
+N <- 5000
+paths <- replicate(5, running_mean(sample(1:6, N, replace = TRUE)))
+par(mar = c(4, 4, 1, 1))
+matplot(1:N, paths, type = "l", lty = 1, log = "x", ylim = c(2, 5),
+        xlab = "Number of rolls", ylab = "Running mean")
+abline(h = 3.5, lty = 2)
+```
+
+To check the weak law quantitatively, we estimate $P(|\bar X_n - \mu| \ge \varepsilon)$ for several $n$ and compare it with the [Chebyshev bound](../markov-chebyshev-inequalities/index.qmd) $\sigma^2/(n\varepsilon^2)$:
+
+```{r}
+#| label: lln-prob
+eps <- 0.2; sigma2 <- 35 / 12
+p_far <- function(n, R = 5000) {
+  xbar <- rowMeans(matrix(sample(1:6, R * n, replace = TRUE), nrow = R))
+  mean(abs(xbar - 3.5) >= eps)
+}
+ns <- c(10, 50, 100, 500)
+rbind(n = ns, simulation = sapply(ns, p_far), chebyshev = pmin(1, sigma2 / (ns * eps^2)))
+```
+
+## The central limit theorem
+
+For the CLT we standardize the means, $Z = (\bar X_n - \mu)/(\sigma/\sqrt n)$, and compare them with $N(0, 1)$. A histogram with the `dnorm` curve on top is the first look:
+
+```{r}
+#| label: clt-hist
+#| fig-width: 8
+#| fig-height: 3
+#| fig-alt: "Three histograms of standardized means of samples from an exponential distribution for n = 2, 10 and 50, with the standard normal curve. For n = 2 the histogram is skewed; for n = 50 it almost matches the curve."
+std_means <- function(n, R = 10000) {
+  xbar <- rowMeans(matrix(rexp(R * n), nrow = R))   # Exp(1): mu = sigma = 1
+  (xbar - 1) / (1 / sqrt(n))
+}
+par(mfrow = c(1, 3), mar = c(3, 3, 2, 1))
+for (n in c(2, 10, 50)) {
+  hist(std_means(n), breaks = 50, freq = FALSE, xlim = c(-4, 5), col = "#9ecae1",
+       border = "white", main = paste("n =", n), xlab = "", ylab = "")
+  curve(dnorm(x), add = TRUE, lwd = 2, col = "#c62828")
+}
+```
+
+A more sensitive tool is the **quantile–quantile plot** (QQ-plot). We sort the values and plot them against the corresponding quantiles of $N(0, 1)$. If the values are normal, the points fall on the line $y = x$. Curvature at the ends means different tails: bending upwards on the right means a heavier right tail, i.e. positive skewness. In R: `qqnorm(z); qqline(z)`. We will use QQ-plots again in normality tests.
+
+In the interactive, the QQ-plot of the standardized means of 1000 samples. Try the exponential population: for $n = 2$ the points drift upwards on the right, and they straighten out as $n$ grows. With the Cauchy they never straighten out, as explained in the post on [heavy tails](../cauchy-heavy-tails/index.qmd). There the standardization uses the median and half the interquartile range, since the mean and the variance do not exist.
+
+::: {.ix-panel}
+::: {.ix-title}
+QQ-plot of the standardized means
+:::
+
+```{ojs}
+//| echo: false
+pops79 = new Map([
+  ["Uniform U(0, 1)", {key: "unif", mu: 0.5, sd: Math.sqrt(1 / 12)}],
+  ["Exponential with mean 1", {key: "exp", mu: 1, sd: 1}],
+  ["Bernoulli with p = 0.1", {key: "b01", mu: 0.1, sd: 0.3}],
+  ["Cauchy", {key: "cau", mu: null, sd: null}]
+])
+viewof pop79 = Inputs.select(pops79, {label: "Population", value: pops79.get("Exponential with mean 1")})
+viewof n79 = Inputs.range([1, 100], {step: 1, value: 2, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (+v.toFixed(1)).toString().replace("-", "−");
+  let t = (n79 * 40503 + pop79.key.length * 7) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gen = {unif: rnd, exp: () => -Math.log(1 - rnd()), b01: () => rnd() < 0.1 ? 1 : 0, cau: () => Math.tan(Math.PI * (rnd() - 0.5))}[pop79.key];
+  const R = 1000, n = n79;
+  const means = d3.range(R).map(() => { let s = 0; for (let i = 0; i < n; i++) s += gen(); return s / n; });
+  let z;
+  if (pop79.key === "cau") { const s = [...means].sort((a, b) => a - b), med = d3.quantile(s, 0.5), iqr = d3.quantile(s, 0.75) - d3.quantile(s, 0.25);
+    z = means.map(m => (m - med) / (iqr / 1.349)); }
+  else z = means.map(m => (m - pop79.mu) / (pop79.sd / Math.sqrt(n)));
+  z.sort((a, b) => a - b);
+  // N(0, 1) quantiles via Acklam's approximation to the inverse
+  const qn = p => { const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00],
+    b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01],
+    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00],
+    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - 0.02425) return -qn(1 - p);
+    const q = p - 0.5, r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); };
+  const th = z.map((_, i) => qn((i + 0.5) / R));
+  const W = 360, H = 300, L = 34, Rr = W - 10, T = 10, B = H - 24, lim = 5;
+  const xs = d3.scaleLinear([-3.5, 3.5], [L, Rr]), ys = d3.scaleLinear([-lim, lim], [B, T]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "420px");
+  [-4, -2, 0, 2, 4].forEach(v => { svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v)); });
+  [-3, -2, -1, 0, 1, 2, 3].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v)));
+  svg.append("line").attr("x1", xs(-3.5)).attr("x2", xs(3.5)).attr("y1", ys(-3.5)).attr("y2", ys(3.5)).attr("stroke", "#c62828").attr("stroke-width", 1.6);
+  z.forEach((v, i) => svg.append("circle").attr("cx", xs(th[i])).attr("cy", ys(v)).attr("r", 2).attr("fill", Math.abs(v) > lim ? "#f28e2b" : "#4e79a7").attr("opacity", 0.7));
+  const out = z.filter(v => Math.abs(v) > lim).length;
+  return html`<div>${svg.node()}
+    <div class="ix-note">Horizontal: N(0, 1) quantiles. Vertical: the 1000 standardized means, sorted. ${out ? `<span style="color:#f28e2b">●</span> ${out} values fall outside ±5 and are shown at the edge.` : ""}</div></div>`;
+}
+```
+:::
+
+## How many repetitions do you need?
+
+A simulation is also a sample, so it has an error. If we estimate a probability $p$ with $R$ repetitions, by the CLT the 95% margin of error is $1.96\sqrt{p(1 - p)/R}$. For a margin of at most $\varepsilon$ we need
+
+$$R \ge \left(\frac{1.96}{\varepsilon}\right)^2 p(1 - p).$$
+
+If we do not know $p$, we use $p = 0.5$, which gives the largest $R$. If we estimate a mean, $p(1 - p)$ is replaced by the variance $\sigma^2$, which we estimate from a small pilot simulation.
+
+::: {.ix-panel}
+::: {.ix-title}
+How many Monte Carlo repetitions?
+:::
+
+```{ojs}
+//| echo: false
+viewof eps79 = Inputs.select([0.05, 0.01, 0.005, 0.001], {label: "Margin of error ε", value: 0.01, format: v => String(v)})
+viewof p79 = Inputs.range([0.001, 0.5], {step: 0.001, value: 0.5, label: "Estimated probability p"})
+viewof conf79 = Inputs.radio(new Map([["90%", 1.645], ["95%", 1.96], ["99%", 2.576]]), {value: 1.96, label: "Confidence level"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const R = Math.ceil((conf79 / eps79) ** 2 * p79 * (1 - p79));
+  return html`<table class="ix-tbl">
+    <tr><td>Required repetitions R</td><td><b>${R.toLocaleString("en-GB")}</b></td></tr>
+    <tr><td>With p = 0.5 (worst case)</td><td>${Math.ceil((conf79 / eps79) ** 2 * 0.25).toLocaleString("en-GB")}</td></tr>
+  </table>
+  <div class="ix-note">For small p fewer repetitions give the same absolute error ε. But beware: with p = 0.001 and ε = 0.001 the relative error is 100%. For rare events ε must be much smaller than p.</div>`;
+}
+```
+:::
+
+```{r}
+#| label: reps
+reps_needed <- function(eps, p = 0.5, z = 1.96) ceiling((z / eps)^2 * p * (1 - p))
+reps_needed(c(0.05, 0.01, 0.005, 0.001))
+# check: estimate P(sum of two dice = 7) = 1/6 with R = 21,342 repetitions
+R <- reps_needed(0.005, p = 1/6)
+est <- replicate(200, mean(sample(1:6, R, TRUE) + sample(1:6, R, TRUE) == 7))
+mean(abs(est - 1/6) <= 0.005)     # about 0.95
+```
+
+## Summary
+
+- `set.seed()` for reproducibility, `r...()` for random numbers, `replicate()` for repetition, `matrix()` with `rowMeans()` for speed.
+- Running mean: `cumsum(x) / seq_along(x)`. Many paths with `matplot()`.
+- For the CLT: standardized means, a histogram with `dnorm`, and a QQ-plot with `qqnorm()` and `qqline()`.
+- For a margin of error $\varepsilon$ on a probability $p$: $R \ge (1.96/\varepsilon)^2 p(1 - p)$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz79 = [
+  {q: "What does cumsum(x) / seq_along(x) return for a vector x?",
+   opts: ["The running means x̄₁, x̄₂, …", "The mean of all x", "The partial sums of x"], ans: 0,
+   why: "The k-th element is (x₁ + … + xₖ)/k."},
+  {q: "In a QQ-plot the points rise above the line at the right end. What does it mean?",
+   opts: ["A heavier right tail than the normal", "A lighter right tail", "Perfect normality"], ans: 0,
+   why: "The largest sample values are larger than the corresponding normal quantiles."},
+  {q: "Why is matrix() with rowMeans() faster than replicate()?",
+   opts: ["Because it does all the work vectorized, in compiled code", "Because it uses fewer random numbers", "It is not faster"], ans: 0,
+   why: "replicate() calls an R function R times. rowMeans() does all the work in a single call."},
+  {q: "What does set.seed(1) do?",
+   opts: ["Fixes the generator's starting point, for reproducible results", "Makes the numbers more random", "Resets R's memory"], ans: 0,
+   why: "With the same seed the generator produces the same sequence, so the code gives the same results."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz79.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz79.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check79 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** You want to estimate by simulation a probability you believe is about $0.2$, with a margin of error of $0.01$ (95%). How many repetitions do you need?
+
+```{ojs}
+//| echo: false
+check79(6147)
+```
+
+**3.** The expression `mean(replicate(10000, sum(sample(1:6, 3, TRUE)) >= 15))` estimates a probability. What is its exact value? Enter it as a fraction or a decimal.
+
+```{ojs}
+//| echo: false
+check79(20 / 216)
+```
+
+**4.** Write R code that estimates by simulation the probability that the mean of 25 values from $U(0, 1)$ exceeds $0.55$, and compare it with the CLT.
+
+**5.** What will a QQ-plot of standardized means look like for Bernoulli $p = 0.1$ and $n = 5$? Why?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $R \ge (1.96/0.01)^2 \cdot 0.2 \cdot 0.8$ $= 38416 \cdot 0.16$ $= 6146.6$, so $R = 6147$.
+3. The combinations of three dice summing to 15, 16, 17 and 18 number 10, 6, 3 and 1, a total of 20 out of $6^3 = 216$. So $20/216 \approx 0.0926$.
+4. For example:
+   ```r
+   xbar <- rowMeans(matrix(runif(1e5 * 25), ncol = 25))
+   c(sim = mean(xbar > 0.55), clt = 1 - pnorm(0.55, 0.5, sqrt(1/12) / 5))
+   ```
+   The CLT gives $1 - \Phi(0.05/0.0577)$ $= 1 - \Phi(0.866)$ $\approx 0.193$, very close to the simulation.
+5. The mean of 5 Bernoulli values takes only the values $0, 0.2, \ldots, 1$, so the QQ-plot shows horizontal "steps". Moreover, with $p = 0.1$ the value 0 has probability $0.9^5 \approx 0.59$, so the first step covers more than half of the plot. The steps climb steeply on the right: strong positive skewness.
+:::
+
+---
+
+**Next post:** *Worked problems: limit theorems and sampling.*

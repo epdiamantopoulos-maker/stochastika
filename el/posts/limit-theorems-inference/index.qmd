@@ -1,0 +1,297 @@
+---
+title: "Γιατί τα θεωρήματα ορίων στηρίζουν όλη τη στατιστική συμπερασματολογία"
+description: "Πώς ο νόμος των μεγάλων αριθμών εξασφαλίζει ότι οι εκτιμητές πλησιάζουν τις παραμέτρους και το κεντρικό οριακό θεώρημα μας λέει πόσο έξω πέφτουν: συνέπεια, προσεγγιστικά διαστήματα, το θεώρημα του Slutsky και το σφάλμα των προσομοιώσεων Monte Carlo, με διαδραστικά και R."
+date: 2027-05-28
+image: thumbnail.png
+categories: [Στατιστική, Δειγματοληψία, R, Διαδραστικό]
+keywords: [θεωρήματα ορίων, στατιστική συμπερασματολογία, νόμος των μεγάλων αριθμών, κεντρικό οριακό θεώρημα, συνέπεια εκτιμητή, διάστημα εμπιστοσύνης, Slutsky, Monte Carlo, εμπειρική συνάρτηση κατανομής]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Η στατιστική συμπερασματολογία κάνει κάτι που με την πρώτη ματιά μοιάζει αδύνατο: από ένα δείγμα λίγων εκατοντάδων ατόμων λέει κάτι αξιόπιστο για εκατομμύρια, και μάλιστα λέει **πόσο** αξιόπιστο είναι. Σε αυτό το άρθρο, που κλείνει τη θεωρία της ενότητας, βλέπουμε ότι αυτό στηρίζεται σε δύο θεωρήματα που ήδη γνωρίζουμε: τον [νόμο των μεγάλων αριθμών](../weak-strong-law-of-large-numbers/index.qmd) και το [κεντρικό οριακό θεώρημα](../central-limit-theorem/index.qmd). Το πρώτο λέει ότι ο εκτιμητής πλησιάζει την αλήθεια. Το δεύτερο λέει πόσο μακριά της πέφτει συνήθως.
+
+## Ο νόμος των μεγάλων αριθμών: οι εκτιμητές πλησιάζουν τις παραμέτρους
+
+Ένας [εκτιμητής](../samples-and-statistics/index.qmd) λέγεται **συνεπής** όταν συγκλίνει κατά πιθανότητα στην παράμετρο που εκτιμά, καθώς το μέγεθος του δείγματος μεγαλώνει. Η συνέπεια είναι η ελάχιστη απαίτηση από έναν εκτιμητή: με αρκετά δεδομένα, να δίνει τη σωστή απάντηση. Ο νόμος των μεγάλων αριθμών την εξασφαλίζει για σχεδόν όλους τους εκτιμητές που χρησιμοποιούμε:
+
+- ο **δειγματικός μέσος** $\bar X_n$ είναι συνεπής για το $\mu$, άμεσα από τον νόμο,
+- η **σχετική συχνότητα** $\hat p_n$ είναι συνεπής για την πιθανότητα $p$, γιατί είναι μέσος δεικτριών μεταβλητών,
+- η **δειγματική διακύμανση** είναι συνεπής για το $\sigma^2$: ο νόμος για τις $X_i^2$ δίνει $\frac1n \sum X_i^2 \to E(X^2)$, και από τις ιδιότητες του plim, $\frac1n \sum X_i^2 - \bar X_n^2 \to E(X^2) - \mu^2$ $= \sigma^2$,
+- κάθε **δειγματική ροπή** $\frac1n \sum X_i^k$ είναι συνεπής για την $E(X^k)$, αν υπάρχει. Σε αυτό στηρίζεται η μέθοδος των ροπών της εκτιμητικής,
+- η **εμπειρική συνάρτηση κατανομής** $\hat F_n(x)$, το ποσοστό των παρατηρήσεων που είναι $\le x$, είναι η σχετική συχνότητα του ενδεχομένου $X \le x$, άρα συγκλίνει στην $F(x)$. Το θεώρημα Glivenko–Cantelli λέει ότι η σύγκλιση είναι μάλιστα ομοιόμορφη ως προς $x$: με αρκετά δεδομένα, μαθαίνουμε **ολόκληρη** την κατανομή.
+
+Ο νόμος όμως δεν λέει τίποτα για το πόσο κοντά είμαστε για ένα **συγκεκριμένο** $n$. Γι' αυτό χρειαζόμαστε το ΚΟΘ.
+
+## Το ΚΟΘ: πόσο έξω πέφτουμε
+
+Το ΚΟΘ μας δίνει την προσεγγιστική κατανομή του εκτιμητή γύρω από την παράμετρο:
+
+$$\frac{\bar X_n - \mu}{\sigma/\sqrt n} \approx N(0, 1).$$
+
+Από αυτήν προκύπτει αμέσως η πρόταση που είδαμε στην [κατανομή του δειγματικού μέσου](../sampling-distribution-of-the-mean/index.qmd): σε περίπου 95% των δειγμάτων, $|\bar X_n - \mu| < 1{,}96\,\sigma/\sqrt n$. Αντιστρέφοντάς τη, παίρνουμε το διάστημα $\bar x \pm 1{,}96\,\sigma/\sqrt n$, που περιέχει το $\mu$ στο 95% των δειγμάτων. Αυτή είναι η ιδέα του **διαστήματος εμπιστοσύνης**.
+
+Υπάρχει ένα εμπόδιο: το $\sigma$ είναι άγνωστο. Το λύνει το **θεώρημα του Slutsky**: αν $Z_n$ συγκλίνει κατά κατανομή στην $N(0, 1)$ και $\operatorname{plim} Y_n = 1$, τότε και η $Z_n / Y_n$ συγκλίνει κατά κατανομή στην $N(0, 1)$. Επειδή η $S_n$ είναι συνεπής, $\operatorname{plim} S_n/\sigma = 1$, άρα
+
+$$\frac{\bar X_n - \mu}{S_n/\sqrt n} = \frac{(\bar X_n - \mu)/(\sigma/\sqrt n)}{S_n/\sigma} \approx N(0, 1).$$
+
+Εδώ συνεργάζονται και τα δύο θεωρήματα: το ΚΟΘ δίνει την κατανομή του αριθμητή και ο νόμος των μεγάλων αριθμών επιτρέπει να αντικαταστήσουμε το $\sigma$ με το $S_n$. Το αποτέλεσμα είναι το διάστημα
+
+$$\bar x \pm 1{,}96\,\frac{s}{\sqrt n},$$
+
+που χρησιμοποιείται σε αμέτρητες εφαρμογές. Με τον ίδιο συλλογισμό, για ένα ποσοστό,
+
+$$\hat p \pm 1{,}96\,\sqrt{\frac{\hat p(1 - \hat p)}{n}}.$$
+
+Αυτό είναι το περίφημο «περιθώριο σφάλματος» των δημοσκοπήσεων.
+
+## Πόσο καλό είναι το «95%»;
+
+Το διάστημα $\bar x \pm 1{,}96\,s/\sqrt n$ στηρίζεται σε προσέγγιση, άρα το «95%» ισχύει μόνο κατά προσέγγιση. Στο διαδραστικό παίρνουμε 100 δείγματα μεγέθους $n$ και για καθένα σχεδιάζουμε το διάστημα. Τα κόκκινα διαστήματα **δεν** περιέχουν το πραγματικό $\mu$. Ο πίνακας δίνει και το ποσοστό κάλυψης σε 5000 δείγματα.
+
+::: {.ix-panel}
+::: {.ix-title}
+100 διαστήματα x̄ ± 1,96·s/√n
+:::
+
+```{ojs}
+//| echo: false
+pops78 = new Map([
+  ["Κανονική N(10, 2²)", {key: "norm", mu: 10}],
+  ["Εκθετική με μέση τιμή 1", {key: "exp", mu: 1}],
+  ["Bernoulli με p = 0,1", {key: "b01", mu: 0.1}]
+])
+viewof pop78 = Inputs.select(pops78, {label: "Πληθυσμός"})
+viewof n78 = Inputs.range([5, 200], {step: 5, value: 10, label: "Μέγεθος δείγματος n"})
+viewof seed78 = {
+  const b = html`<button>Νέα δείγματα</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => v.toFixed(d).replace(".", ",");
+  let t = (seed78 * 2246822519 + n78 * 31 + pop78.mu * 1000) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const gen = {norm: () => 10 + 2 * nrm(), exp: () => -Math.log(1 - rnd()), b01: () => rnd() < 0.1 ? 1 : 0}[pop78.key];
+  const ci = () => { let s = 0, s2 = 0; for (let i = 0; i < n78; i++) { const v = gen(); s += v; s2 += v * v; }
+    const m = s / n78, sd = Math.sqrt(Math.max(0, (s2 - n78 * m * m) / (n78 - 1))), h = 1.96 * sd / Math.sqrt(n78); return [m - h, m + h, m]; };
+  const show = d3.range(100).map(ci);
+  let cov = 0; for (let r = 0; r < 5000; r++) { const [a, b] = ci(); if (a <= pop78.mu && pop78.mu <= b) cov++; }
+  const W = 460, H = 300, L = 10, R = W - 10;
+  const lo = d3.min(show, d => d[0]), hi = d3.max(show, d => d[1]), pad = (hi - lo) * 0.05;
+  const xs = d3.scaleLinear([lo - pad, hi + pad], [L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  show.forEach(([a, b, m], i) => { const y = 6 + i * 2.75, miss = a > pop78.mu || b < pop78.mu;
+    svg.append("line").attr("x1", xs(a)).attr("x2", xs(b)).attr("y1", y).attr("y2", y).attr("stroke", miss ? "#c62828" : "#9ecae1").attr("stroke-width", miss ? 2 : 1.4); });
+  svg.append("line").attr("x1", xs(pop78.mu)).attr("x2", xs(pop78.mu)).attr("y1", 0).attr("y2", H - 18).attr("stroke", "#333").attr("stroke-width", 1.5);
+  xs.ticks(6).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  const miss = show.filter(([a, b]) => a > pop78.mu || b < pop78.mu).length;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Διαστήματα που δεν περιέχουν το μ (από τα 100)</td><td>${miss}</td></tr>
+      <tr><td>Ποσοστό κάλυψης σε 5000 δείγματα</td><td><b>${fm(100 * cov / 5000)}%</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Με κανονικό πληθυσμό η κάλυψη πλησιάζει γρήγορα το 95%. Για $n = 5$ είναι μόνο περίπου 88%, αλλά αυτό οφείλεται αποκλειστικά στο 1,96: με το ποσοστιαίο σημείο της [$t$](../chi-square-t-f-distributions/index.qmd) θα ήταν ακριβώς 95%. Με τον εκθετικό πληθυσμό, για $n = 5$ η κάλυψη είναι περίπου 81%, για $n = 30$ περίπου 92% και για $n = 100$ περίπου 94%: το ΚΟΘ «δουλεύει», αλλά αργά, λόγω ασυμμετρίας. Με Bernoulli $p = 0{,}1$ και μικρό $n$ το διάστημα συχνά αποτυγχάνει τελείως, γιατί όταν δεν υπάρχει καμία επιτυχία στο δείγμα έχει μηδενικό πλάτος. Αυτό είναι το πρόβλημα που λύνουν καλύτερα διαστήματα, όπως του Wilson, που θα δούμε στην εκτιμητική.
+
+## Και οι προσομοιώσεις στηρίζονται στα θεωρήματα ορίων
+
+Σε όλο αυτό το blog εκτιμάμε πιθανότητες με προσομοίωση: επαναλαμβάνουμε ένα πείραμα $R$ φορές και μετράμε πόσες φορές συμβαίνει ένα ενδεχόμενο. Αυτή η **μέθοδος Monte Carlo** είναι άλλη μία εφαρμογή των ίδιων θεωρημάτων. Η εκτίμηση $\hat p$ είναι σχετική συχνότητα:
+
+- από τον νόμο των μεγάλων αριθμών, $\hat p \to p$ καθώς $R \to \infty$,
+- από το ΚΟΘ, το σφάλμα της είναι περίπου $1{,}96\sqrt{p(1 - p)/R}$ με πιθανότητα 95%.
+
+Το σφάλμα μικραίνει με ρυθμό $1/\sqrt R$: για ένα ακόμη σωστό δεκαδικό ψηφίο χρειάζονται **εκατό** φορές περισσότερες επαναλήψεις.
+
+Στο διαδραστικό εκτιμάμε το $\pi$ ρίχνοντας τυχαία σημεία στο τετράγωνο $[0, 1]^2$: το ποσοστό που πέφτει μέσα στο τεταρτοκύκλιο εκτιμά το $\pi/4$. Η σκιασμένη ζώνη είναι το $\pm 1{,}96$ τυπικά σφάλματα που προβλέπει το ΚΟΘ.
+
+::: {.ix-panel}
+::: {.ix-title}
+Εκτίμηση του π με Monte Carlo
+:::
+
+```{ojs}
+//| echo: false
+viewof seed78b = {
+  const b = html`<button>Νέα προσομοίωση</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => v.toFixed(d).replace(".", ",");
+  let t = (seed78b * 3266489917) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const N = 100000, pts = [], path = []; let hit = 0;
+  for (let i = 1; i <= N; i++) { const x = rnd(), y = rnd(), inside = x * x + y * y <= 1; if (inside) hit++;
+    if (i <= 1500) pts.push([x, y, inside]);
+    if (i >= 10 && (i % Math.max(1, Math.floor(i / 60)) === 0)) path.push([i, 4 * hit / i]); }
+  const S = 170, sq = d3.create("svg").attr("viewBox", `0 0 ${S} ${S}`).style("width", "100%").style("max-width", "200px");
+  sq.append("rect").attr("width", S).attr("height", S).attr("fill", "none").attr("stroke", "#999");
+  sq.append("path").attr("d", `M0,0 A${S},${S} 0 0,1 ${S},${S}`).attr("fill", "none").attr("stroke", "#333");
+  pts.forEach(([x, y, k]) => sq.append("circle").attr("cx", x * S).attr("cy", S - y * S).attr("r", 1.2).attr("fill", k ? "#4e79a7" : "#f28e2b"));
+  const W = 300, H = 190, L = 40, R = W - 8, B = H - 20;
+  const xs = d3.scaleLog([10, N], [L, R]), ys = d3.scaleLinear([2.6, 3.7], [B, 8]).clamp(true);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%");
+  const band = d3.range(1, 5.001, 0.05).map(e => 10 ** e), se = n => 4 * 1.96 * Math.sqrt((Math.PI / 4) * (1 - Math.PI / 4) / n);
+  g.append("path").attr("d", d3.area().x(n => xs(n)).y0(n => ys(Math.PI - se(n))).y1(n => ys(Math.PI + se(n)))(band)).attr("fill", "#f28e2b").attr("opacity", 0.18);
+  g.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(Math.PI)).attr("y2", ys(Math.PI)).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  g.append("path").attr("d", d3.line().x(d => xs(d[0])).y(d => ys(d[1]))(path)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.8);
+  [2.8, 3.0, 3.2, 3.4, 3.6].forEach(v => g.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  [10, 100, 1000, 100000].forEach(v => g.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", v === N ? "end" : "middle").style("font", "11px sans-serif").attr("fill", "#666").text(v.toLocaleString("el-GR")));
+  const est = 4 * hit / N;
+  return html`<div class="ix-row"><div style="text-align:center">${sq.node()}</div><div>${g.node()}</div></div>
+    <table class="ix-tbl">
+      <tr><td>Εκτίμηση του π με 100.000 σημεία</td><td><b>${fm(est)}</b></td></tr>
+      <tr><td>Σφάλμα</td><td>${fm(est - Math.PI)}</td></tr>
+      <tr><td>Περιθώριο 95% από το ΚΟΘ</td><td>± ${fm(se(N))}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Σε R
+
+```{r}
+#| label: inference-r
+# κάλυψη του διαστήματος x̄ ± 1,96 s/√n για εκθετικό πληθυσμό με μ = 1
+coverage <- function(n, R = 20000) mean(replicate(R, {
+  x <- rexp(n); abs(mean(x) - 1) <= 1.96 * sd(x) / sqrt(n) }))
+sapply(c(5, 10, 30, 100), coverage)
+# Monte Carlo για το π, με περιθώριο σφάλματος από το ΚΟΘ
+N <- 1e5; hit <- mean(runif(N)^2 + runif(N)^2 <= 1)
+c(estimate = 4 * hit, margin = 4 * 1.96 * sqrt(hit * (1 - hit) / N))
+# η εμπειρική συνάρτηση κατανομής πλησιάζει την πραγματική (Glivenko-Cantelli)
+sapply(c(100, 1000, 10000), function(n) { x <- rnorm(n); max(abs(ecdf(x)(sort(x)) - pnorm(sort(x)))) })
+```
+
+## Σύνοψη
+
+- Ο **νόμος των μεγάλων αριθμών** κάνει τους εκτιμητές συνεπείς: δειγματικός μέσος, σχετική συχνότητα, δειγματική διακύμανση, δειγματικές ροπές, εμπειρική συνάρτηση κατανομής.
+- Το **ΚΟΘ** δίνει την προσεγγιστική κατανομή του εκτιμητή, άρα το μέγεθος του σφάλματος, και από εκεί τα διαστήματα εμπιστοσύνης και τους ελέγχους υποθέσεων.
+- Το **θεώρημα του Slutsky** επιτρέπει να αντικαταστήσουμε το άγνωστο $\sigma$ με το συνεπές $s$: $\bar x \pm 1{,}96\,s/\sqrt n$.
+- Οι προσεγγίσεις χειροτερεύουν με μικρό $n$ και ασύμμετρους πληθυσμούς. Και οι προσομοιώσεις Monte Carlo έχουν σφάλμα της τάξης $1/\sqrt R$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz78 = [
+  {q: "Ποιο θεώρημα εξασφαλίζει ότι η σχετική συχνότητα p̂ πλησιάζει την πιθανότητα p;",
+   opts: ["Ο νόμος των μεγάλων αριθμών", "Το ΚΟΘ", "Το θεώρημα Slutsky"], ans: 0,
+   why: "Η p̂ είναι μέσος δεικτριών μεταβλητών με μέση τιμή p, άρα συγκλίνει στο p από τον νόμο."},
+  {q: "Τι προσθέτει το ΚΟΘ σε σχέση με τον νόμο των μεγάλων αριθμών;",
+   opts: ["Την προσεγγιστική κατανομή του σφάλματος για δεδομένο n", "Τη σύγκλιση του εκτιμητή", "Την αμεροληψία του εκτιμητή"], ans: 0,
+   why: "Ο νόμος λέει ότι το σφάλμα τείνει στο 0. Το ΚΟΘ λέει ότι για δεδομένο n είναι περίπου κανονικό με τυπική απόκλιση σ/√n."},
+  {q: "Μια προσομοίωση με R = 10.000 επαναλήψεις δίνει περιθώριο σφάλματος ±0,01. Πόσες επαναλήψεις χρειάζονται για ±0,001;",
+   opts: ["1.000.000", "100.000", "20.000"], ans: 0,
+   why: "Το σφάλμα είναι ανάλογο του 1/√R. Για δεκαπλάσια ακρίβεια χρειάζονται εκατονταπλάσιες επαναλήψεις."},
+  {q: "Γιατί μπορούμε να χρησιμοποιήσουμε το s αντί για το άγνωστο σ στο διάστημα για μεγάλο n;",
+   opts: ["Γιατί το s είναι συνεπής εκτιμητής του σ (Slutsky)", "Γιατί s = σ", "Γιατί η t(n − 1) είναι κανονική"], ans: 0,
+   why: "Το θεώρημα Slutsky επιτρέπει να διαιρέσουμε με μια ποσότητα που συγκλίνει κατά πιθανότητα στο 1, όπως η S/σ."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz78.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz78.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check78 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε μια δημοσκόπηση 1000 ατόμων, το 42% δηλώνει ότι θα ψηφίσει «ναι». Ποιο είναι το περιθώριο σφάλματος $1{,}96\sqrt{\hat p(1 - \hat p)/n}$; Γράψτε το ως ποσοστό.
+
+```{ojs}
+//| echo: false
+check78(1.96 * Math.sqrt(0.42 * 0.58 / 1000))
+```
+
+**3.** Δείγμα 64 μετρήσεων έχει $\bar x = 25{,}3$ και $s = 4{,}8$. Ποιο είναι το κάτω άκρο του διαστήματος $\bar x \pm 1{,}96\,s/\sqrt n$;
+
+```{ojs}
+//| echo: false
+check78(25.3 - 1.96 * 4.8 / 8)
+```
+
+**4.** Πόσες επαναλήψεις Monte Carlo χρειάζονται για να εκτιμήσουμε μια πιθανότητα κοντά στο $0{,}5$ με περιθώριο σφάλματος $\pm 0{,}005$ (95%);
+
+**5.** Εξηγήστε με λίγα λόγια γιατί η εμπειρική συνάρτηση κατανομής $\hat F_n(x)$ είναι συνεπής εκτιμητής της $F(x)$ για κάθε $x$.
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $1{,}96\sqrt{0{,}42 \cdot 0{,}58/1000}$ $\approx 0{,}0306$, δηλαδή περίπου $\pm 3{,}1$ ποσοστιαίες μονάδες.
+3. $25{,}3 - 1{,}96 \cdot 4{,}8/8$ $= 25{,}3 - 1{,}176$ $= 24{,}124$. Το διάστημα είναι περίπου $[24{,}12,\ 26{,}48]$.
+4. Θέλουμε $1{,}96\sqrt{0{,}25/R} \le 0{,}005$, δηλαδή $\sqrt R \ge 196$ και $R \ge 38.416$.
+5. Για σταθερό $x$, η $\hat F_n(x)$ είναι η σχετική συχνότητα του ενδεχομένου $\{X \le x\}$, που έχει πιθανότητα $F(x)$. Από τον νόμο των μεγάλων αριθμών (για σχετικές συχνότητες), $\hat F_n(x) \to F(x)$ κατά πιθανότητα.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Προσομοιώνοντας τους νόμους ορίων σε R.*

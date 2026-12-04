@@ -778,6 +778,32 @@ thumbs[["cauchy-heavy-tails"]] <- function() {
   segments(-7, 0, 7, 0, lwd = 4, col = ink)
 }
 
+thumbs[["limit-theorems-inference"]] <- function() {
+  set.seed(5); k <- 14
+  blank(c(-3, 3), c(0.5, k + 0.5))
+  m <- rnorm(k); m[9] <- 2.6
+  for (i in 1:k) segments(m[i] - 1.96 * 0.7, i, m[i] + 1.96 * 0.7, i, lwd = 9,
+                          col = if (abs(m[i]) > 1.96 * 0.7) col["orange"] else a(col["blue"], 0.8))
+  segments(0, 0.3, 0, k + 0.7, lwd = 6, lty = 2, col = ink)
+}
+
+thumbs[["simulating-limit-theorems-r"]] <- function() {
+  set.seed(3); z <- sort((rowMeans(matrix(rexp(400 * 8), 400)) - 1) * sqrt(8))
+  q <- qnorm(ppoints(400))
+  blank(c(-3, 3), c(-3, 4))
+  segments(-3, -3, 3, 3, lwd = 6, col = col["orange"])
+  points(q, z, pch = 19, cex = 1.6, col = a(col["blue"], 0.7))
+}
+
+thumbs[["limit-theorems-exercises"]] <- function() {
+  x <- seq(-3.5, 3.5, length.out = 300)
+  blank(c(-3.5, 3.5), c(0, 0.45))
+  xx <- x[x >= 1.3]
+  polygon(c(xx, rev(xx)), c(dnorm(xx), rep(0, length(xx))), col = a(col["orange"], 0.6), border = NA)
+  lines(x, dnorm(x), lwd = 8, col = col["blue"])
+  segments(-3.5, 0, 3.5, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
