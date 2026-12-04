@@ -1,0 +1,329 @@
+---
+title: "Samples and statistics"
+description: "Population and sample, census and sampling, random and systematic error, the main probability and non-probability sampling methods, and the idea of a statistic, with a simulation that compares the methods."
+date: 2027-05-12
+image: thumbnail.png
+categories: [Statistics, Sampling, R, Interactive]
+keywords: [population, sample, census, sampling, simple random sampling, systematic sampling, stratified sampling, convenience sampling, sampling bias, systematic error, statistic, parameter, sampling distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the previous posts we described data that were already in our hands. Usually, though, what interests us is far larger than what we can measure: all the voters in a country, every item a production line will ever make, every patient with a given condition. We measure a few and want to say something about all of them. This post looks at how we choose those few, and at the new mathematical object that this choice creates: the **statistic**.
+
+## Population and sample
+
+A **statistical population**, or simply **population**, is any set whose elements we study with respect to one or more characteristics. Its elements are called **units** or **individuals**, even if they are screws or households. A population can be real, like the students in a department, or theoretical, like all the throws a die could ever make.
+
+A **sample** is the subset of the population that we can actually record, within the material and time constraints of the study.
+
+Data are collected by three scientific methods:
+
+- a **census**, where we measure the whole population,
+- **sampling**, where we measure a sample,
+- a **randomized controlled trial**, where we decide at random who receives which intervention.
+
+When a census is feasible, **descriptive statistics** is enough: with the tables and charts we have seen, we get a complete picture of the population. When a census is difficult, too costly or impossible, we collect a sample and generalise to the population with **inferential statistics**. Generalisation always involves some error, and inferential statistics makes sure we can estimate it.
+
+## Two kinds of error
+
+The error of a sampling exercise has two parts:
+
+- **Random error** is the difference between what we measure in the sample and the truth about the population, which exists simply because we took a sample rather than everyone. We cannot compute it exactly, short of a perfect census. We can, however, estimate its size, and it **shrinks as the sample grows**.
+- **Systematic error**, or **bias**, comes from flaws in the design or execution of the sampling: for example, when some groups of the population are more likely to end up in the sample. Systematic error **does not shrink** with a larger sample.
+
+The interactive below shows the difference clearly, and it is perhaps the most important lesson of sampling: a large biased sample gives the wrong answer with great confidence.
+
+## How a survey is designed
+
+Sampling goes through three stages:
+
+1. We define the **sampling frame**: the restriction of the population by the time and place of the study, often in the form of a list from which we will select.
+2. We set the **sample size**. In non-probability sampling it is dictated by time and cost. In probability sampling we compute it from the error we are willing to accept, which we will see in a post in the estimation section.
+3. We choose the **method**:
+   - **probability sampling**, where every unit has a known probability of selection before the sampling takes place, so probability theory can be used to compute the random error,
+   - **non-probability sampling**, where the probability of selecting each unit is unknown.
+
+### Probability methods
+
+- **Simple random sampling**: every unit, and every possible sample of size $n$, has the same probability of selection. In practice we number the population and select with a random number generator.
+- **Systematic sampling**: we number the population $1, 2, \ldots, N$, choose a **step** $k \approx N/n$ and a random start $r$ between 1 and $k$, and take the units $r, r + k, r + 2k, \ldots$ For example, with start 10 and step 5 we take the 10th, 15th, 20th unit and so on. It is easy in practice, but it is at risk when the list has a periodicity that matches the step.
+- **Stratified sampling**: we split the population into **strata** by characteristics that must be represented proportionally, such as region or sex, and take a simple random sample from each stratum, with size proportional to the stratum's size.
+
+### Non-probability methods
+
+- **Convenience sampling**: the sample is whoever is available at the time, e.g. passers-by in a square.
+- **Purposive sampling**: an experienced researcher selects units that fit a predefined profile.
+- **Quota sampling**: the sample is chosen to reproduce the demographic structure of the population on certain characteristics, but within each group selection is not random.
+- **Snowball sampling**: we start from a few initial members, who refer us to friends, neighbours or colleagues, who in turn refer us to others. It is used for hard-to-reach populations, or when we want a sample with particular social characteristics.
+
+## A sampling experiment
+
+In the interactive, a small town has 1000 households in four neighbourhoods, the bands of the grid. The centre, at the top, has the highest incomes. We want to estimate the mean monthly income $\mu$ of all households from a sample of $n$ households. Convenience sampling asks the $n$ households closest to the central square, at the top left.
+
+Press "New sample" a few times to see which households are selected. The lower chart shows the means of 1000 different samples drawn with the same method. Compare the methods and change $n$: with which method do the means cluster around $\mu$, and with which do they cluster around the wrong value?
+
+::: {.ix-panel}
+::: {.ix-title}
+Four ways to take a sample
+:::
+
+```{ojs}
+//| echo: false
+viewof meth71 = Inputs.radio(new Map([["Simple random", "srs"], ["Systematic", "sys"], ["Stratified", "str"], ["Convenience", "conv"]]), {value: "srs", label: "Method"})
+viewof n71 = Inputs.range([10, 200], {step: 10, value: 40, label: "Sample size n"})
+viewof seed71 = {
+  const b = html`<button>New sample</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+pop71 = {
+  // fixed population: 40 × 25 households, 4 neighbourhoods in horizontal bands
+  let t = 12345;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const C = 40, R = 25, bands = [5, 12, 20, 25], mus = [2400, 1700, 1300, 1000], sds = [450, 300, 250, 200];
+  const units = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const st = bands.findIndex(b => r < b);
+    units.push({r, c, st, y: Math.max(400, Math.round(mus[st] + sds[st] * nrm())), d: Math.hypot(r, c)});
+  }
+  return {units, C, R, mu: d3.mean(units, u => u.y)};
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (Math.round(v) || 0).toLocaleString("en-GB");
+  const U = pop71.units, N = U.length, n = n71;
+  const mk = seed => { let t = seed >>> 0; return () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; }; };
+  const pick = (idx, m, rnd) => { const a = idx.slice(); for (let i = 0; i < m; i++) { const j = i + Math.floor(rnd() * (a.length - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, m); };
+  const all = d3.range(N), strata = d3.range(4).map(s => all.filter(i => U[i].st === s));
+  const byDist = all.slice().sort((a, b) => U[a].d - U[b].d);
+  const draw = rnd => {
+    if (meth71 === "srs") return pick(all, n, rnd);
+    if (meth71 === "sys") { const k = Math.floor(N / n), r = Math.floor(rnd() * k); return d3.range(n).map(i => r + i * k); }
+    if (meth71 === "str") {
+      // proportional allocation by the largest-remainder method
+      const q = strata.map(s => s.length * n / N), m = q.map(Math.floor);
+      d3.range(4).sort((a, b) => (q[b] - m[b]) - (q[a] - m[a])).slice(0, n - d3.sum(m)).forEach(i => m[i]++);
+      return strata.flatMap((s, i) => pick(s, m[i], rnd));
+    }
+    return byDist.slice(0, n);
+  };
+  const sample = draw(mk(seed71 * 104729 + n));
+  const xbar = d3.mean(sample, i => U[i].y);
+  const rnd2 = mk(777 + n * 13);
+  const means = d3.range(1000).map(() => d3.mean(draw(rnd2), i => U[i].y));
+  // grid
+  const cell = 11, W = pop71.C * cell, Hg = pop71.R * cell, inS = new Set(sample);
+  const tint = ["#fde0c5", "#d6e6f4", "#dcefd6", "#ece2f0"], dark = ["#e8730c", "#2f6ea5", "#3c8a34", "#8a5a9e"];
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${Hg}`).style("width", "100%").style("max-width", "460px");
+  U.forEach((u, i) => g.append("rect").attr("x", u.c * cell + 1).attr("y", u.r * cell + 1).attr("width", cell - 2).attr("height", cell - 2).attr("rx", 2)
+    .attr("fill", inS.has(i) ? dark[u.st] : tint[u.st]));
+  g.append("circle").attr("cx", 3).attr("cy", 3).attr("r", 6).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2);
+  // histogram of the 1000 means
+  const Wh = 460, Hh = 170, L = 12, Rr = Wh - 12, B = 22;
+  const lo = Math.min(d3.min(means), pop71.mu - 150), hi = Math.max(d3.max(means), pop71.mu + 150);
+  const xs = d3.scaleLinear().domain([lo, hi]).nice().range([L, Rr]);
+  const bins = d3.bin().domain(xs.domain()).thresholds(40)(means), ys = d3.scaleLinear().domain([0, d3.max(bins, b => b.length)]).range([Hh - B, 10]);
+  const h = d3.create("svg").attr("viewBox", `0 0 ${Wh} ${Hh}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => h.append("rect").attr("x", xs(b.x0) + 0.5).attr("width", Math.max(0, xs(b.x1) - xs(b.x0) - 1)).attr("y", ys(b.length)).attr("height", ys(0) - ys(b.length)).attr("fill", "#9ecae1"));
+  h.append("line").attr("x1", xs(pop71.mu)).attr("x2", xs(pop71.mu)).attr("y1", 4).attr("y2", ys(0)).attr("stroke", "#c62828").attr("stroke-width", 2);
+  h.append("text").attr("x", xs(pop71.mu) + 4).attr("y", 14).style("font", "bold 12px sans-serif").attr("fill", "#c62828").text("μ");
+  h.append("line").attr("x1", xs(xbar)).attr("x2", xs(xbar)).attr("y1", 4).attr("y2", ys(0)).attr("stroke", "#333").attr("stroke-dasharray", "4 3");
+  h.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(0)).attr("y2", ys(0)).attr("stroke", "#333");
+  xs.ticks(6).forEach(v => h.append("text").attr("x", xs(v)).attr("y", Hh - 5).attr("text-anchor", "middle").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v)));
+  const mm = d3.mean(means), sd = d3.deviation(means);
+  return html`<div>${g.node()}
+    <div class="ix-note">The dark squares are the sample. The red circle at the top left is the central square.</div>
+    <table class="ix-tbl">
+      <tr><td>Population mean income μ</td><td><b>${fm(pop71.mu)} €</b></td></tr>
+      <tr><td>Mean of this sample x̄</td><td>${fm(xbar)} €</td></tr>
+    </table>
+    <div style="margin-top:10px"><b>Means of 1000 samples</b> (dashed: the current sample)</div>
+    ${h.node()}
+    <table class="ix-tbl">
+      <tr><td>Average of x̄ − μ (systematic error)</td><td>${fm(mm - pop71.mu)} €</td></tr>
+      <tr><td>Standard deviation of x̄ (random error)</td><td>${fm(sd)} €</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+What the experiment shows:
+
+- **Simple random** and **systematic** sampling give means that cluster around $\mu$: they have no systematic error. As $n$ grows the histogram narrows, i.e. the random error shrinks.
+- **Stratified** sampling is also unbiased, but with smaller random error: since each neighbourhood is always represented in the right proportion, there are no "unlucky" samples with too many households from the centre.
+- **Convenience** sampling gives the same sample every time, which is why the standard deviation of the means is zero. Its value, however, is far above $\mu$, because the wealthiest households live near the square. As $n$ grows, the error falls only because the sample starts to "leave" the centre, and we never know how large it is.
+
+Here systematic sampling also has a small random error. The list, row by row, is ordered by neighbourhood, so the fixed step spreads the sample evenly over all the bands: it is a "hidden" stratification. The list also has no periodicity that matches the step. If the households were numbered so that every 40th was a high-income corner flat, a step of 40 would pick only corner flats or none at all.
+
+## From observations to random variables
+
+Before we take the sample, we do not know which values we will find. That is why a random sample of size $n$ is described by $n$ random variables $X_1, X_2, \ldots, X_n$, where $X_i$ is the value of the $i$-th unit to be selected. In the simplest and most important case, $X_1, \ldots, X_n$ are **independent** and have **the same distribution** as the population. This holds exactly for selection with replacement, and very nearly for simple random sampling from a population much larger than the sample. Once we have the sample, we have the **observed values** $x_1, x_2, \ldots, x_n$, in lower case.
+
+A **statistic** is a function of the sample,
+
+$$T = g(X_1, X_2, \ldots, X_n),$$
+
+that does not depend on unknown population parameters. Every measure of descriptive statistics is a statistic:
+
+- the sample mean $\bar X = \frac1n \sum X_i$,
+- the sample variance,
+- the median, the quartiles, the maximum $\max X_i$,
+- the proportion $\hat p$ of sample units with some characteristic.
+
+By contrast, $\sum (X_i - \mu)^2$ is **not** a statistic if $\mu$ is unknown, because we cannot compute it from the data.
+
+Since the $X_i$ are random variables, every statistic $T$ is also a **random variable**, with its own distribution, the **sampling distribution**. That is exactly what the lower histogram in the interactive shows: the (approximate) distribution of the statistic $\bar X$. The value $\bar x$ we find in a particular sample is one realisation of this random variable.
+
+So we distinguish carefully:
+
+| | Population | Sample |
+|:--|:--|:--|
+| Name | **parameter**: a fixed, usually unknown number | **statistic**: a random variable, computed from the data |
+| Mean | $\mu$ | $\bar X$ |
+| Variance | $\sigma^2$ | $S^2$ |
+| Proportion | $p$ | $\hat p$ |
+
+Inferential statistics uses statistics to say something about parameters. To know how far to trust them, we need their sampling distributions, which are the subject of the next posts.
+
+## In R
+
+`sample()` performs simple random sampling. A few lines are enough for the other two probability methods.
+
+```{r}
+#| label: sampling-r
+N <- 1000; n <- 40
+area <- rep(1:4, times = c(200, 280, 320, 200))    # each household's neighbourhood
+income <- round(c(2400, 1700, 1300, 1000)[area] + rnorm(N, 0, 300))
+mean(income)                                        # the parameter mu
+srs <- sample(N, n)                                 # simple random
+k <- N %/% n; sys <- sample(k, 1) + k * (0:(n - 1)) # systematic
+str <- unlist(lapply(1:4, function(s)               # stratified, proportional
+  sample(which(area == s), round(n * mean(area == s)))))
+sapply(list(srs = srs, sys = sys, str = str), function(i) mean(income[i]))
+```
+
+## Summary
+
+- The population is the set we care about; the sample is the subset we measure. Census, sampling and randomized trials are the three methods of collecting data.
+- Random error shrinks with sample size. Systematic error (bias) does not.
+- Probability methods: simple random, systematic, stratified. Non-probability: convenience, purposive, quota, snowball.
+- A statistic is a function $T = g(X_1, \ldots, X_n)$ of the sample that does not depend on unknown parameters. It is a random variable with its own sampling distribution.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz71 = [
+  {q: "A radio station invites listeners to phone in with their opinion. What kind of sampling is this?",
+   opts: ["Non-probability (convenience, self-selected)", "Simple random", "Stratified"], ans: 0,
+   why: "Those selected are the people who are listening and choose to take part. The probability of selection is unknown and depends on their views, so the bias is large."},
+  {q: "A quality inspector takes every 50th item off the production line, starting from a random item among the first 50. What kind of sampling is this?",
+   opts: ["Systematic", "Simple random", "Snowball"], ans: 0,
+   why: "A random start and a fixed step k = 50."},
+  {q: "Which of these is a statistic for a sample from a population with unknown mean μ?",
+   opts: ["max(X₁, …, Xₙ) − min(X₁, …, Xₙ)", "X̄ − μ", "Σ (Xᵢ − μ)²"], ans: 0,
+   why: "The range is computed from the data alone. The other two need the unknown μ."},
+  {q: "A convenience sample is doubled in size. What happens to its systematic error?",
+   opts: ["In general it does not disappear", "It vanishes", "It is halved"], ans: 0,
+   why: "A larger sample reduces the random error, not the bias of the selection method."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz71.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz71.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check71 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A university has 12,000 students and we want a systematic sample of 400 students from the alphabetical list. What is the step $k$?
+
+```{ojs}
+//| echo: false
+check71(30)
+```
+
+**3.** A department has 1000 students: 600 in the first year, 250 in the second and 150 in the third. In a proportional stratified sample of 60 students, how many should be second-year students?
+
+```{ojs}
+//| echo: false
+check71(15)
+```
+
+**4.** A polling company surveys 1000 people through an online volunteer panel, making sure the sample has the right proportions of men, women and age groups. What kind of sampling is this? Which risks of bias remain?
+
+**5.** A sample $X_1, \ldots, X_n$ comes from a population with known variance $\sigma^2 = 4$ and unknown mean $\mu$. Is $\frac{1}{n\sigma^2} \sum (X_i - \bar X)^2$ a statistic? Is $(\bar X - \mu)/\sigma$?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $k = 12000/400 = 30$: pick a random start from 1 to 30 and then every 30th student.
+3. Second-year students are $25\%$ of the population, so $0.25 \cdot 60 = 15$ students. The other two strata get 36 and 9.
+4. Quota sampling, i.e. non-probability. The sex and age proportions are right, but people who join online panels may differ from the general population in other respects: internet use, interest in public affairs, education. This bias is not corrected by a larger sample.
+5. The first is a statistic: $\sigma^2 = 4$ is known and everything else is computed from the data. The second is not, because it contains the unknown $\mu$. We will, however, meet it often as a "pivotal quantity" in confidence intervals.
+:::
+
+---
+
+**Next post:** *Sampling distributions: chi-square, t and F.*

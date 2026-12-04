@@ -1,0 +1,281 @@
+---
+title: "Worked problems: descriptive statistics"
+description: "Five worked problems in descriptive statistics: grouped data, a linear change of units, combining two groups, standardised z-scores and choosing summaries in the presence of outliers, plus a calculator that gives every descriptive measure for your own data."
+date: 2027-05-10
+image: thumbnail.png
+categories: [Statistics, Descriptive statistics, Exercises, R, Interactive]
+keywords: [descriptive statistics exercises, grouped data, linear transformation, pooled variance, combined mean, z-score, standardised value, median, interquartile range, statistics calculator]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+sdn <- function(x) sqrt(mean((x - mean(x))^2))
+ages <- c(21, 43, 50, 25, 55, 30, 28, 40, 31, 51, 18, 47, 52, 34, 47, 32, 27, 41, 35, 54,
+          30, 48, 36, 43, 38, 33, 27, 39, 41, 43, 32, 22, 46, 52, 29, 32, 34, 34, 42, 36,
+          35, 28, 57, 56, 20, 38, 27, 27, 40, 35)
+inc <- c(18, 20, 21, 22, 23, 24, 25, 27, 140)
+```
+
+This post closes the descriptive statistics section. The five problems use what we saw in [frequency tables](../frequency-tables/index.qmd), [means](../arithmetic-harmonic-geometric-mean/index.qmd), [quartiles](../quartiles-boxplot/index.qmd) and [variance, skewness and kurtosis](../sample-variance-skewness-kurtosis/index.qmd). As in the slides, the variance $s^2$ is defined with division by $n$. At the end there is a calculator that gives every measure for whatever data you enter. Use it to check your solutions.
+
+## Problem 1: grouped data
+
+**Problem.** For the ages of the 50 workers we only have the frequency table:
+
+| Class | $n_i$ |
+|:-:|:-:|
+| $[18, 28)$ | 9 |
+| $[28, 38)$ | 18 |
+| $[38, 48)$ | 14 |
+| $[48, 58)$ | 9 |
+
+Estimate the mean and the standard deviation of the ages.
+
+**Solution.** When we only have the classes, we assume that every observation in a class sits at its midpoint, $x_i = 23, 33, 43, 53$. Then
+
+$$\bar x \approx \frac{1}{n} \sum_i n_i x_i = \frac{9 \cdot 23 + 18 \cdot 33 + 14 \cdot 43 + 9 \cdot 53}{50} = \frac{1880}{50} = 37.6$$
+
+and
+
+$$s^2 \approx \frac{1}{n} \sum_i n_i (x_i - \bar x)^2 = \frac{9 \cdot 14.6^2 + 18 \cdot 4.6^2 + 14 \cdot 5.4^2 + 9 \cdot 15.4^2}{50} = 96.84,$$
+
+so $s \approx 9.84$. The raw data give $\bar x = `r fmt(mean(ages))`$ and $s = `r fmt(sdn(ages))`$: grouping loses a little accuracy, but gives a very good picture.
+
+## Problem 2: changing units
+
+**Problem.** The daily maximum temperatures in one week were $10, 12, 15, 15, 18, 20, 22$ °C. (a) Find the mean and the standard deviation. (b) What are they in degrees Fahrenheit, where $F = 32 + 1.8\,C$? Does the skewness change?
+
+**Solution.** (a) $\bar x = 112/7 = 16$ °C. The deviations are $-6, -4, -1, -1, 2, 4, 6$, with sum of squares $110$, so $s^2 = 110/7 \approx 15.71$ and $s \approx 3.96$ °C.
+
+(b) If $y_k = a + b\,x_k$ for every observation, then
+
+$$\bar y = a + b\,\bar x, \qquad s_y = |b|\, s_x,$$
+
+because every deviation becomes $y_k - \bar y = b\,(x_k - \bar x)$: the constant $a$ shifts the data without changing distances, while $b$ stretches them. Therefore $\bar y = 32 + 1.8 \cdot 16 = 60.8$ °F and $s_y = 1.8 \cdot 3.96 \approx 7.14$ °F.
+
+The standardised deviations $(y_k - \bar y)/s_y$ are the same as $(x_k - \bar x)/s_x$ when $b > 0$, so **skewness and kurtosis do not change**. If $b < 0$, skewness changes sign and kurtosis stays the same.
+
+## Problem 3: two classes together
+
+**Problem.** In class A, 20 students have a mean score of 12 with standard deviation 2. In class B, 30 students have a mean score of 14 with standard deviation 3. Find the mean and the standard deviation of all 50 students together.
+
+**Solution.** The overall mean is the **weighted** mean,
+
+$$\bar x = \frac{20 \cdot 12 + 30 \cdot 14}{50} = \frac{660}{50} = 13.2.$$
+
+For the variance we need the sum of squares. From the shortcut formula, $\sum x_k^2 = n\,(s^2 + \bar x^2)$ in each class:
+
+- class A: $20\,(4 + 144) = 2960$,
+- class B: $30\,(9 + 196) = 6150$.
+
+Therefore
+
+$$s^2 = \frac{2960 + 6150}{50} - 13.2^2 = 182.2 - 174.24 = 7.96, \qquad s \approx 2.82.$$
+
+The combined variance is larger than the weighted average of the two variances, $(20 \cdot 4 + 30 \cdot 9)/50 = 7$. The difference, $0.96$, arises because the two classes have different centres: it is the variance **between** the groups.
+
+## Problem 4: standardised scores
+
+**Problem.** Maria scored 16 in Mathematics, where the class mean was 12 with standard deviation 2. Nikos scored 17 in Physics, where the mean was 14 with standard deviation 3. Who did better relative to their class?
+
+**Solution.** We compare the **standardised scores** (z-scores)
+
+$$z = \frac{x - \bar x}{s},$$
+
+which measure how many standard deviations a value lies from the mean. Maria has $z = (16 - 12)/2 = 2$ and Nikos $z = (17 - 14)/3 = 1$. Nikos has the higher score, but Maria stood out much more in her class. By Problem 2, standardised scores always have mean 0 and standard deviation 1.
+
+## Problem 5: which summary to report?
+
+**Problem.** The annual salaries, in thousands of euros, of the 9 employees of a small company are $18, 20, 21, 22, 23, 24, 25, 27, 140$. The last one is the director's. (a) Find the mean, the median, the standard deviation and the interquartile range. (b) Is 140 an outlier or an extreme value? (c) Which measures of location and spread best describe the "typical" salary?
+
+**Solution.** (a) $\bar x$ $= 320/9$ $\approx `r fmt(mean(inc))`$ and, since $n = 9$, the median is the 5th value, 23. The standard deviation is $s \approx `r fmt(sdn(inc))`$. For the quartiles: position $10/4 = 2.5$, so $Q_1 = (20 + 21)/2 = 20.5$, and position $7.5$, so $Q_3 = (25 + 27)/2 = 26$. Hence $IR = 5.5$.
+
+(b) The fence for extreme values is $Q_3 + 3 \cdot IR = 26 + 16.5 = 42.5$. The value 140 is far beyond it, so it is an **extreme** value.
+
+(c) The mean, $35.6$ thousand, is higher than the salary of 8 of the 9 employees, and the standard deviation, $37$ thousand, is larger than most salaries. Both are driven by the single salary. The typical salary is described far better by the **median** (23 thousand) and the **interquartile range** (5.5 thousand). Without the director, the mean becomes $22.5$ and the standard deviation $2.69$: almost equal to the median and to $IR/2$.
+
+## Descriptive statistics calculator
+
+Type or paste your data, separated by spaces, commas or semicolons, using a dot for decimals. The fields $a$ and $b$ apply the transformation $y = a + b\,x$ of Problem 2, so you can see which measures change and how.
+
+::: {.ix-panel}
+::: {.ix-title}
+Every measure at a glance
+:::
+
+```{ojs}
+//| echo: false
+viewof raw70 = Inputs.textarea({label: "Data", value: "18 20 21 22 23 24 25 27 140", rows: 3, width: "100%"})
+viewof a70 = Inputs.number({label: "a", value: 0, step: 0.1, width: 90})
+viewof b70 = Inputs.number({label: "b", value: 1, step: 0.1, width: 90})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => Number.isFinite(v) ? (+v.toFixed(d)).toString().replace("-", "−") : "—";
+  const x0 = raw70.split(/[\s,;]+/).filter(s => s !== "").map(s => Number(s.replace("−", "-"))).filter(Number.isFinite);
+  if (x0.length < 2) return html`<div class="ix-note">Enter at least two numbers.</div>`;
+  const x = x0.map(v => a70 + b70 * v).sort((p, q) => p - q), n = x.length;
+  const at = i => x[Math.min(n, Math.max(1, i)) - 1];
+  // quantile by the course rule: position (n + 1)p, average of neighbours if not an integer
+  const q = p => { const h = (n + 1) * p; return Number.isInteger(h) ? at(h) : (at(Math.floor(h)) + at(Math.ceil(h))) / 2; };
+  const m = d3.mean(x), mom = k => d3.mean(x, v => (v - m) ** k), s2 = mom(2), s = Math.sqrt(s2);
+  const Q1 = q(0.25), Me = q(0.5), Q3 = q(0.75), IR = Q3 - Q1;
+  const cnt = d3.rollup(x, v => v.length, v => v), mx = d3.max(cnt.values());
+  const modes = mx > 1 ? [...cnt].filter(([, c]) => c === mx).map(([v]) => fm(v)).join(", ") : "none (all distinct)";
+  const k = Math.round(0.1 * n), tm = d3.mean(x.slice(k, n - k));
+  const pos = x.every(v => v > 0);
+  const out = x.filter(v => v < Q1 - 1.5 * IR || v > Q3 + 1.5 * IR), ext = x.filter(v => v < Q1 - 3 * IR || v > Q3 + 3 * IR);
+  // chart: dots and a Tukey box plot
+  const W = 460, H = 120, L = 14, R = W - 14, lo = x[0], hi = x[n - 1], pad = (hi - lo) * 0.04 || 1;
+  const xs = d3.scaleLinear().domain([lo - pad, hi + pad]).range([L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const st = new Map();
+  x.forEach(v => { const c = (st.get(v) || 0) + 1; st.set(v, c);
+    svg.append("circle").attr("cx", xs(v)).attr("cy", 42 - 6 * Math.min(c - 1, 5)).attr("r", 3).attr("fill", ext.includes(v) ? "#c62828" : out.includes(v) ? "#f28e2b" : "#4e79a7").attr("opacity", 0.8); });
+  const inside = x.filter(v => !out.includes(v)), yb = 72;
+  svg.append("line").attr("x1", xs(d3.min(inside))).attr("x2", xs(d3.max(inside))).attr("y1", yb).attr("y2", yb).attr("stroke", "#333");
+  svg.append("rect").attr("x", xs(Q1)).attr("width", Math.max(1, xs(Q3) - xs(Q1))).attr("y", yb - 11).attr("height", 22).attr("fill", "#9ecae1").attr("stroke", "#333");
+  svg.append("line").attr("x1", xs(Me)).attr("x2", xs(Me)).attr("y1", yb - 11).attr("y2", yb + 11).attr("stroke", "#333").attr("stroke-width", 3);
+  svg.append("path").attr("d", `M${xs(m)},${yb + 14}l-5,8h10z`).attr("fill", "#f28e2b");
+  xs.ticks(7).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", "middle").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  const r = (lab, v) => html`<tr><td>${lab}</td><td>${typeof v === "string" ? v : fm(v)}</td></tr>`;
+  return html`<div>${svg.node()}
+    <div class="ix-note">The orange triangle marks the mean. Dots: <span style="color:#f28e2b">●</span> outliers, <span style="color:#c62828">●</span> extreme.</div>
+    <div class="ix-row">
+      <table class="ix-tbl"><tr><th colspan="2">Location</th></tr>
+        ${r("n", String(n))}${r("Mean x̄", m)}${r("Median", Me)}${r("Mode", modes)}${r("10% trimmed mean", tm)}
+        ${r("Geometric mean", pos ? Math.exp(d3.mean(x, Math.log)) : "— (needs positive values)")}
+        ${r("Harmonic mean", pos ? n / d3.sum(x, v => 1 / v) : "— (needs positive values)")}</table>
+      <table class="ix-tbl"><tr><th colspan="2">Spread and shape</th></tr>
+        ${r("Range", hi - lo)}${r("Q₁ and Q₃", `${fm(Q1)} and ${fm(Q3)}`)}${r("IQR", IR)}${r("MAD", d3.mean(x, v => Math.abs(v - m)))}
+        ${r("s² (divide by n)", s2)}${r("s (divide by n)", s)}${r("s (divide by n − 1)", Math.sqrt(s2 * n / (n - 1)))}
+        ${r("Skewness γ", s > 0 ? mom(3) / s ** 3 : NaN)}${r("Kurtosis α", s > 0 ? mom(4) / s ** 4 : NaN)}</table>
+    </div></div>`;
+}
+```
+:::
+
+With the data of Problem 5, delete the 140 and see how much the mean, the standard deviation, the skewness and the kurtosis change, and how little the median and IR change. Then enter the data of Problem 2 with $b = 1.8$ and $a = 32$.
+
+## In R
+
+```{r}
+#| label: exercises-r
+sdn <- function(x) sqrt(mean((x - mean(x))^2))   # standard deviation, dividing by n
+# Problem 1: grouped data
+mids <- c(23, 33, 43, 53); ni <- c(9, 18, 14, 9)
+m <- sum(ni * mids) / sum(ni); c(mean = m, sd = sqrt(sum(ni * (mids - m)^2) / sum(ni)))
+# Problem 2: linear transformation
+C <- c(10, 12, 15, 15, 18, 20, 22); F <- 32 + 1.8 * C
+c(mean(C), sdn(C), mean(F), sdn(F))
+# Problem 5: summaries with and without the extreme value
+inc <- c(18, 20, 21, 22, 23, 24, 25, 27, 140)
+rbind(all = c(mean(inc), median(inc), sdn(inc)), without = c(mean(inc[-9]), median(inc[-9]), sdn(inc[-9])))
+```
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz70 = [
+  {q: "Scores in a class are converted from a 0–20 scale to a 0–100 scale with y = 5x. The standard deviation was 2.4. What does it become?",
+   opts: ["12", "2.4", "60", "√5 · 2.4"], ans: 0,
+   why: "s_y = |b| s_x = 5 · 2.4 = 12. The variance is multiplied by 25."},
+  {q: "A standardised score is z = −1.5. What does it mean?",
+   opts: ["The value is 1.5 standard deviations below the mean", "The value is negative", "The value is an outlier"], ans: 0,
+   why: "z = (x − x̄)/s. The sign shows which side of the mean, and the size shows the distance in standard deviations."},
+  {q: "We merge two groups with the same mean and the same standard deviation s. What is the standard deviation of the merged group?",
+   opts: ["s", "Larger than s", "Smaller than s"], ans: 0,
+   why: "With equal means there is no between-group variance, so the merged variance is the weighted average of the s², i.e. s²."},
+  {q: "For grouped data, why is the mean computed from class midpoints only an approximation?",
+   opts: ["Because we assume every value in a class sits at its midpoint", "Because the classes are open on the right", "Because we divide by n instead of n − 1"], ans: 0,
+   why: "We do not know where the values lie inside each class, so we \"collapse\" them to its midpoint."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz70.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz70.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check70 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In Problem 3, one more student, scoring 12, transfers from class A to class B. What does the mean of class B (now 31 students) become?
+
+```{ojs}
+//| echo: false
+check70((30 * 14 + 12) / 31)
+```
+
+**3.** In an exam the mean is 58 and the standard deviation 8. Which score corresponds to $z = 1.25$?
+
+```{ojs}
+//| echo: false
+check70(68)
+```
+
+**4.** A table has classes $[0, 4)$, $[4, 8)$, $[8, 12)$ with frequencies 5, 10, 5. Estimate the mean and the variance. What changes if the frequencies become 10, 0, 10?
+
+**5.** Show that the standardised scores $z_k = (x_k - \bar x)/s$ of a sample always have mean 0 and standard deviation 1.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The total of class B becomes $420 + 12 = 432$, so its mean becomes $432/31 \approx 13.94$.
+3. $x$ $= \bar x + z\,s$ $= 58 + 1.25 \cdot 8$ $= 68$.
+4. Midpoints 2, 6, 10. $\bar x = (10 + 60 + 50)/20 = 6$ and $s^2$ $= (5 \cdot 16 + 0 + 5 \cdot 16)/20$ $= 8$. With frequencies 10, 0, 10 the mean stays 6, but $s^2$ $= (10 \cdot 16 + 10 \cdot 16)/20$ $= 16$: the values have moved away from the centre.
+5. It is a linear transformation $z = a + b\,x$ with $b = 1/s$ and $a = -\bar x/s$. By Problem 2, $\bar z = -\bar x/s + \bar x/s = 0$ and $s_z = s/s = 1$.
+:::
+
+---
+
+**Next post:** *Samples and statistics.*
