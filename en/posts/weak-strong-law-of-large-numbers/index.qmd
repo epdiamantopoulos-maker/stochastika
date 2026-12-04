@@ -1,0 +1,312 @@
+---
+title: "The law of large numbers: weak and strong"
+description: "Convergence in probability and almost sure convergence, properties of plim, a proof of the weak law of large numbers via Chebyshev's inequality, the law for relative frequencies and the strong law, with simulations and R."
+date: 2027-05-21
+image: thumbnail.png
+categories: [Probability, Sampling, R, Interactive]
+keywords: [law of large numbers, weak law, strong law, convergence in probability, almost sure convergence, plim, Chebyshev inequality, relative frequency, Borel-Cantelli]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [first post on the law of large numbers](../law-of-large-numbers/index.qmd) we watched the law at work: averages of many repetitions approach the expected value. Here we state it precisely and prove it. To do that, we first need to say what it means for a sequence of **random** variables to "converge". There is more than one answer, and the difference between the two main ones is exactly the difference between the weak and the strong law.
+
+## Convergence in probability
+
+For a sequence of numbers, $x_n \to x$ means that eventually the $x_n$ are as close to $x$ as we like. For random variables we cannot demand that with certainty. We can, however, demand that it becomes ever more **unlikely** for $X_n$ to be far from the limit.
+
+::: {.callout-important}
+## Definition
+
+The sequence of random variables $X_n$ **converges in probability** to $X$ if for every $\varepsilon > 0$
+
+$$\lim_{n \to \infty} P\big(|X_n - X| \ge \varepsilon\big) = 0.$$
+
+We write $X_n \xrightarrow{P} X$ or $\operatorname{plim}_{n \to \infty} X_n$ $= X$.
+:::
+
+**Example.** Let $X_n = 1$ with probability $1/n$ and $X_n = 0$ with probability $1 - 1/n$. What is the limit of $X_n$? For every $0 < \varepsilon \le 1$,
+
+$$P(|X_n - 0| \ge \varepsilon) = P(X_n = 1) = \frac1n \to 0,$$
+
+so $\operatorname{plim} X_n = 0$. $X_n$ can take the value 1 for any $n$, but ever more rarely.
+
+The limit in probability has the properties we expect of a limit:
+
+- $\operatorname{plim}(a X_n + b)$ $= a \operatorname{plim} X_n + b$,
+- if $X_n \xrightarrow{P} X$ and $g$ is continuous, then $\operatorname{plim} g(X_n) = g(X)$,
+- if $X_n \xrightarrow{P} X$, $Y_n \xrightarrow{P} Y$ and $g$ is continuous, then $\operatorname{plim} g(X_n, Y_n)$ $= g(X, Y)$. For example, $\operatorname{plim}(X_n Y_n) = XY$ and $\operatorname{plim}(X_n / Y_n) = X/Y$ if $Y \ne 0$.
+
+Note, however, that convergence in probability does **not** imply convergence of expectations. If $X_n = n$ with probability $1/n$ and 0 otherwise, then again $\operatorname{plim} X_n = 0$, but $E(X_n) = 1$ for every $n$. The rare but huge value keeps the expectation at 1.
+
+## The weak law of large numbers
+
+::: {.callout-important}
+## Weak law of large numbers
+
+If $X_1, X_2, \ldots$ are independent random variables with the same distribution, mean $\mu$ and finite variance $\sigma^2$, then
+
+$$\operatorname{plim}_{n \to \infty} \bar X_n = \mu, \qquad \text{i.e.} \qquad P\big(|\bar X_n - \mu| \ge \varepsilon\big) \to 0 \text{ for every } \varepsilon > 0.$$
+:::
+
+**Proof.** The [sample mean](../sampling-distribution-of-the-mean/index.qmd) has $E(\bar X_n) = \mu$ and $\operatorname{Var}(\bar X_n)$ $= \sigma^2/n$. By [Chebyshev's inequality](../markov-chebyshev-inequalities/index.qmd),
+
+$$P\big(|\bar X_n - \mu| \ge \varepsilon\big) \le \frac{\operatorname{Var}(\bar X_n)}{\varepsilon^2} = \frac{\sigma^2}{n \varepsilon^2} \xrightarrow[n \to \infty]{} 0. \qquad \blacksquare$$
+
+The proof also yields something practical: a **guaranteed** sample size. For $P(|\bar X_n - \mu| \ge \varepsilon) \le \delta$ it is enough that $n \ge \sigma^2/(\delta \varepsilon^2)$. The law also holds without finite variance, as long as the mean exists, but then the proof is harder.
+
+**The law for relative frequencies.** If we repeat an experiment and set $X_i = 1$ when an event $A$ with probability $p$ occurs, then $\bar X_n = \hat p_n$ is the **relative frequency** of $A$, with $\sigma^2 = p(1 - p) \le 1/4$. Hence
+
+$$P\big(|\hat p_n - p| \ge \varepsilon\big) \le \frac{p(1 - p)}{n\varepsilon^2} \le \frac{1}{4n\varepsilon^2} \to 0.$$
+
+This is Bernoulli's law (1713), the first form of the law of large numbers: the relative frequency converges in probability to the probability. It justifies the [frequency interpretation of probability](../probability-definition/index.qmd) as a limit of relative frequencies.
+
+In the interactive, we estimate $P(|\bar X_n - \mu| \ge \varepsilon)$ with 2000 simulations for each $n$ and compare it with Chebyshev's bound. The true probability drops to zero much faster than the bound, but the bound is enough for the proof.
+
+::: {.ix-panel}
+::: {.ix-title}
+The probability P(|X̄ₙ − μ| ≥ ε) and Chebyshev's bound
+:::
+
+```{ojs}
+//| echo: false
+pop75 = new Map([
+  ["Coin (Bernoulli, p = 0.5)", {key: "coin", mu: 0.5, v: 0.25}],
+  ["Die", {key: "die", mu: 3.5, v: 35 / 12}],
+  ["Exponential with mean 1", {key: "exp", mu: 1, v: 1}]
+])
+viewof pp75 = Inputs.select(pop75, {label: "Population"})
+viewof eps75 = Inputs.range([0.05, 1], {step: 0.05, value: 0.2, label: "ε"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  let t = (Math.round(eps75 * 100) * 7919 + pp75.mu * 977) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gen = {coin: () => rnd() < 0.5 ? 1 : 0, die: () => 1 + Math.floor(6 * rnd()), exp: () => -Math.log(1 - rnd())}[pp75.key];
+  const ns = [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+  const R = 2000;
+  const est = ns.map(n => { let c = 0; for (let r = 0; r < R; r++) { let s = 0; for (let i = 0; i < n; i++) s += gen(); if (Math.abs(s / n - pp75.mu) >= eps75 - 1e-12) c++; } return c / R; });
+  const bnd = ns.map(n => Math.min(1, pp75.v / (n * eps75 * eps75)));
+  const W = 460, H = 200, L = 34, Rr = W - 10, B = H - 24;
+  const xs = d3.scaleLog([1, 500], [L, Rr]), ys = d3.scaleLinear([0, 1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  const line = d3.line().x((d, i) => xs(ns[i])).y(d => ys(d));
+  svg.append("path").attr("d", line(bnd)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.5);
+  svg.append("path").attr("d", line(est)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  est.forEach((d, i) => svg.append("circle").attr("cx", xs(ns[i])).attr("cy", ys(d)).attr("r", 3).attr("fill", "#4e79a7"));
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [1, 10, 100, 500].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", v === 500 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  const nReq = Math.ceil(pp75.v / (0.05 * eps75 * eps75));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> P(|X̄ₙ − μ| ≥ ε) from 2000 simulations &nbsp; <span style="color:#f28e2b">—</span> bound σ²/(nε²). The horizontal axis (n) is logarithmic.</div>
+    <table class="ix-tbl">
+      <tr><td>For n = 100: simulation</td><td>${fm(est[ns.indexOf(100)])}</td></tr>
+      <tr><td>For n = 100: Chebyshev bound</td><td>${fm(bnd[ns.indexOf(100)])}</td></tr>
+      <tr><td>Guaranteed n with P(|X̄ₙ − μ| ≥ ε) ≤ 0.05</td><td>${nReq.toLocaleString("en-GB")}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Almost sure convergence and the strong law
+
+The weak law speaks about **each $n$ separately**: for large $n$, it is unlikely that $\bar X_n$ is far from $\mu$. It does not say what happens to **one** particular sequence of experiments as we continue it forever. Could the relative frequency in a run of coin tosses drift away from $1/2$ again and again, ever more rarely but for ever?
+
+::: {.callout-important}
+## Definition
+
+$X_n$ **converges almost surely** to $X$ if
+
+$$P\Big(\lim_{n \to \infty} X_n = X\Big) = 1.$$
+:::
+
+Here the probability concerns the whole sequence: with probability 1, the sequence of numbers $X_1(\omega), X_2(\omega), \ldots$ we get in one experiment converges in the ordinary sense. Almost sure convergence implies convergence in probability, but not the other way round.
+
+::: {.callout-important}
+## Strong law of large numbers (Kolmogorov)
+
+If $X_1, X_2, \ldots$ are independent random variables with the same distribution and finite mean $\mu$, then $\bar X_n \to \mu$ almost surely.
+:::
+
+The strong law is what fully justifies our experience: in one (almost every) run of tosses, the relative frequency of heads **eventually** settles at $1/2$ and never leaves again. Its proof is more demanding and beyond the scope of the course.
+
+**An example of the difference.** Take **independent** $X_n$ with $P(X_n = 1) = 1/n$ and $X_n = 0$ otherwise, as in the first example. Then $X_n \xrightarrow{P} 0$. However, the expected number of ones up to $n$ is $1 + 1/2 + \cdots + 1/n \approx \ln n$, which tends to infinity. Indeed, with probability 1 **infinitely many** ones appear (the Borel–Cantelli lemma), so the sequence almost never converges to 0. If instead $P(X_n = 1) = 1/n^2$, the expected number of ones is finite ($\sum 1/n^2 = \pi^2/6$), only finitely many ones appear, and $X_n \to 0$ almost surely.
+
+In the interactive, each row is one sequence $X_1, \ldots, X_{10000}$, and each dot is a one. With $p_n = 1/n$ the ones thin out but keep appearing along the whole length, in every sequence. With $p_n = 1/n^2$ they stop very early.
+
+::: {.ix-panel}
+::: {.ix-title}
+In probability without almost surely
+:::
+
+```{ojs}
+//| echo: false
+viewof pn75 = Inputs.radio(new Map([["pₙ = 1/n", 1], ["pₙ = 1/n²", 2]]), {value: 1, label: "P(Xₙ = 1)"})
+viewof seed75 = {
+  const b = html`<button>New sequences</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  let t = (seed75 * 48271 + pn75 * 131) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const N = 10000, K = 8;
+  const rows = d3.range(K).map(() => d3.range(1, N + 1).filter(n => rnd() < 1 / n ** pn75));
+  const W = 460, H = 26 * K + 30, L = 10, R = W - 10;
+  const xs = d3.scaleLog([1, N], [L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  rows.forEach((ones, k) => {
+    const y = 14 + 26 * k;
+    svg.append("line").attr("x1", L).attr("x2", R).attr("y1", y).attr("y2", y).attr("stroke", "#ddd");
+    ones.forEach(n => svg.append("circle").attr("cx", xs(n)).attr("cy", y).attr("r", 3.5).attr("fill", n > 100 ? "#c62828" : "#4e79a7"));
+  });
+  [1, 10, 100, 1000, 10000].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", v === 1 ? "start" : v === 10000 ? "end" : "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v.toLocaleString("en-GB")));
+  const late = d3.mean(rows, r => r.filter(n => n > 100).length);
+  const exp = pn75 === 1 ? d3.sum(d3.range(101, N + 1), n => 1 / n) : d3.sum(d3.range(101, N + 1), n => 1 / n ** 2);
+  return html`<div>${svg.node()}
+    <div class="ix-note">Red: ones after n = 100. Average number per sequence: <b>${late.toFixed(2)}</b> (theory ${exp.toFixed(2)}). The horizontal axis is logarithmic.</div></div>`;
+}
+```
+:::
+
+With $p_n = 1/n$ we expect about $\ln(10000/100) \approx 4.6$ ones after $n = 100$ in each sequence, and if we went on, they would keep appearing for ever. With $p_n = 1/n^2$ we expect just $0.01$. In both cases $P(X_n = 1) \to 0$, i.e. there is convergence in probability, but only in the second does every sequence converge.
+
+## In R
+
+```{r}
+#| label: lln-r
+# Chebyshev's bound and simulation for the relative frequency of heads, eps = 0.05
+eps <- 0.05; n <- c(100, 500, 2000)
+sim <- sapply(n, function(k) mean(abs(rbinom(10000, k, 0.5) / k - 0.5) >= eps))
+rbind(n = n, simulation = sim, chebyshev = pmin(1, 0.25 / (n * eps^2)))
+# guaranteed n so that P(|p_hat - p| >= 0.05) <= 0.05
+ceiling(1 / (4 * 0.05 * eps^2))
+# independent X_n ~ Bernoulli(1/n): number of ones after n = 100, in 5 sequences
+replicate(5, sum(runif(9900) < 1 / (101:10000)))
+```
+
+## Summary
+
+- $X_n \xrightarrow{P} X$ means $P(|X_n - X| \ge \varepsilon) \to 0$ for every $\varepsilon > 0$. plim behaves like an ordinary limit under continuous functions, but does not imply convergence of expectations.
+- Weak law: $\operatorname{plim} \bar X_n = \mu$. With finite variance it follows from Chebyshev, with $P(|\bar X_n - \mu| \ge \varepsilon) \le \sigma^2/(n\varepsilon^2)$.
+- For relative frequencies, $P(|\hat p_n - p| \ge \varepsilon) \le 1/(4n\varepsilon^2)$.
+- Strong law: $\bar X_n \to \mu$ almost surely, i.e. in almost every sequence of experiments. Almost sure convergence is stronger than convergence in probability.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz75 = [
+  {q: "If plim Xₙ = 2 and plim Yₙ = 3, what is plim(Xₙ² + Yₙ)?",
+   opts: ["7", "13", "5", "It is undefined"], ans: 0,
+   why: "g(x, y) = x² + y is continuous, so plim g(Xₙ, Yₙ) = g(2, 3) = 4 + 3 = 7."},
+  {q: "Xₙ = n² with probability 1/n and 0 otherwise. Which is true?",
+   opts: ["plim Xₙ = 0, but E(Xₙ) → ∞", "plim Xₙ = ∞", "plim Xₙ = 0 and E(Xₙ) → 0"], ans: 0,
+   why: "P(|Xₙ| ≥ ε) = 1/n → 0, while E(Xₙ) = n² · 1/n = n → ∞. Convergence in probability does not control rare huge values."},
+  {q: "Which assumption did we use to prove the weak law with Chebyshev that the law itself does not need?",
+   opts: ["Finite variance", "Independence", "Equal means"], ans: 0,
+   why: "The law holds for independent identically distributed variables with a finite mean. Finite variance just makes the proof one line long."},
+  {q: "Which mode of convergence is stronger?",
+   opts: ["Almost sure: it implies convergence in probability", "In probability: it implies almost sure", "They are equivalent"], ans: 0,
+   why: "The example with pₙ = 1/n shows convergence in probability without almost sure convergence."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz75.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz75.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check75 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The $X_i$ are independent with $\sigma = 2$. What bound does Chebyshev's inequality give for $P(|\bar X_{100} - \mu| \ge 0.5)$?
+
+```{ojs}
+//| echo: false
+check75(0.16)
+```
+
+**3.** How many tosses of a coin guarantee, by Chebyshev, that the relative frequency of heads is within $0.05$ of the true probability with probability at least $0.95$, whatever $p$ is?
+
+```{ojs}
+//| echo: false
+check75(2000)
+```
+
+**4.** Show that if $\operatorname{plim} \bar X_n = \mu$ and $\mu \ne 0$, then $\operatorname{plim} 1/\bar X_n$ $= 1/\mu$. Which property of plim did you use?
+
+**5.** The weak law says that for $n = 10^6$ rolls of a die the probability that the average is more than $0.01$ away from 3.5 is small. Does it say that if after 100 rolls the average is 4, the next rolls will "correct" the deviation?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\sigma^2/(n\varepsilon^2)$ $= 4/(100 \cdot 0.25)$ $= 0.16$.
+3. We need $1/(4n \cdot 0.05^2) \le 0.05$, i.e. $n \ge 1/(4 \cdot 0.0025 \cdot 0.05)$ $= 2000$. With the normal approximation about 385 would suffice.
+4. $g(x) = 1/x$ is continuous at $\mu \ne 0$, so by the continuous-function property $\operatorname{plim} g(\bar X_n)$ $= g(\mu)$ $= 1/\mu$.
+5. No. The next rolls are independent of the earlier ones and again have mean 3.5. The average approaches 3.5 because the initial deviation of the 100 rolls is "diluted" among ever more rolls, not because it is offset (the gambler's fallacy).
+:::
+
+---
+
+**Next post:** *The central limit theorem: why the bell curve keeps appearing.*

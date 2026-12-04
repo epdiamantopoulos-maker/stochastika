@@ -1,0 +1,257 @@
+---
+title: "When the CLT fails: Cauchy and heavy tails"
+description: "The Cauchy distribution has no mean, and the mean of n observations has the same distribution as a single one: neither the law of large numbers nor the CLT. Pareto-type heavy tails, when the law holds but the CLT does not, and why the median saves the day, with simulations and R."
+date: 2027-05-26
+image: thumbnail.png
+categories: [Probability, Distributions, R, Interactive]
+keywords: [Cauchy distribution, heavy tails, Pareto distribution, CLT failure, infinite variance, no mean, median, robust statistics, stable distributions]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+The [law of large numbers](../weak-strong-law-of-large-numbers/index.qmd) and the [central limit theorem](../central-limit-theorem/index.qmd) both rest on an assumption that is easy to forget: the law needs the mean to **exist**, and the CLT needs a **finite variance**. In most examples in the course, dice, coins, normals and exponentials, these assumptions hold automatically. This post looks at what happens when they do not. It is not a mathematical curiosity: incomes, insurance claims, file sizes and stock returns often have such "heavy tails".
+
+## The Cauchy distribution
+
+The **standard Cauchy distribution** has density and distribution function
+
+$$f(x) = \frac{1}{\pi(1 + x^2)}, \qquad F(x) = \frac12 + \frac{1}{\pi}\arctan x, \qquad x \in \mathbb{R}.$$
+
+Its graph looks like a bell, symmetric about 0, like the normal. The difference is in the tails: $f(x)$ decays like $1/x^2$, whereas the normal density decays like $e^{-x^2/2}$. For example, $P(|X| > 3) \approx 0.20$ for the Cauchy, while for $N(0, 1)$ it is $0.0027$.
+
+The Cauchy arises in simple situations:
+
+- as the ratio $Z_1/Z_2$ of two independent $N(0, 1)$,
+- as [Student's $t$](../chi-square-t-f-distributions/index.qmd) with one degree of freedom,
+- as $\tan\big(\pi(U - \tfrac12)\big)$ with $U$ uniform, which is [inverse transform sampling](../inverse-transform-sampling/index.qmd) for the distribution function $F$,
+- in the "lighthouse problem": a lighthouse at distance 1 from a straight coast sends a beam at a random, uniform angle. The point where the beam hits the coast follows a Cauchy distribution.
+
+**The Cauchy has no mean.** For $E(X)$ to exist, $\int |x| f(x)\,dx$ must converge. Here, however,
+
+$$\int_{-\infty}^{\infty} \frac{|x|}{\pi(1 + x^2)}\,dx = \frac{2}{\pi} \int_0^{\infty} \frac{x}{1 + x^2}\,dx = \frac{1}{\pi}\Big[\ln(1 + x^2)\Big]_0^{\infty} = \infty.$$
+
+Symmetry tempts us to say "$E(X) = 0$", but that is wrong: the two tails are so heavy that the positive and negative parts of the integral are both infinite. A fortiori, there is no variance either.
+
+## The mean of n Cauchy observations
+
+Here is the surprise. If $X_1, \ldots, X_n$ are independent standard Cauchy, then
+
+$$\bar X_n = \frac{X_1 + \cdots + X_n}{n} \quad \text{is also standard Cauchy, for every } n.$$
+
+The proof uses the characteristic function $E(e^{itX}) = e^{-|t|}$ of the Cauchy, since the MGF does not exist. The sum has characteristic function $e^{-n|t|}$, and the mean $e^{-n|t/n|} = e^{-|t|}$.
+
+This means that averaging **does not help at all**: the mean of a million observations is exactly as uncertain as a single one. Neither the law of large numbers holds, since $\bar X_n$ converges nowhere, nor the CLT, since its distribution stays Cauchy and never becomes normal. The reason is that every so often a value so huge appears that it "drags" the mean of all previous ones.
+
+The **median**, however, works normally. The Cauchy has median 0, and the sample median converges to it, with an approximate $N(0, \pi^2/(4n))$ distribution. The median is unaffected by the huge values, because it depends only on the order of the observations.
+
+In the interactive, each line is one sequence of observations. On the left is the running mean $\bar X_n$, on the right the running median, as $n$ grows to 10,000. With the normal, both settle down quickly. With the Cauchy, the means jump abruptly whenever an extreme value appears, while the medians quietly converge to 0.
+
+::: {.ix-panel}
+::: {.ix-title}
+Running mean and running median
+:::
+
+```{ojs}
+//| echo: false
+viewof d77 = Inputs.radio(new Map([["Normal N(0, 1)", "norm"], ["Pareto, α = 1.5", "par"], ["Cauchy", "cau"]]), {value: "cau", label: "Distribution"})
+viewof seed77 = {
+  const b = html`<button>New sequences</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (+v.toFixed(2)).toString().replace("-", "−");
+  let t = (seed77 * 69069 + d77.length * 17) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gen = {norm: () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd()),
+    par: () => Math.pow(1 - rnd(), -1 / 1.5), cau: () => Math.tan(Math.PI * (rnd() - 0.5))}[d77];
+  // centre: the Pareto (α = 1.5) has mean 3 and median 2^(2/3)
+  const ctrMean = {norm: 0, par: 3, cau: null}[d77], ctrMed = {norm: 0, par: Math.pow(2, 1 / 1.5), cau: 0}[d77];
+  const N = 10000, K = 4, ck = [];
+  for (let i = 1; i <= N; i = Math.max(i + 1, Math.round(i * 1.04))) ck.push(i);
+  const paths = d3.range(K).map(() => {
+    const x = [], m = [], md = []; let s = 0, j = 0;
+    for (let n = 1; n <= N; n++) { const v = gen(); x.push(v); s += v;
+      if (n === ck[j]) { m.push(s / n); const so = x.slice().sort((a, b) => a - b); md.push(n % 2 ? so[(n - 1) / 2] : (so[n / 2 - 1] + so[n / 2]) / 2); j++; } }
+    return {m, md};
+  });
+  const cols = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1"];
+  const panel = (key, ctr, title, lim) => {
+    const W = 230, H = 190, L = 30, R = W - 6, B = H - 20;
+    const xs = d3.scaleLog([1, N], [L, R]), ys = d3.scaleLinear(lim, [B, 18]).clamp(true);
+    const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%");
+    svg.append("text").attr("x", (L + R) / 2).attr("y", 12).attr("text-anchor", "middle").style("font", "bold 12px sans-serif").attr("fill", "#333").text(title);
+    ys.ticks(5).forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+      svg.append("text").attr("x", L - 3).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "11px sans-serif").attr("fill", "#666").text(fm(v)); });
+    if (ctr !== null) svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(ctr)).attr("y2", ys(ctr)).attr("stroke", "#c62828").attr("stroke-dasharray", "4 3");
+    paths.forEach((p, k) => svg.append("path").attr("d", d3.line().x((d, i) => xs(ck[i])).y(d => ys(d))(p[key])).attr("fill", "none").attr("stroke", cols[k]).attr("stroke-width", 1.6));
+    [1, 100, 10000].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", v === 10000 ? "end" : "middle").style("font", "11px sans-serif").attr("fill", "#666").text(v.toLocaleString("en-GB")));
+    return svg.node();
+  };
+  const lim = {norm: [-1.5, 1.5], par: [0, 8], cau: [-6, 6]}[d77];
+  const finals = paths.map(p => fm(p.m[p.m.length - 1])).join("; ");
+  return html`<div class="ix-row"><div>${panel("m", ctrMean, "Running mean", lim)}</div><div>${panel("md", ctrMed, "Running median", lim)}</div></div>
+    <div class="ix-note">Red dashed: the population mean or median${d77 === "cau" ? " (the Cauchy has no mean)" : ""}. Means after 10,000 observations: ${finals}. The horizontal axis is logarithmic.</div>`;
+}
+```
+:::
+
+## An intermediate case: a mean without a variance
+
+Between the normal and the Cauchy lies a whole scale. The **Pareto distribution** with parameter $\alpha > 0$ has
+
+$$P(X > x) = x^{-\alpha}, \qquad x \ge 1.$$
+
+The smaller $\alpha$, the heavier the tail. Computing the integrals we find:
+
+- the mean exists only if $\alpha > 1$, and then $E(X) = \alpha/(\alpha - 1)$,
+- the variance exists only if $\alpha > 2$.
+
+For $1 < \alpha \le 2$, like the $\alpha = 1.5$ of the interactive, the mean exists but the variance is infinite. Then the law of large numbers **holds**: $\bar X_n$ converges to $E(X) = 3$. The CLT, however, **does not hold** in the form we know. Convergence is much slower than $1/\sqrt n$, and the mean has a skewed distribution with a heavy right tail, not a normal one. In the interactive, the Pareto means approach 3, but with sudden upward jumps and very slowly.
+
+The generalized CLT says that, with a suitable normalization, sums of such variables tend to a **stable distribution**. The normal and the Cauchy are two members of this family.
+
+## What to do in practice
+
+- **Look at the data first.** A [box plot](../quartiles-boxplot/index.qmd) with many outliers on both sides, or a [sample kurtosis](../sample-variance-skewness-kurtosis/index.qmd) that changes dramatically from sample to sample, is a warning sign. In the course's matching exercise, the Cauchy sample had skewness 69.9 and kurtosis 6693: such values do not measure any feature of the population; they just show that its moments do not exist.
+- **Use robust measures.** The median, the [trimmed mean](../arithmetic-harmonic-geometric-mean/index.qmd) and the interquartile range work even when the moments do not exist.
+- **Do not blindly trust intervals of the form $\bar x \pm 1.96\,s/\sqrt n$** for heavy-tailed data. Transforming the data, e.g. with a logarithm, often helps.
+
+## In R
+
+```{r}
+#| label: cauchy-r
+# the mean of 1000 Cauchy observations has the same distribution as one observation
+m1000 <- replicate(5000, mean(rcauchy(1000)))
+rbind(one = quantile(rcauchy(5000), c(0.25, 0.5, 0.75)),
+      mean_of_1000 = quantile(m1000, c(0.25, 0.5, 0.75)))
+# the median, however, concentrates around 0
+med1000 <- replicate(5000, median(rcauchy(1000)))
+c(sd_median = sd(med1000), theory = pi / (2 * sqrt(1000)))
+# Pareto with alpha = 1.5: the mean approaches 3, but slowly
+x <- (1 - runif(1e6))^(-1 / 1.5)
+sapply(c(1e2, 1e4, 1e6), function(n) mean(x[1:n]))
+```
+
+The quartiles of the mean of 1000 observations are about $-1, 0, 1$, the same as for the standard Cauchy.
+
+## Summary
+
+- The standard Cauchy, $f(x) = 1/(\pi(1 + x^2))$, is symmetric but **has no mean**, because $\int |x| f(x)\,dx$ diverges.
+- The mean of $n$ independent Cauchy variables is again standard Cauchy: neither the law of large numbers nor the CLT holds. The median, however, converges.
+- With a mean but infinite variance (Pareto with $1 < \alpha \le 2$), the law holds but the usual CLT does not.
+- For heavy-tailed data we prefer robust measures and check the assumptions before using normal approximations.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz77 = [
+  {q: "The standard Cauchy is symmetric about 0. What is its mean?",
+   opts: ["It does not exist", "0", "∞", "1"], ans: 0,
+   why: "∫|x| f(x) dx diverges, so the mean does not exist, despite the symmetry. The median, however, is 0."},
+  {q: "What is the distribution of the mean of 100 independent standard Cauchy variables?",
+   opts: ["Standard Cauchy", "Approximately N(0, 1/100)", "Cauchy with scale 1/100"], ans: 0,
+   why: "By the characteristic function, the mean has the same distribution as a single observation."},
+  {q: "For which α does the Pareto have a mean but no finite variance?",
+   opts: ["α = 1.5", "α = 0.8", "α = 3"], ans: 0,
+   why: "The mean exists for α > 1 and the variance for α > 2."},
+  {q: "Which measure of location is reliable for a sample from a Cauchy?",
+   opts: ["The median", "The arithmetic mean", "The midrange"], ans: 0,
+   why: "The median depends only on the order of the values and converges to the population median."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz77.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz77.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check77 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For the standard Cauchy, compute $P(|X| > 10)$ from the distribution function.
+
+```{ojs}
+//| echo: false
+check77(0.06345)
+```
+
+**3.** What is the mean of the Pareto with $\alpha = 1.5$?
+
+```{ojs}
+//| echo: false
+check77(3)
+```
+
+**4.** Find the quartiles $Q_1$, $Q_3$ of the standard Cauchy. What measure of spread would you use instead of the standard deviation?
+
+**5.** Show that for the Pareto, $E(X)$ $= \int_1^\infty x \cdot \alpha x^{-\alpha - 1}\,dx$ is finite exactly when $\alpha > 1$, and compute it.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P(|X| > 10)$ $= 2[1 - F(10)]$ $= 1 - \frac{2}{\pi}\arctan 10$ $\approx 0.0635$. For $N(0, 1)$ the corresponding probability is practically zero ($\approx 1.5 \cdot 10^{-23}$).
+3. $\alpha/(\alpha - 1) = 1.5/0.5 = 3$.
+4. $F(x)$ $= 3/4 \iff \arctan x$ $= \pi/4 \iff x$ $= 1$, so $Q_3 = 1$ and, by symmetry, $Q_1 = -1$. The interquartile range is 2 and always exists, whereas the standard deviation is undefined.
+5. The density is $f(x) = \alpha x^{-\alpha - 1}$. Then $\int_1^\infty \alpha x^{-\alpha}\,dx$ converges exactly when $\alpha > 1$, and equals $\alpha \Big[\frac{x^{1-\alpha}}{1 - \alpha}\Big]_1^\infty$ $= \frac{\alpha}{\alpha - 1}$.
+:::
+
+---
+
+**Next post:** *Why limit theorems underpin all of statistical inference.*
