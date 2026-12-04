@@ -1,0 +1,318 @@
+---
+title: "Arithmetic, harmonic and geometric means: which one to use?"
+description: "Measures of location for a sample: the mode, the median, and the arithmetic, harmonic and geometric means, when each one is appropriate, the trimmed mean for outliers, and comparing the mean with the median, with interactive examples and R."
+date: 2027-05-03
+image: thumbnail.png
+categories: [Statistics, Descriptive statistics, R, Interactive]
+keywords: [arithmetic mean, harmonic mean, geometric mean, trimmed mean, sample median, mode, measures of central tendency, average speed, average growth rate, AM-GM-HM inequality]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+g3 <- prod(c(1.10, 1.15, 1.20))^(1 / 3)
+```
+
+A car drives from one town to the next at 60 km/h and comes back at 40 km/h. What was its average speed? The answer that springs to mind, 50 km/h, is wrong. After the [frequency table](../frequency-tables/index.qmd), this post looks at the **measures of location** of a sample, the numbers that describe its "centre", and at why the arithmetic mean is not always the right one.
+
+## The mode and the median of a sample
+
+The three main measures of location are the mean, the median and the mode. For a random variable we defined them in the post on the [mode and the median](../mode-median/index.qmd). For a sample the definitions are simpler.
+
+The **mode** is the value with the highest frequency. If two or more values share the highest frequency, they are all modes. In the sample $1, 3, 3, 4, 5, 5, 6, 2, 3, 4, 3, 1, 5$ the mode is 3, with frequency 4.
+
+The **median** is the middle observation once the values are sorted from smallest to largest. It sits at position $(n + 1)/2$:
+
+- if $(n + 1)/2$ is an integer, the median is the observation in that position,
+- if not ($n$ even), it is the average of the two middle observations.
+
+The median of $23, 4, 16$ is 16, while the median of $23, 10, 13, 7$ is $(10 + 13)/2 = 11.5$.
+
+## What "average" means
+
+Any statistic that describes the centre of the observations can be called a mean, or an average. But the "centre" of many numbers is not defined in only one way. A practical way to think about it:
+
+> The mean is the number that, if it replaced **every** observation, would give the **same overall result** in the physical setting of the variable.
+
+What the "overall result" is depends on the units:
+
+- the **arithmetic mean** for plain quantities, such as height or weight: it preserves the **sum**,
+- the **harmonic mean** for rates, such as speeds over equal distances: it preserves the **total time**,
+- the **geometric mean** for percentage changes, such as interest rates: it preserves the **product**, i.e. the final value.
+
+## The arithmetic mean
+
+If $x_1, x_2, \ldots, x_n$ are the observations in the sample, the arithmetic mean is
+
+$$\bar x = \frac1n \sum_{i=1}^n x_i.$$
+
+If $x_1, \ldots, x_n$ are the **whole population**, we write $\mu$ instead of $\bar x$. For example, 10 students scored $12, 15, 10, 18, 17, 19, 15, 20, 13, 15$ in Statistics (out of 20), so
+
+$$\bar x = \frac{12 + 15 + 10 + 18 + 17 + 19 + 15 + 20 + 13 + 15}{10} = \frac{154}{10} = 15.4.$$
+
+The arithmetic mean is **disproportionately** affected by very large or very small values: an extreme value adds a lot to the numerator, but only 1 to the denominator. When such **outliers** are present, two alternatives for the centre are:
+
+- the **trimmed mean**: drop a percentage, usually 5% to 10%, of the most extreme observations from **each** end and average the rest,
+- the **median**.
+
+In the interactive, imagine that the last student's score was mistyped. Move it from 15 towards 150: the mean (blue) chases it, while the median (green) and the trimmed mean (orange) barely move.
+
+::: {.ix-panel}
+::: {.ix-title}
+One outlier, three centres
+:::
+
+```{ojs}
+//| echo: false
+viewof last67 = Inputs.range([0, 150], {step: 1, value: 15, label: "Score of 10th student"})
+viewof trim67 = Inputs.radio(new Map([["10%", 0.1], ["20%", 0.2]]), {value: 0.1, label: "Trimmed from each end"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (+v.toFixed(2)).toString();
+  const x = [12, 15, 10, 18, 17, 19, 15, 20, 13, last67], n = x.length, s = [...x].sort((a, b) => a - b);
+  const mean = d3.mean(x), med = (s[4] + s[5]) / 2, k = Math.floor(trim67 * n), tm = d3.mean(s.slice(k, n - k));
+  const W = 460, H = 150, L = 16, R = W - 16, xs = d3.scaleLinear().domain([0, Math.max(30, last67 + 5)]).range([L, R]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const y0 = 70;
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", y0).attr("y2", y0).attr("stroke", "#333");
+  xs.ticks(8).forEach(t => svg.append("text").attr("x", xs(t)).attr("y", y0 + 16).attr("text-anchor", "middle").style("font", "11px sans-serif").attr("fill", "#666").text(t));
+  // dots, stacking equal values
+  const cnt = {};
+  s.forEach((v, i) => { cnt[v] = (cnt[v] || 0) + 1; const out = i < k || i >= n - k;
+    svg.append("circle").attr("cx", xs(v)).attr("cy", y0 - 7 - 11 * (cnt[v] - 1)).attr("r", 5)
+      .attr("fill", v === last67 && i === s.lastIndexOf(last67) ? "#c62828" : "#666").attr("opacity", out ? 0.35 : 0.9); });
+  const mark = (v, c, lab, dy) => { svg.append("line").attr("x1", xs(v)).attr("x2", xs(v)).attr("y1", 8).attr("y2", y0).attr("stroke", c).attr("stroke-width", 2).attr("stroke-dasharray", "4 3");
+    svg.append("text").attr("x", xs(v)).attr("y", y0 + 30 + dy).attr("text-anchor", "middle").style("font", "bold 12px sans-serif").attr("fill", c).text(lab); };
+  mark(med, "#59a14f", "median", 0); mark(tm, "#f28e2b", "trimmed", 14); mark(mean, "#4e79a7", "mean", 28);
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td><span style="color:#4e79a7">┆</span> Arithmetic mean x̄</td><td>${fm(mean)}</td></tr>
+      <tr><td><span style="color:#59a14f">┆</span> Median</td><td>${fm(med)}</td></tr>
+      <tr><td><span style="color:#f28e2b">┆</span> Trimmed mean ${trim67 * 100}%</td><td>${fm(tm)}</td></tr>
+    </table>
+    <div class="ix-note">The faded dots (${k} from each end) are dropped for the trimmed mean. The red one is the 10th student.</div></div>`;
+}
+```
+:::
+
+With a score of 150, the mean becomes 28.9, higher than the score of **every** student but one. A "centre" that lies outside almost all of the data does not describe the sample well.
+
+## The harmonic mean
+
+The harmonic mean of positive observations $x_1, \ldots, x_n$ is the reciprocal of the mean of the reciprocals:
+
+$$\bar x_h = \frac{n}{\displaystyle\sum_{i=1}^n \frac{1}{x_i}}.$$
+
+It is the appropriate mean when the observations are **rates** that apply to the **same quantity**, such as speeds over the same distance. In the opening example, with distance $d$ each way, the total time is $d/60 + d/40$, and the speed $v$ that covers $2d$ in the same time is
+
+$$v = \frac{2d}{d/60 + d/40} = \frac{2}{\frac1{60} + \frac1{40}} = 48 \text{ km/h}.$$
+
+The arithmetic mean, 50 km/h, is wrong because the car spent **more time** at 40 km/h. Be careful, though: if the car had driven for **equal times** at each speed, the arithmetic mean would be the right answer. What decides is which quantity is held fixed.
+
+## The geometric mean
+
+The geometric mean of positive observations $x_1, \ldots, x_n$ is
+
+$$\bar x_g = \sqrt[n]{x_1 \cdot x_2 \cdots x_n}.$$
+
+For example, the geometric mean of 3 and 5 is $\sqrt{15} \approx 3.87$, and that of 3, 5 and 8 is $\sqrt[3]{120} \approx 4.93$. It is used to average **percentage changes**, because changes multiply rather than add.
+
+**Problem.** A share is worth €100. In the first year it gains 10%, in the second 15% and in the third 20%. What is the average annual percentage increase?
+
+**Solution.** After three years the share is worth $100 \cdot 1.10 \cdot 1.15 \cdot 1.20$ $= 151.8$ euros. We want the constant growth factor $g$ with $100 \cdot g^3 = 151.8$, which is the geometric mean of the factors:
+
+$$g = \sqrt[3]{1.10 \cdot 1.15 \cdot 1.20} \approx `r fmt(g3, 4)`.$$
+
+The average annual increase is about `r pct(g3 - 1, 2)`, slightly below the arithmetic mean of 15%, which would give $100 \cdot 1.15^3 \approx 152.09$ euros and overstate the final value.
+
+For positive numbers the **inequality of the means** always holds:
+
+$$\bar x_h \le \bar x_g \le \bar x,$$
+
+with equality only when all observations are equal. In the interactive, enter your own values in each scenario and see which mean reproduces the overall result.
+
+::: {.ix-panel}
+::: {.ix-title}
+Which mean preserves the total?
+:::
+
+```{ojs}
+//| echo: false
+scen67 = new Map([
+  ["Speeds over the same distance (km/h)", {vals: "60, 40", kind: "speed"}],
+  ["Annual returns of a share (%)", {vals: "10, 15, 20", kind: "growth"}],
+  ["Parcel weights (kg)", {vals: "2, 3, 7, 4", kind: "weight"}]
+])
+viewof sc67 = Inputs.select(scen67, {label: "Scenario"})
+viewof raw67 = Inputs.text({label: "Values", value: sc67.vals, width: "100%"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString();
+  const x = raw67.split(/[\s,;]+/).filter(s => s !== "").map(s => Number(s.replace("−", "-"))).filter(Number.isFinite);
+  const pos = sc67.kind === "growth" ? x.every(v => v > -100) : x.every(v => v > 0);
+  if (x.length < 2 || !pos) return html`<div class="ix-note">Enter at least two ${sc67.kind === "growth" ? "returns above −100%" : "positive values"}, separated by commas or spaces.</div>`;
+  const n = x.length;
+  // for returns, the means are computed on the growth factors 1 + r/100
+  const y = sc67.kind === "growth" ? x.map(r => 1 + r / 100) : x;
+  const A = d3.mean(y), G = Math.exp(d3.mean(y, Math.log)), Hm = n / d3.sum(y, v => 1 / v);
+  let total, unit, totalOf, lab;
+  if (sc67.kind === "speed") { total = d3.sum(y, v => 100 / v); totalOf = m => n * 100 / m; unit = "hours"; lab = `Total time for ${n} × 100 km`; }
+  else if (sc67.kind === "growth") { total = y.reduce((p, v) => p * v, 100); totalOf = m => 100 * m ** n; unit = "€"; lab = `Value of €100 after ${n} years`; }
+  else { total = d3.sum(y); totalOf = m => n * m; unit = "kg"; lab = `Total weight of ${n} parcels`; }
+  const show = m => sc67.kind === "growth" ? fm(100 * (m - 1)) + "%" : fm(m);
+  const row = (name, m) => { const t = totalOf(m), ok = Math.abs(t - total) < 1e-9 * Math.max(1, total);
+    return html`<tr style="${ok ? "background:#eaf5e9;font-weight:600" : ""}"><td>${name}</td><td>${show(m)}</td><td>${fm(t, 3)} ${unit} ${ok ? html`<span class="ix-ok">✓</span>` : html`<span class="ix-no">✗</span>`}</td></tr>`; };
+  return html`<div>
+    <div class="ix-note"><b>${lab}</b> with the actual values: <b>${fm(total, 3)} ${unit}</b>. Replacing every value with a single mean:</div>
+    <table class="ix-tbl"><tr><th>Mean</th><th>Value</th><th>Result</th></tr>
+      ${row("Arithmetic", A)}${row("Geometric", G)}${row("Harmonic", Hm)}</table>
+    <div class="ix-note">Harmonic ≤ geometric ≤ arithmetic: ${show(Hm)} ≤ ${show(G)} ≤ ${show(A)}.</div></div>`;
+}
+```
+:::
+
+## Mean and median as a sign of skewness
+
+In a perfectly **symmetric** distribution the mean and the median coincide. The converse is **not** true: the observations $-2, -1, 0, 0, 3$ have mean 0 and median 0, but they are not symmetric.
+
+In practice the two rarely coincide, and their difference gives a first hint about shape:
+
+- median **below** the mean: a sign of **positive skewness**, with a tail to the right,
+- median **above** the mean: a sign of **negative skewness**, with a tail to the left.
+
+In the first interactive, with the score of 150 the median (16) is far below the mean (28.9): the outlier creates a long tail to the right.
+
+## In R
+
+```{r}
+#| label: means-r
+x <- c(12, 15, 10, 18, 17, 19, 15, 20, 13, 15)
+c(mean = mean(x), median = median(x), trimmed = mean(x, trim = 0.1))
+# mode: the value(s) with the highest frequency
+t <- table(x); names(t)[t == max(t)]
+# harmonic mean of speeds
+v <- c(60, 40)
+1 / mean(1 / v)
+# geometric mean of growth factors, via logarithms
+g <- c(1.10, 1.15, 1.20)
+exp(mean(log(g)))
+```
+
+The geometric mean is best computed as $\exp\big(\frac1n \sum \ln x_i\big)$: the product of many numbers can overflow, while the sum of their logarithms does not.
+
+## Summary
+
+- Mode: the most frequent value. Median: the value at position $(n + 1)/2$ of the sorted data.
+- A mean is the number that, replacing every value, gives the same overall result: the sum (arithmetic), the total time over equal distances (harmonic), the product (geometric).
+- For positive values, $\bar x_h \le \bar x_g \le \bar x$.
+- The arithmetic mean is sensitive to outliers. The trimmed mean and the median are robust, and comparing the median with the mean reveals skewness.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz67 = [
+  {q: "A runner covers 5 km at 10 km/h and another 5 km at 15 km/h. What is her average speed?",
+   opts: ["12 km/h", "12.5 km/h", "≈ 12.25 km/h"], ans: 0,
+   why: "Equal distances, so the harmonic mean: 2 / (1/10 + 1/15) = 12 km/h. That is 10 km in 0.5 + 0.333 = 0.833 h."},
+  {q: "A runner runs for 30 minutes at 10 km/h and another 30 minutes at 15 km/h. What is her average speed?",
+   opts: ["12.5 km/h", "12 km/h", "≈ 12.25 km/h"], ans: 0,
+   why: "Equal times, so the arithmetic mean: 5 + 7.5 = 12.5 km in one hour."},
+  {q: "A sample of salaries has mean €42,000 and median €31,000. What does this suggest?",
+   opts: ["Positive skewness (tail to the right)", "Negative skewness (tail to the left)", "A symmetric distribution"], ans: 0,
+   why: "A few very large values pull the mean above the median: a tail to the right, as is usual for incomes."},
+  {q: "Which of the three means of 2 and 8 equals 4?",
+   opts: ["The geometric mean", "The arithmetic mean", "The harmonic mean"], ans: 0,
+   why: "√(2 · 8) = 4. The arithmetic mean is 5 and the harmonic mean is 2 / (1/2 + 1/8) = 3.2. Indeed 3.2 ≤ 4 ≤ 5."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz67.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz67.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check67 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A bus makes the outward trip at 80 km/h and the return trip at 120 km/h. What is its average speed in km/h?
+
+```{ojs}
+//| echo: false
+check67(96)
+```
+
+**3.** A town's population fell by 10% in the first year and rose by 10% in the second. What is the average annual percentage change? Enter it as a percentage (with its sign).
+
+```{ojs}
+//| echo: false
+check67(Math.sqrt(0.9 * 1.1) - 1)
+```
+
+**4.** Find the median and the 10% trimmed mean of the sample $3, 7, 8, 8, 9, 10, 10, 11, 12, 95$. Which describes the centre better: these two, or the arithmetic mean?
+
+**5.** Show that for two positive numbers $a, b$, $\bar x_g^2 = \bar x \cdot \bar x_h$. What does this tell you about where the geometric mean lies relative to the other two?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Equal distances, so $\bar x_h = 2/(1/80 + 1/120) = 96$ km/h.
+3. $g$ $= \sqrt{0.9 \cdot 1.1}$ $= \sqrt{0.99}$ $\approx 0.99499$, i.e. about $-0.50\%$ per year. The arithmetic mean of $-10\%$ and $+10\%$ is $0\%$, but the population actually fell by $1\%$ overall.
+4. Median $(9 + 10)/2 = 9.5$. The trimmed mean drops 3 and 95: $(7 + 8 + 8 + 9 + 10 + 10 + 11 + 12)/8$ $= 9.375$. The arithmetic mean is $17.3$, larger than 9 of the 10 values. The median and the trimmed mean are barely affected by the 95.
+5. $\bar x \cdot \bar x_h$ $= \frac{a + b}{2} \cdot \frac{2}{1/a + 1/b}$ $= \frac{a + b}{2} \cdot \frac{2ab}{a + b}$ $= ab$ $= \bar x_g^2$. The geometric mean is the geometric mean of the arithmetic and harmonic means, so it lies between them.
+:::
+
+---
+
+**Next post:** *Quartiles, box plots and outliers.*

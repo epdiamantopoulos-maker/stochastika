@@ -1,0 +1,342 @@
+---
+title: "Frequency tables, bar charts and histograms"
+description: "How to organise sample data in a frequency table (absolute, relative and cumulative frequency), when to use a bar chart or a pie chart and when a histogram with class intervals, with interactive examples and R."
+date: 2027-04-30
+image: thumbnail.png
+categories: [Statistics, Descriptive statistics, R, Interactive]
+keywords: [frequency table, relative frequency, cumulative frequency, bar chart, pie chart, histogram, frequency polygon, class intervals, bins, descriptive statistics]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+kids <- c(0, 0, 1, 2, 0, 0, 1, 2, 1, 1, 1, 1, 2, 2, 0, 4, 2, 3, 1, 0)
+ages <- c(21, 43, 50, 25, 55, 30, 28, 40, 31, 51, 18, 47, 52, 34, 47, 32, 27, 41, 35, 54,
+          30, 48, 36, 43, 38, 33, 27, 39, 41, 43, 32, 22, 46, 52, 29, 32, 34, 34, 42, 36,
+          35, 28, 57, 56, 20, 38, 27, 27, 40, 35)
+na <- table(cut(ages, c(18, 28, 38, 48, 58), right = FALSE))
+```
+
+So far we have worked with distributions we knew in advance: a die, a binomial, a normal. In practice a researcher starts from the other end: a list of numbers that has just been collected, which first has to be **described**. That is the job of **descriptive statistics**, and its first tool is the frequency table together with its chart.
+
+## What to describe, and how
+
+The right summary depends on the type of variable.
+
+| Type of variable | Summaries | Charts |
+|:--|:--|:--|
+| **Categorical** (eye colour, sex) | frequency table, mode | bar chart, pie chart |
+| **Numerical** (height, weight) | location: mean, median<br>spread: range, variance, standard deviation, mean absolute deviation | histogram, frequency polygon |
+
+A discrete numerical variable with only a **few** distinct values, such as the number of children in a family, can also be shown like a categorical one, with a bar chart or a pie chart.
+
+## The frequency table
+
+Suppose we have $n$ observations, and $x_1 < x_2 < \cdots < x_k$ are their distinct values. For each value $x_i$ we record:
+
+- the **frequency** $n_i$: how many times it occurs, with $n_1 + \cdots + n_k = n$,
+- the **relative frequency** $f_i = n_i / n$, which sums to $1$ (often shown as a percentage),
+- the **cumulative frequency** $N_i = n_1 + \cdots + n_i$: how many observations are $\le x_i$,
+- the **cumulative relative frequency** $F_i = N_i / n$.
+
+The relative frequency is the empirical counterpart of the [probability mass function](../probability-mass-function/index.qmd), and $F_i$ is the counterpart of the cumulative distribution function.
+
+**Example.** Twenty women were asked how many children they have. Their answers were
+
+$$0, 0, 1, 2, 0, 0, 1, 2, 1, 1, 1, 1, 2, 2, 0, 4, 2, 3, 1, 0.$$
+
+We count each value and fill in the table:
+
+| $x_i$ | $n_i$ | $f_i$ | $N_i$ | $F_i$ |
+|:-:|:-:|:-:|:-:|:-:|
+| 0 | 6 | 0.30 | 6 | 0.30 |
+| 1 | 7 | 0.35 | 13 | 0.65 |
+| 2 | 5 | 0.25 | 18 | 0.90 |
+| 3 | 1 | 0.05 | 19 | 0.95 |
+| 4 | 1 | 0.05 | 20 | 1.00 |
+| Total | 20 | 1.00 | | |
+
+The table answers questions at a glance: $65\%$ of the women have at most one child ($F_2$), and the most common answer is 1.
+
+A **bar chart** has one vertical bar per value, with height equal to the frequency $n_i$ or the relative frequency $f_i$. The bars **do not touch**, because there are no values between 1 and 2. In a **pie chart** each value gets a sector with angle $f_i \cdot 360^\circ$: in the example, women with no children get $0.30 \cdot 360^\circ = 108^\circ$.
+
+In the interactive below, click a bar, a sector or a table row: the same value is highlighted in all three views. Edit the data in the box, for example add a few 5s, and watch the table update.
+
+::: {.ix-panel}
+::: {.ix-title}
+Frequency table, bar chart and pie chart
+:::
+
+```{ojs}
+//| echo: false
+viewof raw66 = Inputs.textarea({label: "Data (separated by commas or spaces)", value: "0, 0, 1, 2, 0, 0, 1, 2, 1, 1, 1, 1, 2, 2, 0, 4, 2, 3, 1, 0", rows: 2, width: "100%"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => v.toFixed(d);
+  const vals = raw66.split(/[\s,;]+/).filter(s => s !== "").map(s => s.replace("−", "-")).map(Number).filter(Number.isFinite);
+  if (vals.length === 0) return html`<div class="ix-note">Enter at least one value.</div>`;
+  const xs = [...new Set(vals)].sort((a, b) => a - b), n = vals.length;
+  const ni = xs.map(x => vals.filter(v => v === x).length), Ni = d3.cumsum(ni);
+  const pal = ["#4e79a7", "#f28e2b", "#59a14f", "#9ecae1", "#b07aa1", "#edc948", "#76b7b2", "#ff9da7", "#9c755f", "#bab0ac"];
+  const colr = i => pal[i % pal.length];
+  const box = html`<div></div>`;
+  let sel = -1;
+  const draw = () => {
+    const W = 300, H = 200, L = 30, B = 24, mx = d3.max(ni);
+    const xsc = d3.scaleBand().domain(xs).range([L, W - 6]).padding(0.35), ysc = d3.scaleLinear().domain([0, mx * 1.1]).range([H - B, 8]);
+    const bar = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "330px");
+    ysc.ticks(Math.min(5, mx)).forEach(t => { bar.append("line").attr("x1", L).attr("x2", W - 6).attr("y1", ysc(t)).attr("y2", ysc(t)).attr("stroke", "#eee");
+      bar.append("text").attr("x", L - 4).attr("y", ysc(t) + 3).attr("text-anchor", "end").style("font", "10px sans-serif").attr("fill", "#666").text(t); });
+    xs.forEach((x, i) => {
+      bar.append("rect").attr("x", xsc(x)).attr("width", xsc.bandwidth()).attr("y", ysc(ni[i])).attr("height", ysc(0) - ysc(ni[i]))
+        .attr("fill", colr(i)).attr("opacity", sel < 0 || sel === i ? 1 : 0.3).style("cursor", "pointer").on("click", () => { sel = sel === i ? -1 : i; draw(); });
+      bar.append("text").attr("x", xsc(x) + xsc.bandwidth() / 2).attr("y", H - B + 14).attr("text-anchor", "middle").style("font", "11px sans-serif").text(String(x));
+    });
+    bar.append("line").attr("x1", L).attr("x2", W - 6).attr("y1", ysc(0)).attr("y2", ysc(0)).attr("stroke", "#333");
+    const R = 80, pie = d3.create("svg").attr("viewBox", `0 0 ${2 * R + 20} ${2 * R + 20}`).style("width", "100%").style("max-width", "200px");
+    const g = pie.append("g").attr("transform", `translate(${R + 10},${R + 10})`);
+    const arcs = d3.pie().sort(null)(ni);
+    arcs.forEach((a, i) => {
+      g.append("path").attr("d", d3.arc().innerRadius(0).outerRadius(sel === i ? R + 6 : R)(a)).attr("fill", colr(i)).attr("stroke", "#fff")
+        .attr("opacity", sel < 0 || sel === i ? 1 : 0.3).style("cursor", "pointer").on("click", () => { sel = sel === i ? -1 : i; draw(); });
+      if (a.endAngle - a.startAngle > 0.35) { const c = d3.arc().innerRadius(R * 0.6).outerRadius(R * 0.6).centroid(a);
+        g.append("text").attr("x", c[0]).attr("y", c[1] + 4).attr("text-anchor", "middle").style("font", "11px sans-serif").attr("fill", "#fff").text(String(xs[i])); }
+    });
+    const rows = xs.map((x, i) => {
+      const tr = html`<tr style="cursor:pointer;${sel === i ? "background:#fff4e6;font-weight:600" : ""}"><td><span style="color:${colr(i)}">■</span> ${String(x)}</td><td>${ni[i]}</td><td>${fm(ni[i] / n)}</td><td>${Ni[i]}</td><td>${fm(Ni[i] / n)}</td></tr>`;
+      tr.onclick = () => { sel = sel === i ? -1 : i; draw(); };
+      return tr;
+    });
+    const msg = sel < 0 ? "Click a bar, a sector or a row." :
+      `The value ${String(xs[sel])} occurs ${ni[sel]} times: relative frequency ${fm(ni[sel] / n)}, sector angle ${fm(360 * ni[sel] / n, 1)}°. ${fm(100 * Ni[sel] / n, 0)}% of the observations are ≤ ${String(xs[sel])}.`;
+    box.replaceChildren(html`<div class="ix-row"><div>${bar.node()}</div><div style="text-align:center">${pie.node()}</div></div>
+      <table class="ix-tbl"><tr><th>xᵢ</th><th>nᵢ</th><th>fᵢ</th><th>Nᵢ</th><th>Fᵢ</th></tr>${rows}<tr><td><b>Total</b></td><td><b>${n}</b></td><td><b>1.00</b></td><td></td><td></td></tr></table>
+      <div class="ix-note">${msg}</div>`);
+  };
+  draw();
+  return box;
+}
+```
+:::
+
+## Continuous variables: classes and the histogram
+
+When a variable is continuous, like age or weight, almost every value occurs only once, and a table of all distinct values summarises nothing. Instead we **group** the values into intervals of equal width, the **classes** (or bins) $[a_{i-1}, a_i)$, and count how many observations fall in each. Each class is represented by its **midpoint** $x_i = (a_{i-1} + a_i)/2$.
+
+**Example.** The 50 workers in a factory have the following ages:
+
+$$\begin{aligned}
+&21, 43, 50, 25, 55, 30, 28, 40, 31, 51, 18, 47, 52, 34, 47, 32, 27, 41, 35, 54, 30, 48, 36, 43, 38,\\
+&33, 27, 39, 41, 43, 32, 22, 46, 52, 29, 32, 34, 34, 42, 36, 35, 28, 57, 56, 20, 38, 27, 27, 40, 35.
+\end{aligned}$$
+
+With the classes $[18, 28)$, $[28, 38)$, $[38, 48)$ and $[48, 58)$ the table is:
+
+| Class | $x_i$ | $n_i$ | $f_i$ | $N_i$ | $F_i$ |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| $[18, 28)$ | 23 | `r na[1]` | `r fmt(na[1] / 50)` | `r cumsum(na)[1]` | `r fmt(cumsum(na)[1] / 50)` |
+| $[28, 38)$ | 33 | `r na[2]` | `r fmt(na[2] / 50)` | `r cumsum(na)[2]` | `r fmt(cumsum(na)[2] / 50)` |
+| $[38, 48)$ | 43 | `r na[3]` | `r fmt(na[3] / 50)` | `r cumsum(na)[3]` | `r fmt(cumsum(na)[3] / 50)` |
+| $[48, 58)$ | 53 | `r na[4]` | `r fmt(na[4] / 50)` | `r cumsum(na)[4]` | `r fmt(cumsum(na)[4] / 50)` |
+| Total | | 50 | 1.00 | | |
+
+Note that the classes are closed on the left and open on the right: a worker aged 28 is counted in the second class, not the first. That way every value belongs to exactly one class.
+
+The **histogram** is the chart of this table: over each class we draw a rectangle whose height is the class frequency. Unlike a bar chart, the rectangles **touch**, because the classes cover the whole range of values. If we join the midpoints of the tops, the points $(x_i, n_i)$, and close the line on the axis half a class before the first and half a class after the last, we get the **frequency polygon**.
+
+What a histogram looks like depends on the choice of classes. In the interactive, change the width: with width 2 the bars turn into noise, and with width 20 all detail is lost. Then keep the width at 10 and move the start of the first class: the shape changes even though the data do not.
+
+::: {.ix-panel}
+::: {.ix-title}
+Histogram and frequency polygon
+:::
+
+```{ojs}
+//| echo: false
+viewof raw66b = Inputs.textarea({label: "Data", value: "21 43 50 25 55 30 28 40 31 51 18 47 52 34 47 32 27 41 35 54 30 48 36 43 38 33 27 39 41 43 32 22 46 52 29 32 34 34 42 36 35 28 57 56 20 38 27 27 40 35", rows: 3, width: "100%"})
+viewof h66 = Inputs.range([2, 20], {step: 1, value: 10, label: "Class width"})
+viewof a66 = Inputs.range([10, 20], {step: 1, value: 18, label: "Start of first class"})
+viewof poly66 = Inputs.toggle({label: "Frequency polygon", value: true})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => v.toFixed(d);
+  const vals = raw66b.split(/[\s,;]+/).filter(s => s !== "").map(Number).filter(Number.isFinite);
+  if (vals.length === 0) return html`<div class="ix-note">Enter at least one value.</div>`;
+  const n = vals.length, mn = d3.min(vals), mx = d3.max(vals);
+  const a0 = Math.min(a66, mn - ((mn - a66) % h66 + h66) % h66);
+  const k = Math.floor((mx - a0) / h66) + 1;
+  const br = d3.range(k + 1).map(i => a0 + i * h66);
+  const ni = d3.range(k).map(i => vals.filter(v => v >= br[i] && v < br[i + 1]).length), Ni = d3.cumsum(ni);
+  const W = 460, H = 220, L = 32, R = W - 10, B = 26;
+  const xs = d3.scaleLinear().domain([br[0] - h66, br[k] + h66]).range([L, R]), ys = d3.scaleLinear().domain([0, d3.max(ni) * 1.12]).range([H - B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  ys.ticks(5).forEach(t => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(t)).attr("y2", ys(t)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(t) + 3).attr("text-anchor", "end").style("font", "10px sans-serif").attr("fill", "#666").text(t); });
+  ni.forEach((c, i) => svg.append("rect").attr("x", xs(br[i])).attr("width", xs(br[i + 1]) - xs(br[i])).attr("y", ys(c)).attr("height", ys(0) - ys(c)).attr("fill", "#9ecae1").attr("stroke", "#4e79a7"));
+  const step = Math.max(1, Math.ceil((k + 1) / 9));
+  br.forEach((b, i) => { if (i % step === 0) svg.append("text").attr("x", xs(b)).attr("y", H - B + 14).attr("text-anchor", "middle").style("font", "10px sans-serif").attr("fill", "#444").text(b); });
+  if (poly66) {
+    const pts = [[br[0] - h66 / 2, 0], ...ni.map((c, i) => [(br[i] + br[i + 1]) / 2, c]), [br[k] + h66 / 2, 0]];
+    svg.append("path").attr("d", d3.line().x(p => xs(p[0])).y(p => ys(p[1]))(pts)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.2);
+    pts.forEach(p => svg.append("circle").attr("cx", xs(p[0])).attr("cy", ys(p[1])).attr("r", 3).attr("fill", "#f28e2b"));
+  }
+  // the observations as ticks under the axis
+  vals.forEach(v => svg.append("line").attr("x1", xs(v)).attr("x2", xs(v)).attr("y1", ys(0) + 1).attr("y2", ys(0) + 5).attr("stroke", "#333").attr("opacity", 0.5));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(0)).attr("y2", ys(0)).attr("stroke", "#333");
+  const tbl = k <= 12 ? html`<table class="ix-tbl"><tr><th>Class</th><th>xᵢ</th><th>nᵢ</th><th>fᵢ</th><th>Nᵢ</th><th>Fᵢ</th></tr>
+    ${ni.map((c, i) => html`<tr><td>[${br[i]}, ${br[i + 1]})</td><td>${fm((br[i] + br[i + 1]) / 2, h66 % 2 ? 1 : 0)}</td><td>${c}</td><td>${fm(c / n)}</td><td>${Ni[i]}</td><td>${fm(Ni[i] / n)}</td></tr>`)}</table>`
+    : html`<div class="ix-note">${k} classes: the table is shown for up to 12 classes.</div>`;
+  return html`<div>${svg.node()}${tbl}<div class="ix-note">n = ${n}, ${k} classes of width ${h66}. The ticks under the axis are the observations themselves.</div></div>`;
+}
+```
+:::
+
+There is no single "right" number of classes. A practical guideline is Sturges' rule, about $1 + \log_2 n$ classes, which gives 6 to 7 for $n = 50$. R uses it by default in `hist()`.
+
+When the classes do **not** have equal widths, the height of each rectangle must be the **density** $f_i / (a_i - a_{i-1})$, not the frequency. Then the **area** of each rectangle is the relative frequency of its class and the total area is 1, just as for a [probability density function](../probability-density-function/index.qmd).
+
+## In R
+
+`table()` counts frequencies, `prop.table()` turns them into relative frequencies and `cumsum()` accumulates them. For classes, `cut()` with `right = FALSE` creates intervals closed on the left.
+
+```{r}
+#| label: freq-r
+kids <- c(0, 0, 1, 2, 0, 0, 1, 2, 1, 1, 1, 1, 2, 2, 0, 4, 2, 3, 1, 0)
+ni <- table(kids)
+data.frame(n = c(ni), f = c(prop.table(ni)),
+           N = cumsum(ni), F = cumsum(prop.table(ni)))
+# ages grouped in classes [18, 28), [28, 38), ...
+classes <- cut(ages, breaks = c(18, 28, 38, 48, 58), right = FALSE)
+table(classes)
+```
+
+```{r}
+#| label: freq-plots
+#| fig-width: 8
+#| fig-height: 3.2
+#| fig-alt: "Left, a bar chart of the number of children; middle, a pie chart; right, a histogram of the ages with the frequency polygon."
+par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+barplot(ni, col = "#4e79a7", xlab = "Children", ylab = "Frequency")
+pie(ni, col = c("#4e79a7", "#f28e2b", "#59a14f", "#9ecae1", "#b07aa1"))
+h <- hist(ages, breaks = c(18, 28, 38, 48, 58), right = FALSE,
+          col = "#9ecae1", main = "", xlab = "Age", ylab = "Frequency")
+# polygon: through the midpoints, with zeros half a class outside
+lines(c(13, h$mids, 63), c(0, h$counts, 0), type = "b", col = "#f28e2b", lwd = 2)
+```
+
+## Summary
+
+- A frequency table gives, for each value, the frequency $n_i$, the relative frequency $f_i = n_i/n$ and the cumulative frequencies $N_i$, $F_i$.
+- Categorical variables, or discrete ones with few values: bar chart (bars that do not touch) or pie chart (angle $f_i \cdot 360^\circ$).
+- Continuous variables: group into classes $[a_{i-1}, a_i)$ and draw a histogram with touching rectangles, together with the frequency polygon.
+- The shape of a histogram depends on the width and the starting point of the classes.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz66 = [
+  {q: "Which chart suits the variable \"blood type\" (A, B, AB, O)?",
+   opts: ["A bar chart or a pie chart", "A histogram", "A frequency polygon"], ans: 0,
+   why: "Blood type is categorical. Histograms and frequency polygons need a numerical axis divided into classes."},
+  {q: "In a frequency table with n = 40, the cumulative frequency of the second-to-last value is 34. How many observations take the last value?",
+   opts: ["6", "34", "40", "It cannot be determined"], ans: 0,
+   why: "The cumulative frequency of the last value is always n = 40, so the last value occurs 40 − 34 = 6 times."},
+  {q: "Why do the bars of a histogram touch, while those of a bar chart do not?",
+   opts: ["Because the classes cover the whole range of values without gaps", "For purely visual reasons", "Because a histogram shows relative frequencies"], ans: 0,
+   why: "In a histogram every value in the range belongs to some class. In a bar chart the values are separate, e.g. there is nothing between 1 and 2 children."},
+  {q: "With classes [18, 28), [28, 38), …, where is a 38-year-old worker counted?",
+   opts: ["[38, 48)", "[28, 38)", "In both", "In neither"], ans: 0,
+   why: "The classes are closed on the left and open on the right, so 38 belongs only to [38, 48)."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz66.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz66.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check66 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In the age data, what proportion of workers are younger than 38? Enter it as a decimal or a percentage.
+
+```{ojs}
+//| echo: false
+check66(27 / 50)
+```
+
+**3.** In a pie chart of the number of children, how many degrees is the sector for women with two children?
+
+```{ojs}
+//| echo: false
+check66(90)
+```
+
+**4.** Rebuild the age table with five classes of width 8, starting at 18. Which class has the highest frequency? Check your answer in the interactive.
+
+**5.** A table has the class $[0, 10)$ with 20 observations and the class $[10, 40)$ with 30 observations. If we draw heights equal to the frequencies, what false impression does the histogram give? What are the correct heights?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The first two classes contain $N_2 = 27$ workers, so $F_2 = 27/50 = 0.54$, i.e. $54\%$.
+3. $f_3 = 5/20 = 0.25$, so $0.25 \cdot 360^\circ = 90^\circ$.
+4. The classes are $[18, 26)$, $[26, 34)$, $[34, 42)$, $[42, 50)$, $[50, 58)$ with frequencies `r paste(table(cut(ages, seq(18, 58, 8), right = FALSE)), collapse = ", ")`. The highest is $[34, 42)$.
+5. The second bar would be taller and three times as wide, suggesting that far more of the data are concentrated there. In fact the first class is the "denser" one. The correct heights are the densities: $0.4/10 = 0.04$ and $0.6/30 = 0.02$.
+:::
+
+---
+
+**Next post:** *Arithmetic, harmonic and geometric means: which one to use?*

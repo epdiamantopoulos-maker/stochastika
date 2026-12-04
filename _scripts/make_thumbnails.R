@@ -649,6 +649,44 @@ thumbs[["review-problems-3"]] <- function() {
   segments(940, 0, 1010, 0, lwd = 4, col = ink)
 }
 
+thumbs[["frequency-tables"]] <- function() {
+  ages <- c(21, 43, 50, 25, 55, 30, 28, 40, 31, 51, 18, 47, 52, 34, 47, 32, 27, 41, 35, 54,
+            30, 48, 36, 43, 38, 33, 27, 39, 41, 43, 32, 22, 46, 52, 29, 32, 34, 34, 42, 36,
+            35, 28, 57, 56, 20, 38, 27, 27, 40, 35)
+  br <- seq(16, 60, by = 4)
+  h <- hist(ages, breaks = br, right = FALSE, plot = FALSE)
+  blank(c(8, 68), c(0, max(h$counts) * 1.15))
+  rect(br[-length(br)], 0, br[-1], h$counts, col = a(col["blue"], 0.45), border = "white", lwd = 4)
+  lines(c(14, h$mids, 62), c(0, h$counts, 0), lwd = 8, col = col["orange"])
+  points(h$mids, h$counts, pch = 19, cex = 2.6, col = col["orange"])
+  segments(8, 0, 68, 0, lwd = 4, col = ink)
+}
+
+thumbs[["arithmetic-harmonic-geometric-mean"]] <- function() {
+  blank(c(0, 10), c(0, 4))
+  x <- c(1, 2, 2.5, 3, 4, 9)
+  segments(0.3, 1.2, 9.7, 1.2, lwd = 4, col = ink)
+  points(x, rep(1.6, length(x)), pch = 19, cex = 4, col = a(ink, 0.55))
+  m <- c(length(x) / sum(1 / x), exp(mean(log(x))), mean(x))
+  cl <- col[c("orange", "green", "blue")]
+  for (i in 1:3) {
+    segments(m[i], 1.2, m[i], 2.4 + 0.45 * i, lwd = 7, col = cl[i])
+    polygon(m[i] + c(-0.35, 0.35, 0), 2.4 + 0.45 * i + c(0.35, 0.35, -0.1), col = cl[i], border = NA)
+  }
+}
+
+thumbs[["quartiles-boxplot"]] <- function() {
+  blank(c(-0.5, 8), c(0, 4))
+  x <- c(0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 4, 7)
+  segments(0, 2, 1, 2, lwd = 7, col = ink); segments(2.5, 2, 4, 2, lwd = 7, col = ink)
+  segments(c(0, 4), 1.6, c(0, 4), 2.4, lwd = 7, col = ink)
+  rect(1, 1.3, 2.5, 2.7, col = a(col["blue"], 0.45), border = ink, lwd = 7)
+  segments(2, 1.3, 2, 2.7, lwd = 12, col = ink)
+  points(7, 2, cex = 5, lwd = 7, col = col["orange"])
+  segments(4.75, 0.9, 4.75, 3.1, lwd = 5, lty = 2, col = col["orange"])
+  segments(-0.5, 0.6, 8, 0.6, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
