@@ -1,0 +1,321 @@
+---
+title: "Προσομοιώνοντας τους νόμους ορίων σε R"
+description: "Πρακτικός οδηγός προσομοίωσης σε R για τον νόμο των μεγάλων αριθμών και το κεντρικό οριακό θεώρημα: set.seed, replicate, πίνακες και rowMeans, τρέχοντες μέσοι με cumsum, ιστογράμματα και QQ-plots τυποποιημένων μέσων, και πόσες επαναλήψεις χρειάζονται για δεδομένη ακρίβεια."
+date: 2027-05-31
+image: thumbnail.png
+categories: [Στατιστική, Προσομοίωση, R, Διαδραστικό]
+keywords: [προσομοίωση σε R, Monte Carlo, replicate, rowMeans, set.seed, cumsum, QQ-plot, qqnorm, νόμος των μεγάλων αριθμών, κεντρικό οριακό θεώρημα, πλήθος επαναλήψεων]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στα προηγούμενα άρθρα της ενότητας είδαμε τον [νόμο των μεγάλων αριθμών](../weak-strong-law-of-large-numbers/index.qmd) και το [ΚΟΘ](../central-limit-theorem/index.qmd) μέσα από διαδραστικά. Εδώ μαθαίνουμε να κάνουμε τα ίδια πειράματα μόνοι μας σε R, με λίγες γραμμές κώδικα. Οι τεχνικές είναι γενικές: με αυτές μπορείτε να ελέγξετε σχεδόν κάθε αποτέλεσμα πιθανοτήτων, πριν ή αντί να το αποδείξετε.
+
+## Τα βασικά εργαλεία
+
+Τρία πράγματα χρειάζονται σχεδόν σε κάθε προσομοίωση.
+
+**Τυχαίοι αριθμοί.** Για κάθε κατανομή η R έχει μια συνάρτηση `r...`: `runif`, `rnorm`, `rexp`, `rbinom`, `rpois`, `rcauchy` και άλλες. Το πρώτο όρισμα είναι πάντα το πλήθος των τιμών. Για ένα ζάρι χρησιμοποιούμε τη `sample()`.
+
+**Αναπαραγωγιμότητα.** Η `set.seed()` καθορίζει την αφετηρία της γεννήτριας. Με τον ίδιο σπόρο, ο κώδικας δίνει κάθε φορά τα ίδια αποτελέσματα, ώστε να μπορεί να τα ελέγξει και κάποιος άλλος.
+
+**Επανάληψη.** Η `replicate(R, έκφραση)` υπολογίζει την έκφραση $R$ φορές και επιστρέφει τα αποτελέσματα σε διάνυσμα.
+
+```{r}
+#| label: basics
+set.seed(1)
+sample(1:6, 10, replace = TRUE)          # 10 ρίψεις ζαριού
+round(rexp(5, rate = 2), 3)              # 5 τιμές από Exp(2)
+# 10000 φορές: ο μέσος 30 ρίψεων ζαριού
+xbar <- replicate(10000, mean(sample(1:6, 30, replace = TRUE)))
+c(mean = mean(xbar), sd = sd(xbar), theory = sqrt(35 / 12) / sqrt(30))
+```
+
+Η τυπική απόκλιση των 10.000 μέσων συμφωνεί με το [τυπικό σφάλμα](../sampling-distribution-of-the-mean/index.qmd) $\sigma/\sqrt n$.
+
+**Πίνακες αντί για βρόχους.** Η `replicate()` είναι βολική αλλά όχι πάντα γρήγορη. Όταν όλα τα δείγματα έχουν το ίδιο μέγεθος, είναι πολύ ταχύτερο να γεμίσουμε έναν πίνακα με $R$ γραμμές και $n$ στήλες και να πάρουμε τους μέσους των γραμμών με τη `rowMeans()`:
+
+```{r}
+#| label: matrix
+R <- 10000; n <- 30
+X <- matrix(sample(1:6, R * n, replace = TRUE), nrow = R)  # κάθε γραμμή ένα δείγμα
+xbar2 <- rowMeans(X)
+c(mean = mean(xbar2), sd = sd(xbar2))
+system.time(replicate(R, mean(sample(1:6, n, replace = TRUE))))["elapsed"]
+system.time(rowMeans(matrix(sample(1:6, R * n, replace = TRUE), nrow = R)))["elapsed"]
+```
+
+## Ο νόμος των μεγάλων αριθμών
+
+Ο **τρέχων μέσος** $\bar X_k = (X_1 + \cdots + X_k)/k$ για $k = 1, \ldots, N$ υπολογίζεται με μία γραμμή: `cumsum(x) / seq_along(x)`. Με τη `matplot()` σχεδιάζουμε πολλές ακολουθίες μαζί.
+
+```{r}
+#| label: lln-paths
+#| fig-width: 7
+#| fig-height: 3.4
+#| fig-alt: "Πέντε τροχιές του τρέχοντος μέσου ρίψεων ζαριού σε λογαριθμικό άξονα, που ξεκινούν διασκορπισμένες και συγκλίνουν στο 3,5."
+running_mean <- function(x) cumsum(x) / seq_along(x)
+N <- 5000
+paths <- replicate(5, running_mean(sample(1:6, N, replace = TRUE)))
+par(mar = c(4, 4, 1, 1))
+matplot(1:N, paths, type = "l", lty = 1, log = "x", ylim = c(2, 5),
+        xlab = "Πλήθος ρίψεων", ylab = "Τρέχων μέσος")
+abline(h = 3.5, lty = 2)
+```
+
+Για να ελέγξουμε τον ασθενή νόμο ποσοτικά, εκτιμάμε την πιθανότητα $P(|\bar X_n - \mu| \ge \varepsilon)$ για διάφορα $n$ και τη συγκρίνουμε με το [φράγμα Chebyshev](../markov-chebyshev-inequalities/index.qmd) $\sigma^2/(n\varepsilon^2)$:
+
+```{r}
+#| label: lln-prob
+eps <- 0.2; sigma2 <- 35 / 12
+p_far <- function(n, R = 5000) {
+  xbar <- rowMeans(matrix(sample(1:6, R * n, replace = TRUE), nrow = R))
+  mean(abs(xbar - 3.5) >= eps)
+}
+ns <- c(10, 50, 100, 500)
+rbind(n = ns, simulation = sapply(ns, p_far), chebyshev = pmin(1, sigma2 / (ns * eps^2)))
+```
+
+## Το κεντρικό οριακό θεώρημα
+
+Για το ΚΟΘ τυποποιούμε τους μέσους, $Z = (\bar X_n - \mu)/(\sigma/\sqrt n)$, και τους συγκρίνουμε με την $N(0, 1)$. Το ιστόγραμμα με την καμπύλη `dnorm` από πάνω είναι η πρώτη ματιά:
+
+```{r}
+#| label: clt-hist
+#| fig-width: 8
+#| fig-height: 3
+#| fig-alt: "Τρία ιστογράμματα τυποποιημένων μέσων δειγμάτων από εκθετική κατανομή για n = 2, 10 και 50, με την καμπύλη της τυπικής κανονικής. Για n = 2 το ιστόγραμμα είναι ασύμμετρο, για n = 50 σχεδόν ταυτίζεται με την καμπύλη."
+std_means <- function(n, R = 10000) {
+  xbar <- rowMeans(matrix(rexp(R * n), nrow = R))   # Exp(1): mu = sigma = 1
+  (xbar - 1) / (1 / sqrt(n))
+}
+par(mfrow = c(1, 3), mar = c(3, 3, 2, 1))
+for (n in c(2, 10, 50)) {
+  hist(std_means(n), breaks = 50, freq = FALSE, xlim = c(-4, 5), col = "#9ecae1",
+       border = "white", main = paste("n =", n), xlab = "", ylab = "")
+  curve(dnorm(x), add = TRUE, lwd = 2, col = "#c62828")
+}
+```
+
+Πιο ευαίσθητο εργαλείο είναι το **διάγραμμα ποσοστημορίων** (QQ-plot). Ταξινομούμε τις τιμές και τις σχεδιάζουμε απέναντι στα αντίστοιχα ποσοστημόρια της $N(0, 1)$. Αν οι τιμές είναι κανονικές, τα σημεία πέφτουν πάνω στην ευθεία $y = x$. Καμπύλωση στα άκρα σημαίνει διαφορετικές ουρές: προς τα πάνω δεξιά σημαίνει βαρύτερη δεξιά ουρά, δηλαδή θετική ασυμμετρία. Στην R: `qqnorm(z); qqline(z)`. Θα χρησιμοποιήσουμε το QQ-plot ξανά στους ελέγχους κανονικότητας.
+
+Στο διαδραστικό, το QQ-plot των τυποποιημένων μέσων 1000 δειγμάτων. Δοκιμάστε τον εκθετικό πληθυσμό: για $n = 2$ τα σημεία ξεφεύγουν προς τα πάνω δεξιά, και ευθυγραμμίζονται όσο αυξάνεται το $n$. Με την Cauchy δεν ευθυγραμμίζονται ποτέ, όπως εξηγήσαμε στο άρθρο για τις [βαριές ουρές](../cauchy-heavy-tails/index.qmd). Εκεί η τυποποίηση γίνεται με τη διάμεσο και το μισό ενδοτεταρτημοριακό εύρος, γιατί η μέση τιμή και η διακύμανση δεν υπάρχουν.
+
+::: {.ix-panel}
+::: {.ix-title}
+QQ-plot των τυποποιημένων μέσων
+:::
+
+```{ojs}
+//| echo: false
+pops79 = new Map([
+  ["Ομοιόμορφη U(0, 1)", {key: "unif", mu: 0.5, sd: Math.sqrt(1 / 12)}],
+  ["Εκθετική με μέση τιμή 1", {key: "exp", mu: 1, sd: 1}],
+  ["Bernoulli με p = 0,1", {key: "b01", mu: 0.1, sd: 0.3}],
+  ["Cauchy", {key: "cau", mu: null, sd: null}]
+])
+viewof pop79 = Inputs.select(pops79, {label: "Πληθυσμός", value: pops79.get("Εκθετική με μέση τιμή 1")})
+viewof n79 = Inputs.range([1, 100], {step: 1, value: 2, label: "Μέγεθος δείγματος n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = v => (+v.toFixed(1)).toString().replace(".", ",").replace("-", "−");
+  let t = (n79 * 40503 + pop79.key.length * 7) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const gen = {unif: rnd, exp: () => -Math.log(1 - rnd()), b01: () => rnd() < 0.1 ? 1 : 0, cau: () => Math.tan(Math.PI * (rnd() - 0.5))}[pop79.key];
+  const R = 1000, n = n79;
+  const means = d3.range(R).map(() => { let s = 0; for (let i = 0; i < n; i++) s += gen(); return s / n; });
+  let z;
+  if (pop79.key === "cau") { const s = [...means].sort((a, b) => a - b), med = d3.quantile(s, 0.5), iqr = d3.quantile(s, 0.75) - d3.quantile(s, 0.25);
+    z = means.map(m => (m - med) / (iqr / 1.349)); }
+  else z = means.map(m => (m - pop79.mu) / (pop79.sd / Math.sqrt(n)));
+  z.sort((a, b) => a - b);
+  // ποσοστημόρια της N(0, 1) με προσέγγιση της αντίστροφης (Acklam)
+  const qn = p => { const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00],
+    b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01],
+    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00],
+    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - 0.02425) return -qn(1 - p);
+    const q = p - 0.5, r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); };
+  const th = z.map((_, i) => qn((i + 0.5) / R));
+  const W = 360, H = 300, L = 34, Rr = W - 10, T = 10, B = H - 24, lim = 5;
+  const xs = d3.scaleLinear([-3.5, 3.5], [L, Rr]), ys = d3.scaleLinear([-lim, lim], [B, T]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "420px");
+  [-4, -2, 0, 2, 4].forEach(v => { svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v)); });
+  [-3, -2, -1, 0, 1, 2, 3].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v)));
+  svg.append("line").attr("x1", xs(-3.5)).attr("x2", xs(3.5)).attr("y1", ys(-3.5)).attr("y2", ys(3.5)).attr("stroke", "#c62828").attr("stroke-width", 1.6);
+  z.forEach((v, i) => svg.append("circle").attr("cx", xs(th[i])).attr("cy", ys(v)).attr("r", 2).attr("fill", Math.abs(v) > lim ? "#f28e2b" : "#4e79a7").attr("opacity", 0.7));
+  const out = z.filter(v => Math.abs(v) > lim).length;
+  return html`<div>${svg.node()}
+    <div class="ix-note">Οριζόντια: ποσοστημόρια της N(0, 1). Κατακόρυφα: οι 1000 τυποποιημένοι μέσοι, ταξινομημένοι. ${out ? `<span style="color:#f28e2b">●</span> ${out} τιμές βγαίνουν έξω από το ±5 και φαίνονται στο άκρο.` : ""}</div></div>`;
+}
+```
+:::
+
+## Πόσες επαναλήψεις χρειάζονται;
+
+Μια προσομοίωση είναι κι αυτή δειγματοληψία, οπότε έχει σφάλμα. Αν εκτιμάμε μια πιθανότητα $p$ με $R$ επαναλήψεις, από το ΚΟΘ το περιθώριο σφάλματος 95% είναι $1{,}96\sqrt{p(1 - p)/R}$. Για περιθώριο το πολύ $\varepsilon$ χρειάζονται
+
+$$R \ge \left(\frac{1{,}96}{\varepsilon}\right)^2 p(1 - p).$$
+
+Αν δεν ξέρουμε το $p$, βάζουμε $p = 0{,}5$, που δίνει το μεγαλύτερο $R$. Αν εκτιμάμε μια μέση τιμή, στη θέση του $p(1 - p)$ μπαίνει η διακύμανση $\sigma^2$, που την εκτιμάμε από μια μικρή πιλοτική προσομοίωση.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πόσες επαναλήψεις Monte Carlo;
+:::
+
+```{ojs}
+//| echo: false
+viewof eps79 = Inputs.select([0.05, 0.01, 0.005, 0.001], {label: "Περιθώριο σφάλματος ε", value: 0.01, format: v => String(v).replace(".", ",")})
+viewof p79 = Inputs.range([0.001, 0.5], {step: 0.001, value: 0.5, label: "Εκτιμώμενη πιθανότητα p"})
+viewof conf79 = Inputs.radio(new Map([["90%", 1.645], ["95%", 1.96], ["99%", 2.576]]), {value: 1.96, label: "Επίπεδο εμπιστοσύνης"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const R = Math.ceil((conf79 / eps79) ** 2 * p79 * (1 - p79));
+  return html`<table class="ix-tbl">
+    <tr><td>Απαιτούμενες επαναλήψεις R</td><td><b>${R.toLocaleString("el-GR")}</b></td></tr>
+    <tr><td>Με p = 0,5 (χειρότερη περίπτωση)</td><td>${Math.ceil((conf79 / eps79) ** 2 * 0.25).toLocaleString("el-GR")}</td></tr>
+  </table>
+  <div class="ix-note">Για μικρά p αρκούν λιγότερες επαναλήψεις για το ίδιο απόλυτο σφάλμα ε. Προσοχή όμως: με p = 0,001 και ε = 0,001 το σχετικό σφάλμα είναι 100%. Για σπάνια ενδεχόμενα χρειάζεται ε πολύ μικρότερο από το p.</div>`;
+}
+```
+:::
+
+```{r}
+#| label: reps
+reps_needed <- function(eps, p = 0.5, z = 1.96) ceiling((z / eps)^2 * p * (1 - p))
+reps_needed(c(0.05, 0.01, 0.005, 0.001))
+# έλεγχος: εκτίμηση της P(άθροισμα δύο ζαριών = 7) = 1/6 με R = 21.342 επαναλήψεις
+R <- reps_needed(0.005, p = 1/6)
+est <- replicate(200, mean(sample(1:6, R, TRUE) + sample(1:6, R, TRUE) == 7))
+mean(abs(est - 1/6) <= 0.005)     # περίπου 0,95
+```
+
+## Σύνοψη
+
+- `set.seed()` για αναπαραγωγιμότητα, `r...()` για τυχαίους αριθμούς, `replicate()` για επαναλήψεις, `matrix()` με `rowMeans()` για ταχύτητα.
+- Τρέχων μέσος: `cumsum(x) / seq_along(x)`. Πολλές τροχιές με `matplot()`.
+- Για το ΚΟΘ: τυποποιημένοι μέσοι, ιστόγραμμα με `dnorm`, και QQ-plot με `qqnorm()` και `qqline()`.
+- Για περιθώριο σφάλματος $\varepsilon$ σε πιθανότητα $p$: $R \ge (1{,}96/\varepsilon)^2 p(1 - p)$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz79 = [
+  {q: "Τι επιστρέφει η cumsum(x) / seq_along(x) για ένα διάνυσμα x;",
+   opts: ["Τους τρέχοντες μέσους x̄₁, x̄₂, …", "Τον μέσο όλων των x", "Τα αθροίσματα των x"], ans: 0,
+   why: "Το k-οστό στοιχείο είναι (x₁ + … + xₖ)/k."},
+  {q: "Σε ένα QQ-plot τα σημεία ανεβαίνουν πάνω από την ευθεία στο δεξί άκρο. Τι σημαίνει;",
+   opts: ["Βαρύτερη δεξιά ουρά από την κανονική", "Ελαφρύτερη δεξιά ουρά", "Τέλεια κανονικότητα"], ans: 0,
+   why: "Οι μεγαλύτερες τιμές του δείγματος είναι μεγαλύτερες από τα αντίστοιχα ποσοστημόρια της κανονικής."},
+  {q: "Γιατί η matrix() με rowMeans() είναι πιο γρήγορη από την replicate();",
+   opts: ["Γιατί κάνει όλους τους υπολογισμούς διανυσματικά, σε μεταγλωττισμένο κώδικα", "Γιατί χρησιμοποιεί λιγότερους τυχαίους αριθμούς", "Δεν είναι πιο γρήγορη"], ans: 0,
+   why: "Η replicate() καλεί μια συνάρτηση της R R φορές. Η rowMeans() κάνει όλη τη δουλειά με μία κλήση."},
+  {q: "Τι κάνει η set.seed(1);",
+   opts: ["Ορίζει την αφετηρία της γεννήτριας, για αναπαραγώγιμα αποτελέσματα", "Κάνει τους αριθμούς πιο τυχαίους", "Επαναφέρει τη μνήμη της R"], ans: 0,
+   why: "Με τον ίδιο σπόρο η γεννήτρια παράγει την ίδια ακολουθία, άρα ο κώδικας δίνει τα ίδια αποτελέσματα."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz79.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz79.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check79 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    s = s.replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Θέλετε να εκτιμήσετε με προσομοίωση μια πιθανότητα που πιστεύετε ότι είναι περίπου $0{,}2$, με περιθώριο σφάλματος $0{,}01$ (95%). Πόσες επαναλήψεις χρειάζονται;
+
+```{ojs}
+//| echo: false
+check79(6147)
+```
+
+**3.** Η πρόταση `mean(replicate(10000, sum(sample(1:6, 3, TRUE)) >= 15))` εκτιμά μια πιθανότητα. Ποια είναι η ακριβής τιμή της; Γράψτε την ως κλάσμα ή δεκαδικό.
+
+```{ojs}
+//| echo: false
+check79(20 / 216)
+```
+
+**4.** Γράψτε κώδικα R που εκτιμά με προσομοίωση την πιθανότητα ο μέσος 25 τιμών από την $U(0, 1)$ να ξεπερνά το $0{,}55$, και συγκρίνετε με το ΚΟΘ.
+
+**5.** Τι θα δείξει ένα QQ-plot των τυποποιημένων μέσων για Bernoulli $p = 0{,}1$ και $n = 5$; Γιατί;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $R \ge (1{,}96/0{,}01)^2 \cdot 0{,}2 \cdot 0{,}8$ $= 38416 \cdot 0{,}16$ $= 6146{,}6$, άρα $R = 6147$.
+3. Οι συνδυασμοί τριών ζαριών με άθροισμα 15, 16, 17 και 18 είναι 10, 6, 3 και 1, σύνολο 20 από τους $6^3 = 216$. Άρα $20/216 \approx 0{,}0926$.
+4. Για παράδειγμα:
+   ```r
+   xbar <- rowMeans(matrix(runif(1e5 * 25), ncol = 25))
+   c(sim = mean(xbar > 0.55), clt = 1 - pnorm(0.55, 0.5, sqrt(1/12) / 5))
+   ```
+   Το ΚΟΘ δίνει $1 - \Phi(0{,}05/0{,}0577)$ $= 1 - \Phi(0{,}866)$ $\approx 0{,}193$, πολύ κοντά στην προσομοίωση.
+5. Ο μέσος 5 τιμών Bernoulli παίρνει μόνο τις τιμές $0, 0{,}2, \ldots, 1$, άρα το QQ-plot θα δείξει οριζόντια «σκαλοπάτια». Επιπλέον, με $p = 0{,}1$ η τιμή 0 έχει πιθανότητα $0{,}9^5 \approx 0{,}59$, οπότε το πρώτο σκαλοπάτι πιάνει πάνω από το μισό διάγραμμα. Τα σκαλοπάτια ανεβαίνουν απότομα δεξιά: έντονη θετική ασυμμετρία.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: νόμοι ορίων και δειγματοληψία.*
