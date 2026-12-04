@@ -1,0 +1,259 @@
+---
+title: "Population, sample and parameter: what we are trying to estimate"
+description: "The parametric statistical model: the population as a distribution we know as a family but not as a member, the unknown parameters θ, example models (Bernoulli, Poisson, normal, exponential, uniform) and point estimation as the first step of estimation theory, with a 'fit by eye' interactive and R."
+date: 2027-06-04
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [parametric model, parameter, estimation, point estimation, interval estimation, family of distributions, parameter space, population, sample, statistical inference]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+wait <- c(7.3, 2.6, 5.2, 4.2, 0.9, 0.9, 9.6, 0, 0.3, 0.5, 0.3, 1.7, 0.7, 17.7, 2.4, 0.8, 1.6, 5.1, 5, 7.3,
+          3.7, 0.6, 8.6, 3.4, 2.4, 7.4, 0.6, 5.8, 3.2, 13.9, 11.5, 4, 2.5, 6.4, 1.4, 6.2, 2.7, 11.9, 2.2, 3.8)
+```
+
+This post starts **estimation**. In the [sampling section](../samples-and-statistics/index.qmd) we met the population, the sample and statistics, and in the [limit theorems](../limit-theorems-inference/index.qmd) we saw why we can trust the sample mean. Here we take a step back and ask: what exactly are we trying to estimate?
+
+## The population as a distribution
+
+When we know the distribution of a random variable, that is its probability mass or density function $f(x)$, we can compute all of its characteristics: mean, variance, probabilities, quantiles. That is what we did throughout the section on distributions.
+
+In practice, though, most of the time we know, or reasonably assume, **the kind** of distribution but not **exactly which one** it is. For example:
+
+- The time between two calls to a call centre is plausibly [exponential](../exponential-distribution/index.qmd), but with which $\lambda$?
+- The height of adult women is roughly [normal](../normal-distribution/index.qmd), but with which $\mu$ and which $\sigma$?
+- The number of defects in a piece of fabric is [Poisson](../poisson-distribution/index.qmd), but with which $\lambda$?
+- The answer of a random voter in a poll is Bernoulli, but with which $p$?
+
+In each case the population is described by a **family** of distributions, and the member of the family is fixed by one or more numbers we do not know. These numbers are the **parameters**.
+
+## The parametric model
+
+A **parametric statistical model** consists of:
+
+- a family of distributions $f(x; \theta)$, where $\theta$ is the unknown parameter, a number or a vector, e.g. $\theta = (\mu, \sigma)$,
+- the **parameter space** $\Theta$, the set of possible values of $\theta$, e.g. $\lambda > 0$ or $0 \le p \le 1$,
+- the assumption that the observations $X_1, \ldots, X_n$ are independent, with distribution $f(x; \theta)$ for the **same**, unknown value of $\theta$.
+
+The aim of estimation is to use the sample $x_1, \ldots, x_n$ to say something about $\theta$. Once we estimate $\theta$, we also estimate everything that depends on it: probabilities, means, predictions.
+
+| Model | Parameter | Meaning | Natural estimate |
+|:--|:--|:--|:--|
+| Bernoulli$(p)$ | $p \in [0, 1]$ | population proportion | sample proportion $\hat p$ |
+| Poisson$(\lambda)$ | $\lambda > 0$ | mean number of events | $\bar x$ |
+| $N(\mu, \sigma^2)$ | $\mu$, $\sigma > 0$ | centre and spread | $\bar x$ and $s$ |
+| Exp$(\lambda)$ | $\lambda > 0$ | event rate | $1/\bar x$ |
+| $U(0, \theta)$ | $\theta > 0$ | upper limit of the values | $\max x_i$ |
+
+The last column shows that there is often a "natural" estimate. For the exponential, since $E(X) = 1/\lambda$, it makes sense to estimate $\lambda$ by $n/(x_1 + \cdots + x_n) = 1/\bar x$. For the uniform $U(0, \theta)$, no value exceeds $\theta$, so the largest observation is a reasonable first estimate. How good these "natural" choices are, and how to find estimates when there is no obvious choice, are the topics of the next posts.
+
+## Fitting by eye
+
+Before the formulas, let's try to estimate a parameter by eye. In the interactive, choose a dataset and move the model parameter until the curve, or the bars, match the histogram as well as possible. Then press "Show the estimate" to see what the corresponding formula suggests.
+
+::: {.ix-panel}
+::: {.ix-title}
+Which parameter value fits the data?
+:::
+
+```{ojs}
+//| echo: false
+data81 = new Map([
+  ["Waiting times at a checkout (minutes), Exp(λ) model", {key: "exp", x: [7.3, 2.6, 5.2, 4.2, 0.9, 0.9, 9.6, 0, 0.3, 0.5, 0.3, 1.7, 0.7, 17.7, 2.4, 0.8, 1.6, 5.1, 5, 7.3, 3.7, 0.6, 8.6, 3.4, 2.4, 7.4, 0.6, 5.8, 3.2, 13.9, 11.5, 4, 2.5, 6.4, 1.4, 6.2, 2.7, 11.9, 2.2, 3.8]}],
+  ["Heights of 50 students (cm), N(μ, σ²) model", {key: "norm", x: [174, 168, 179, 177, 185, 178, 162, 170, 187, 186, 177, 172, 175, 172, 172, 173, 181, 172, 171, 170, 184, 173, 182, 182, 177, 170, 182, 179, 165, 182, 173, 180, 166, 160, 179, 169, 170, 179, 168, 167, 183, 173, 182, 158, 165, 165, 173, 169, 178, 158]}],
+  ["Defects per roll of fabric, Poisson(λ) model", {key: "pois", x: [1, 3, 5, 1, 1, 3, 2, 4, 5, 1, 1, 2, 1, 2, 1, 1, 2, 4, 2, 4, 4, 3, 1, 1, 1, 2, 2, 5, 1, 5, 2, 0, 1, 0, 0, 2, 2, 3, 2, 2]}]
+])
+viewof ds81 = Inputs.select(data81, {label: "Data"})
+viewof par81 = ds81.key === "norm"
+  ? Inputs.form({a: Inputs.range([150, 195], {step: 0.5, value: 165, label: "μ"}), b: Inputs.range([2, 20], {step: 0.1, value: 12, label: "σ"})})
+  : Inputs.form({a: Inputs.range(ds81.key === "exp" ? [0.05, 1] : [0.2, 6], {step: 0.01, value: ds81.key === "exp" ? 0.6 : 4, label: "λ"})})
+viewof show81 = Inputs.toggle({label: "Show the estimate", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const x = ds81.x, n = x.length, m = d3.mean(x), sdn = Math.sqrt(d3.mean(x, v => (v - m) ** 2));
+  const W = 460, H = 210, L = 12, R = W - 10, B = H - 22;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  let lf = 0, est;
+  if (ds81.key === "pois") {
+    const kmax = 9, cnt = d3.range(kmax + 1).map(k => x.filter(v => v === k).length / n);
+    const pmf = (k, l) => Math.exp(-l + k * Math.log(l) - d3.sum(d3.range(1, k + 1), Math.log));
+    const xs = d3.scaleBand(d3.range(kmax + 1), [L, R]).padding(0.25), ys = d3.scaleLinear([0, 0.45], [B, 8]);
+    cnt.forEach((c, k) => svg.append("rect").attr("x", xs(k)).attr("width", xs.bandwidth()).attr("y", ys(c)).attr("height", B - ys(c)).attr("fill", "#9ecae1"));
+    d3.range(kmax + 1).forEach(k => { const p = pmf(k, par81.a);
+      svg.append("line").attr("x1", xs(k) + xs.bandwidth() / 2).attr("x2", xs(k) + xs.bandwidth() / 2).attr("y1", B).attr("y2", ys(p)).attr("stroke", "#c62828").attr("stroke-width", 2);
+      svg.append("circle").attr("cx", xs(k) + xs.bandwidth() / 2).attr("cy", ys(p)).attr("r", 4).attr("fill", "#c62828");
+      svg.append("text").attr("x", xs(k) + xs.bandwidth() / 2).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(k); });
+    lf = d3.mean(x, k => Math.log(pmf(k, par81.a)));
+    est = html`λ̂ = x̄ = <b>${fm(m)}</b>`;
+  } else {
+    const lo = ds81.key === "exp" ? 0 : 150, hi = ds81.key === "exp" ? 20 : 195, bw = ds81.key === "exp" ? 1.5 : 3;
+    const xs = d3.scaleLinear([lo, hi], [L, R]);
+    const bins = d3.bin().domain([lo, hi]).thresholds(d3.range(lo, hi, bw))(x);
+    const pdf = ds81.key === "exp" ? v => v < 0 ? 0 : par81.a * Math.exp(-par81.a * v)
+      : v => Math.exp(-0.5 * ((v - par81.a) / par81.b) ** 2) / (par81.b * Math.sqrt(2 * Math.PI));
+    const g = d3.range(lo, hi, (hi - lo) / 300);
+    const ymax = Math.max(d3.max(bins, b => b.length / n / bw), d3.max(g, pdf)) * 1.08;
+    const ys = d3.scaleLinear([0, ymax], [B, 8]);
+    bins.forEach(b => svg.append("rect").attr("x", xs(b.x0) + 0.5).attr("width", Math.max(0, xs(b.x1) - xs(b.x0) - 1)).attr("y", ys(b.length / n / bw)).attr("height", B - ys(b.length / n / bw)).attr("fill", "#9ecae1"));
+    svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(pdf(v)))(g)).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2.4);
+    xs.ticks(8).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+    lf = d3.mean(x, v => Math.log(Math.max(1e-300, pdf(v))));
+    est = ds81.key === "exp" ? html`λ̂ = 1/x̄ = 1/${fm(m)} = <b>${fm(1 / m)}</b>` : html`μ̂ = x̄ = <b>${fm(m, 2)}</b> and σ̂ = <b>${fm(sdn, 2)}</b> (dividing by n)`;
+  }
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">■</span> data (n = ${n}) &nbsp; <span style="color:#c62828">—</span> model with the values you chose</div>
+    <table class="ix-tbl"><tr><td>Mean log-probability of the data (larger = better)</td><td>${fm(lf)}</td></tr>
+    ${show81 ? html`<tr><td>Estimate from the formula</td><td>${est}</td></tr>` : ""}</table></div>`;
+}
+```
+:::
+
+The table also shows a number that measures how "probable" the data are under the model you chose: the average of $\ln f(x_i; \theta)$. The better the curve fits, the larger it gets. You will see that it is maximized exactly at the formula's estimate. This is no coincidence: it is the idea behind the method of maximum likelihood, which we will meet in a few posts.
+
+## Point and interval estimation
+
+Estimation gives two kinds of answers about the unknown parameter:
+
+- **Point estimate**: a single number, our "best guess", e.g. "$\hat\lambda = 0.227$ arrivals per minute".
+- **Interval estimate**: a range of values together with a confidence level, e.g. "$\lambda$ is between $0.16$ and $0.30$, with 95% confidence".
+
+A point estimate on its own does not say how reliable it is. An estimate from 40 waiting times and one from 4000 may give the same number, but the second is much more precise. That is why estimation always looks at the **sampling distribution** of the estimate as well. The next posts follow this order: first what an estimator is and what makes it good, then how we construct estimators, and finally confidence intervals.
+
+## A model is always a simplification
+
+No real population is exactly exponential or normal. Heights cannot be negative, while the normal gives a tiny probability to negative values. Waiting times have a minimum service duration. A model is useful when it describes **well enough** the features we care about. Whether a model fits the data is checked with tools such as the [QQ-plot](../simulating-limit-theorems-r/index.qmd) and goodness-of-fit tests, which we will see in the section on hypothesis tests.
+
+When we do not want to commit to any family, we can estimate characteristics of the population directly, such as the mean or the median, without a model. This is the **nonparametric** approach.
+
+## In R
+
+```{r}
+#| label: models-r
+# waiting times: estimate of λ and a probability from the model
+lambda_hat <- 1 / mean(wait)
+c(lambda_hat = lambda_hat, P_over_10 = exp(-lambda_hat * 10), observed = mean(wait > 10))
+# mean log-likelihood for several λ: maximized at 1/x̄
+lam <- seq(0.1, 0.5, by = 0.001)
+loglik <- sapply(lam, function(l) mean(dexp(wait, rate = l, log = TRUE)))
+lam[which.max(loglik)]
+```
+
+The model predicts that about $`r fmt(100 * exp(-10 / mean(wait)), 1)`\%$ of customers wait more than 10 minutes. In the sample the proportion is $`r fmt(100 * mean(wait > 10), 1)`\%$.
+
+## Summary
+
+- In estimation the population is described by a family of distributions $f(x; \theta)$, with an unknown parameter $\theta$ in a parameter space $\Theta$.
+- The goal is to estimate $\theta$ from the sample, and through it everything that depends on it.
+- Point estimate: a number. Interval estimate: an interval with a confidence level.
+- The model is a simplification. We need to check that it fits the data well enough.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz81 = [
+  {q: "What is the parameter space of the Bernoulli(p) model?",
+   opts: ["[0, 1]", "The positive reals", "{0, 1}"], ans: 0,
+   why: "The parameter p is a probability, so it takes values in [0, 1]. {0, 1} are the possible values of the variable, not of the parameter."},
+  {q: "How many parameters does the N(μ, σ²) model have?",
+   opts: ["Two", "One", "None"], ans: 0,
+   why: "The mean μ and the standard deviation σ (or the variance σ²)."},
+  {q: "What is a reasonable first estimate of θ for a sample from U(0, θ)?",
+   opts: ["The largest observation", "The smallest observation", "The median"], ans: 0,
+   why: "No value exceeds θ, so the max is a natural estimate. We will see that it slightly underestimates θ and how to correct it."},
+  {q: "Which of the following is an interval estimate?",
+   opts: ["\"The proportion is 38% to 44%, with 95% confidence\"", "\"The proportion is 41%\"", "\"The sample mean is 41\""], ans: 0,
+   why: "An interval estimate gives a range of values together with a confidence level."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz81.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz81.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check81 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A call centre recorded 5 times between calls: $2, 5, 1, 4, 3$ minutes. With an Exp$(\lambda)$ model, what is the estimate $\hat\lambda = 1/\bar x$?
+
+```{ojs}
+//| echo: false
+check81(1 / 3)
+```
+
+**3.** With the estimate from Question 2, what is the estimated probability that more than 6 minutes pass without a call?
+
+```{ojs}
+//| echo: false
+check81(Math.exp(-2))
+```
+
+**4.** For each situation, suggest a family of distributions and say what its parameter expresses: (a) the number of road accidents per week in a city, (b) whether a random student passed the course, (c) the measurement error of an instrument.
+
+**5.** Why is a "natural" estimate, such as $\max x_i$ for $U(0, \theta)$, not a sufficient answer to the estimation problem? What else do we want to know?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\bar x = 15/5 = 3$, so $\hat\lambda = 1/3 \approx 0.333$ calls per minute.
+3. $P(X > 6)$ $= e^{-6\hat\lambda}$ $= e^{-2}$ $\approx 0.135$.
+4. (a) Poisson$(\lambda)$: $\lambda$ is the mean number of accidents per week. (b) Bernoulli$(p)$: $p$ is the proportion of students who pass. (c) $N(\mu, \sigma^2)$: $\mu$ is the systematic error of the instrument (ideally 0) and $\sigma$ its precision.
+5. We want to know how reliable it is: whether on average it lands on the right value (here not, since $\max x_i < \theta$ always), how much it spreads from sample to sample, whether it improves as $n$ grows, and whether there is a better estimate. These are the criteria of the next posts.
+:::
+
+---
+
+**Next post:** *Estimators vs estimates: the distinction that matters.*
