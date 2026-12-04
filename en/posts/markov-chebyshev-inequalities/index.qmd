@@ -1,0 +1,282 @@
+---
+title: "Markov's and Chebyshev's inequalities"
+description: "Two inequalities that bound tail probabilities knowing only the mean or the variance: Markov's inequality and Chebyshev's inequality, with proofs, worked problems for the exponential, the geometric and a customer count, a comparison with exact probabilities in an interactive, and R."
+date: 2027-05-19
+image: thumbnail.png
+categories: [Probability, Random variables, R, Interactive]
+keywords: [Markov inequality, Chebyshev inequality, tail bound, tail probability, k standard deviations, law of large numbers, probability bound, Chebyshev's theorem]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+A shop gets 100 customers a day on average, with variance 225. How likely is a day with more than 120 or fewer than 80 customers? If we knew the distribution, we would compute the probability exactly. Often, though, we know only the mean and the variance. The two inequalities in this post give an **upper bound** for such probabilities that holds for **every** distribution. They are also the tool with which we will prove the law of large numbers.
+
+## Markov's inequality
+
+::: {.callout-important}
+## Markov's inequality
+
+If the random variable $X$ takes only non-negative values, then for every $a > 0$
+
+$$P(X \ge a) \le \frac{E(X)}{a}.$$
+:::
+
+In words: a non-negative random variable cannot often be much larger than its mean. For example, the probability that it exceeds three times its mean is at most $1/3$.
+
+**Proof.** For continuous $X$ with density $f$:
+
+$$E(X) = \int_0^\infty x f(x)\,dx \ge \int_a^\infty x f(x)\,dx \ge \int_a^\infty a f(x)\,dx = a\,P(X \ge a).$$
+
+The first inequality holds because we drop the non-negative piece $\int_0^a x f(x)\,dx$, and the second because $x \ge a$ over the range of integration. For discrete $X$ the proof is the same, with sums in place of integrals:
+
+$$E(X) = \sum_x x\,P(X = x) \ge \sum_{x \ge a} x\,P(X = x) \ge a \sum_{x \ge a} P(X = x) = a\,P(X \ge a). \qquad \blacksquare$$
+
+The condition $X \ge 0$ is essential. Without it, large negative values could "offset" large positive ones in the mean, and the inequality would fail.
+
+## Chebyshev's inequality
+
+::: {.callout-important}
+## Chebyshev's inequality
+
+If $X$ has mean $\mu$ and finite variance $\sigma^2 > 0$, then for every $k > 0$
+
+$$P(|X - \mu| \ge k\sigma) \le \frac{1}{k^2}, \qquad \text{or equivalently} \qquad P(|X - \mu| \ge c) \le \frac{\operatorname{Var}(X)}{c^2}, \quad c > 0.$$
+:::
+
+**Proof.** $(X - \mu)^2$ is non-negative, so we apply Markov's inequality with $a = k^2\sigma^2$:
+
+$$P(|X - \mu| \ge k\sigma) = P\big((X - \mu)^2 \ge k^2\sigma^2\big) \le \frac{E\big[(X - \mu)^2\big]}{k^2\sigma^2} = \frac{\sigma^2}{k^2\sigma^2} = \frac{1}{k^2}. \qquad \blacksquare$$
+
+Some cases:
+
+- $k = 1$: $P(|X - \mu| \ge \sigma) \le 1$, which is obvious and says nothing.
+- $k = \sqrt 2$: the probability that $X$ falls outside $(\mu - \sqrt2\,\sigma, \mu + \sqrt2\,\sigma)$ is at most $1/2$.
+- $k = 2$: outside $\mu \pm 2\sigma$ at most $1/4$, so inside **at least** $75\%$.
+- $k = 5$: outside $\mu \pm 5\sigma$ at most $1/25 = 4\%$.
+
+For the normal distribution the corresponding shares outside $\mu \pm 2\sigma$ and $\mu \pm 3\sigma$ are $4.6\%$ and $0.3\%$, far smaller than Chebyshev's $25\%$ and $11.1\%$. The inequality pays for its generality: since it holds for every distribution, it must hold for the worst one too.
+
+## How good are the bounds?
+
+The interactive compares each bound with the exact probability for a few distributions. The blue curve is the exact probability and the orange one is the bound. The "extreme" distribution in each group is built so that the bound is attained with equality at one point: it shows that the inequalities cannot be improved without more information about the distribution.
+
+::: {.ix-panel}
+::: {.ix-title}
+Exact probability and bound
+:::
+
+```{ojs}
+//| echo: false
+viewof ineq74 = Inputs.radio(["Markov", "Chebyshev"], {value: "Markov", label: "Inequality"})
+viewof dist74 = Inputs.select(ineq74 === "Markov"
+  ? ["Exponential, E(X) = 1", "Geometric, p = 0.2", "Uniform U(0, 2)", "Extreme: 0 or 4"]
+  : ["Normal", "Exponential", "Uniform", "Extreme: 0 or ±2σ"], {label: "Distribution"})
+viewof v74 = Inputs.range(ineq74 === "Markov" ? [0.5, 10] : [0.5, 5], {step: 0.05, value: ineq74 === "Markov" ? 3 : 2, label: ineq74 === "Markov" ? "a" : "k"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString();
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const mk = ineq74 === "Markov";
+  const i = (mk ? ["Exponential, E(X) = 1", "Geometric, p = 0.2", "Uniform U(0, 2)", "Extreme: 0 or 4"] : ["Normal", "Exponential", "Uniform", "Extreme: 0 or ±2σ"]).indexOf(dist74);
+  // exact tail probability and bound, as functions of a (Markov) or k (Chebyshev)
+  const EX = [1, 5, 1, 1][i];
+  const exact = mk
+    ? [a => Math.exp(-a), a => a <= 1 ? 1 : Math.pow(0.8, Math.ceil(a) - 1), a => Math.max(0, (2 - a) / 2), a => a <= 4 ? 0.25 : 0][i]
+    : [k => 2 * (1 - Phi(k)), k => (k < 1 ? 1 - Math.exp(-(1 - k)) : 0) + Math.exp(-(1 + k)), k => Math.max(0, 1 - 2 * k / Math.sqrt(12)), k => k <= 2 ? 0.25 : 0][i];
+  const bound = mk ? a => Math.min(1, EX / a) : k => Math.min(1, 1 / (k * k));
+  const lo = mk ? 0.5 : 0.5, hi = mk ? 10 : 5;
+  const W = 460, H = 200, L = 34, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([lo, hi], [L, R]), ys = d3.scaleLinear([0, 1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  const g = d3.range(lo, hi + 1e-9, (hi - lo) / 600);
+  svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(bound(v)))(g)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.5);
+  svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(exact(v))).curve(d3.curveStepAfter)(g)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", xs(v74)).attr("x2", xs(v74)).attr("y1", 8).attr("y2", B).attr("stroke", "#666").attr("stroke-dasharray", "3 3");
+  svg.append("circle").attr("cx", xs(v74)).attr("cy", ys(exact(v74))).attr("r", 4.5).attr("fill", "#4e79a7");
+  svg.append("circle").attr("cx", xs(v74)).attr("cy", ys(bound(v74))).attr("r", 4.5).attr("fill", "#f28e2b");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(8).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  const ev = exact(v74), bv = bound(v74);
+  const lab = mk ? `P(X ≥ ${fm(v74, 2)})` : `P(|X − μ| ≥ ${fm(v74, 2)}σ)`;
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">—</span> exact probability &nbsp; <span style="color:#f28e2b">—</span> bound ${mk ? `E(X)/a, with E(X) = ${EX}` : "1/k²"}</div>
+    <table class="ix-tbl">
+      <tr><td>Exact ${lab}</td><td><b>${fm(ev)}</b></td></tr>
+      <tr><td>Bound</td><td>${fm(bv)}</td></tr>
+      <tr><td>Bound / exact</td><td>${ev > 0 ? fm(bv / ev, 2) : "∞ (the probability is 0)"}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+For the exponential with $a = 3$, Markov's bound is $1/3$, while the exact probability is $e^{-3} \approx 0.05$, almost seven times smaller. In the "extreme" distribution, where $X = 4$ with probability $1/4$ and $X = 0$ otherwise, the inequality at $a = 4$ holds with equality: $P(X \ge 4) = 1/4 = E(X)/4$. Similarly, the distribution that takes the values $\pm 2\sigma$ with probability $1/8$ each and $\mu$ with probability $3/4$ attains Chebyshev's bound for $k = 2$.
+
+## Worked problems
+
+**Problem 1.** Let $X \sim \text{Exp}(\lambda)$. (a) Use Markov's inequality to find an upper bound for $P(X \ge a)$, $a > 0$. (b) Compare it with the true value.
+
+**Solution.** (a) The [exponential](../exponential-distribution/index.qmd) is non-negative with $E(X) = 1/\lambda$, so $P(X \ge a) \le \dfrac{1}{\lambda a}$.
+
+(b) The true value is $P(X \ge a) = e^{-\lambda a}$. For $a$ near 0 the bound exceeds 1, so it is useless. For $a = 3/\lambda$ the bound gives $1/3$ and the true value is $e^{-3} \approx 0.050$. As $a$ grows, the exact probability falls exponentially, while the bound falls only like $1/a$.
+
+**Problem 2.** An experiment with success probability $p$ is repeated until the first success, and $X$ counts the number of trials. Find an upper bound for $P(X \ge a)$ and compare it with the true value.
+
+**Solution.** $X$ follows a [geometric distribution](../geometric-distribution/index.qmd) with $E(X) = 1/p$, so by Markov $P(X \ge a) \le \dfrac{1}{pa}$. For an integer $a \ge 1$, $X \ge a$ means the first $a - 1$ trials were failures, so $P(X \ge a) = (1 - p)^{a - 1}$. For $p = 0.2$ and $a = 10$: bound $1/2$, true value $0.8^9 \approx 0.134$.
+
+**Problem 3.** Let $X \sim \text{Exp}(\lambda)$. Apply Chebyshev's inequality to $P(|X - 1/\lambda| \ge \beta)$, $\beta > 0$.
+
+**Solution.** We have $\mu = 1/\lambda$ and $\operatorname{Var}(X) = 1/\lambda^2$, so
+
+$$P\left(\left|X - \frac1\lambda\right| \ge \beta\right) \le \frac{1}{\lambda^2 \beta^2}.$$
+
+For $\beta = 2/\lambda$, i.e. two standard deviations, the bound is $1/4$. The true value is $P(X \ge 3/\lambda)$ $= e^{-3}$ $\approx 0.050$, since $X$ cannot fall below $1/\lambda - 2/\lambda < 0$.
+
+**Problem 4.** The number of customers in a shop has mean 100 and variance 225. Find an upper bound for the probability that there are more than 120 or fewer than 80 customers.
+
+**Solution.** The event "$X > 120$ or $X < 80$" is $|X - 100| > 20$, which is contained in $|X - 100| \ge 20$. By Chebyshev's inequality
+
+$$P(|X - 100| \ge 20) \le \frac{225}{20^2} = 0.5625.$$
+
+Since the number of customers is an integer, $|X - 100| > 20$ means $|X - 100| \ge 21$, which gives the slightly better bound $225/441 \approx 0.51$. If the count were roughly normal, the probability would be about $0.18$. Chebyshev, however, assumes nothing about the shape of the distribution.
+
+## A first look at the law of large numbers
+
+The great value of Chebyshev's inequality is theoretical. Applied to the [sample mean](../sampling-distribution-of-the-mean/index.qmd) $\bar X$, which has mean $\mu$ and variance $\sigma^2/n$, it gives for every $\varepsilon > 0$
+
+$$P\big(|\bar X - \mu| \ge \varepsilon\big) \le \frac{\sigma^2}{n\varepsilon^2} \xrightarrow[n \to \infty]{} 0.$$
+
+However small the distance $\varepsilon$ we choose, the probability that the sample mean is further than $\varepsilon$ from $\mu$ tends to zero. This is the weak law of large numbers, the subject of the next post.
+
+## In R
+
+```{r}
+#| label: ineq-r
+a <- 3                                 # Problem 1 with lambda = 1
+c(markov = 1 / a, exact = 1 - pexp(a))
+c(markov = 1 / (0.2 * 10), exact = 0.8^9)   # Problem 2
+# Chebyshev for k = 2, 3 on 100000 draws from three distributions
+x <- list(norm = rnorm(1e5), exp = rexp(1e5), unif = runif(1e5))
+sapply(x, function(v) sapply(c(k2 = 2, k3 = 3),
+       function(k) mean(abs(v - mean(v)) >= k * sd(v))))
+c(bound_k2 = 1 / 4, bound_k3 = 1 / 9)
+```
+
+## Summary
+
+- **Markov:** for $X \ge 0$ and $a > 0$, $P(X \ge a) \le E(X)/a$.
+- **Chebyshev:** with finite variance, $P(|X - \mu| \ge k\sigma) \le 1/k^2$. At least $1 - 1/k^2$ of the distribution lies within $\mu \pm k\sigma$.
+- The bounds hold for every distribution and cannot be improved in general, but for specific distributions they are often very conservative.
+- Chebyshev applied to $\bar X$ gives the weak law of large numbers.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz74 = [
+  {q: "The mean salary in a country is €1200. What can we say for sure about the share of people earning at least €6000?",
+   opts: ["It is at most 20%", "It is at most 4%", "It is exactly 20%", "Nothing can be said"], ans: 0,
+   why: "Salaries are non-negative, so by Markov P(X ≥ 6000) ≤ 1200/6000 = 0.2. The 4% would need information about the variance."},
+  {q: "What share of a distribution certainly lies within μ ± 3σ?",
+   opts: ["At least 8/9 ≈ 88.9%", "At least 99.7%", "Exactly 1/9"], ans: 0,
+   why: "By Chebyshev, at most 1/9 lies outside μ ± 3σ. The 99.7% holds for the normal, not for every distribution."},
+  {q: "Why does Markov's inequality need X ≥ 0?",
+   opts: ["Otherwise negative values can offset large positive ones in the mean", "Otherwise E(X) is undefined", "It does not need it"], ans: 0,
+   why: "For example, if X = ±10 with probability 1/2 each, then E(X) = 0 but P(X ≥ 10) = 1/2 > 0/10."},
+  {q: "How does Chebyshev's inequality follow from Markov's?",
+   opts: ["By applying Markov to (X − μ)²", "By applying Markov to |X|", "It does not; it is proved independently"], ans: 0,
+   why: "(X − μ)² is non-negative with mean σ², and |X − μ| ≥ kσ exactly when (X − μ)² ≥ k²σ²."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz74.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz74.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check74 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Order delivery time has a mean of 2 days. Give an upper bound for the probability that an order takes at least 5 days.
+
+```{ojs}
+//| echo: false
+check74(0.4)
+```
+
+**3.** Exam scores have mean 60 and standard deviation 8. What share of candidates certainly scores strictly between 44 and 76? Give the lower bound.
+
+```{ojs}
+//| echo: false
+check74(0.75)
+```
+
+**4.** How large must a sample be so that, by Chebyshev, the sample mean is within $0.5\sigma$ of $\mu$ with probability at least $0.95$?
+
+**5.** Find a distribution for which Chebyshev's inequality holds with equality for $k = 3$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. By Markov, $P(X \ge 5) \le 2/5 = 0.4$.
+3. $44$ and $76$ are $\mu \pm 2\sigma$. By Chebyshev, $P(|X - 60| \ge 16) \le 1/4$, so $P(44 < X < 76) \ge 0.75$.
+4. We need $P(|\bar X - \mu| \ge 0.5\sigma) \le \dfrac{\sigma^2/n}{0.25\,\sigma^2}$ $= \dfrac{4}{n} \le 0.05$, i.e. $n \ge 80$. With the normal approximation $n \ge (1.96/0.5)^2 \approx 16$ would suffice: Chebyshev is guaranteed but conservative.
+5. $X = \mu \pm 3\sigma$ with probability $1/18$ each and $X = \mu$ with probability $8/9$. Then $\operatorname{Var}(X)$ $= 2 \cdot \frac{1}{18} \cdot 9\sigma^2$ $= \sigma^2$ and $P(|X - \mu| \ge 3\sigma)$ $= 1/9$ $= 1/k^2$.
+:::
+
+---
+
+**Next post:** *The law of large numbers: weak and strong.*

@@ -1,0 +1,404 @@
+---
+title: "Sampling distributions: chi-square, t and F"
+description: "The three distributions that arise from samples of a normal population: chi-square for the sample variance, Student's t for the mean when σ is unknown, and F for the ratio of two variances. Degrees of freedom, definitions, critical values, a simulation and R."
+date: 2027-05-14
+image: thumbnail.png
+categories: [Statistics, Sampling, Distributions, R, Interactive]
+keywords: [chi-square distribution, Student t distribution, F distribution, degrees of freedom, sampling distribution, sample variance, critical values, pchisq, pt, pf, qt]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../samples-and-statistics/index.qmd) we saw that every statistic is a random variable with its own distribution. For the sample mean $\bar X$ of a normal population $N(\mu, \sigma^2)$ the distribution is simple: $\bar X \sim N(\mu, \sigma^2/n)$, so
+
+$$Z = \frac{\bar X - \mu}{\sigma / \sqrt n} \sim N(0, 1).$$
+
+In practice, though, we almost never know $\sigma$. We replace it with the sample standard deviation, and then $Z$ is no longer normal. This post introduces the three distributions that arise from samples of a normal population and that we will use constantly in confidence intervals and hypothesis tests: the $\chi^2$, the $t$ and the $F$.
+
+Throughout this post the **sample variance** is the one with division by $n - 1$,
+
+$$S^2 = \frac{1}{n - 1} \sum_{i=1}^n (X_i - \bar X)^2,$$
+
+as in R's `var()` and `sd()`. Why we divide by $n - 1$ becomes clear right below.
+
+## Degrees of freedom
+
+A sample $(x_1, x_2, \ldots, x_n)$, as a vector of $n$ numbers, can lie anywhere in $n$-dimensional space: it takes $n$ numbers to describe it. We say it has $n$ **degrees of freedom** (df). If we subtract a fixed number $\mu$ from every element, the vector $(x_1 - \mu, \ldots, x_n - \mu)$ still has $n$ degrees of freedom.
+
+If, however, we subtract the sample's own mean, the deviations
+
+$$(x_1 - \bar x, x_2 - \bar x, \ldots, x_n - \bar x)$$
+
+satisfy $\sum (x_i - \bar x) = 0$, so the last one follows from the others. Only $n - 1$ numbers are needed to describe them: they have $n - 1$ degrees of freedom. The same holds for anything computed from them, such as the sum of squares $\sum (x_i - \bar x)^2$. That is why $S^2$ divides by $n - 1$: we share the sum out over its degrees of freedom.
+
+## The chi-square distribution
+
+If $Z_1, Z_2, \ldots, Z_k$ are **independent** $N(0, 1)$ random variables, the distribution of
+
+$$V = Z_1^2 + Z_2^2 + \cdots + Z_k^2$$
+
+is called **chi-square with $k$ degrees of freedom**, $V \sim \chi^2(k)$. We met it as a special case of the [gamma distribution](../gamma-distribution/index.qmd), $\Gamma(k/2, 1/2)$, with density
+
+$$f(x) = \frac{x^{k/2 - 1} e^{-x/2}}{2^{k/2}\,\Gamma(k/2)}, \quad x > 0.$$
+
+Since $E(Z_i^2) = 1$ and $\operatorname{Var}(Z_i^2) = 2$, we have $E(V) = k$ and $\operatorname{Var}(V) = 2k$. The $\chi^2(k)$ takes only positive values and is skewed to the right. As $k$ grows it becomes more symmetric, and by the CLT it approaches $N(k, 2k)$.
+
+The key result for the sample variance is the following.
+
+::: {.callout-important}
+## Theorem
+
+If $X_1, \ldots, X_n$ are independent $N(\mu, \sigma^2)$, then
+
+$$V = \frac{(n - 1) S^2}{\sigma^2} = \frac{1}{\sigma^2} \sum_{i=1}^n (X_i - \bar X)^2 \sim \chi^2(n - 1),$$
+
+and $S^2$ is **independent** of $\bar X$.
+:::
+
+The $(X_i - \mu)/\sigma$ are $n$ independent $N(0, 1)$, and the sum of their squares is $\chi^2(n)$. Subtracting $\bar X$ instead of $\mu$ costs one degree of freedom, as explained above. The rigorous proof uses [moment generating functions](../moment-generating-function/index.qmd) or an orthogonal transformation. The independence of $\bar X$ and $S^2$ is a property of the normal distribution **only**, and it is what makes the definition of $t$ below work.
+
+## Student's t distribution
+
+If $Z \sim N(0, 1)$ and $V \sim \chi^2(n)$ are **independent**, the distribution of
+
+$$T = \frac{Z}{\sqrt{V / n}}$$
+
+is called **Student's $t$ distribution with $n$ degrees of freedom**, $T \sim t(n)$. It is symmetric about 0, like the normal, but with **heavier tails**: the denominator $\sqrt{V/n}$ is random too, and when it happens to be small, $T$ takes large values. For $n > 2$, $\operatorname{Var}(T) = n/(n - 2) > 1$. As $n \to \infty$, $V/n \to 1$ by the [law of large numbers](../law-of-large-numbers/index.qmd), and $t(n)$ approaches $N(0, 1)$.
+
+Apply the definition to a normal sample with $Z = (\bar X - \mu)/(\sigma/\sqrt n)$ and $V = (n - 1)S^2/\sigma^2$, which are independent by the theorem. The unknown $\sigma$ cancels:
+
+$$T = \frac{Z}{\sqrt{V/(n-1)}} = \frac{(\bar X - \mu)/(\sigma/\sqrt n)}{S/\sigma} = \frac{\bar X - \mu}{S / \sqrt n} \sim t(n - 1).$$
+
+This is the quantity we needed: it looks like $Z$, but it does not contain the unknown $\sigma$. In summary, for the mean of a sample:
+
+| Case | Statistic | Distribution |
+|:--|:-:|:--|
+| $\sigma$ known, normal population | $\dfrac{\bar X - \mu}{\sigma / \sqrt n}$ | $N(0, 1)$ exactly |
+| $\sigma$ unknown, normal population | $\dfrac{\bar X - \mu}{S / \sqrt n}$ | $t(n - 1)$ exactly, for every $n$ |
+| $n$ large (e.g. $n > 30$), any population | $\dfrac{\bar X - \mu}{S / \sqrt n}$ | approximately $N(0, 1)$ |
+
+The rule of thumb "$t$ for $n \le 30$, $z$ for $n > 30$" comes from the last two rows: for $n > 30$, $t(n - 1)$ and $N(0, 1)$ are almost identical. But $t(n-1)$ is exact only when the population is normal.
+
+In the interactive, we draw 3000 samples of size $n$ from a normal population and compute the statistic for each one, once with the true $\sigma$ and once with the sample's $S$. With $\sigma$, about 5% of the values fall outside $\pm 1.96$, as $N(0, 1)$ predicts. With $S$ and a small $n$, the proportion is much larger: the normal distribution underestimates the tails, while $t(n - 1)$ describes them correctly.
+
+::: {.ix-panel}
+::: {.ix-title}
+From z to t: what changes when σ is unknown
+:::
+
+```{ojs}
+//| echo: false
+viewof n72 = Inputs.range([2, 40], {step: 1, value: 5, label: "Sample size n"})
+viewof use72 = Inputs.radio(new Map([["S, from the sample", "S"], ["σ, the true value", "sigma"]]), {value: "S", label: "In the denominator"})
+viewof seed72 = {
+  const b = html`<button>New samples</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+dist72 = {
+  // log-gamma (Lanczos) and the incomplete gamma and beta functions
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+  const gammaP = (a, x) => {
+    if (x <= 0) return 0;
+    if (x < a + 1) { let s = 1 / a, t = 1 / a; for (let n = 1; n < 1000; n++) { t *= x / (a + n); s += t; if (Math.abs(t) < Math.abs(s) * 1e-14) break; } return s * Math.exp(-x + a * Math.log(x) - lg(a)); }
+    let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+    for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break; }
+    return 1 - Math.exp(-x + a * Math.log(x) - lg(a)) * h;
+  };
+  const betacf = (a, b, x) => {
+    let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+    for (let m = 1; m < 1000; m++) {
+      const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del;
+      if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return h;
+  };
+  const ibeta = (a, b, x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lg(a + b) - lg(a) - lg(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  };
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  return {
+    lg,
+    Phi: z => 0.5 * (1 + erf(z / Math.SQRT2)),
+    npdf: z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI),
+    chiCdf: (x, k) => gammaP(k / 2, x / 2),
+    chiPdf: (x, k) => x <= 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lg(k / 2)),
+    tCdf: (t, n) => { const p = 0.5 * ibeta(n / 2, 0.5, n / (n + t * t)); return t > 0 ? 1 - p : p; },
+    tPdf: (t, n) => Math.exp(lg((n + 1) / 2) - lg(n / 2) - 0.5 * Math.log(n * Math.PI) - (n + 1) / 2 * Math.log(1 + t * t / n)),
+    fCdf: (x, a, b) => x <= 0 ? 0 : ibeta(a / 2, b / 2, a * x / (a * x + b)),
+    fPdf: (x, a, b) => x <= 0 ? 0 : Math.exp(0.5 * (a * Math.log(a * x) + b * Math.log(b) - (a + b) * Math.log(a * x + b)) - Math.log(x) - (lg(a / 2) + lg(b / 2) - lg((a + b) / 2)))
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => v.toFixed(d);
+  let t = (seed72 * 2654435761 + n72 * 97) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  // population N(50, 10²)
+  const mu = 50, sigma = 10, R = 3000, n = n72;
+  const stats = d3.range(R).map(() => {
+    const x = d3.range(n).map(() => mu + sigma * nrm()), m = d3.mean(x), s = d3.deviation(x);
+    return (m - mu) / ((use72 === "S" ? s : sigma) / Math.sqrt(n));
+  });
+  const out = stats.filter(v => Math.abs(v) > 1.96).length / R;
+  const W = 460, H = 210, L = 12, Rr = W - 10, B = H - 22, lim = 6;
+  const xs = d3.scaleLinear([-lim, lim], [L, Rr]);
+  const bins = d3.bin().domain([-lim, lim]).thresholds(d3.range(-lim, lim, 0.25))(stats.filter(v => Math.abs(v) < lim));
+  const ys = d3.scaleLinear([0, 0.45], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach(b => svg.append("rect").attr("x", xs(b.x0) + 0.5).attr("width", xs(b.x1) - xs(b.x0) - 1).attr("y", ys(b.length / R / 0.25)).attr("height", B - ys(b.length / R / 0.25))
+    .attr("fill", Math.abs((b.x0 + b.x1) / 2) > 1.96 ? "#f28e2b" : "#9ecae1"));
+  const g = d3.range(-lim, lim + 0.01, 0.05);
+  svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(dist72.npdf(v)))(g)).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2).attr("stroke-dasharray", "5 4");
+  if (n > 1) svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(dist72.tPdf(v, n - 1)))(g)).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2.2);
+  for (const c of [-1.96, 1.96]) svg.append("line").attr("x1", xs(c)).attr("x2", xs(c)).attr("y1", 8).attr("y2", B).attr("stroke", "#666").attr("stroke-dasharray", "2 3");
+  svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  d3.range(-6, 7, 2).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(String(v).replace("-", "−")));
+  const tOut = 2 * (1 - dist72.tCdf(1.96, n - 1));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#333">- - -</span> N(0, 1) &nbsp; <span style="color:#c62828">—</span> t(${n - 1}) &nbsp; <span style="color:#f28e2b">■</span> values outside ±1.96</div>
+    <table class="ix-tbl">
+      <tr><td>Share of the 3000 values outside ±1.96</td><td><b>${fm(100 * out)}%</b></td></tr>
+      <tr><td>Predicted by N(0, 1)</td><td>5.0%</td></tr>
+      <tr><td>Predicted by t(${n - 1})</td><td>${fm(100 * tOut)}%</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $n = 5$ and $S$ in the denominator, about 12% of the values lie outside $\pm 1.96$. A "95%" interval built with 1.96 would actually cover only 88% of the time. The right value is the critical value of $t(4)$, $t_{4;\,0.025} = 2.776$.
+
+## The F distribution
+
+If $V_1 \sim \chi^2(n)$ and $V_2 \sim \chi^2(m)$ are **independent**, the distribution of the ratio
+
+$$F = \frac{V_1 / n}{V_2 / m}$$
+
+is called the **F distribution with $(n, m)$ degrees of freedom**, $F \sim F(n, m)$. It takes positive values, around 1, and the order of the degrees of freedom matters: the first belongs to the numerator. By definition, $1/F \sim F(m, n)$.
+
+The $F$ appears when we compare the variances of two independent normal samples, of sizes $n$ and $m$, with sample variances $S_1^2$ and $S_2^2$. By the chi-square theorem, $(n - 1)S_1^2/\sigma_1^2$ and $(m - 1)S_2^2/\sigma_2^2$ are independent $\chi^2(n - 1)$ and $\chi^2(m - 1)$, so
+
+$$\frac{S_1^2 / \sigma_1^2}{S_2^2 / \sigma_2^2} \sim F(n - 1, m - 1).$$
+
+If the two populations have the same variance, $\sigma_1 = \sigma_2$, then simply $S_1^2 / S_2^2 \sim F(n - 1, m - 1)$.
+
+**Example.** In a measurement, 16 boys had standard deviation $s_1 = 6.8$ and 16 girls $s_2 = 9.5$. If both populations are normal with the same variance, how likely is a ratio of sample variances this small?
+
+The ratio is $F_0 = 6.8^2 / 9.5^2 \approx 0.512$, and $F = S_1^2/S_2^2 \sim F(15, 15)$. From R, $P(F < 0.512) \approx 0.103$. A ratio this far from 1 happens about one time in ten even when the population variances are equal. So it is not strong evidence that they differ. The **F test**, which we will meet in hypothesis testing, rests on exactly this reasoning.
+
+## Critical values and probabilities
+
+Just as for the normal we defined $z_\alpha$ by $P(Z > z_\alpha) = \alpha$, we define the **critical values** (upper percentage points) of the three distributions:
+
+$$P\big(V > \chi^2_{n;\,\alpha}\big) = \alpha, \qquad P\big(T > t_{n;\,\alpha}\big) = \alpha, \qquad P\big(F > F_{n, m;\,\alpha}\big) = \alpha.$$
+
+These used to be looked up in tables. Today R gives them, or the interactive below. Choose a distribution and degrees of freedom and move the point $x$: the shaded area is the probability $P(X > x)$. For $t$, the $N(0, 1)$ is shown dashed. Increase the degrees of freedom and watch the two curves merge.
+
+::: {.ix-panel}
+::: {.ix-title}
+The chi-square, t and F distributions
+:::
+
+```{ojs}
+//| echo: false
+viewof k72 = Inputs.radio(["χ²", "t", "F"], {value: "χ²", label: "Distribution"})
+viewof d72a = Inputs.range([1, 60], {step: 1, value: 6, label: k72 === "F" ? "numerator df" : "Degrees of freedom"})
+viewof d72b = Inputs.range([1, 60], {step: 1, value: 15, label: "denominator df", disabled: k72 !== "F"})
+viewof x72 = Inputs.range([k72 === "t" ? -5 : 0, k72 === "χ²" ? 80 : 6], {step: 0.01, value: k72 === "χ²" ? 4.3 : k72 === "t" ? 1.3 : 2, label: "Point x"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace("-", "−");
+  const D = dist72, a = d72a, b = d72b;
+  const cdf = k72 === "χ²" ? v => D.chiCdf(v, a) : k72 === "t" ? v => D.tCdf(v, a) : v => D.fCdf(v, a, b);
+  const pdf = k72 === "χ²" ? v => D.chiPdf(v, a) : k72 === "t" ? v => D.tPdf(v, a) : v => D.fPdf(v, a, b);
+  // critical value by bisection
+  const q = alpha => { let lo = k72 === "t" ? -100 : 0, hi = k72 === "χ²" ? a + 20 * Math.sqrt(2 * a) + 50 : 200; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (1 - cdf(m) > alpha) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const lo = k72 === "t" ? -5 : 0, hi = k72 === "χ²" ? Math.max(15, a + 5 * Math.sqrt(2 * a), x72 + 1) : k72 === "t" ? 5 : Math.max(5, x72 + 0.5);
+  const g = d3.range(lo + (hi - lo) / 600, hi, (hi - lo) / 400);
+  const ymax = Math.min(d3.max(g, pdf) * 1.12, k72 === "t" ? 0.45 : 1.2);
+  const W = 460, H = 200, L = 12, R = W - 10, B = H - 22;
+  const xs = d3.scaleLinear([lo, hi], [L, R]), ys = d3.scaleLinear([0, ymax], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const tail = g.filter(v => v >= x72);
+  if (tail.length) svg.append("path").attr("d", d3.area().x(v => xs(v)).y0(B).y1(v => ys(pdf(v)))([x72, ...tail])).attr("fill", "#f28e2b").attr("opacity", 0.45);
+  if (k72 === "t") svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(D.npdf(v)))(g)).attr("fill", "none").attr("stroke", "#333").attr("stroke-dasharray", "5 4").attr("stroke-width", 1.6);
+  svg.append("path").attr("d", d3.line().x(v => xs(v)).y(v => ys(pdf(v)))(g)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", xs(x72)).attr("x2", xs(x72)).attr("y1", 8).attr("y2", B).attr("stroke", "#c25e00").attr("stroke-width", 1.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(8).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  const name = k72 === "F" ? `F(${a}, ${b})` : `${k72}(${a})`;
+  const sub = k72 === "F" ? `${a}, ${b}` : `${a}`;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>P(X > ${fm(x72, 2)}) for X ~ ${name}</td><td><b>${fm(1 - cdf(x72), 4)}</b></td></tr>
+      ${k72 === "t" ? html`<tr><td>P(|X| > ${fm(Math.abs(x72), 2)})</td><td>${fm(2 * (1 - cdf(Math.abs(x72))), 4)}</td></tr>` : ""}
+      <tr><td>Critical value for α = 0.05</td><td>${fm(q(0.05))}</td></tr>
+      <tr><td>Critical value for α = 0.025</td><td>${fm(q(0.025))}</td></tr>
+    </table>
+    <div class="ix-note">The critical value for α is the point with P(X > point) = α, e.g. ${k72 === "χ²" ? "χ²" : k72}<sub>${sub}; 0.05</sub> = ${fm(q(0.05))}.</div></div>`;
+}
+```
+:::
+
+With the initial values you can see that for $V \sim \chi^2(6)$, $P(V > 4.3) \approx 0.636$: a value of 4.3 is entirely ordinary, since $E(V) = 6$. By contrast, $P(V > 15.8) \approx 0.015$. For $T \sim t(15)$, $P(T > 1.3) \approx 0.107$ and $P(T > 2.1) \approx 0.027$.
+
+## In R
+
+For each distribution R has the usual four functions: density (`d`), distribution function (`p`), quantiles (`q`) and random numbers (`r`). Note that `q` gives the point with the probability to its **left**, so $t_{n;\,\alpha}$ is `qt(1 - alpha, n)`.
+
+```{r}
+#| label: dists-r
+c(chi = 1 - pchisq(4.3, 6), t = 1 - pt(1.3, 15), F = pf(6.8^2 / 9.5^2, 15, 15))
+# critical values: chi^2_{10; 0.05}, t_{9; 0.025}, F_{15,15; 0.05}
+c(qchisq(0.95, 10), qt(0.975, 9), qf(0.95, 15, 15))
+# simulation: (n - 1) S^2 / sigma^2 for n = 5 from N(50, 10^2)
+V <- replicate(10000, 4 * var(rnorm(5, 50, 10)) / 100)
+c(mean = mean(V), var = var(V))   # theoretically 4 and 8
+```
+
+```{r}
+#| label: dists-plot
+#| fig-width: 8
+#| fig-height: 2.8
+#| fig-alt: "Three plots: chi-square densities for 2, 5 and 10 degrees of freedom; t densities for 1 and 5 degrees of freedom together with the normal; F densities for (5, 10) and (15, 15) degrees of freedom."
+par(mfrow = c(1, 3), mar = c(4, 3, 2, 1))
+curve(dchisq(x, 2), 0, 20, ylim = c(0, 0.5), lwd = 2, col = "#4e79a7", main = "chi-square", xlab = "", ylab = "")
+curve(dchisq(x, 5), add = TRUE, lwd = 2, col = "#f28e2b"); curve(dchisq(x, 10), add = TRUE, lwd = 2, col = "#59a14f")
+curve(dnorm(x), -4, 4, lwd = 2, lty = 2, main = "t", xlab = "", ylab = "")
+curve(dt(x, 1), add = TRUE, lwd = 2, col = "#4e79a7"); curve(dt(x, 5), add = TRUE, lwd = 2, col = "#f28e2b")
+curve(df(x, 5, 10), 0, 4, lwd = 2, col = "#4e79a7", main = "F", xlab = "", ylab = "")
+curve(df(x, 15, 15), add = TRUE, lwd = 2, col = "#f28e2b")
+```
+
+## Summary
+
+- $\chi^2(k)$: the sum of $k$ independent $Z_i^2$, with mean $k$ and variance $2k$. For a normal sample, $(n - 1)S^2/\sigma^2 \sim \chi^2(n - 1)$, independent of $\bar X$.
+- $t(n)$: $Z / \sqrt{V/n}$. For a normal sample, $(\bar X - \mu)/(S/\sqrt n) \sim t(n - 1)$. Heavier tails than $N(0, 1)$, which it approaches as the df grow.
+- $F(n, m)$: $(V_1/n)/(V_2/m)$. For two normal samples with equal variances, $S_1^2/S_2^2 \sim F(n - 1, m - 1)$.
+- Degrees of freedom count how many of the numbers that go into a quantity are free to vary.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz72 = [
+  {q: "If Z₁, Z₂, Z₃ are independent N(0, 1), what is E(Z₁² + Z₂² + Z₃²)?",
+   opts: ["3", "0", "1", "9"], ans: 0,
+   why: "The sum follows χ²(3), whose mean equals its degrees of freedom. Each Zᵢ² has mean Var(Zᵢ) = 1."},
+  {q: "For which distribution is P(X > 1.96) > 0.025?",
+   opts: ["t(10)", "N(0, 1)", "Both equally"], ans: 0,
+   why: "The t has heavier tails: P(T > 1.96) ≈ 0.039 with 10 df, whereas for N(0, 1) it is exactly 0.025."},
+  {q: "We take a sample of n = 12 from a normal population with unknown σ. What is the distribution of (X̄ − μ)/(S/√n)?",
+   opts: ["t(11)", "t(12)", "N(0, 1)", "χ²(11)"], ans: 0,
+   why: "One degree of freedom is lost because S is computed from deviations around X̄."},
+  {q: "If F ~ F(4, 20), what is the distribution of 1/F?",
+   opts: ["F(20, 4)", "F(4, 20)", "t(20)"], ans: 0,
+   why: "Inverting the ratio swaps numerator and denominator, so the degrees of freedom swap too."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz72.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz72.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check72 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Find the critical value $\chi^2_{10;\,0.05}$, with the interactive or with R.
+
+```{ojs}
+//| echo: false
+check72(18.307)
+```
+
+**3.** A sample of 10 measurements from a normal population has $\bar x = 52$ and $s = 4$. Compute the statistic $t = (\bar x - \mu)/(s/\sqrt n)$ for $\mu = 50$.
+
+```{ojs}
+//| echo: false
+check72(2 / (4 / Math.sqrt(10)))
+```
+
+**4.** In Question 3, which distribution does the statistic follow if indeed $\mu = 50$? Use the interactive to find the probability that it exceeds the value you found.
+
+**5.** Show that $F_{n, m;\,1 - \alpha}$ $= 1 / F_{m, n;\,\alpha}$. Use it to find $F_{15, 15;\,0.95}$ from $F_{15, 15;\,0.05} \approx 2.403$.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\chi^2_{10;\,0.05} \approx 18.307$: `qchisq(0.95, 10)`.
+3. $t = 2/(4/\sqrt{10}) \approx 1.581$.
+4. It follows $t(9)$, and $P(T > 1.581) \approx 0.074$. Such a value is not particularly rare when $\mu = 50$.
+5. If $F \sim F(n, m)$, then $1/F \sim F(m, n)$ and $1 - \alpha$ $= P(F > F_{n, m;\,1-\alpha})$ $= P(1/F < 1/F_{n, m;\,1-\alpha})$, so $P(1/F > 1/F_{n, m;\,1-\alpha})$ $= \alpha$, i.e. $1/F_{n, m;\,1-\alpha}$ $= F_{m, n;\,\alpha}$. Hence $F_{15, 15;\,0.95}$ $= 1/2.403$ $\approx 0.416$.
+:::
+
+---
+
+**Next post:** *The sampling distribution of the mean and the standard error.*
