@@ -722,6 +722,36 @@ thumbs[["samples-and-statistics"]] <- function() {
   }
 }
 
+thumbs[["chi-square-t-f-distributions"]] <- function() {
+  x <- seq(-4.5, 4.5, length.out = 400)
+  blank(c(-4.5, 4.5), c(0, 0.42))
+  polygon(c(x, rev(x)), c(dt(x, 2), rep(0, 400)), col = a(col["orange"], 0.25), border = NA)
+  lines(x, dnorm(x), lwd = 7, lty = 2, col = ink)
+  lines(x, dt(x, 2), lwd = 8, col = col["orange"])
+  lines(x, dt(x, 6), lwd = 8, col = col["blue"])
+  segments(-4.5, 0, 4.5, 0, lwd = 4, col = ink)
+}
+
+thumbs[["sampling-distribution-of-the-mean"]] <- function() {
+  x <- seq(-3.5, 3.5, length.out = 400)
+  blank(c(-3.5, 3.5), c(0, 1.65))
+  for (i in 1:3) {
+    s <- c(1, 0.5, 0.25)[i]; cl <- col[c("blue", "green", "orange")][i]
+    polygon(c(x, rev(x)), c(dnorm(x, 0, s), rep(0, 400)), col = a(cl, 0.25), border = NA)
+    lines(x, dnorm(x, 0, s), lwd = 7, col = cl)
+  }
+  segments(-3.5, 0, 3.5, 0, lwd = 4, col = ink)
+}
+
+thumbs[["markov-chebyshev-inequalities"]] <- function() {
+  k <- seq(1, 5, length.out = 300)
+  blank(c(0.8, 5), c(0, 1.05))
+  polygon(c(k, rev(k)), c(1 / k^2, 2 * (1 - pnorm(rev(k)))), col = a(col["orange"], 0.2), border = NA)
+  lines(k, 1 / k^2, lwd = 8, col = col["orange"])
+  lines(k, 2 * (1 - pnorm(k)), lwd = 8, col = col["blue"])
+  segments(0.8, 0, 5, 0, lwd = 4, col = ink); segments(1, 0, 1, 1.05, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
