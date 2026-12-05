@@ -1,0 +1,263 @@
+---
+title: "How large a sample do I need?"
+description: "Sample size for a desired margin of error: for a mean, n ≥ (zσ/E)², and for a proportion, n ≥ z²p(1 − p)/E². Where to get σ, why polls have about 1000 people, the finite population correction, non-response and subgroups, with a calculator and R."
+date: 2027-06-30
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [sample size, sample size calculation, margin of error, poll 1000 people, finite population correction, pilot study, non-response, precision of an estimate]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+It is one of the first questions in every study, and one of the most frequent a statistician gets: "how many people do I need to ask?". The answer is not a magic number, like "30" or "100". It depends on how **precise** an estimate we want, with how much **confidence**, and on how **variable** the population is. [Confidence intervals](../confidence-intervals-meaning/index.qmd) give us a simple way to combine the three.
+
+## The basic idea: solve for n
+
+The confidence interval for the mean is $\bar x \pm E$, where the **margin of error** is
+
+$$E = z_{\alpha/2}\,\frac{\sigma}{\sqrt n}.$$
+
+$E$ shrinks as $n$ grows. If we decide **before** the study what margin of error is acceptable, e.g. "I want to estimate the mean to within $\pm 2$ units", we can solve for $n$:
+
+$$n \ge \left(\frac{z_{\alpha/2}\,\sigma}{E}\right)^2.$$
+
+We **always round up**, because a smaller $n$ would give a margin larger than desired.
+
+**Example.** Exam scores have $\sigma = 3$. To estimate the mean score with a margin of $\pm 0.5$ and 95% confidence we need $n \ge (1.96 \cdot 3/0.5)^2 = 138.3$, i.e. **139** scripts.
+
+The formula shows how each factor matters:
+
+- **Precision.** $n$ is proportional to $1/E^2$. Twice the precision (half the $E$) needs a **four times** larger sample. Precision is expensive.
+- **Spread.** $n$ is proportional to $\sigma^2$. A population with twice the standard deviation needs four times the sample.
+- **Confidence.** Going from 95% to 99% takes $z$ from 1.96 to 2.576, and $n$ grows by a factor of $(2.576/1.96)^2 \approx 1.73$.
+
+## Where do we get σ?
+
+The formula needs $\sigma$ before we collect any data, i.e. before we can estimate it. In practice we use one of these sources:
+
+- **Previous studies** on a similar population.
+- **A pilot study**: a small sample, e.g. 20–30 people, from which we compute $s$.
+- **The range rule**: if we roughly know the smallest and largest plausible values, for a normal population almost all values lie within $\pm 2\sigma$, so $\sigma \approx \text{range}/4$.
+
+Since the guess for $\sigma$ is uncertain, it is wise to be **conservative** and pick a fairly large value. Also, if $\sigma$ will be estimated from the sample itself, the interval will use the [t distribution](../confidence-interval-mean-z-or-t/index.qmd) instead of $z$, and the actual margin will be slightly larger. For moderate and large $n$ the difference is negligible. For small ones, we can add a few observations.
+
+## Sample size for a proportion
+
+For a proportion, the margin of error is $E = z_{\alpha/2}\sqrt{p(1-p)/n}$, and solving for $n$:
+
+$$n \ge \frac{z_{\alpha/2}^2\,p(1 - p)}{E^2}.$$
+
+Here the unknown is $p$ itself. The product $p(1 - p)$ is largest, equal to $1/4$, at $p = 0.5$. So if we have no idea about $p$, we set $p = 0.5$ and get the **worst case**:
+
+$$n \ge \frac{z_{\alpha/2}^2}{4E^2}.$$
+
+For 95% confidence:
+
+| Margin of error $E$ | $\pm 5\%$ | $\pm 4\%$ | $\pm 3\%$ | $\pm 2\%$ | $\pm 1\%$ |
+|:--|:--:|:--:|:--:|:--:|:--:|
+| $n$ | 385 | 601 | 1068 | 2401 | 9604 |
+
+That is why polls usually have about **1000 people**: they correspond to a margin of error of about $\pm 3$ percentage points. For $\pm 1$ point it would take almost 10,000, a cost rarely justified. If we know the proportion is far from 50%, the sample shrinks: for $p \approx 0.1$ and $\pm 3\%$, 385 suffice.
+
+Note that the **population size does not appear** in the formulas. A poll of 1000 people has the same precision in Greece and in the USA. This surprises many, but it is true: precision depends on how many people we asked, not on what fraction of the population they are, as long as the population is much larger than the sample.
+
+## When the population is small
+
+If the population has $N$ members and the sample is a substantial part of it (say more than 5%), sampling without replacement gives more information, and the required size drops with the **finite population correction**:
+
+$$n = \frac{n_0}{1 + \dfrac{n_0 - 1}{N}},$$
+
+where $n_0$ is the size from the formulas above. For example, for a survey of the 2000 students of a department with a margin of $\pm 3\%$, $n_0 = 1068$ becomes $n = 697$. For a population of 500 people and $\pm 5\%$, $n_0 = 385$ becomes 218.
+
+## Sample size calculator
+
+::: {.ix-panel}
+::: {.ix-title}
+How large a sample do I need?
+:::
+
+```{ojs}
+//| echo: false
+viewof kind92 = Inputs.radio(new Map([["Mean", "mean"], ["Proportion", "prop"]]), {value: "prop", label: "Estimating"})
+viewof lev92 = Inputs.radio(new Map([["90%", 1.6449], ["95%", 1.96], ["99%", 2.5758]]), {value: 1.96, label: "Level"})
+viewof in92 = kind92 === "mean"
+  ? Inputs.form({E: Inputs.number({label: "Margin of error E", value: 0.5, min: 0}), sp: Inputs.number({label: "Guess for σ", value: 3, min: 0}), N: Inputs.number({label: "Population size N (0 if very large)", value: 0, step: 1, min: 0})})
+  : Inputs.form({E: Inputs.number({label: "Margin of error E (percentage points)", value: 3, min: 0}), sp: Inputs.number({label: "Guess for p in % (50 if unknown)", value: 50, min: 0, max: 100}), N: Inputs.number({label: "Population size N (0 if very large)", value: 0, step: 1, min: 0})})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString();
+  const fi = v => Math.round(v).toLocaleString("en-US");
+  const z = lev92, {E, sp} = in92, mean = kind92 === "mean";
+  const N = Number.isFinite(in92.N) && in92.N >= 1 ? in92.N : null;
+  if (!(E > 0) || !(sp > 0) || (!mean && sp >= 100)) return html`<div class="ix-note"><span class="ix-no">Enter E > 0 and ${mean ? "σ > 0" : "0 < p < 100"}.</span></div>`;
+  const n0 = e => mean ? (z * sp / e) ** 2 : z * z * (sp / 100) * (1 - sp / 100) / (e / 100) ** 2;
+  const fpc = n => N ? n / (1 + (n - 1) / N) : n;
+  const need = e => Math.ceil(fpc(n0(e)) - 1e-9);
+  const Es = d3.range(E / 3, 3 * E + 1e-9, E / 60);
+  const W = 400, H = 210, L = 56, R = W - 10, B = H - 28;
+  const xs = d3.scaleLinear([E / 3, 3 * E], [L, R]), ys = d3.scaleLog([Math.max(1, need(3 * E) * 0.8), need(E / 3) * 1.2], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.line().x(e => xs(e)).y(e => ys(need(e)))(Es)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4);
+  svg.append("circle").attr("cx", xs(E)).attr("cy", ys(need(E))).attr("r", 6).attr("fill", "#c62828");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", L).attr("x2", L).attr("y1", 8).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(5).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", B + 19).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  const [d0, d1] = ys.domain(), tv = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6, 2e6, 5e6].filter(v => v >= d0 && v <= d1);
+  tv.filter((v, i) => i % Math.ceil(tv.length / 5) === 0).forEach(v => svg.append("text").attr("x", L - 5).attr("y", ys(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(fi(v)));
+  return html`<div>
+    <table class="ix-tbl">
+      <tr><td>Size without correction n₀</td><td>${fm(n0(E), 1)}</td></tr>
+      ${N ? html`<tr><td>With finite population correction</td><td>${fm(fpc(n0(E)), 1)}</td></tr>` : ""}
+      <tr><td>Required sample size</td><td><b>${fi(need(E))}</b></td></tr>
+    </table>
+    ${svg.node()}
+    <div class="ix-note">The curve shows the required n (log scale) for margins from E/3 to 3E. <span style="color:#c62828">●</span> your choice.</div></div>`;
+}
+```
+:::
+
+## Practical details
+
+**Non-response.** The formula gives how many **responses** we need, not how many people to approach. If we expect a 60% response rate, for 385 responses we must approach $385/0.6 \approx 642$ people. Moreover, if non-respondents differ systematically from respondents, the resulting bias is not fixed by a larger sample.
+
+**Subgroups.** If we also want conclusions for subgroups, e.g. separately for men and women or by region, the margin of error of each subgroup is set by its own size. A poll of 1000 people has $\pm 3\%$ overall, but for a region with 100 respondents it has about $\pm 10\%$.
+
+**Randomness.** All the formulas assume a **random** sample. A large but biased sample, e.g. an online vote, gives a very narrow interval around the wrong value. Precision is no substitute for representativeness.
+
+**Precision or power?** Here we chose $n$ to **estimate** a parameter with a given precision. When the goal is to **test** a hypothesis, e.g. whether one drug is better than another, the sample size is computed from the **power** of the test. We will see this in the section on hypothesis tests.
+
+## In R
+
+```{r}
+#| label: ss-r
+# mean: σ = 3, E = 0.5, 95%
+ceiling((qnorm(0.975) * 3 / 0.5)^2)
+# proportion, worst case p = 0.5, for several margins
+E <- c(0.05, 0.04, 0.03, 0.02, 0.01)
+setNames(ceiling(qnorm(0.975)^2 * 0.25 / E^2), paste0("±", 100 * E, "%"))
+# finite population correction for N = 2000
+n0 <- qnorm(0.975)^2 * 0.25 / 0.03^2; N <- 2000
+ceiling(n0 / (1 + (n0 - 1) / N))
+```
+
+## Summary
+
+- For a mean: $n \ge (z_{\alpha/2}\,\sigma/E)^2$, with $\sigma$ from previous studies, a pilot study or the range/4 rule.
+- For a proportion: $n \ge z_{\alpha/2}^2\,p(1-p)/E^2$, with $p = 0.5$ in the worst case: 385 for $\pm 5\%$, 1068 for $\pm 3\%$.
+- Twice the precision needs four times the sample. The population size plays no role, unless the sample is a substantial part of it (finite population correction).
+- Round up, and allow for non-response and subgroups.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz92 = [
+  {q: "We want to halve the margin of error. How much must the sample grow?",
+   opts: ["Four times", "Two times", "By a factor of √2"], ans: 0,
+   why: "n is proportional to 1/E², so half the E means four times the n."},
+  {q: "Why, for a proportion, do we use p = 0.5 when we do not know p?",
+   opts: ["Because p(1 − p) is largest there, so we get the largest required n", "Because most proportions are close to 50%", "Because that makes n smaller"], ans: 0,
+   why: "It is the worst case: for any other p, this sample gives a margin of at most E."},
+  {q: "A poll of 1000 people is run in a country of 10 million and in one of 300 million. Which is more precise?",
+   opts: ["About the same", "The smaller country", "The larger country"], ans: 0,
+   why: "When the population is much larger than the sample, precision depends only on n."},
+  {q: "The required size came out as 138.3. How many people do we take?",
+   opts: ["139", "138", "140"], ans: 0,
+   why: "Always round up, so as not to exceed the desired margin."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz92.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz92.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check92 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(/,/g, "");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) < 1e-9;
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Remember to round up, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** How many people does a poll need for a margin of error of $\pm 4\%$ with 95% confidence, if we have no estimate of the proportion?
+
+```{ojs}
+//| echo: false
+check92(601)
+```
+
+**3.** We want to estimate mean blood pressure to within $\pm 2$ mmHg with 99% confidence. A pilot study gave $s = 12$ mmHg. How many people do we need?
+
+```{ojs}
+//| echo: false
+check92(239)
+```
+
+**4.** A school has 500 pupils. How many must we ask for a margin of $\pm 5\%$ with 95% confidence, with no estimate of the proportion?
+
+```{ojs}
+//| echo: false
+check92(218)
+```
+
+**5.** For the newborns, $s$ was about 26 substances. A researcher wants to estimate the mean number of substances to within $\pm 5$ with 95% confidence, and expects 15% of blood samples to be unsuitable for analysis. How many samples must be collected?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $n \ge 1.96^2 \cdot 0.25/0.04^2$ $= 600.25$, so 601.
+3. $n \ge (2.576 \cdot 12/2)^2$ $= 15.455^2$ $\approx 238.9$, so 239.
+4. $n_0$ $= 1.96^2 \cdot 0.25/0.05^2$ $= 384.16$, and with the correction $n = 384.16/(1 + 383.16/500) = 217.5$, so 218.
+5. $n \ge (1.96 \cdot 26/5)^2$ $= 10.19^2$ $\approx 103.9$, so 104 suitable samples. Since 85% will be suitable, the researcher must collect $104/0.85 \approx 122.4$, i.e. 123 samples.
+:::
+
+---
+
+**Next post:** *Worked problems: estimation.*

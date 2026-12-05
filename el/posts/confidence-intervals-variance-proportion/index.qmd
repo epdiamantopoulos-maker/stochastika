@@ -1,0 +1,341 @@
+---
+title: "Διαστήματα εμπιστοσύνης για διακύμανση και αναλογία (Wald vs Wilson)"
+description: "Διάστημα εμπιστοσύνης για τη διακύμανση και την τυπική απόκλιση με την κατανομή χ², και για ένα ποσοστό: το κλασικό διάστημα Wald, γιατί αποτυγχάνει για μικρά δείγματα και ακραία ποσοστά, και το διάστημα Wilson που το διορθώνει, με ακριβείς υπολογισμούς κάλυψης, αριθμομηχανές και R."
+date: 2027-06-28
+image: thumbnail.png
+categories: [Στατιστική, Εκτιμητική, R, Διαδραστικό]
+keywords: [διάστημα εμπιστοσύνης διακύμανσης, χι τετράγωνο, διάστημα εμπιστοσύνης ποσοστού, διάστημα Wald, διάστημα Wilson, Clopper-Pearson, Agresti-Coull, κάλυψη, prop.test, binom.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Τα διαστήματα για τη [μέση τιμή](../confidence-interval-mean-z-or-t/index.qmd) είναι τα πιο συνηθισμένα, αλλά συχνά μας ενδιαφέρει μια άλλη παράμετρος: η **διακύμανση**, π.χ. η ομοιομορφία μιας παραγωγικής διαδικασίας, ή ένα **ποσοστό**, π.χ. το ποσοστό των ψηφοφόρων ενός κόμματος. Η λογική είναι η ίδια: βρίσκουμε μια ποσότητα με γνωστή κατανομή και λύνουμε ως προς την παράμετρο. Οι λεπτομέρειες όμως κρύβουν εκπλήξεις, ειδικά για τα ποσοστά.
+
+## Διάστημα για τη διακύμανση
+
+Για δείγμα μεγέθους $n$ από **κανονικό** πληθυσμό ισχύει ότι
+
+$$\frac{(n - 1)s^2}{\sigma^2} \sim \chi^2(n - 1),$$
+
+η [κατανομή χι-τετράγωνο](../chi-square-t-f-distributions/index.qmd) με $n - 1$ βαθμούς ελευθερίας. Αν $\chi^2_{n-1;\,p}$ είναι το σημείο με πιθανότητα $p$ **αριστερά** του, τότε
+
+$$P\left(\chi^2_{n-1;\,\alpha/2} < \frac{(n-1)s^2}{\sigma^2} < \chi^2_{n-1;\,1-\alpha/2}\right) = 1 - \alpha,$$
+
+και λύνοντας ως προς $\sigma^2$ (προσοχή: η αντιστροφή αλλάζει τη φορά των ανισοτήτων) παίρνουμε το διάστημα
+
+$$\left(\frac{(n-1)s^2}{\chi^2_{n-1;\,1-\alpha/2}},\ \ \frac{(n-1)s^2}{\chi^2_{n-1;\,\alpha/2}}\right).$$
+
+Για την τυπική απόκλιση $\sigma$ παίρνουμε απλώς τις τετραγωνικές ρίζες των δύο άκρων.
+
+**Παράδειγμα.** Για τα 20 νεογέννητα, $s = 25{,}965$, άρα $(n-1)s^2 = 19 \cdot 674{,}2 = 12809$. Με $\chi^2_{19;\,0{,}025} = 8{,}907$ και $\chi^2_{19;\,0{,}975} = 32{,}852$:
+
+$$\sigma^2 \in \left(\frac{12809}{32{,}852},\ \frac{12809}{8{,}907}\right) = (389{,}9,\ 1438{,}2), \qquad \sigma \in (19{,}7,\ 37{,}9).$$
+
+Δύο παρατηρήσεις. Πρώτον, το διάστημα **δεν είναι συμμετρικό** γύρω από την εκτίμηση: η χι-τετράγωνο είναι λοξή, και το άνω άκρο απέχει πολύ περισσότερο. Δεύτερον, είναι **πλατύ**: με 20 παρατηρήσεις η τυπική απόκλιση προσδιορίζεται μόνο με ακρίβεια περίπου $\pm 30\%$. Και, πολύ σημαντικό, αυτό το διάστημα **δεν** είναι ανθεκτικό σε αποκλίσεις από την κανονικότητα, αντίθετα με το διάστημα t για τη μέση τιμή: δεν υπάρχει ΚΟΘ που να «σώζει» την κατανομή του $s^2$. Για πληθυσμό με βαριές ουρές, η πραγματική του κάλυψη μπορεί να είναι πολύ μικρότερη από την ονομαστική.
+
+::: {.ix-panel}
+::: {.ix-title}
+Διάστημα για τη διακύμανση και την τυπική απόκλιση
+:::
+
+```{ojs}
+//| echo: false
+viewof v91 = Inputs.form({
+  s: Inputs.number({label: "Τυπική απόκλιση s", value: 25.965, min: 0}),
+  n: Inputs.number({label: "Μέγεθος n", value: 20, step: 1, min: 2})
+})
+viewof vl91 = Inputs.radio(new Map([["90%", 0.90], ["95%", 0.95], ["99%", 0.99]]), {value: 0.95, label: "Επίπεδο"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toPrecision(d)).toString().replace(".", ",");
+  const {s, n} = v91;
+  if (![s, n].every(Number.isFinite) || s <= 0 || n < 2 || !Number.isInteger(n)) return html`<div class="ix-note"><span class="ix-no">Χρειάζονται s > 0 και ακέραιο n ≥ 2.</span></div>`;
+  const a = 1 - vl91, lo = qchisq91(a / 2, n - 1), hi = qchisq91(1 - a / 2, n - 1), Q = (n - 1) * s * s;
+  return html`<table class="ix-tbl">
+    <tr><td>χ²<sub>${n - 1}; ${fm(a / 2, 3)}</sub> και χ²<sub>${n - 1}; ${fm(1 - a / 2, 3)}</sub></td><td>${fm(lo)} και ${fm(hi)}</td></tr>
+    <tr><td>Εκτίμηση s²</td><td>${fm(s * s)}</td></tr>
+    <tr><td>Διάστημα για το σ²</td><td><b>${fm(Q / hi)} έως ${fm(Q / lo)}</b></td></tr>
+    <tr><td>Διάστημα για το σ</td><td><b>${fm(Math.sqrt(Q / hi))} έως ${fm(Math.sqrt(Q / lo))}</b></td></tr>
+  </table>`;
+}
+```
+
+```{ojs}
+//| echo: false
+// ποσοστιαία σημεία χ²(k): αντιστροφή της κανονικοποιημένης γάμμα με διχοτόμηση
+qchisq91 = {
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const pchisq = (x, k) => { const a = k / 2, z = x / 2; if (z <= 0) return 0;
+    if (z < a + 1) { let s = 1 / a, t = s; for (let n = 1; n < 1000; n++) { t *= z / (a + n); s += t; if (t < s * 1e-15) break; } return s * Math.exp(-z + a * Math.log(z) - lgam(a)); }
+    let b = z + 1 - a, c = 1e300, d = 1 / b, h = d;
+    for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+    return 1 - Math.exp(-z + a * Math.log(z) - lgam(a)) * h; };
+  return (p, k) => { let lo = 0, hi = k + 50 * Math.sqrt(2 * k) + 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (pchisq(m, k) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+}
+```
+:::
+
+## Διάστημα για ένα ποσοστό: Wald
+
+Σε $n$ ανεξάρτητες δοκιμές παρατηρούμε $X$ επιτυχίες, με $X \sim \text{Bin}(n, p)$. Η [σημειακή εκτίμηση](../point-estimation-in-practice/index.qmd) είναι $\hat p = X/n$. Για μεγάλα $n$, από την κανονική προσέγγιση της διωνυμικής, $\hat p$ $\approx N\bigl(p,\ p(1-p)/n\bigr)$, και αντικαθιστώντας το άγνωστο $p$ στο τυπικό σφάλμα με το $\hat p$ παίρνουμε το κλασικό διάστημα
+
+$$\hat p \pm z_{\alpha/2}\sqrt{\frac{\hat p(1 - \hat p)}{n}},$$
+
+που λέγεται **διάστημα Wald**. Είναι αυτό που διδάσκεται συνήθως, με τη συνθήκη $n\hat p > 5$ και $n(1 - \hat p) > 5$.
+
+**Παραδείγματα.** Από 500 ενήλικες, οι 421 έχουν κινητό: $\hat p = 0{,}842$, τυπικό σφάλμα $0{,}0163$, και 95% διάστημα $(0{,}810,\ 0{,}874)$. Από 250 άτομα, τα 98 έχουν tablet: $\hat p = 0{,}392$ και 95% διάστημα $(0{,}331,\ 0{,}453)$.
+
+## Πού αποτυγχάνει το Wald
+
+Με μεγάλα δείγματα και ποσοστά κοντά στο 50% το Wald δουλεύει καλά. Δείτε όμως τι δίνει σε δύο μικρά δείγματα:
+
+- **2 επιτυχίες σε 20**: $0{,}10 \pm 1{,}96 \cdot 0{,}067$ $= (-0{,}031,\ 0{,}231)$. Το κάτω άκρο είναι **αρνητικό**, ενώ ένα ποσοστό δεν μπορεί να είναι αρνητικό.
+- **0 επιτυχίες σε 20**: $\hat p = 0$, άρα τυπικό σφάλμα 0 και διάστημα $(0,\ 0)$. Το Wald ισχυρίζεται ότι είμαστε σίγουροι πως το $p$ είναι ακριβώς 0, έχοντας δει μόλις 20 δοκιμές.
+
+Το πρόβλημα όμως είναι βαθύτερο από αυτές τις ακραίες περιπτώσεις. Επειδή το $X$ είναι διακριτό, μπορούμε να υπολογίσουμε **ακριβώς** την κάλυψη: για δεδομένα $n$ και $p$, αθροίζουμε τις διωνυμικές πιθανότητες $P(X = k)$ όλων των $k$ για τα οποία το διάστημα περιέχει το $p$. Στο διαδραστικό φαίνεται η κάλυψη του «95%» διαστήματος Wald ως συνάρτηση του $p$. Για $n = 20$ και $p = 0{,}05$ η κάλυψη είναι μόλις **64%**. Ακόμη και για $n = 100$ και $p = 0{,}05$ είναι 88%. Επιπλέον, η καμπύλη ταλαντεύεται έντονα: μικρή αλλαγή στο $p$ ή στο $n$ αλλάζει πολύ την κάλυψη.
+
+## Το διάστημα Wilson
+
+Το πρόβλημα του Wald είναι ότι χρησιμοποιεί το $\hat p$ στο τυπικό σφάλμα. Ο Wilson (1927) πρότεινε να κρατήσουμε το άγνωστο $p$ και να βρούμε **όλες** τις τιμές του για τις οποίες
+
+$$\frac{|\hat p - p|}{\sqrt{p(1 - p)/n}} < z_{\alpha/2}.$$
+
+Υψώνοντας στο τετράγωνο, αυτή είναι μια δευτεροβάθμια ανισότητα ως προς $p$. Οι δύο ρίζες της δίνουν το **διάστημα Wilson**, με κέντρο και ημιπλάτος
+
+$$\tilde p = \frac{\hat p + \dfrac{z^2}{2n}}{1 + \dfrac{z^2}{n}}, \qquad h = \frac{z}{1 + \dfrac{z^2}{n}}\sqrt{\frac{\hat p(1 - \hat p)}{n} + \frac{z^2}{4n^2}},$$
+
+όπου $z = z_{\alpha/2}$. Παρατηρήστε ότι το κέντρο $\tilde p$ μετακινείται λίγο από το $\hat p$ προς το $1/2$. Για 2 επιτυχίες σε 20 το Wilson δίνει $(0{,}028,\ 0{,}301)$ και για 0 σε 20 δίνει $(0,\ 0{,}161)$: πάντα μέσα στο $[0, 1]$ και ποτέ μηδενικού πλάτους. Η κάλυψή του, στο διαδραστικό, μένει κοντά στο 95% για όλα σχεδόν τα $p$, ακόμη και για μικρά $n$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ακριβής κάλυψη των «95%» διαστημάτων Wald και Wilson
+:::
+
+```{ojs}
+//| echo: false
+viewof n91 = Inputs.range([5, 200], {step: 1, value: 20, label: "Μέγεθος δείγματος n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => (+v.toFixed(d)).toString().replace(".", ",");
+  const n = n91, z = 1.96;
+  const ci = k => { const p = k / n, se = Math.sqrt(p * (1 - p) / n), w = [p - z * se, p + z * se];
+    const c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z / (1 + z * z / n) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [w, [c - h, c + h]]; };
+  const cis = d3.range(n + 1).map(ci);
+  const lch = d3.range(n + 1).map(k => d3.sum(d3.range(1, k + 1), i => Math.log(n - i + 1) - Math.log(i)));
+  const cov = (p, j) => { let s = 0; for (let k = 0; k <= n; k++) { const [a, b] = cis[k][j]; if (a <= p && p <= b) s += Math.exp(lch[k] + k * Math.log(p) + (n - k) * Math.log(1 - p)); } return s; };
+  const ps = d3.range(0.005, 0.996, 0.0025);
+  const cw = ps.map(p => cov(p, 0)), cl = ps.map(p => cov(p, 1));
+  const W = 460, H = 230, L = 40, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([0, 1], [L, R]), ys = d3.scaleLinear([0.5, 1], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", v === 0.95 ? "#333" : "#eee").attr("stroke-dasharray", v === 0.95 ? "5 4" : null);
+    if (v !== 0.95) svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(100 * v, 0) + "%"); });
+  svg.append("path").attr("d", d3.line().x((p, i) => xs(p)).y((p, i) => ys(cw[i]))(ps)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 1.6);
+  svg.append("path").attr("d", d3.line().x((p, i) => xs(p)).y((p, i) => ys(cl[i]))(ps)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.6);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  const at = p => [cov(p, 0), cov(p, 1)], [w05, l05] = at(0.05), [w5, l5] = at(0.5);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> Wilson &nbsp; <span style="color:#f28e2b">━</span> Wald &nbsp; οριζόντια: το αληθινό p &nbsp; διακεκομμένη: 95%</div>
+    <table class="ix-tbl"><tr><th></th><th>Wald</th><th>Wilson</th></tr>
+      <tr><td>Κάλυψη για p = 0,05</td><td>${fm(100 * w05)}%</td><td>${fm(100 * l05)}%</td></tr>
+      <tr><td>Κάλυψη για p = 0,5</td><td>${fm(100 * w5)}%</td><td>${fm(100 * l5)}%</td></tr>
+      <tr><td>Μέση κάλυψη για 0 &lt; p &lt; 1</td><td>${fm(100 * d3.mean(cw))}%</td><td>${fm(100 * d3.mean(cl))}%</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Αριθμομηχανή για ποσοστό
+
+::: {.ix-panel}
+::: {.ix-title}
+Wald και Wilson για ένα ποσοστό
+:::
+
+```{ojs}
+//| echo: false
+viewof p91 = Inputs.form({
+  k: Inputs.number({label: "Επιτυχίες X", value: 2, step: 1, min: 0}),
+  n: Inputs.number({label: "Δοκιμές n", value: 20, step: 1, min: 1})
+})
+viewof pl91 = Inputs.radio(new Map([["90%", 1.6449], ["95%", 1.96], ["99%", 2.5758]]), {value: 1.96, label: "Επίπεδο"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString().replace(".", ",").replace("-", "−");
+  const {k, n} = p91, z = pl91;
+  if (![k, n].every(Number.isInteger) || n < 1 || k < 0 || k > n) return html`<div class="ix-note"><span class="ix-no">Χρειάζονται ακέραιοι 0 ≤ X ≤ n.</span></div>`;
+  const p = k / n, se = Math.sqrt(p * (1 - p) / n), w = [p - z * se, p + z * se];
+  const c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z / (1 + z * z / n) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)), wl = [Math.max(0, c - h), Math.min(1, c + h)];
+  const W = 400, H = 104, L = 78, R = W - 12;
+  const xs = d3.scaleLinear([-0.1, 1.1], [L, R]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", xs(0)).attr("width", xs(1) - xs(0)).attr("y", 6).attr("height", 62).attr("fill", "#f4f4f4");
+  [[w, "Wald", "#f28e2b", 24], [wl, "Wilson", "#4e79a7", 52]].forEach(([iv, lab, col, y]) => {
+    svg.append("line").attr("x1", xs(iv[0])).attr("x2", xs(iv[1])).attr("y1", y).attr("y2", y).attr("stroke", col).attr("stroke-width", 7).attr("stroke-linecap", "round");
+    svg.append("text").attr("x", L - 8).attr("y", y + 5).attr("text-anchor", "end").style("font", "bold 17px sans-serif").attr("fill", col).text(lab); });
+  svg.append("line").attr("x1", xs(p)).attr("x2", xs(p)).attr("y1", 6).attr("y2", 68).attr("stroke", "#333").attr("stroke-dasharray", "3 2");
+  [0, 0.5, 1].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", 94).attr("text-anchor", "middle").style("font", "15px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  const bad = w[0] < 0 || w[1] > 1 || w[1] - w[0] === 0;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Εκτίμηση p̂ = X/n</td><td>${fm(p)}</td></tr>
+      <tr><td>Wald</td><td>${fm(w[0])} έως ${fm(w[1])}</td></tr>
+      <tr><td>Wilson</td><td><b>${fm(wl[0])} έως ${fm(wl[1])}</b></td></tr>
+    </table>
+    ${bad ? html`<div class="ix-note"><span class="ix-no">Το διάστημα Wald βγαίνει εκτός [0, 1] ή έχει μηδενικό πλάτος.</span></div>` : ""}</div>`;
+}
+```
+:::
+
+## Ποιο να χρησιμοποιώ;
+
+- **Wilson** ως προεπιλογή. Είναι απλό, έχει καλή κάλυψη για κάθε $n$ και $p$, και είναι αυτό που επιστρέφει η `prop.test()` της R (με `correct = FALSE`).
+- **Clopper–Pearson** («ακριβές»), μέσω της `binom.test()`, όταν θέλουμε εγγύηση ότι η κάλυψη είναι **τουλάχιστον** 95% για κάθε $p$. Το τίμημα είναι ότι είναι συνήθως πλατύτερο από όσο χρειάζεται.
+- **Agresti–Coull**: για 95% είναι σχεδόν ίδιο με το Wilson και εύκολο να θυμάται κανείς. Προσθέτουμε 2 επιτυχίες και 2 αποτυχίες, $\tilde p = (X + 2)/(n + 4)$, και εφαρμόζουμε τον τύπο του Wald με $\tilde p$ και $n + 4$.
+- **Wald** μόνο για μεγάλα δείγματα με ποσοστό μακριά από το 0 και το 1. Αν χρειάζεστε τον κανόνα «$n\hat p > 5$», αυτό ήδη σημαίνει ότι είστε κοντά στα όρια του.
+
+## Σε R
+
+```{r}
+#| label: varprop-r
+# διάστημα για τη διακύμανση και την τυπική απόκλιση (νεογέννητα)
+s2 <- 25.965^2; n <- 20
+ci_var <- (n - 1) * s2 / qchisq(c(0.975, 0.025), df = n - 1)
+rbind(variance = ci_var, sd = sqrt(ci_var))
+# Wald, Wilson και Clopper-Pearson για 2 επιτυχίες σε 20
+x <- 2; n <- 20; p <- x / n
+wald <- p + c(-1, 1) * qnorm(0.975) * sqrt(p * (1 - p) / n)
+rbind(wald = wald,
+      wilson = prop.test(x, n, correct = FALSE)$conf.int,
+      clopper_pearson = binom.test(x, n)$conf.int)
+```
+
+## Σύνοψη
+
+- Για κανονικό πληθυσμό, $(n-1)s^2/\sigma^2 \sim \chi^2(n-1)$ και το διάστημα για το $\sigma^2$ έχει άκρα $(n-1)s^2/\chi^2_{n-1;\,1-\alpha/2}$ και $(n-1)s^2/\chi^2_{n-1;\,\alpha/2}$. Είναι ασύμμετρο και ευαίσθητο στην κανονικότητα.
+- Το διάστημα **Wald** $\hat p \pm z\sqrt{\hat p(1-\hat p)/n}$ μπορεί να βγει εκτός $[0, 1]$, να έχει μηδενικό πλάτος, και έχει κακή κάλυψη για μικρά $n$ ή ακραία $p$.
+- Το διάστημα **Wilson** λύνει $|\hat p - p| < z\sqrt{p(1-p)/n}$ ως προς $p$, μένει πάντα μέσα στο $[0, 1]$ και έχει κάλυψη κοντά στην ονομαστική. Είναι η καλύτερη προεπιλογή.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz91 = [
+  {q: "Γιατί το διάστημα για τη διακύμανση δεν είναι συμμετρικό γύρω από το s²;",
+   opts: ["Γιατί η κατανομή χ² είναι λοξή", "Γιατί το s² είναι μεροληπτικό", "Γιατί χρησιμοποιούμε τη t"], ans: 0,
+   why: "Τα δύο ποσοστιαία σημεία της χ² δεν απέχουν εξίσου από τη μέση τιμή της, και η αντιστροφή ενισχύει την ασυμμετρία."},
+  {q: "Το διάστημα Wald για 0 επιτυχίες σε 30 δοκιμές είναι:",
+   opts: ["(0, 0), δηλαδή μηδενικού πλάτους", "(0; 0,1)", "Δεν ορίζεται"], ans: 0,
+   why: "Με p̂ = 0 το εκτιμώμενο τυπικό σφάλμα είναι 0, άρα και το περιθώριο σφάλματος."},
+  {q: "Ποια είναι η βασική διαφορά του Wilson από το Wald;",
+   opts: ["Χρησιμοποιεί το άγνωστο p, όχι το p̂, στο τυπικό σφάλμα και λύνει ως προς p", "Χρησιμοποιεί την κατανομή t", "Διαιρεί με n − 1"], ans: 0,
+   why: "Βρίσκει όλα τα p που είναι συμβατά με τα δεδομένα, λύνοντας μια δευτεροβάθμια ανισότητα."},
+  {q: "Ποιο διάστημα δίνει η prop.test(x, n, correct = FALSE) της R;",
+   opts: ["Wilson", "Wald", "Clopper–Pearson"], ans: 0,
+   why: "Η prop.test αντιστρέφει τον έλεγχο score, που δίνει ακριβώς το διάστημα Wilson. Το Clopper–Pearson το δίνει η binom.test."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz91.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz91.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check91 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Από 250 άτομα, τα 98 έχουν tablet. Ποιο είναι το άνω άκρο του 95% διαστήματος Wald;
+
+```{ojs}
+//| echo: false
+check91(0.4525175)
+```
+
+**3.** Ποιο είναι το κάτω άκρο του 95% διαστήματος Wilson για 2 επιτυχίες σε 20 δοκιμές;
+
+```{ojs}
+//| echo: false
+check91(0.02786589)
+```
+
+**4.** Για τους 15 εθελοντές του βελονισμού, $s = 1{,}672$. Ποιο είναι το άνω άκρο του 95% διαστήματος για τη διακύμανση $\sigma^2$; Δίνεται $\chi^2_{14;\,0{,}025} = 5{,}629$.
+
+```{ojs}
+//| echo: false
+check91(6.953292)
+```
+
+**5.** Ένα νέο φάρμακο δοκιμάστηκε σε 40 ασθενείς και κανείς δεν παρουσίασε σοβαρή παρενέργεια. Μια ανακοίνωση γράφει: «ποσοστό σοβαρών παρενεργειών 0% (95% ΔΕ: 0% έως 0%)». Τι είναι λάθος, και τι θα έπρεπε να γράφει;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\hat p = 0{,}392$, τυπικό σφάλμα $\sqrt{0{,}392 \cdot 0{,}608/250}$ $= 0{,}0309$, και $0{,}392 + 1{,}96 \cdot 0{,}0309$ $\approx 0{,}453$.
+3. Με $\hat p = 0{,}1$, $n = 20$, $z^2 = 3{,}8416$: κέντρο $\tilde p$ $= (0{,}1 + 0{,}096)/1{,}192$ $= 0{,}1644$ και ημιπλάτος $h$ $= \frac{1{,}96}{1{,}192}\sqrt{0{,}0045 + 0{,}0024}$ $= 0{,}1366$. Κάτω άκρο $0{,}1644 - 0{,}1366 \approx 0{,}028$.
+4. $(n-1)s^2$ $= 14 \cdot 1{,}672^2$ $= 39{,}14$, και το άνω άκρο είναι $39{,}14/5{,}629 \approx 6{,}95$.
+5. Είναι το διάστημα Wald με $\hat p = 0$, που έχει μηδενικό πλάτος. Δεν είμαστε βέβαιοι ότι το ποσοστό είναι 0: απλώς δεν είδαμε παρενέργεια σε 40 ασθενείς. Το διάστημα Wilson δίνει $(0\%,\ 8{,}8\%)$ και το Clopper–Pearson $(0\%,\ 8{,}8\%)$. Ένας χρήσιμος γρήγορος κανόνας για 0 επιτυχίες είναι ο «κανόνας του 3»: το άνω άκρο του 95% διαστήματος είναι περίπου $3/n = 7{,}5\%$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Πόσο μεγάλο δείγμα χρειάζομαι;*

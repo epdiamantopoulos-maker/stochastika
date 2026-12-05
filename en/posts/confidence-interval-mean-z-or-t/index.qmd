@@ -1,0 +1,303 @@
+---
+title: "Confidence intervals for the mean: z or t?"
+description: "When the population standard deviation is unknown: the confidence interval with Student's t distribution, why 1.96 with s gives intervals that are too narrow in small samples, the \"n > 30\" rule, sensitivity to non-normal populations and R's t.test(), with simulations and a calculator."
+date: 2027-06-25
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [confidence interval for the mean, t distribution, Student, unknown standard deviation, z or t, degrees of freedom, t.test, coverage, t quantiles]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../confidence-intervals-meaning/index.qmd) we built the confidence interval $\bar x \pm z_{\alpha/2}\,\sigma/\sqrt n$ for the mean, assuming the population standard deviation $\sigma$ is **known**. In practice it almost never is: if we do not know the mean, we rarely know the spread. The natural idea is to put the sample standard deviation $s$ in place of $\sigma$. That is right, but it changes the distribution we use.
+
+## From Z to T
+
+With known $\sigma$, the quantity $Z$ $= \frac{\bar X - \mu}{\sigma/\sqrt n}$ follows $N(0, 1)$. If we put $s$ in place of $\sigma$, we get
+
+$$T = \frac{\bar X - \mu}{s/\sqrt n}.$$
+
+The numerator is the same, but the denominator is now **random**: $s$ changes from sample to sample, and in small samples it can come out quite a bit smaller than $\sigma$. Then $T$ takes large values more often than $Z$. For a sample from a **normal** population it holds exactly that
+
+$$T = \frac{\bar X - \mu}{s/\sqrt n} \sim t(n - 1),$$
+
+[Student's t distribution](../chi-square-t-f-distributions/index.qmd) with $n - 1$ degrees of freedom. It is symmetric about 0, like the normal, but with **heavier tails**. As the degrees of freedom increase, it approaches $N(0, 1)$.
+
+Following exactly the steps of the previous post, with the quantile $t_{n-1;\,\alpha/2}$ of $t(n-1)$ in place of $z_{\alpha/2}$, we get the **$(1 - \alpha) \cdot 100\%$ confidence interval** for $\mu$ with unknown $\sigma$:
+
+$$\bar x \pm t_{n-1;\,\alpha/2} \cdot \frac{s}{\sqrt n}.$$
+
+## How much t differs from 1.96
+
+The quantiles $t_{n-1;\,0.025}$ for a 95% interval:
+
+| $n$ | 3 | 5 | 10 | 15 | 20 | 30 | 100 | $\infty$ |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
+| $t_{n-1;\,0.025}$ | 4.303 | 2.776 | 2.262 | 2.145 | 2.093 | 2.045 | 1.984 | 1.960 |
+
+For 3 observations the t interval is more than twice as wide as the one with 1.96. For 30 the difference is 4%, for 100 about 1%. This is where the familiar rule "for $n > 30$ we can use the normal" comes from. It is reasonable for 95%, but less so for 99%: there $t_{29;\,0.005} = 2.756$ while $z_{0.005} = 2.576$, a 7% difference. Since R and every package give t quantiles instantly, there is no reason not to always use the t when $\sigma$ is unknown.
+
+## What happens if we use 1.96 with s
+
+The mistake "$\bar x \pm 1.96\,s/\sqrt n$" is very common. The intervals it gives are too **narrow**, and their real coverage is below 95%. In the interactive, for each sample size we compute 4000 intervals both ways, and count how many contain the true $\mu$. With a normal population, the t method gives 95% for every $n$, while the z method with $s$ falls well short for small samples.
+
+::: {.ix-panel}
+::: {.ix-title}
+Actual coverage of "95%" intervals
+:::
+
+```{ojs}
+//| echo: false
+viewof pop90 = Inputs.radio(new Map([["Normal", "norm"], ["Exponential (skewed)", "exp"]]), {value: "norm", label: "Population"})
+viewof n90 = Inputs.range([3, 60], {step: 1, value: 10, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => (+v.toFixed(d)).toString();
+  let t = (pop90.length * 7919 + 20270625) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const gen = pop90 === "norm" ? nrm : () => -Math.log(1 - rnd()), mu = pop90 === "norm" ? 0 : 1;
+  const ns = d3.range(3, 61), R = 1500, res = new Map();
+  for (const n of ns) {
+    const tq = tq90(n - 1); let cz = 0, ct = 0;
+    for (let r = 0; r < R; r++) { let s = 0, ss = 0; for (let i = 0; i < n; i++) { const v = gen(); s += v; ss += v * v; }
+      const m = s / n, sd = Math.sqrt((ss - n * m * m) / (n - 1)), e = Math.abs(m - mu) * Math.sqrt(n) / sd;
+      if (e < 1.96) cz++; if (e < tq) ct++; }
+    res.set(n, [cz / R, ct / R]);
+  }
+  const W = 460, H = 220, L = 40, Rr = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([3, 60], [L, Rr]), ys = d3.scaleLinear([0.7, 1], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0.7, 0.8, 0.9, 0.95, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", Rr).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", v === 0.95 ? "#333" : "#eee").attr("stroke-dasharray", v === 0.95 ? "5 4" : null);
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(100 * v, 0) + "%"); });
+  [["#f28e2b", 0], ["#4e79a7", 1]].forEach(([c, j]) => svg.append("path").attr("d", d3.line().x(n => xs(n)).y(n => ys(res.get(n)[j])).curve(d3.curveMonotoneX)(ns)).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.2));
+  svg.append("line").attr("x1", xs(n90)).attr("x2", xs(n90)).attr("y1", 8).attr("y2", B).attr("stroke", "#c62828").attr("stroke-width", 1.5);
+  [3, 10, 20, 30, 40, 50, 60].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  const [cz, ct] = res.get(n90);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> x̄ ± t·s/√n &nbsp; <span style="color:#f28e2b">━</span> x̄ ± 1.96·s/√n &nbsp; horizontal: n</div>
+    <table class="ix-tbl">
+      <tr><td>Coverage with t, for n = ${n90}</td><td><b>${fm(100 * ct)}%</b></td></tr>
+      <tr><td>Coverage with 1.96, for n = ${n90}</td><td>${fm(100 * cz)}%</td></tr>
+      <tr><td>t<sub>${n90 - 1}; 0.025</sub></td><td>${fm(tq90(n90 - 1), 3)}</td></tr>
+    </table>
+    <div class="ix-note">Each point from 1500 samples, which is why the curves wiggle slightly.</div></div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+// quantiles of t(df): inverting the distribution function by bisection
+tq90 = {
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const tiny = 1e-300, fix = v => Math.abs(v) < tiny ? tiny : v;
+  const betacf = (a, b, x) => { const qab = a + b, qap = a + 1, qam = a - 1; let c = 1, d = 1 / fix(1 - qab * x / qap), h = d;
+    for (let m = 1; m <= 200; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
+    return h; };
+  const ibeta = (a, b, x) => { if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; };
+  const pt = (t, df) => { const p = 0.5 * ibeta(df / 2, 0.5, df / (df + t * t)); return t > 0 ? 1 - p : p; };
+  return (df, p = 0.975) => { let lo = -200, hi = 200; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (pt(m, df) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+}
+```
+:::
+
+With an **exponential** population things change: not even the t method reaches 95% for small $n$. The t theory assumes a normal population. When the population is skewed, $\bar X$ and $s$ are not independent, and $T$ does not follow $t(n-1)$. The t method remains the best simple choice, and its coverage approaches 95% as $n$ grows, thanks to the [CLT](../central-limit-theorem/index.qmd). For small samples from very skewed populations, though, the "95%" label is optimistic.
+
+## Two examples
+
+**Toxic substances in newborns.** In the umbilical cord blood of 20 newborns an average of $\bar x = 127.45$ substances was found, with $s = 25.965$. With $t_{19;\,0.025} = 2.093$:
+
+$$127.45 \pm 2.093 \cdot \frac{25.965}{\sqrt{20}} = 127.45 \pm 12.15 = (115.30,\ 139.60).$$
+
+**Acupuncture.** Fifteen volunteers rated their pain relief with $\bar x = 8.23$ and $s = 1.67$. With $t_{14;\,0.025} = 2.145$:
+
+$$8.23 \pm 2.145 \cdot \frac{1.67}{\sqrt{15}} = 8.23 \pm 0.92 = (7.30,\ 9.15).$$
+
+Had we wrongly used 1.96, we would have found $(7.38,\ 9.07)$: an interval 9% narrower, with real coverage around 93% instead of 95%.
+
+## Calculator
+
+Enter the summary statistics of a sample to get the interval with the t method, and for comparison with the z method (which is right only if $s$ is in fact the known $\sigma$).
+
+::: {.ix-panel}
+::: {.ix-title}
+Confidence interval for the mean
+:::
+
+```{ojs}
+//| echo: false
+viewof in90 = Inputs.form({
+  m: Inputs.number({label: "Mean x̄", value: 127.45}),
+  s: Inputs.number({label: "Standard deviation s", value: 25.965, min: 0}),
+  n: Inputs.number({label: "Size n", value: 20, step: 1, min: 2})
+})
+viewof lv90 = Inputs.radio(new Map([["90%", 0.90], ["95%", 0.95], ["99%", 0.99]]), {value: 0.95, label: "Level"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace("-", "−");
+  const {m, s, n} = in90;
+  if (![m, s, n].every(Number.isFinite) || s <= 0 || n < 2 || !Number.isInteger(n)) return html`<div class="ix-note"><span class="ix-no">x̄, s > 0 and an integer n ≥ 2 are needed.</span></div>`;
+  const p = 1 - (1 - lv90) / 2, tq = tq90(n - 1, p), zq = { 0.9: 1.6449, 0.95: 1.96, 0.99: 2.5758 }[lv90], se = s / Math.sqrt(n);
+  return html`<table class="ix-tbl">
+    <tr><td>Standard error s/√n</td><td>${fm(se, 4)}</td></tr>
+    <tr><td>t<sub>${n - 1}; ${fm((1 - lv90) / 2, 3)}</sub></td><td>${fm(tq, 4)}</td></tr>
+    <tr><td>t interval</td><td><b>${fm(m - tq * se)} to ${fm(m + tq * se)}</b></td></tr>
+    <tr><td>z interval (with z = ${fm(zq, 3)})</td><td>${fm(m - zq * se)} to ${fm(m + zq * se)}</td></tr>
+    <tr><td>The t interval is wider by</td><td>${fm(100 * (tq / zq - 1), 1)}%</td></tr>
+  </table>`;
+}
+```
+:::
+
+## When to use what
+
+- **$\sigma$ known** (rare: e.g. the known precision of a measuring instrument): $\bar x \pm z_{\alpha/2}\,\sigma/\sqrt n$.
+- **$\sigma$ unknown**, normal population, any $n$: $\bar x \pm t_{n-1;\,\alpha/2}\,s/\sqrt n$.
+- **$\sigma$ unknown**, non-normal population: again the t method, with the caveat that for small $n$ and skewed populations the coverage is below the nominal level. A transformation (e.g. a logarithm) or resampling methods (the bootstrap) help.
+
+In all three cases the observations must be **independent**. This assumption matters more than normality, and no correction to the formula fixes it.
+
+## In R
+
+```{r}
+#| label: t-r
+x <- c(79, 145, 147, 160, 116, 100, 159, 151, 156, 126, 137, 83, 156, 94, 121, 144, 123, 114, 139, 99)
+t.test(x)$conf.int
+# the same with the formula
+mean(x) + c(-1, 1) * qt(0.975, df = length(x) - 1) * sd(x) / sqrt(length(x))
+# 99% interval
+t.test(x, conf.level = 0.99)$conf.int
+# t quantiles for several degrees of freedom
+round(qt(0.975, df = c(2, 4, 9, 19, 29, 99)), 3)
+```
+
+## Summary
+
+- With unknown $\sigma$ and a normal population, $\frac{\bar X - \mu}{s/\sqrt n} \sim t(n-1)$, and the interval is $\bar x \pm t_{n-1;\,\alpha/2}\,s/\sqrt n$.
+- The $t$ has heavier tails than the normal, because $s$ is random too. The difference is large for small $n$ and shrinks as $n$ grows.
+- $\bar x \pm 1.96\,s/\sqrt n$ in small samples gives coverage below 95%. With unknown $\sigma$, always use the t.
+- For skewed populations and small samples, even the t method has coverage below the nominal level.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz90 = [
+  {q: "Why does the t have heavier tails than the normal?",
+   opts: ["Because s in the denominator is random and can come out small", "Because the population is not normal", "Because x̄ is biased"], ans: 0,
+   why: "When s comes out smaller than σ, T gets larger, and extreme values become more frequent."},
+  {q: "How many degrees of freedom does the t have in the interval for the mean with n = 16?",
+   opts: ["15", "16", "14"], ans: 0,
+   why: "n − 1 = 15, the degrees of freedom of s."},
+  {q: "What happens if, with n = 5, we use x̄ ± 1.96·s/√n?",
+   opts: ["The interval is too narrow and its coverage below 95%", "The interval is too wide", "Nothing, it is equivalent"], ans: 0,
+   why: "The right quantile is t₄; ₀.₀₂₅ = 2.776, much larger than 1.96. The coverage drops to about 88%."},
+  {q: "Which assumption is the most critical for the t interval?",
+   opts: ["Independence of the observations", "n > 30", "The population being exactly normal"], ans: 0,
+   why: "For large n normality is not needed thanks to the CLT, but without independence s/√n is not the right standard error."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz90.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz90.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check90 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Ten reaction time measurements gave $\bar x = 0.48$ s and $s = 0.06$ s. With $t_{9;\,0.025} = 2.262$, what is the lower endpoint of the 95% confidence interval?
+
+```{ojs}
+//| echo: false
+check90(0.48 - 2.262157 * 0.06 / Math.sqrt(10))
+```
+
+**3.** For the acupuncture example ($n = 15$, $\bar x = 8.23$, $s = 1.67$), what is the upper endpoint of the 99% confidence interval? Given $t_{14;\,0.005} = 2.977$.
+
+```{ojs}
+//| echo: false
+check90(8.23 + 2.976843 * 1.67 / Math.sqrt(15))
+```
+
+**4.** What is $t_{24;\,0.025}$? Use the calculator or R.
+
+```{ojs}
+//| echo: false
+check90(2.063899)
+```
+
+**5.** One researcher has $n = 200$ observations and writes $\bar x \pm 1.96\,s/\sqrt n$. Another, with $n = 8$, does the same. Comment.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.48 - 2.262 \cdot 0.06/\sqrt{10}$ $= 0.48 - 0.0429$ $\approx 0.437$ s.
+3. $8.23 + 2.977 \cdot 1.67/\sqrt{15}$ $= 8.23 + 1.28$ $\approx 9.51$.
+4. $t_{24;\,0.025} \approx 2.064$. In R: `qt(0.975, 24)`.
+5. For $n = 200$, $t_{199;\,0.025} = 1.972$, so 1.96 gives an interval just 0.6% narrower: practically no difference. For $n = 8$, $t_{7;\,0.025} = 2.365$, and the interval with 1.96 is 17% narrower than the right one, with coverage around 90%. The second researcher must use the t.
+:::
+
+---
+
+**Next post:** *Confidence intervals for a variance and a proportion (Wald vs Wilson).*
