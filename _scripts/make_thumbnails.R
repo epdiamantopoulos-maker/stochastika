@@ -930,6 +930,15 @@ thumbs[["sample-size"]] <- function() {
   segments(0.01, 0, 0.08, 0, lwd = 4, col = ink)
 }
 
+thumbs[["estimation-exercises"]] <- function() {
+  blank(c(0, 10), c(0, 6))
+  set.seed(9); m <- c(4.6, 5.3, 4.9, 5.6, 4.4); h <- c(0.9, 1.1, 0.7, 1.2, 0.8)
+  for (i in 1:5) { segments(m[i] - h[i], i, m[i] + h[i], i, lwd = 9, col = a(col["blue"], 0.75)); points(m[i], i, pch = 19, cex = 3.2, col = col["orange"]) }
+  segments(5, 0.3, 5, 5.7, lwd = 4, lty = 2, col = ink)
+  rect(7.4, 1.2, 9.4, 4.8, col = a(col["green"], 0.25), border = NA)
+  segments(7.8, 3, 8.3, 2.2, lwd = 9, col = col["green"]); segments(8.3, 2.2, 9.1, 4.1, lwd = 9, col = col["green"])
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
