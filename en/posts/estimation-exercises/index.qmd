@@ -1,0 +1,280 @@
+---
+title: "Worked problems: estimation"
+description: "Eight worked problems that review estimation: unbiasedness and efficiency, maximum likelihood and moment estimators, invariance, confidence intervals for a mean, a proportion and a standard deviation, and sample size, with a guide to choosing an interval and R."
+date: 2027-07-02
+image: thumbnail.png
+categories: [Statistics, Estimation, Exercises, R, Interactive]
+keywords: [estimation worked problems, maximum likelihood estimator exercises, method of moments exercises, confidence interval exercises, unbiased estimator exercise, sample size exercise, Wilson, chi-square]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+This post closes the estimation section with eight problems, from the [properties of estimators](../unbiased-estimators/index.qmd) to [sample size](../sample-size/index.qmd). Try them yourself first: under each problem there is a box to check your numerical answer, and the solution opens with a click. At the end there is a guide to which confidence interval fits each case.
+
+```{ojs}
+//| echo: false
+check93 = (exact, tol) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(/,/g, "");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= (tol ?? Math.max(0.002, 0.005 * Math.abs(exact)));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: two unbiased estimators
+
+Let $X_1, X_2, X_3$ be independent observations with mean $\mu$ and variance $\sigma^2$. We compare the estimators
+
+$$T_1 = \frac{X_1 + 2X_2 + X_3}{4}, \qquad \bar X = \frac{X_1 + X_2 + X_3}{3}.$$
+
+(a) Show that both are unbiased for $\mu$. (b) Which is more efficient? What is the relative efficiency $\operatorname{Var}(\bar X)/\operatorname{Var}(T_1)$?
+
+```{ojs}
+//| echo: false
+check93(8 / 9)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $E(T_1)$ $= \frac{\mu + 2\mu + \mu}{4}$ $= \mu$ and $E(\bar X) = \mu$.
+
+(b) By independence, $\operatorname{Var}(T_1)$ $= \frac{\sigma^2 + 4\sigma^2 + \sigma^2}{16}$ $= \frac{6}{16}\sigma^2$ $= 0.375\,\sigma^2$, while $\operatorname{Var}(\bar X)$ $= \sigma^2/3$ $\approx 0.333\,\sigma^2$. $\bar X$ is more efficient, with ratio $\frac{1/3}{3/8}$ $= \frac89$ $\approx 0.889$. In general, among all linear unbiased estimators $\sum a_i X_i$ with $\sum a_i = 1$, the one with equal weights, $\bar X$, has the smallest variance.
+:::
+
+## Problem 2: shots until success
+
+A basketball player shoots free throws until scoring. The number of shots follows a [geometric distribution](../geometric-distribution/index.qmd), $P(X = k) = (1 - p)^{k-1}p$, $k = 1, 2, \ldots$ In 8 repetitions it took $3, 1, 4, 2, 5, 1, 2, 6$ shots. Find the maximum likelihood estimator of $p$ and its estimate.
+
+```{ojs}
+//| echo: false
+check93(1 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$L(p)$ $= \prod_{i=1}^n (1 - p)^{x_i - 1}p$ $= p^n (1 - p)^{\sum x_i - n}$, so
+
+$$\ell(p) = n\ln p + \Bigl(\sum x_i - n\Bigr)\ln(1 - p), \qquad \ell'(p) = \frac np - \frac{\sum x_i - n}{1 - p} = 0 \iff \hat p = \frac{n}{\sum x_i} = \frac{1}{\bar x}.$$
+
+Here $\sum x_i = 24$, $\bar x = 3$ and $\hat p = 1/3$. Since $E(X) = 1/p$, the method of moments gives the same estimator.
+:::
+
+## Problem 3: moments or likelihood?
+
+$X$ has density $f(x; \theta) = \theta x^{\theta - 1}$ for $0 < x < 1$, $\theta > 0$. With the [method of moments](../method-of-moments/index.qmd) we found $\tilde\theta = \bar x/(1 - \bar x)$, which for the sample $0.8,\ 0.6,\ 0.9,\ 0.7$ gives $\tilde\theta = 3$. Find the maximum likelihood estimator and its estimate for the same sample.
+
+```{ojs}
+//| echo: false
+check93(3.344469)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\ell(\theta)$ $= n\ln\theta + (\theta - 1)\sum\ln x_i$, so $\ell'(\theta)$ $= n/\theta + \sum\ln x_i$ $= 0$ and
+
+$$\hat\theta = -\frac{n}{\sum \ln x_i}.$$
+
+Since $0 < x_i < 1$, the logarithms are negative and $\hat\theta$ is positive. Here $\sum\ln x_i$ $= -0.2231 - 0.5108 - 0.1054 - 0.3567$ $= -1.1960$, and $\hat\theta = 4/1.196 \approx 3.34$. The two methods give different estimates. For large samples the MLE has the smaller spread.
+:::
+
+## Problem 4: the probability of no defect
+
+In 40 rolls of fabric the defects were counted, with mean $\bar x = 2.125$, and 3 rolls had no defect. With a Poisson$(\lambda)$ model:
+
+(a) What is the maximum likelihood estimate of the probability that a roll has no defect, $P(X = 0) = e^{-\lambda}$?
+(b) What is its standard error, by the delta method?
+(c) An alternative estimate is the proportion of rolls with no defect. Which do you prefer?
+
+```{ojs}
+//| echo: false
+check93(Math.exp(-2.125))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) The MLE of $\lambda$ is $\bar x = 2.125$, and by [invariance](../maximum-likelihood/index.qmd) the MLE of $e^{-\lambda}$ is $e^{-2.125} \approx 0.119$.
+
+(b) With $g(\lambda) = e^{-\lambda}$, $|g'(\lambda)| = e^{-\lambda}$ and $\operatorname{SE}(\bar x)$ $= \sqrt{\bar x/n}$:
+$\operatorname{SE}$ $\approx e^{-2.125}\sqrt{2.125/40}$ $= 0.119 \cdot 0.230$ $\approx 0.028$.
+
+(c) The proportion $3/40 = 0.075$ is unbiased and needs no model, but its standard error is $\sqrt{0.075 \cdot 0.925/40}$ $\approx 0.042$, 50% larger. If the Poisson model holds, the MLE uses all the information in the data (including the rolls with 1, 2, ... defects) and is more precise. If the model does not hold, the MLE can be biased. Here the two estimates differ by less than two standard errors, so the data do not call the model into question.
+:::
+
+## Problem 5: a 90% interval for the mean
+
+Fifteen volunteers rated their pain relief after acupuncture, with $\bar x = 8.23$ and $s = 1.67$. Find a 90% confidence interval for the mean relief. What is its lower endpoint? Given $t_{14;\,0.05} = 1.761$.
+
+```{ojs}
+//| echo: false
+check93(7.470537)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\sigma$ is unknown, so we use the [t distribution](../confidence-interval-mean-z-or-t/index.qmd) with $14$ degrees of freedom: $\operatorname{SE}$ $= 1.67/\sqrt{15}$ $= 0.431$ and
+
+$$8.23 \pm 1.761 \cdot 0.431 = 8.23 \pm 0.76 = (7.47,\ 8.99).$$
+
+It is narrower than the 95% interval $(7.30,\ 9.15)$, because we ask for less confidence.
+:::
+
+## Problem 6: an opinion poll
+
+In a random sample of 400 voters, 184 say they will vote for party A.
+
+(a) Find the 95% Wald interval and the 95% Wilson interval. What is the lower endpoint of the Wilson interval?
+(b) Can the newspaper write that "party A does not have a majority"?
+(c) How many voters would we need to ask for a margin of $\pm 2\%$?
+
+```{ojs}
+//| echo: false
+check93(0.4117698)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+(a) $\hat p = 0.46$ and $\operatorname{SE}$ $= \sqrt{0.46 \cdot 0.54/400}$ $= 0.0249$. Wald: $0.46 \pm 1.96 \cdot 0.0249$ $= (0.411,\ 0.509)$. Wilson: centre $\tilde p$ $= (0.46 + 0.0048)/1.0096$ $= 0.4604$, and interval $(0.412,\ 0.509)$. With $n = 400$ and $\hat p$ near 50%, the two almost coincide, [as expected](../confidence-intervals-variance-proportion/index.qmd).
+
+(b) Not with certainty: the interval contains values above 50%, up to 50.9%. The data are also compatible with a slim majority. Most likely the proportion is below 50%, but the poll cannot rule out the opposite.
+
+(c) With $p \approx 0.46$: $n \ge 1.96^2 \cdot 0.46 \cdot 0.54/0.02^2$ $= 2385.5$, so 2386. The worst case $p = 0.5$ would give 2401, almost the same, because $p(1 - p)$ changes very little near 0.5.
+:::
+
+## Problem 7: uniform packaging
+
+A machine fills bags. In a sample of 12 bags the standard deviation of the weight was $s = 4.2$ g. The specifications require $\sigma \le 5$ g. Find a 95% confidence interval for $\sigma$, assuming normality. What is its upper endpoint? Are the specifications met? Given $\chi^2_{11;\,0.025} = 3.816$ and $\chi^2_{11;\,0.975} = 21.920$.
+
+```{ojs}
+//| echo: false
+check93(7.131088)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$(n - 1)s^2 = 11 \cdot 17.64 = 194.04$. The [interval for the variance](../confidence-intervals-variance-proportion/index.qmd) is
+
+$$\sigma^2 \in \left(\frac{194.04}{21.920},\ \frac{194.04}{3.816}\right) = (8.85,\ 50.85), \qquad \sigma \in (2.98,\ 7.13).$$
+
+The estimate $s = 4.2$ is within specification, but the interval reaches 7.13 g. With 12 bags we **cannot** guarantee that $\sigma \le 5$ g: the precision is far too low. A larger sample is needed. And since the interval for $\sigma$ is sensitive to departures from normality, that should be checked too.
+:::
+
+## Problem 8: designing a study
+
+We want to estimate the mean score on a test with a margin of error of $\pm 2$ points and 95% confidence. There are no previous data, but scores range in practice from 40 to 100. How many participants do we need?
+
+```{ojs}
+//| echo: false
+check93(217, 1e-9)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+By the range rule, $\sigma \approx (100 - 40)/4 = 15$. Then $n \ge (1.96 \cdot 15/2)^2$ $= 14.7^2$ $= 216.09$, so **217**. Since $\sigma$ is only a rough guess, it is wise to plan for a few more, or to run a pilot study to estimate $s$.
+:::
+
+## Which confidence interval?
+
+The guide summarizes the intervals of the section. Choose what you want to estimate and what you know, to see the formula, the matching R command and the assumptions.
+
+::: {.ix-panel}
+::: {.ix-title}
+Guide to choosing an interval
+:::
+
+```{ojs}
+//| echo: false
+viewof par93 = Inputs.radio(new Map([["Mean μ", "mu"], ["Proportion p", "p"], ["Variance σ² or standard deviation σ", "var"]]), {value: "mu", label: "Estimating"})
+viewof opt93 = par93 === "mu"
+  ? Inputs.radio(new Map([["σ is known", "known"], ["σ is unknown", "unknown"]]), {value: "unknown", label: "Population standard deviation"})
+  : par93 === "p"
+  ? Inputs.radio(new Map([["Large n, p̂ not near 0 or 1", "big"], ["Small n or p̂ near 0 or 1", "small"]]), {value: "big", label: "Data"})
+  : Inputs.radio(new Map([["Yes, normal", "normal"], ["No, or I do not know", "other"]]), {value: "normal", label: "Normal population?"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const G = {
+    mu: {
+      known: ["x̄ ± z<sub>α/2</sub> · σ/√n", "mean(x) + c(-1, 1) * qnorm(0.975) * sigma / sqrt(n)", "Normal population or large n (CLT). A rare case: σ really is known.", "confidence-intervals-meaning"],
+      unknown: ["x̄ ± t<sub>n−1; α/2</sub> · s/√n", "t.test(x, conf.level = 0.95)$conf.int", "Independent observations; normal population or large n. For small, skewed samples the coverage is below the nominal level.", "confidence-interval-mean-z-or-t"]},
+    p: {
+      big: ["Wilson (or Wald: p̂ ± z<sub>α/2</sub> · √(p̂(1 − p̂)/n))", "prop.test(X, n, correct = FALSE)$conf.int", "With large n and p̂ near 0.5, Wald and Wilson almost coincide. Wilson is the safe default.", "confidence-intervals-variance-proportion"],
+      small: ["Wilson, or Clopper–Pearson for guaranteed coverage", "prop.test(X, n, correct = FALSE)$conf.int\nbinom.test(X, n)$conf.int", "Do not use Wald: it can fall outside [0, 1] or have zero width, with coverage far below the nominal level.", "confidence-intervals-variance-proportion"]},
+    var: {
+      normal: ["σ² ∈ ((n − 1)s²/χ²<sub>n−1; 1−α/2</sub>, (n − 1)s²/χ²<sub>n−1; α/2</sub>)", "(n - 1) * var(x) / qchisq(c(0.975, 0.025), df = n - 1)", "For σ, take the square roots of the endpoints. The interval is asymmetric.", "confidence-intervals-variance-proportion"],
+      other: ["The χ² interval is not reliable", "# e.g. bootstrap:\nquantile(replicate(10000, sd(sample(x, replace = TRUE))), c(0.025, 0.975))", "The interval for the variance is not robust to departures from normality, not even for large n. Prefer resampling methods (the bootstrap).", "confidence-intervals-variance-proportion"]}
+  };
+  const g = G[par93][opt93];
+  if (!g) return html`<div></div>`;
+  const [f, r, note, slug] = g;
+  const fe = document.createElement("b"); fe.innerHTML = f;
+  return html`<table class="ix-tbl">
+    <tr><td style="width:28%">Interval</td><td style="text-align:left">${fe}</td></tr>
+    <tr><td>In R</td><td style="text-align:left"><code style="white-space:pre-wrap;word-break:break-word">${r}</code></td></tr>
+    <tr><td>Caution</td><td style="text-align:left">${note}</td></tr>
+    <tr><td>More</td><td style="text-align:left"><a href="../${slug}/index.html">in the related post</a></td></tr>
+  </table>`;
+}
+```
+:::
+
+## In R
+
+```{r}
+#| label: exercises-r
+# Problem 3: MLE and moment estimate
+x <- c(0.8, 0.6, 0.9, 0.7)
+c(mle = -length(x) / sum(log(x)), moments = mean(x) / (1 - mean(x)))
+# Problem 5: 90% t interval from summary statistics
+8.23 + c(-1, 1) * qt(0.95, df = 14) * 1.67 / sqrt(15)
+# Problem 6: Wald and Wilson
+p <- 184 / 400
+rbind(wald = p + c(-1, 1) * qnorm(0.975) * sqrt(p * (1 - p) / 400),
+      wilson = prop.test(184, 400, correct = FALSE)$conf.int)
+# Problem 7: interval for σ
+sqrt(11 * 4.2^2 / qchisq(c(0.975, 0.025), df = 11))
+```
+
+## What we learned in this section
+
+- An **estimator** is a random variable. We judge it by its sampling distribution: bias, variance, MSE, consistency.
+- The **method of moments** easily gives consistent estimators. **Maximum likelihood** gives, for large samples, the best ones, and extends to any model through numerical optimization.
+- An estimate always comes with a **standard error** or a **confidence interval**, whose "95%" is a property of the method.
+- The sample size sets the precision: twice the precision needs four times the sample.
+
+The next section moves from estimation to decision making: **hypothesis testing**.
+
+---
+
+**Next post:** *The logic of hypothesis testing: statistics as a courtroom.*
