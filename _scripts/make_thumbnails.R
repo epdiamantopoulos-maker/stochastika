@@ -869,6 +869,36 @@ thumbs[["method-of-moments"]] <- function() {
   segments(0, 0, 16, 0, lwd = 4, col = ink)
 }
 
+thumbs[["maximum-likelihood"]] <- function() {
+  p <- seq(0.001, 0.999, length.out = 300); L <- p^7 * (1 - p)^3; L <- L / max(L)
+  blank(c(0, 1), c(0, 1.1))
+  polygon(c(p, rev(p)), c(L, rep(0, length(p))), col = a(col["blue"], 0.25), border = NA)
+  lines(p, L, lwd = 8, col = col["blue"])
+  segments(0.7, 0, 0.7, 1, lwd = 5, lty = 2, col = col["green"])
+  points(0.7, 1, pch = 19, cex = 4, col = col["red"])
+  segments(0, 0, 1, 0, lwd = 4, col = ink)
+}
+
+thumbs[["maximum-likelihood-optim"]] <- function() {
+  cx <- c(-4.2, -3.6, 0.3, 1.1, 5.4, 6.0, 6.5); tt <- seq(-8, 10, length.out = 400)
+  ll <- sapply(tt, function(t) -sum(log(1 + (cx - t)^2)))
+  blank(c(-8, 10), range(ll) + c(-0.5, 1.5))
+  lines(tt, ll, lwd = 8, col = col["blue"])
+  path <- c(-1.5, -1, -0.5, 0, 1.46, 0.203, 0.957, 0.828)
+  pl <- sapply(path, function(t) -sum(log(1 + (cx - t)^2)))
+  lines(path, pl, lwd = 3, lty = 2, col = col["red"])
+  points(path, pl, pch = 19, cex = 2.2, col = col["red"])
+  points(5.63, -sum(log(1 + (cx - 5.63)^2)), pch = 19, cex = 4, col = col["green"])
+}
+
+thumbs[["confidence-intervals-meaning"]] <- function() {
+  set.seed(5); blank(c(42, 58), c(0, 21))
+  for (i in 1:20) { m <- mean(rnorm(25, 50, 10)); h <- 1.96 * 2
+    ok <- abs(m - 50) < h
+    segments(m - h, i, m + h, i, lwd = if (ok) 6 else 9, col = if (ok) col["blue"] else col["red"]) }
+  segments(50, 0, 50, 21, lwd = 5, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

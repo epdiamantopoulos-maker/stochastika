@@ -1,0 +1,367 @@
+---
+title: "Μέγιστη πιθανοφάνεια στην πράξη: αριθμητική βελτιστοποίηση με optim()"
+description: "Όταν η εξίσωση πιθανοφάνειας δεν λύνεται με κλειστό τύπο: εκτίμηση της κατανομής γάμμα με optim() στην R, αρχικές τιμές από τη μέθοδο των ροπών, περιορισμοί και λογαριθμική αναπαραμέτρηση, κλίμακα και κριτήρια τερματισμού, τοπικά μέγιστα, προφίλ πιθανοφάνειας και τυπικά σφάλματα από τον Hessian."
+date: 2027-06-21
+image: thumbnail.png
+categories: [Στατιστική, Εκτιμητική, R, Διαδραστικό]
+keywords: [optim, μέγιστη πιθανοφάνεια R, αριθμητική βελτιστοποίηση, Newton-Raphson, Nelder-Mead, L-BFGS-B, Hessian, πληροφορία Fisher, τυπικό σφάλμα, προφίλ πιθανοφάνειας, κατανομή γάμμα εκτίμηση, fitdistr, Cauchy]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Στο [προηγούμενο άρθρο](../maximum-likelihood/index.qmd) βρήκαμε τους εκτιμητές μέγιστης πιθανοφάνειας λύνοντας την εξίσωση $\ell'(\theta) = 0$ με το χέρι. Αυτό είναι η εξαίρεση. Στα περισσότερα πραγματικά μοντέλα η εξίσωση δεν έχει λύση σε κλειστή μορφή, και η μεγιστοποίηση γίνεται **αριθμητικά**: ένας αλγόριθμος ξεκινά από κάποιες αρχικές τιμές και «σκαρφαλώνει» στην επιφάνεια της λογαριθμικής πιθανοφάνειας μέχρι την κορυφή. Στην R το βασικό εργαλείο είναι η `optim()`. Εδώ θα δούμε πώς τη χρησιμοποιούμε σωστά και τι μπορεί να πάει στραβά.
+
+## Το πρόβλημα: η κατανομή γάμμα
+
+Οι χρόνοι ζωής (σε ώρες) 30 εξαρτημάτων ήταν:
+
+```{r}
+#| label: data
+life <- c(25, 2, 11, 14, 86, 60, 39, 39, 31, 39, 14, 28, 69, 25, 116,
+          27, 34, 47, 62, 46, 19, 19, 35, 96, 25, 21, 41, 69, 19, 22)
+c(n = length(life), mean = mean(life), sd = sd(life))
+```
+
+Θέλουμε να τους περιγράψουμε με μια [κατανομή γάμμα](../gamma-distribution/index.qmd) $\text{Γάμμα}(k, \lambda)$, με πυκνότητα $f(x)$ $= \frac{\lambda^k}{\Gamma(k)} x^{k-1} e^{-\lambda x}$. Η λογαριθμική πιθανοφάνεια είναι
+
+$$\ell(k, \lambda) = nk\ln\lambda - n\ln\Gamma(k) + (k - 1)\sum_{i=1}^n \ln x_i - \lambda\sum_{i=1}^n x_i.$$
+
+Από τη μερική παράγωγο ως προς $\lambda$ παίρνουμε $\lambda = k/\bar x$. Η παράγωγος ως προς $k$ όμως δίνει την εξίσωση
+
+$$\ln k - \psi(k) = \ln\bar x - \frac1n\sum_{i=1}^n \ln x_i,$$
+
+όπου $\psi = \Gamma'/\Gamma$ είναι η συνάρτηση δίγαμμα. Αυτή η εξίσωση δεν λύνεται με κλειστό τύπο. Χρειαζόμαστε αριθμητική μέθοδο.
+
+## Η συνταγή με την optim()
+
+Η `optim()` **ελαχιστοποιεί** μια συνάρτηση. Της δίνουμε λοιπόν την **αρνητική** λογαριθμική πιθανοφάνεια, ως συνάρτηση ενός διανύσματος παραμέτρων, και αρχικές τιμές. Καλές αρχικές τιμές δίνει η [μέθοδος των ροπών](../method-of-moments/index.qmd): $\tilde k = \bar x^2/S_n^2$ και $\tilde\lambda = \bar x/S_n^2$.
+
+```{r}
+#| label: optim-basic
+nll <- function(par) -sum(dgamma(life, shape = par[1], rate = par[2], log = TRUE))
+m <- mean(life); S2 <- mean((life - m)^2)
+start <- c(k = m^2 / S2, lambda = m / S2)
+start
+fit <- optim(start, nll, hessian = TRUE)
+fit$par; fit$value; fit$convergence
+```
+
+Οι προειδοποιήσεις «NaNs produced» δεν είναι τυχαίες: θα δούμε παρακάτω από πού έρχονται. Τρία πράγματα ελέγχουμε πάντα στο αποτέλεσμα: τις εκτιμήσεις `par`, την τιμή `value` της αρνητικής λογαριθμικής πιθανοφάνειας στο ελάχιστο, και τον κωδικό `convergence`, που πρέπει να είναι 0. Η προεπιλεγμένη μέθοδος της `optim()` είναι η Nelder–Mead, που δεν χρησιμοποιεί παραγώγους και είναι ανθεκτική αλλά αργή.
+
+Για σύγκριση, η `fitdistr()` του πακέτου MASS κάνει το ίδιο αυτόματα:
+
+```{r}
+#| label: fitdistr
+MASS::fitdistr(life, "gamma")
+```
+
+## Τυπικά σφάλματα από τον Hessian
+
+Με `hessian = TRUE`, η `optim()` επιστρέφει και τον πίνακα των δεύτερων παραγώγων της αρνητικής λογαριθμικής πιθανοφάνειας στο ελάχιστο, τον **Hessian**. Αυτός μετρά την **καμπυλότητα** της επιφάνειας: όσο πιο «μυτερή» η κορυφή, τόσο πιο ακριβής η εκτίμηση. Η θεωρία της μέγιστης πιθανοφάνειας λέει ότι, για μεγάλα $n$, ο πίνακας συνδιακυμάνσεων των εκτιμητών είναι περίπου ο **αντίστροφος** του Hessian (της παρατηρούμενης πληροφορίας Fisher). Τα τυπικά σφάλματα είναι οι τετραγωνικές ρίζες των διαγωνίων στοιχείων:
+
+```{r}
+#| label: se
+se <- sqrt(diag(solve(fit$hessian)))
+round(cbind(estimate = fit$par, se = se), 4)
+```
+
+Για μία παράμετρο ο τύπος είναι απλός: $\operatorname{SE}(\hat\theta)$ $\approx 1/\sqrt{-\ell''(\hat\theta)}$. Για την εκθετική, $\ell''(\lambda) = -n/\lambda^2$, και παίρνουμε $\operatorname{SE}(\hat\lambda)$ $\approx \hat\lambda/\sqrt n$, τον τύπο που είδαμε στη [σημειακή εκτίμηση](../point-estimation-in-practice/index.qmd).
+
+## Τι μπορεί να πάει στραβά
+
+### Περιορισμοί στις παραμέτρους
+
+Οι $k$ και $\lambda$ πρέπει να είναι θετικοί. Η Nelder–Mead δεν το ξέρει, και αν δοκιμάσει αρνητική τιμή η `dgamma()` επιστρέφει `NaN` με προειδοποιήσεις, ή ο αλγόριθμος σταματά. Δύο λύσεις:
+
+- **Λογαριθμική αναπαραμέτρηση.** Βελτιστοποιούμε ως προς $q = (\ln k, \ln\lambda)$, που παίρνουν οποιαδήποτε πραγματική τιμή, και επιστρέφουμε στις αρχικές παραμέτρους με `exp()`. Είναι η πιο αξιόπιστη λύση.
+- **Όρια.** Η μέθοδος `"L-BFGS-B"` δέχεται `lower` και `upper`.
+
+```{r}
+#| label: logpar
+nll_log <- function(q) nll(exp(q))
+fit_log <- optim(log(start), nll_log, method = "BFGS")
+exp(fit_log$par)
+```
+
+### Κλίμακα και κριτήρια τερματισμού
+
+Εδώ υπάρχει μια παγίδα. Το $k$ είναι περίπου 2 και το $\lambda$ περίπου 0,06, δηλαδή οι παράμετροι έχουν πολύ διαφορετική κλίμακα. Δείτε τι κάνει η `"L-BFGS-B"` με τις προεπιλεγμένες ρυθμίσεις:
+
+```{r}
+#| label: scale
+bad <- optim(start, nll, method = "L-BFGS-B", lower = c(1e-6, 1e-6))
+rbind(start = start, L_BFGS_B = bad$par, Nelder_Mead = fit$par)
+bad$counts; bad$convergence
+```
+
+Ο αλγόριθμος δηλώνει επιτυχή σύγκλιση (`convergence = 0`), αλλά ουσιαστικά **δεν κουνήθηκε** από τις αρχικές τιμές. Η επιφάνεια είναι πολύ επίπεδη κατά μήκος μιας «κορυφογραμμής», και η βελτίωση της $\ell$ ήταν μικρότερη από το κριτήριο τερματισμού. Η διόρθωση είναι να πούμε στην `optim()` την κλίμακα των παραμέτρων με το `control = list(parscale = ...)`, ή να δουλέψουμε στη λογαριθμική κλίμακα. Το δίδαγμα: ο κωδικός 0 δεν αρκεί. Συγκρίνετε με διαφορετικές αρχικές τιμές ή μεθόδους.
+
+Στο διαδραστικό φαίνονται οι ισοϋψείς της λογαριθμικής πιθανοφάνειας για τους χρόνους ζωής. Στις παραμέτρους $(k, \lambda)$ η κορυφή είναι μια στενή, λοξή κορυφογραμμή: τα $k$ και $\lambda$ είναι ισχυρά συσχετισμένα, γιατί η μέση τιμή $k/\lambda$ προσδιορίζεται πολύ καλύτερα από το καθένα χωριστά. Αν αλλάξουμε σε $(k, \mu)$ με $\mu = k/\lambda$ τη μέση τιμή, οι ισοϋψείς γίνονται σχεδόν κύκλοι με άξονες παράλληλους στους άξονες του γραφήματος, και η βελτιστοποίηση γίνεται πολύ πιο εύκολη.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ισοϋψείς της λογαριθμικής πιθανοφάνειας της Γάμμα(k, λ)
+:::
+
+```{ojs}
+//| echo: false
+viewof par88 = Inputs.radio(new Map([["(k, λ)", "kl"], ["(k, μ) με μ = k/λ", "km"]]), {value: "kl", label: "Παράμετροι"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const life = [25, 2, 11, 14, 86, 60, 39, 39, 31, 39, 14, 28, 69, 25, 116, 27, 34, 47, 62, 46, 19, 19, 35, 96, 25, 21, 41, 69, 19, 22];
+  const n = life.length, Sx = d3.sum(life), Sl = d3.sum(life, Math.log), xb = Sx / n;
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const ll = (k, l) => n * k * Math.log(l) - n * lgam(k) + (k - 1) * Sl - l * Sx;
+  const mle = [2.24199, 0.0569998], S2 = d3.mean(life, v => (v - xb) ** 2), mom = [xb * xb / S2, xb / S2];
+  const lmax = ll(...mle);
+  const km = par88 === "km";
+  const yOf = ([k, l]) => km ? k / l : l, toKL = (k, y) => km ? [k, k / y] : [k, y];
+  const kr = [0.8, 4.6], yr = km ? [24, 58] : [0.015, 0.12];
+  const nx = 90, ny = 90, vals = new Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = kr[0] + (kr[1] - kr[0]) * i / (nx - 1), y = yr[0] + (yr[1] - yr[0]) * (ny - 1 - j) / (ny - 1);
+    vals[j * nx + i] = ll(...toKL(k, y)) - lmax;
+  }
+  const W = 440, H = 300, L = 50, R = W - 10, T = 8, B = H - 30;
+  const xs = d3.scaleLinear(kr, [L, R]), ys = d3.scaleLinear(yr, [B, T]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "520px");
+  const levels = [-0.5, -2, -4.5, -8, -12.5];
+  const cont = d3.contours().size([nx, ny]).thresholds(levels)(vals);
+  const tr = d3.geoTransform({point: function(px, py) { this.stream.point(L + (R - L) * px / (nx - 1), T + (B - T) * py / (ny - 1)); }});
+  const col = d3.scaleSequential(d3.interpolateBlues).domain([-14, 0]);
+  cont.forEach(c => svg.append("path").attr("d", d3.geoPath(tr)(c)).attr("fill", col(c.value)).attr("fill-opacity", 0.55).attr("stroke", "#3a6ea5").attr("stroke-width", 1));
+  const pt = (p, color, lab, dx, dy, anchor, r) => { svg.append("circle").attr("cx", xs(p[0])).attr("cy", ys(yOf(p))).attr("r", r).attr("fill", color).attr("stroke", "#fff").attr("stroke-width", 1.5);
+    svg.append("text").attr("x", xs(p[0]) + dx).attr("y", ys(yOf(p)) + dy).attr("text-anchor", anchor).style("font", "bold 15px sans-serif").attr("fill", color).attr("stroke", "#fff").attr("stroke-width", 3).attr("paint-order", "stroke").text(lab); };
+  pt(mom, "#f28e2b", "ροπές", 10, 20, "start", 6); pt(mle, "#c62828", "ΕΜΠ", -10, -10, "end", 5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", L).attr("x2", L).attr("y1", T).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(5).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", B + 18).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  ys.ticks(5).forEach(v => svg.append("text").attr("x", L - 5).attr("y", ys(v) + 5).attr("text-anchor", "end").style("font", "13px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  svg.append("text").attr("x", R).attr("y", H - 2).attr("text-anchor", "end").style("font", "italic 16px sans-serif").attr("fill", "#333").text("k");
+  svg.append("text").attr("x", 4).attr("y", T + 10).style("font", "italic 16px sans-serif").attr("fill", "#333").text(km ? "μ" : "λ");
+  return html`<div>${svg.node()}
+    <div class="ix-note">Οι ισοϋψείς απέχουν 0,5, 2, 4,5, 8 και 12,5 μονάδες ln L από το μέγιστο. Για μεγάλα n, η εσωτερική ισοϋψής περικλείει περίπου την περιοχή ±1 τυπικού σφάλματος.</div>
+    <table class="ix-tbl">
+      <tr><td>Εκτίμηση ροπών (k̃, ${km ? "μ̃" : "λ̃"})</td><td>${fm(mom[0])}, ${fm(yOf(mom), km ? 2 : 4)}</td></tr>
+      <tr><td>ΕΜΠ (k̂, ${km ? "μ̂" : "λ̂"})</td><td><b>${fm(mle[0])}, ${fm(yOf(mle), km ? 2 : 4)}</b></td></tr>
+      <tr><td>ln L στο μέγιστο</td><td>${fm(lmax, 2).replace("-", "−")}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+### Προφίλ πιθανοφάνειας: λιγότερες διαστάσεις
+
+Αφού ξέρουμε ότι στο μέγιστο $\lambda = k/\bar x$, μπορούμε να αντικαταστήσουμε και να μεγιστοποιήσουμε μόνο ως προς $k$. Η συνάρτηση $\ell_p(k) = \ell(k, k/\bar x)$ λέγεται **προφίλ πιθανοφάνειας**, και για μία παράμετρο η `optimize()` είναι γρήγορη και αξιόπιστη:
+
+```{r}
+#| label: profile
+prof <- function(k) nll(c(k, k / m))
+k_hat <- optimize(prof, c(0.01, 20))$minimum
+c(k = k_hat, lambda = k_hat / m)
+```
+
+### Τοπικά μέγιστα
+
+Η λογαριθμική πιθανοφάνεια μπορεί να έχει **πολλά τοπικά μέγιστα**, και ένας αλγόριθμος σκαρφαλώματος βρίσκει αυτό που είναι πιο κοντά στην αφετηρία του. Το κλασικό παράδειγμα είναι η θέση $\theta$ της [κατανομής Cauchy](../cauchy-heavy-tails/index.qmd), με πυκνότητα $\frac{1}{\pi[1 + (x - \theta)^2]}$. Για το δείγμα $-4{,}2;\ -3{,}6;\ 0{,}3;\ 1{,}1;\ 5{,}4;\ 6{,}0;\ 6{,}5$ η λογαριθμική πιθανοφάνεια
+
+$$\ell(\theta) = -n\ln\pi - \sum_{i=1}^n \ln\bigl[1 + (x_i - \theta)^2\bigr]$$
+
+έχει τρεις κορυφές. Στο διαδραστικό, η μέθοδος **Newton–Raphson** ξεκινά από το σημείο που διαλέγετε και κάνει βήματα $\theta_{t+1}$ $= \theta_t - \ell'(\theta_t)/\ell''(\theta_t)$. Όπου η καμπύλη δεν είναι κοίλη ($\ell'' \ge 0$), το βήμα του Newton θα οδηγούσε προς ελάχιστο, οπότε κάνουμε ένα μικρό βήμα προς την κατεύθυνση της κλίσης.
+
+::: {.ix-panel}
+::: {.ix-title}
+Newton–Raphson για τη θέση της Cauchy
+:::
+
+```{ojs}
+//| echo: false
+viewof st88 = Inputs.range([-8, 10], {step: 0.1, value: -1.5, label: "Αρχική τιμή θ₀"})
+viewof it88 = Inputs.range([0, 12], {step: 1, value: 0, label: "Πλήθος βημάτων"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",").replace("-", "−");
+  const x = [-4.2, -3.6, 0.3, 1.1, 5.4, 6.0, 6.5];
+  const ll = t => -d3.sum(x, v => Math.log(1 + (v - t) ** 2));
+  const d1 = t => d3.sum(x, v => 2 * (v - t) / (1 + (v - t) ** 2));
+  const d2 = t => d3.sum(x, v => { const u = v - t; return 2 * (u * u - 1) / (1 + u * u) ** 2; });
+  const path = [st88];
+  for (let i = 0; i < it88; i++) {
+    const t = path[path.length - 1], g = d1(t), h = d2(t);
+    let step = h < 0 ? -g / h : 0.5 * Math.sign(g);
+    step = Math.max(-2, Math.min(2, step));
+    path.push(Math.max(-8, Math.min(10, t + step)));
+  }
+  const tt = d3.range(-8, 10.001, 0.02);
+  const W = 460, H = 220, L = 40, R = W - 10, B = H - 40;
+  const xs = d3.scaleLinear([-8, 10], [L, R]), ys = d3.scaleLinear([d3.min(tt, ll), d3.max(tt, ll) + 1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.line().x(t => xs(t)).y(t => ys(ll(t)))(tt)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4);
+  path.forEach((t, i) => { if (i > 0) svg.append("line").attr("x1", xs(path[i - 1])).attr("y1", ys(ll(path[i - 1]))).attr("x2", xs(t)).attr("y2", ys(ll(t))).attr("stroke", "#c62828").attr("stroke-width", 1.4).attr("stroke-dasharray", "3 2");
+    svg.append("circle").attr("cx", xs(t)).attr("cy", ys(ll(t))).attr("r", i === path.length - 1 ? 6 : 3.5).attr("fill", i === 0 ? "#f28e2b" : "#c62828"); });
+  x.forEach(v => svg.append("line").attr("x1", xs(v)).attr("x2", xs(v)).attr("y1", B + 4).attr("y2", B + 14).attr("stroke", "#333").attr("stroke-width", 2));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [-8, -4, 0, 4, 8].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(String(v).replace("-", "−")));
+  const last = path[path.length - 1];
+  const peaks = [[-3.27, "τοπικό μέγιστο"], [0.83, "τοπικό μέγιστο"], [5.63, "ολικό μέγιστο"]];
+  const near = peaks.find(([p]) => Math.abs(p - last) < 0.05);
+  return html`<div>${svg.node()}
+    <div class="ix-note">Γραμμούλες κάτω από τον άξονα: οι 7 παρατηρήσεις. <span style="color:#f28e2b">●</span> αφετηρία &nbsp; <span style="color:#c62828">●</span> βήματα του αλγορίθμου</div>
+    <table class="ix-tbl">
+      <tr><td>Τρέχουσα τιμή θ</td><td><b>${fm(last)}</b></td></tr>
+      <tr><td>ℓ(θ) και ℓ′(θ)</td><td>${fm(ll(last), 2)} και ${fm(d1(last))}</td></tr>
+      <tr><td>Κατάσταση</td><td>${near ? html`<span class="${near[1] === "ολικό μέγιστο" ? "ix-ok" : "ix-no"}">${near[1]}</span>` : "σε εξέλιξη"}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Αν ξεκινήσετε κοντά στο $0$, ο αλγόριθμος καταλήγει στην κορυφή $\theta \approx 0{,}83$, που είναι μόνο τοπικό μέγιστο. Το ολικό μέγιστο είναι στο $\theta \approx 5{,}63$. Γι' αυτό, σε προβλήματα με ύποπτη επιφάνεια, τρέχουμε τη βελτιστοποίηση από **πολλές αφετηρίες** και κρατάμε το αποτέλεσμα με τη μεγαλύτερη $\ell$:
+
+```{r}
+#| label: multistart
+cx <- c(-4.2, -3.6, 0.3, 1.1, 5.4, 6.0, 6.5)
+nll_c <- function(t) -sum(dcauchy(cx, location = t, log = TRUE))
+starts <- c(-6, -2, 0, 3, 8)
+res <- t(sapply(starts, function(s) { o <- optim(s, nll_c, method = "BFGS"); c(start = s, theta = o$par, loglik = -o$value) }))
+round(res, 3)
+```
+
+## Ένας πρακτικός οδηγός
+
+1. Γράψτε την **αρνητική** λογαριθμική πιθανοφάνεια με `log = TRUE` στις συναρτήσεις πυκνότητας (`dgamma`, `dnorm`, ...), ποτέ ως λογάριθμο γινομένου.
+2. Πάρτε αρχικές τιμές από τη μέθοδο των ροπών ή από μια απλούστερη εκτίμηση.
+3. Μετασχηματίστε θετικές παραμέτρους με λογάριθμο και πιθανότητες με logit, ώστε η βελτιστοποίηση να γίνεται χωρίς περιορισμούς.
+4. Ελέγξτε `convergence`, δοκιμάστε μια δεύτερη μέθοδο ή αφετηρία, και συγκρίνετε τις τιμές της $\ell$.
+5. Ζητήστε `hessian = TRUE` για τα τυπικά σφάλματα, και ελέγξτε ότι ο Hessian της αρνητικής $\ell$ έχει θετικές ιδιοτιμές, δηλαδή ότι βρήκατε πραγματικά μέγιστο της $\ell$.
+
+## Σύνοψη
+
+- Όταν η εξίσωση πιθανοφάνειας δεν λύνεται αναλυτικά, ελαχιστοποιούμε αριθμητικά την αρνητική λογαριθμική πιθανοφάνεια με `optim()` (πολλές παράμετροι) ή `optimize()` (μία).
+- Οι αρχικές τιμές, η κλίμακα και οι περιορισμοί των παραμέτρων επηρεάζουν το αποτέλεσμα. Η λογαριθμική αναπαραμέτρηση λύνει τα περισσότερα προβλήματα.
+- Ο αντίστροφος του Hessian δίνει τις διακυμάνσεις των εκτιμητών, άρα και τα τυπικά σφάλματα.
+- Η $\ell$ μπορεί να έχει τοπικά μέγιστα: χρησιμοποιούμε πολλές αφετηρίες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz88 = [
+  {q: "Γιατί δίνουμε στην optim() την αρνητική λογαριθμική πιθανοφάνεια;",
+   opts: ["Γιατί η optim() ελαχιστοποιεί από προεπιλογή", "Γιατί η λογαριθμική πιθανοφάνεια είναι πάντα θετική", "Για να γίνουν τα τυπικά σφάλματα θετικά"], ans: 0,
+   why: "Το ελάχιστο της −ℓ είναι το μέγιστο της ℓ. Εναλλακτικά: control = list(fnscale = −1)."},
+  {q: "Η optim() επέστρεψε convergence = 0. Τι σημαίνει αυτό;",
+   opts: ["Ότι ικανοποιήθηκε το κριτήριο τερματισμού, όχι απαραίτητα ότι βρέθηκε το ολικό μέγιστο", "Ότι βρέθηκε σίγουρα ο ΕΜΠ", "Ότι ο αλγόριθμος απέτυχε"], ans: 0,
+   why: "Είδαμε ότι η L-BFGS-B δήλωσε σύγκλιση χωρίς να μετακινηθεί από τις αρχικές τιμές."},
+  {q: "Πώς υπολογίζουμε τα τυπικά σφάλματα από το αποτέλεσμα της optim();",
+   opts: ["sqrt(diag(solve(fit$hessian)))", "sqrt(fit$value)", "diag(fit$hessian)"], ans: 0,
+   why: "Ο αντίστροφος του Hessian της αρνητικής ℓ προσεγγίζει τον πίνακα συνδιακυμάνσεων των εκτιμητών."},
+  {q: "Τι πετυχαίνουμε βελτιστοποιώντας ως προς log k αντί για k;",
+   opts: ["Ο αλγόριθμος δεν μπορεί να δοκιμάσει αρνητικό k", "Παίρνουμε διαφορετικό ΕΜΠ", "Μικραίνουν τα τυπικά σφάλματα"], ans: 0,
+   why: "Το log k παίρνει κάθε πραγματική τιμή και το k = exp(log k) είναι πάντα θετικό. Ο ΕΜΠ, λόγω αναλλοίωτου, δεν αλλάζει."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz88.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz88.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check88 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Για τους χρόνους $1{,}23;\ 3{,}32;\ 1{,}98;\ 2{,}12$ από $\text{Exp}(\lambda)$, ο ΕΜΠ είναι $\hat\lambda = 0{,}4624$. Χρησιμοποιώντας $\operatorname{SE}(\hat\lambda)$ $\approx 1/\sqrt{-\ell''(\hat\lambda)}$, βρείτε το τυπικό σφάλμα.
+
+```{ojs}
+//| echo: false
+check88(4 / 8.65 / 2)
+```
+
+**3.** Στο διαδραστικό της Cauchy, ξεκινήστε τον αλγόριθμο από $\theta_0 = -1{,}5$ και κάντε 12 βήματα. Σε ποια τιμή καταλήγει;
+
+```{ojs}
+//| echo: false
+check88(0.83)
+```
+
+**4.** Γράψτε σε R την αρνητική λογαριθμική πιθανοφάνεια για την κατανομή Weibull με παραμέτρους σχήματος και κλίμακας, ώστε η `optim()` να δουλεύει χωρίς περιορισμούς. Υπόδειξη: `dweibull(x, shape, scale, log = TRUE)`.
+
+**5.** Η `optim()` με δύο διαφορετικές αφετηρίες δίνει ΕΜΠ με $\ell = -135{,}64$ και $\ell = -141{,}20$. Ποιο αποτέλεσμα κρατάτε και γιατί;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\ell''(\lambda) = -n/\lambda^2$, άρα $\operatorname{SE}$ $\approx \hat\lambda/\sqrt n$ $= 0{,}4624/2$ $\approx 0{,}231$. Με μόλις 4 παρατηρήσεις, η αβεβαιότητα είναι το μισό της ίδιας της εκτίμησης.
+3. Στο τοπικό μέγιστο $\theta \approx 0{,}83$, όχι στο ολικό μέγιστο $5{,}63$.
+4. Με λογαριθμική αναπαραμέτρηση:
+
+    ```r
+    nll_w <- function(q, x) -sum(dweibull(x, shape = exp(q[1]), scale = exp(q[2]), log = TRUE))
+    fit <- optim(c(0, log(mean(x))), nll_w, x = x, method = "BFGS", hessian = TRUE)
+    exp(fit$par)
+    ```
+
+5. Κρατάμε αυτό με τη μεγαλύτερη λογαριθμική πιθανοφάνεια, $-135{,}64$. Το άλλο είναι τοπικό μέγιστο (ή ο αλγόριθμος σταμάτησε πρόωρα). Η διαφορά των 5,56 μονάδων στην $\ell$ αντιστοιχεί σε λόγο πιθανοφανειών $e^{5{,}56} \approx 260$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Διαστήματα εμπιστοσύνης: τι σημαίνει (και τι δεν σημαίνει) το «95%».*
