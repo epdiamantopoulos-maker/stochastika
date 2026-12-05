@@ -33,7 +33,7 @@
 }
 
 /* Πλατιές εξισώσεις: κύλιση μέσα στο πλάτος της σελίδας αντί για οριζόντια κύλιση όλης της σελίδας */
-mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; position: relative; }
 
 /* Κουμπιά μέσα στα διαδραστικά πλαίσια (Observable Inputs και κουίζ) */
 .ix-panel button {
@@ -67,3 +67,6 @@ html[lang="en"] .st-el { display: none; }
 /* Ο συγγραφέας εμφανίζεται στο υποσέλιδο· στην κεφαλίδα του άρθρου μένει μόνο η ημερομηνία.
    (Το author παραμένει στα μεταδεδομένα, για τις μηχανές αναζήτησης.) */
 .quarto-title-meta > div:has(> .quarto-title-meta-contents > p:not(.date)) { display: none; }
+
+/* Το κρυφό αντίγραφο MathML της MathJax (για αναγνώστες οθόνης) δεν πρέπει να «σπρώχνει» τη σελίδα δεξιά στο κινητό */
+mjx-container mjx-assistive-mml { max-width: 100% !important; }
