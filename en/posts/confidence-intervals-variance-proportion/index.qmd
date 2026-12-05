@@ -1,0 +1,341 @@
+---
+title: "Confidence intervals for a variance and a proportion (Wald vs Wilson)"
+description: "A confidence interval for the variance and the standard deviation with the χ² distribution, and for a proportion: the classic Wald interval, why it fails for small samples and extreme proportions, and the Wilson interval that fixes it, with exact coverage calculations, calculators and R."
+date: 2027-06-28
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [confidence interval for the variance, chi-square, confidence interval for a proportion, Wald interval, Wilson interval, Clopper-Pearson, Agresti-Coull, coverage, prop.test, binom.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+Intervals for the [mean](../confidence-interval-mean-z-or-t/index.qmd) are the most common, but often we care about another parameter: the **variance**, e.g. the uniformity of a production process, or a **proportion**, e.g. the share of voters for a party. The logic is the same: find a quantity with a known distribution and solve for the parameter. The details hide surprises, though, especially for proportions.
+
+## Interval for the variance
+
+For a sample of size $n$ from a **normal** population,
+
+$$\frac{(n - 1)s^2}{\sigma^2} \sim \chi^2(n - 1),$$
+
+the [chi-square distribution](../chi-square-t-f-distributions/index.qmd) with $n - 1$ degrees of freedom. If $\chi^2_{n-1;\,p}$ is the point with probability $p$ to its **left**, then
+
+$$P\left(\chi^2_{n-1;\,\alpha/2} < \frac{(n-1)s^2}{\sigma^2} < \chi^2_{n-1;\,1-\alpha/2}\right) = 1 - \alpha,$$
+
+and solving for $\sigma^2$ (careful: taking reciprocals flips the inequalities) gives the interval
+
+$$\left(\frac{(n-1)s^2}{\chi^2_{n-1;\,1-\alpha/2}},\ \ \frac{(n-1)s^2}{\chi^2_{n-1;\,\alpha/2}}\right).$$
+
+For the standard deviation $\sigma$ we simply take the square roots of the two endpoints.
+
+**Example.** For the 20 newborns, $s = 25.965$, so $(n-1)s^2 = 19 \cdot 674.2 = 12809$. With $\chi^2_{19;\,0.025} = 8.907$ and $\chi^2_{19;\,0.975} = 32.852$:
+
+$$\sigma^2 \in \left(\frac{12809}{32.852},\ \frac{12809}{8.907}\right) = (389.9,\ 1438.2), \qquad \sigma \in (19.7,\ 37.9).$$
+
+Two remarks. First, the interval is **not symmetric** around the estimate: the chi-square is skewed, and the upper endpoint is much further away. Second, it is **wide**: with 20 observations the standard deviation is pinned down only to roughly $\pm 30\%$. And, very importantly, this interval is **not** robust to departures from normality, unlike the t interval for the mean: there is no CLT to "rescue" the distribution of $s^2$. For a heavy-tailed population, its real coverage can be much lower than the nominal level.
+
+::: {.ix-panel}
+::: {.ix-title}
+Interval for the variance and the standard deviation
+:::
+
+```{ojs}
+//| echo: false
+viewof v91 = Inputs.form({
+  s: Inputs.number({label: "Standard deviation s", value: 25.965, min: 0}),
+  n: Inputs.number({label: "Size n", value: 20, step: 1, min: 2})
+})
+viewof vl91 = Inputs.radio(new Map([["90%", 0.90], ["95%", 0.95], ["99%", 0.99]]), {value: 0.95, label: "Level"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toPrecision(d)).toString();
+  const {s, n} = v91;
+  if (![s, n].every(Number.isFinite) || s <= 0 || n < 2 || !Number.isInteger(n)) return html`<div class="ix-note"><span class="ix-no">s > 0 and an integer n ≥ 2 are needed.</span></div>`;
+  const a = 1 - vl91, lo = qchisq91(a / 2, n - 1), hi = qchisq91(1 - a / 2, n - 1), Q = (n - 1) * s * s;
+  return html`<table class="ix-tbl">
+    <tr><td>χ²<sub>${n - 1}; ${fm(a / 2, 3)}</sub> and χ²<sub>${n - 1}; ${fm(1 - a / 2, 3)}</sub></td><td>${fm(lo)} and ${fm(hi)}</td></tr>
+    <tr><td>Estimate s²</td><td>${fm(s * s)}</td></tr>
+    <tr><td>Interval for σ²</td><td><b>${fm(Q / hi)} to ${fm(Q / lo)}</b></td></tr>
+    <tr><td>Interval for σ</td><td><b>${fm(Math.sqrt(Q / hi))} to ${fm(Math.sqrt(Q / lo))}</b></td></tr>
+  </table>`;
+}
+```
+
+```{ojs}
+//| echo: false
+// quantiles of χ²(k): inverting the regularized gamma by bisection
+qchisq91 = {
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const pchisq = (x, k) => { const a = k / 2, z = x / 2; if (z <= 0) return 0;
+    if (z < a + 1) { let s = 1 / a, t = s; for (let n = 1; n < 1000; n++) { t *= z / (a + n); s += t; if (t < s * 1e-15) break; } return s * Math.exp(-z + a * Math.log(z) - lgam(a)); }
+    let b = z + 1 - a, c = 1e300, d = 1 / b, h = d;
+    for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+    return 1 - Math.exp(-z + a * Math.log(z) - lgam(a)) * h; };
+  return (p, k) => { let lo = 0, hi = k + 50 * Math.sqrt(2 * k) + 50; for (let i = 0; i < 100; i++) { const m = (lo + hi) / 2; if (pchisq(m, k) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+}
+```
+:::
+
+## Interval for a proportion: Wald
+
+In $n$ independent trials we observe $X$ successes, with $X \sim \text{Bin}(n, p)$. The [point estimate](../point-estimation-in-practice/index.qmd) is $\hat p = X/n$. For large $n$, by the normal approximation to the binomial, $\hat p$ $\approx N\bigl(p,\ p(1-p)/n\bigr)$, and replacing the unknown $p$ in the standard error with $\hat p$ gives the classic interval
+
+$$\hat p \pm z_{\alpha/2}\sqrt{\frac{\hat p(1 - \hat p)}{n}},$$
+
+called the **Wald interval**. It is the one usually taught, with the condition $n\hat p > 5$ and $n(1 - \hat p) > 5$.
+
+**Examples.** Of 500 adults, 421 own a mobile phone: $\hat p = 0.842$, standard error $0.0163$, and 95% interval $(0.810,\ 0.874)$. Of 250 people, 98 own a tablet: $\hat p = 0.392$ and 95% interval $(0.331,\ 0.453)$.
+
+## Where Wald fails
+
+With large samples and proportions near 50% the Wald interval works well. But see what it gives for two small samples:
+
+- **2 successes in 20**: $0.10 \pm 1.96 \cdot 0.067$ $= (-0.031,\ 0.231)$. The lower endpoint is **negative**, while a proportion cannot be negative.
+- **0 successes in 20**: $\hat p = 0$, so a standard error of 0 and the interval $(0,\ 0)$. Wald claims we are certain that $p$ is exactly 0, having seen just 20 trials.
+
+The problem runs deeper than these extreme cases. Because $X$ is discrete, we can compute the coverage **exactly**: for given $n$ and $p$, we add up the binomial probabilities $P(X = k)$ of all $k$ for which the interval contains $p$. The interactive shows the coverage of the "95%" Wald interval as a function of $p$. For $n = 20$ and $p = 0.05$ the coverage is only **64%**. Even for $n = 100$ and $p = 0.05$ it is 88%. Moreover, the curve oscillates wildly: a small change in $p$ or $n$ changes the coverage a lot.
+
+## The Wilson interval
+
+The trouble with Wald is that it uses $\hat p$ in the standard error. Wilson (1927) proposed keeping the unknown $p$ and finding **all** its values for which
+
+$$\frac{|\hat p - p|}{\sqrt{p(1 - p)/n}} < z_{\alpha/2}.$$
+
+After squaring, this is a quadratic inequality in $p$. Its two roots give the **Wilson interval**, with centre and half-width
+
+$$\tilde p = \frac{\hat p + \dfrac{z^2}{2n}}{1 + \dfrac{z^2}{n}}, \qquad h = \frac{z}{1 + \dfrac{z^2}{n}}\sqrt{\frac{\hat p(1 - \hat p)}{n} + \frac{z^2}{4n^2}},$$
+
+where $z = z_{\alpha/2}$. Note that the centre $\tilde p$ moves slightly from $\hat p$ towards $1/2$. For 2 successes in 20 Wilson gives $(0.028,\ 0.301)$ and for 0 in 20 it gives $(0,\ 0.161)$: always inside $[0, 1]$ and never of zero width. Its coverage, in the interactive, stays close to 95% for almost all $p$, even for small $n$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Exact coverage of "95%" Wald and Wilson intervals
+:::
+
+```{ojs}
+//| echo: false
+viewof n91 = Inputs.range([5, 200], {step: 1, value: 20, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => (+v.toFixed(d)).toString();
+  const n = n91, z = 1.96;
+  const ci = k => { const p = k / n, se = Math.sqrt(p * (1 - p) / n), w = [p - z * se, p + z * se];
+    const c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z / (1 + z * z / n) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [w, [c - h, c + h]]; };
+  const cis = d3.range(n + 1).map(ci);
+  const lch = d3.range(n + 1).map(k => d3.sum(d3.range(1, k + 1), i => Math.log(n - i + 1) - Math.log(i)));
+  const cov = (p, j) => { let s = 0; for (let k = 0; k <= n; k++) { const [a, b] = cis[k][j]; if (a <= p && p <= b) s += Math.exp(lch[k] + k * Math.log(p) + (n - k) * Math.log(1 - p)); } return s; };
+  const ps = d3.range(0.005, 0.996, 0.0025);
+  const cw = ps.map(p => cov(p, 0)), cl = ps.map(p => cov(p, 1));
+  const W = 460, H = 230, L = 40, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([0, 1], [L, R]), ys = d3.scaleLinear([0.5, 1], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", v === 0.95 ? "#333" : "#eee").attr("stroke-dasharray", v === 0.95 ? "5 4" : null);
+    if (v !== 0.95) svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(100 * v, 0) + "%"); });
+  svg.append("path").attr("d", d3.line().x((p, i) => xs(p)).y((p, i) => ys(cw[i]))(ps)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 1.6);
+  svg.append("path").attr("d", d3.line().x((p, i) => xs(p)).y((p, i) => ys(cl[i]))(ps)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.6);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)));
+  const at = p => [cov(p, 0), cov(p, 1)], [w05, l05] = at(0.05), [w5, l5] = at(0.5);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> Wilson &nbsp; <span style="color:#f28e2b">━</span> Wald &nbsp; horizontal: the true p &nbsp; dashed: 95%</div>
+    <table class="ix-tbl"><tr><th></th><th>Wald</th><th>Wilson</th></tr>
+      <tr><td>Coverage for p = 0.05</td><td>${fm(100 * w05)}%</td><td>${fm(100 * l05)}%</td></tr>
+      <tr><td>Coverage for p = 0.5</td><td>${fm(100 * w5)}%</td><td>${fm(100 * l5)}%</td></tr>
+      <tr><td>Average coverage for 0 &lt; p &lt; 1</td><td>${fm(100 * d3.mean(cw))}%</td><td>${fm(100 * d3.mean(cl))}%</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+## Calculator for a proportion
+
+::: {.ix-panel}
+::: {.ix-title}
+Wald and Wilson for a proportion
+:::
+
+```{ojs}
+//| echo: false
+viewof p91 = Inputs.form({
+  k: Inputs.number({label: "Successes X", value: 2, step: 1, min: 0}),
+  n: Inputs.number({label: "Trials n", value: 20, step: 1, min: 1})
+})
+viewof pl91 = Inputs.radio(new Map([["90%", 1.6449], ["95%", 1.96], ["99%", 2.5758]]), {value: 1.96, label: "Level"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString().replace("-", "−");
+  const {k, n} = p91, z = pl91;
+  if (![k, n].every(Number.isInteger) || n < 1 || k < 0 || k > n) return html`<div class="ix-note"><span class="ix-no">Integers 0 ≤ X ≤ n are needed.</span></div>`;
+  const p = k / n, se = Math.sqrt(p * (1 - p) / n), w = [p - z * se, p + z * se];
+  const c = (p + z * z / (2 * n)) / (1 + z * z / n), h = z / (1 + z * z / n) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)), wl = [Math.max(0, c - h), Math.min(1, c + h)];
+  const W = 400, H = 104, L = 78, R = W - 12;
+  const xs = d3.scaleLinear([-0.1, 1.1], [L, R]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", xs(0)).attr("width", xs(1) - xs(0)).attr("y", 6).attr("height", 62).attr("fill", "#f4f4f4");
+  [[w, "Wald", "#f28e2b", 24], [wl, "Wilson", "#4e79a7", 52]].forEach(([iv, lab, col, y]) => {
+    svg.append("line").attr("x1", xs(iv[0])).attr("x2", xs(iv[1])).attr("y1", y).attr("y2", y).attr("stroke", col).attr("stroke-width", 7).attr("stroke-linecap", "round");
+    svg.append("text").attr("x", L - 8).attr("y", y + 5).attr("text-anchor", "end").style("font", "bold 17px sans-serif").attr("fill", col).text(lab); });
+  svg.append("line").attr("x1", xs(p)).attr("x2", xs(p)).attr("y1", 6).attr("y2", 68).attr("stroke", "#333").attr("stroke-dasharray", "3 2");
+  [0, 0.5, 1].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", 94).attr("text-anchor", "middle").style("font", "15px sans-serif").attr("fill", "#666").text(fm(v, 1)));
+  const bad = w[0] < 0 || w[1] > 1 || w[1] - w[0] === 0;
+  return html`<div>${svg.node()}
+    <table class="ix-tbl">
+      <tr><td>Estimate p̂ = X/n</td><td>${fm(p)}</td></tr>
+      <tr><td>Wald</td><td>${fm(w[0])} to ${fm(w[1])}</td></tr>
+      <tr><td>Wilson</td><td><b>${fm(wl[0])} to ${fm(wl[1])}</b></td></tr>
+    </table>
+    ${bad ? html`<div class="ix-note"><span class="ix-no">The Wald interval falls outside [0, 1] or has zero width.</span></div>` : ""}</div>`;
+}
+```
+:::
+
+## Which one should I use?
+
+- **Wilson** as the default. It is simple, has good coverage for every $n$ and $p$, and is what R's `prop.test()` returns (with `correct = FALSE`).
+- **Clopper–Pearson** ("exact"), via `binom.test()`, when we want a guarantee that the coverage is **at least** 95% for every $p$. The price is that it is usually wider than necessary.
+- **Agresti–Coull**: for 95% it is almost identical to Wilson and easy to remember. Add 2 successes and 2 failures, $\tilde p = (X + 2)/(n + 4)$, and apply the Wald formula with $\tilde p$ and $n + 4$.
+- **Wald** only for large samples with a proportion far from 0 and 1. If you need the "$n\hat p > 5$" rule, you are already near its limits.
+
+## In R
+
+```{r}
+#| label: varprop-r
+# interval for the variance and the standard deviation (newborns)
+s2 <- 25.965^2; n <- 20
+ci_var <- (n - 1) * s2 / qchisq(c(0.975, 0.025), df = n - 1)
+rbind(variance = ci_var, sd = sqrt(ci_var))
+# Wald, Wilson and Clopper-Pearson for 2 successes in 20
+x <- 2; n <- 20; p <- x / n
+wald <- p + c(-1, 1) * qnorm(0.975) * sqrt(p * (1 - p) / n)
+rbind(wald = wald,
+      wilson = prop.test(x, n, correct = FALSE)$conf.int,
+      clopper_pearson = binom.test(x, n)$conf.int)
+```
+
+## Summary
+
+- For a normal population, $(n-1)s^2/\sigma^2 \sim \chi^2(n-1)$ and the interval for $\sigma^2$ has endpoints $(n-1)s^2/\chi^2_{n-1;\,1-\alpha/2}$ and $(n-1)s^2/\chi^2_{n-1;\,\alpha/2}$. It is asymmetric and sensitive to normality.
+- The **Wald** interval $\hat p \pm z\sqrt{\hat p(1-\hat p)/n}$ can fall outside $[0, 1]$, can have zero width, and has poor coverage for small $n$ or extreme $p$.
+- The **Wilson** interval solves $|\hat p - p| < z\sqrt{p(1-p)/n}$ for $p$, always stays inside $[0, 1]$ and has coverage close to the nominal level. It is the best default.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz91 = [
+  {q: "Why is the interval for the variance not symmetric around s²?",
+   opts: ["Because the χ² distribution is skewed", "Because s² is biased", "Because we use the t"], ans: 0,
+   why: "The two χ² quantiles are not equally far from its mean, and taking reciprocals amplifies the asymmetry."},
+  {q: "The Wald interval for 0 successes in 30 trials is:",
+   opts: ["(0, 0), i.e. of zero width", "(0, 0.1)", "Undefined"], ans: 0,
+   why: "With p̂ = 0 the estimated standard error is 0, and so is the margin of error."},
+  {q: "What is the key difference between Wilson and Wald?",
+   opts: ["It uses the unknown p, not p̂, in the standard error and solves for p", "It uses the t distribution", "It divides by n − 1"], ans: 0,
+   why: "It finds all p compatible with the data, by solving a quadratic inequality."},
+  {q: "Which interval does R's prop.test(x, n, correct = FALSE) give?",
+   opts: ["Wilson", "Wald", "Clopper–Pearson"], ans: 0,
+   why: "prop.test inverts the score test, which gives exactly the Wilson interval. Clopper–Pearson comes from binom.test."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz91.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz91.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check91 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Of 250 people, 98 own a tablet. What is the upper endpoint of the 95% Wald interval?
+
+```{ojs}
+//| echo: false
+check91(0.4525175)
+```
+
+**3.** What is the lower endpoint of the 95% Wilson interval for 2 successes in 20 trials?
+
+```{ojs}
+//| echo: false
+check91(0.02786589)
+```
+
+**4.** For the 15 acupuncture volunteers, $s = 1.672$. What is the upper endpoint of the 95% interval for the variance $\sigma^2$? Given $\chi^2_{14;\,0.025} = 5.629$.
+
+```{ojs}
+//| echo: false
+check91(6.953292)
+```
+
+**5.** A new drug was tested on 40 patients and none had a serious side effect. An announcement reads: "rate of serious side effects 0% (95% CI: 0% to 0%)". What is wrong, and what should it say?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\hat p = 0.392$, standard error $\sqrt{0.392 \cdot 0.608/250} = 0.0309$, and $0.392 + 1.96 \cdot 0.0309$ $\approx 0.453$.
+3. With $\hat p = 0.1$, $n = 20$, $z^2 = 3.8416$: centre $\tilde p$ $= (0.1 + 0.096)/1.192$ $= 0.1644$ and half-width $h$ $= \frac{1.96}{1.192}\sqrt{0.0045 + 0.0024}$ $= 0.1366$. Lower endpoint $0.1644 - 0.1366 \approx 0.028$.
+4. $(n-1)s^2 = 14 \cdot 1.672^2 = 39.14$, and the upper endpoint is $39.14/5.629 \approx 6.95$.
+5. It is the Wald interval with $\hat p = 0$, which has zero width. We are not certain the rate is 0: we simply saw no side effect in 40 patients. The Wilson interval gives $(0\%,\ 8.8\%)$ and Clopper–Pearson $(0\%,\ 8.8\%)$. A handy quick rule for 0 successes is the "rule of 3": the upper endpoint of the 95% interval is about $3/n = 7.5\%$.
+:::
+
+---
+
+**Next post:** *How large a sample do I need?*

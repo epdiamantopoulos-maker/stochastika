@@ -899,6 +899,37 @@ thumbs[["confidence-intervals-meaning"]] <- function() {
   segments(50, 0, 50, 21, lwd = 5, col = ink)
 }
 
+thumbs[["confidence-interval-mean-z-or-t"]] <- function() {
+  x <- seq(-5, 5, length.out = 400)
+  blank(c(-5, 5), c(0, 0.42))
+  polygon(c(x, rev(x)), c(dt(x, 3), rep(0, 400)), col = a(col["orange"], 0.25), border = NA)
+  lines(x, dnorm(x), lwd = 8, col = col["blue"])
+  lines(x, dt(x, 3), lwd = 8, col = col["orange"])
+  segments(c(-1.96, 1.96), 0, c(-1.96, 1.96), 0.09, lwd = 5, col = col["blue"])
+  segments(c(-3.18, 3.18), 0, c(-3.18, 3.18), 0.06, lwd = 5, col = col["orange"])
+  segments(-5, 0, 5, 0, lwd = 4, col = ink)
+}
+
+thumbs[["confidence-intervals-variance-proportion"]] <- function() {
+  n <- 20; z <- 1.96; ps <- seq(0.01, 0.99, length.out = 300); k <- 0:n
+  cov <- function(p, wil) { ph <- k / n
+    if (wil) { c0 <- (ph + z^2/(2*n))/(1 + z^2/n); h <- z/(1 + z^2/n)*sqrt(ph*(1-ph)/n + z^2/(4*n^2)) } else { c0 <- ph; h <- z*sqrt(ph*(1-ph)/n) }
+    sum(dbinom(k, n, p) * (c0 - h <= p & p <= c0 + h)) }
+  blank(c(0, 1), c(0.5, 1.04))
+  segments(0, 0.95, 1, 0.95, lwd = 4, lty = 2, col = ink)
+  lines(ps, sapply(ps, cov, wil = FALSE), lwd = 5, col = col["orange"])
+  lines(ps, sapply(ps, cov, wil = TRUE), lwd = 6, col = col["blue"])
+}
+
+thumbs[["sample-size"]] <- function() {
+  E <- seq(0.01, 0.08, length.out = 300); n <- 1.96^2 * 0.25 / E^2
+  blank(c(0.01, 0.08), c(0, 4))
+  polygon(c(E, rev(E)), c(log10(n), rep(0, 300)), col = a(col["teal"], 0.3), border = NA)
+  lines(E, log10(n), lwd = 8, col = col["teal"])
+  points(0.03, log10(1067.1), pch = 19, cex = 4.5, col = col["red"])
+  segments(0.01, 0, 0.08, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
