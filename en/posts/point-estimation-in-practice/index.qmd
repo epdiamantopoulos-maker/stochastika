@@ -1,0 +1,255 @@
+---
+title: "Point estimation of parameters"
+description: "The basic point estimators in practice: mean, variance, standard deviation, proportion, the Poisson and exponential parameters, with their standard errors. How to report an estimate, the plug-in principle for functions of parameters and the delta method, with an estimate calculator for your own data and R."
+date: 2027-06-14
+image: thumbnail.png
+categories: [Statistics, Estimation, R, Interactive]
+keywords: [point estimation, standard error, estimating the mean, estimating a proportion, estimating the variance, Poisson estimator, exponential estimator, plug-in principle, delta method]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the three previous posts we saw what an [estimator](../estimators-and-estimates/index.qmd) is and which criteria make it good: [unbiasedness](../unbiased-estimators/index.qmd), [consistency and a small mean squared error](../consistency-efficiency-bias-variance/index.qmd). Here we get practical: which estimators we use for the most common parameters, how precise they are, and how to present the result.
+
+## The basic estimators
+
+The table collects the estimators you will meet all the time. The last column gives the **estimated standard error**: the standard error of an estimator usually depends on unknown parameters, e.g. $\sigma/\sqrt n$ on $\sigma$, and we plug in their estimates.
+
+| Parameter | Estimator | Properties | Standard error |
+|:--|:--|:--|:--|
+| mean $\mu$ | $\bar x$ | unbiased, consistent | $s/\sqrt n$ |
+| proportion $p$ | $\hat p = X/n$ | unbiased, consistent | $\sqrt{\hat p(1 - \hat p)/n}$ |
+| variance $\sigma^2$ | $s^2$ | unbiased, consistent | $s^2\sqrt{2/(n-1)}$ \* |
+| standard deviation $\sigma$ | $s$ | small bias, consistent | $s/\sqrt{2(n-1)}$ \* |
+| Poisson $\lambda$ | $\bar x$ | unbiased, consistent | $\sqrt{\bar x/n}$ |
+| exponential $\lambda$ | $1/\bar x$ | bias $\lambda/(n-1)$, consistent | $\hat\lambda/\sqrt n$ |
+
+\* For a normal population. For heavy-tailed populations the standard errors of $s^2$ and $s$ are larger.
+
+A few comments:
+
+- The standard error of a proportion is largest for $\hat p = 0.5$, where it equals $0.5/\sqrt n$. This is where the familiar "margin of error of $\pm 3\%$" of polls with about 1000 people comes from: $1.96 \cdot 0.5/\sqrt{1000}$ $\approx 0.031$.
+- In the Poisson, the mean and the variance are both $\lambda$, so the standard error of $\bar x$ is $\sqrt{\lambda/n}$ and is estimated by $\sqrt{\bar x/n}$.
+- For the exponential, $1/\bar x$ is biased. Because $\sum X_i$ follows a [gamma distribution](../gamma-distribution/index.qmd), one can show that $E(n/\sum X_i) = \frac{n}{n-1}\lambda$, so $\frac{n-1}{\sum X_i}$ is unbiased. For large $n$ the difference is negligible.
+
+## How to report an estimate
+
+A point estimate without an indication of precision is half the information. The usual practice is to report the **estimate and its standard error**. For example, in the umbilical cord blood of 20 newborns an average of $127.45$ toxic substances was found, with $s = 25.97$. We write:
+
+> Mean number of substances $127.5$ (standard error $5.8$).
+
+Two rules help with rounding. Give the standard error to two significant digits, and the estimate to the same decimal place, since more digits are noise. And always state whether the number after a $\pm$ is a standard error, a standard deviation or a margin of error: these are three very different things. The standard deviation $s$ describes how much the **newborns** differ from each other, while the standard error $s/\sqrt n$ how uncertain the **estimate** of the mean is. The margin of error, about $2 \times$ the standard error, leads to the confidence intervals we will see in a few posts.
+
+## Functions of parameters: the plug-in principle
+
+Often we are interested not in the parameter itself but in a function of it, $g(\theta)$: the probability that a customer waits more than 10 minutes, $e^{-10\lambda}$, the mean duration $1/\lambda$, the coefficient of variation $\sigma/\mu$. The natural estimator is to "plug" the estimate into the formula:
+
+$$\widehat{g(\theta)} = g(\hat\theta).$$
+
+This is the **plug-in principle**. If $\hat\theta$ is consistent and $g$ is continuous, $g(\hat\theta)$ is also consistent. Unbiasedness, however, does **not** carry over, as we saw with $s$ and $1/\bar x$.
+
+For the standard error of $g(\hat\theta)$ we use the **delta method**. Near $\theta$, $g$ is roughly linear, $g(\hat\theta)$ $\approx g(\theta) + g'(\theta)(\hat\theta - \theta)$, so
+
+$$\operatorname{SE}\bigl(g(\hat\theta)\bigr) \approx |g'(\hat\theta)| \cdot \operatorname{SE}(\hat\theta).$$
+
+Example: for the exponential, $\hat\lambda = g(\bar x) = 1/\bar x$ with $g'(x) = -1/x^2$, and $\operatorname{SE}(\bar x)$ $= s/\sqrt n$ $\approx \bar x/\sqrt n$, since in the exponential $\sigma = \mu$. Therefore $\operatorname{SE}(\hat\lambda)$ $\approx \frac{1}{\bar x^2} \cdot \frac{\bar x}{\sqrt n}$ $= \frac{\hat\lambda}{\sqrt n}$, the formula in the table.
+
+## Estimate calculator
+
+Type or paste your own data, separated by spaces, commas or semicolons, with a decimal point. Choose the model, and the calculator gives the estimates with their standard errors. Each model starts with an example.
+
+::: {.ix-panel}
+::: {.ix-title}
+Point estimates and standard errors
+:::
+
+```{ojs}
+//| echo: false
+ex85 = ({
+  gen: "79 145 147 160 116 100 159 151 156 126 137 83 156 94 121 144 123 114 139 99",
+  bern: "1 1 0 1 0 1 1 1 0 1 1 0 1 1 1 0 1 1 0 1 1 1 1 0 1 1 0 1 1 1",
+  pois: "1 3 5 1 1 3 2 4 5 1 1 2 1 2 1 1 2 4 2 4 4 3 1 1 1 2 2 5 1 5 2 0 1 0 0 2 2 3 2 2",
+  exp: "7.3 2.6 5.2 4.2 0.9 0.9 9.6 0 0.3 0.5 0.3 1.7 0.7 17.7 2.4 0.8 1.6 5.1 5 7.3 3.7 0.6 8.6 3.4 2.4 7.4 0.6 5.8 3.2 13.9 11.5 4 2.5 6.4 1.4 6.2 2.7 11.9 2.2 3.8"
+})
+viewof model85 = Inputs.select(new Map([["General population (mean, variance)", "gen"], ["Bernoulli: proportion (values 0 and 1)", "bern"], ["Poisson: counts (integers ≥ 0)", "pois"], ["Exponential: times (values ≥ 0)", "exp"]]), {label: "Model"})
+viewof txt85 = Inputs.textarea({value: ex85[model85], rows: 3, label: "Data", width: "100%"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => Number.isFinite(v) ? (+v.toPrecision(d)).toString() : "—";
+  const toks = txt85.split(/[\s;,]+/).filter(s => s.length);
+  const x = toks.map(s => Number(s.replace("−", "-")));
+  const bad = toks.filter((s, i) => !Number.isFinite(x[i]));
+  if (bad.length) return html`<div class="ix-note"><span class="ix-no">Not recognized as numbers:</span> ${bad.slice(0, 5).join(" ")}</div>`;
+  const n = x.length;
+  if (n < 2) return html`<div class="ix-note">At least 2 values are needed.</div>`;
+  const m = d3.mean(x), s = d3.deviation(x), sum = d3.sum(x);
+  const rows = [], warn = msg => html`<div class="ix-note"><span class="ix-no">${msg}</span></div>`;
+  if (model85 === "gen") {
+    rows.push(["Mean μ", "x̄", m, s / Math.sqrt(n)],
+              ["Variance σ²", "s²", s * s, s * s * Math.sqrt(2 / (n - 1))],
+              ["Standard deviation σ", "s", s, s / Math.sqrt(2 * (n - 1))],
+              ["Median", "sample median", d3.median(x), 1.2533 * s / Math.sqrt(n)]);
+  } else if (model85 === "bern") {
+    if (x.some(v => v !== 0 && v !== 1)) return warn("In the Bernoulli model the values must be 0 or 1.");
+    rows.push(["Proportion p", "p̂ = X/n", m, Math.sqrt(m * (1 - m) / n)],
+              ["Odds p/(1 − p)", "p̂/(1 − p̂)", m / (1 - m), Math.sqrt(m * (1 - m) / n) / (1 - m) ** 2]);
+  } else if (model85 === "pois") {
+    if (x.some(v => v < 0 || !Number.isInteger(v))) return warn("In the Poisson model the values must be integers ≥ 0.");
+    rows.push(["Rate λ", "x̄", m, Math.sqrt(m / n)],
+              ["P(X = 0) = e^(−λ)", "e^(−x̄)", Math.exp(-m), Math.exp(-m) * Math.sqrt(m / n)]);
+  } else {
+    if (x.some(v => v < 0)) return warn("In the exponential model the values must be ≥ 0.");
+    if (sum <= 0) return warn("At least one positive value is needed.");
+    rows.push(["Rate λ", "1/x̄", 1 / m, 1 / m / Math.sqrt(n)],
+              ["Rate λ, unbiased", "(n − 1)/Σxᵢ", (n - 1) / sum, (n - 1) / sum / Math.sqrt(n - 2)],
+              ["Mean duration 1/λ", "x̄", m, m / Math.sqrt(n)],
+              ["Median ln 2/λ", "x̄ · ln 2", m * Math.LN2, m * Math.LN2 / Math.sqrt(n)]);
+  }
+  return html`<div><div class="ix-note">n = ${n} values, x̄ = ${fm(m)}${model85 === "gen" ? html`, s = ${fm(s)}` : ""}</div>
+    <table class="ix-tbl"><tr><th>Quantity and estimator</th><th>Estimate</th><th>Std. error</th></tr>
+    ${rows.map(([a, b, e, se]) => html`<tr><td>${a}<br><span style="color:#666">${b}</span></td><td><b>${fm(e)}</b></td><td>${fm(se, 2)}</td></tr>`)}</table>
+    ${model85 === "gen" ? html`<div class="ix-note">The standard errors of s², s and the median assume a normal population.</div>` : ""}</div>`;
+}
+```
+:::
+
+With the exponential example, the waiting times from the [first post of the section](../statistical-models-parameters/index.qmd), $\hat\lambda = 0.227$ has a standard error of about $0.036$. The unbiased estimator gives $0.221$, a difference much smaller than the standard error. This is typical: for moderate and large samples, the bias of the "natural" estimators is small compared with their uncertainty.
+
+## In R
+
+```{r}
+#| label: point-r
+x <- c(79, 145, 147, 160, 116, 100, 159, 151, 156, 126, 137, 83, 156, 94, 121, 144, 123, 114, 139, 99)
+n <- length(x)
+c(mean = mean(x), se_mean = sd(x) / sqrt(n), var = var(x), sd = sd(x), se_sd = sd(x) / sqrt(2 * (n - 1)))
+# proportion: 421 of 500 adults own a mobile phone
+p <- 421 / 500; c(p_hat = p, se = sqrt(p * (1 - p) / 500))
+# exponential: λ̂ = 1/x̄, the unbiased (n − 1)/Σx and the delta method
+w <- c(1.23, 3.32, 1.98, 2.12)
+c(lambda_hat = 1 / mean(w), unbiased = (length(w) - 1) / sum(w), se_delta = 1 / mean(w) / sqrt(length(w)))
+```
+
+## Summary
+
+- For the common parameters there are standard estimators: $\bar x$, $\hat p$, $s^2$, $s$, $\bar x$ for the Poisson and $1/\bar x$ for the exponential.
+- An estimate always comes with its **standard error**, suitably rounded. The standard error is not the standard deviation of the data.
+- For a function $g(\theta)$ we use $g(\hat\theta)$ (plug-in principle), with standard error about $|g'(\hat\theta)|\operatorname{SE}(\hat\theta)$ (delta method).
+- Consistency carries over to continuous functions, unbiasedness does not.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz85 = [
+  {q: "A sample of 100 people has x̄ = 50 and s = 10. What is the standard error of x̄?",
+   opts: ["1", "10", "0.1"], ans: 0,
+   why: "SE = s/√n = 10/10 = 1. The 10 is the standard deviation of the people, not of the estimate."},
+  {q: "For which value of p̂ is the standard error √(p̂(1 − p̂)/n) largest?",
+   opts: ["0.5", "0 or 1", "It does not depend on p̂"], ans: 0,
+   why: "The product p̂(1 − p̂) is maximized at 0.5."},
+  {q: "θ̂ is unbiased for θ. What holds in general for θ̂²?",
+   opts: ["It is biased for θ²", "It is unbiased for θ²", "It is not consistent"], ans: 0,
+   why: "E(θ̂²) = Var(θ̂) + θ² > θ², unless Var(θ̂) = 0."},
+  {q: "How is the standard error of g(θ̂) approximated?",
+   opts: ["|g′(θ̂)| · SE(θ̂)", "g(SE(θ̂))", "SE(θ̂)/g(θ̂)"], ans: 0,
+   why: "This is the delta method: a linear approximation of g around the estimate."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz85.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz85.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check85 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The time between arrivals follows $\text{Exp}(\lambda)$. In 4 observations we found $1.23,\ 3.32,\ 1.98,\ 2.12$. What is the estimate $\hat\lambda = n/\sum x_i$?
+
+```{ojs}
+//| echo: false
+check85(0.4624)
+```
+
+**3.** For the same data, what estimate does the unbiased estimator $(n - 1)/\sum x_i$ give?
+
+```{ojs}
+//| echo: false
+check85(0.3468)
+```
+
+**4.** Out of 500 adults, 421 own a mobile phone. What is the standard error of $\hat p$?
+
+```{ojs}
+//| echo: false
+check85(0.01631)
+```
+
+**5.** Fifteen volunteers rated their pain relief with $\bar x = 8.23$ and $s = 1.67$. Write the estimate of the mean relief together with its standard error, correctly rounded.
+
+**6.** Why does the difference between the estimators $n/\sum x_i$ and $(n-1)/\sum x_i$ for the exponential matter for $n = 4$ but not for $n = 400$?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\sum x_i = 8.65$, so $\hat\lambda = 4/8.65 \approx 0.462$.
+3. $3/8.65 \approx 0.347$. The difference from Question 2 is 25%, because the ratio of the two estimators is $(n-1)/n = 3/4$.
+4. $\hat p = 0.842$ and $\sqrt{0.842 \cdot 0.158/500}$ $\approx 0.0163$, i.e. about 1.6 percentage points.
+5. $\operatorname{SE}$ $= 1.67/\sqrt{15}$ $\approx 0.431$. To two significant digits $0.43$, so: mean relief $8.23$ (standard error $0.43$).
+6. The ratio of the two estimators is $(n-1)/n$: for $n = 4$ they differ by 25%, for $n = 400$ by 0.25%. The standard error is about $\hat\lambda/\sqrt n$, i.e. 50% of $\hat\lambda$ for $n = 4$ and 5% for $n = 400$. In the large sample the bias is 20 times smaller than the uncertainty of the estimate.
+:::
+
+---
+
+**Next post:** *The method of moments.*
