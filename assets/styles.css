@@ -70,3 +70,20 @@ html[lang="en"] .st-el { display: none; }
 
 /* Το κρυφό αντίγραφο MathML της MathJax (για αναγνώστες οθόνης) δεν πρέπει να «σπρώχνει» τη σελίδα δεξιά στο κινητό */
 mjx-container mjx-assistive-mml { max-width: 100% !important; }
+
+/* Σελίδα «Από το TikTok» (tiktok.qmd): λίστα άρθρων των δύο blog */
+.tt-blogs { margin: 0.5rem 0 1.2rem; color: #555; }
+.tt-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.8em; font-weight: 600; color: #fff; }
+.tt-st { background: #2c5a8a; }
+.tt-ho { background: #5b4b8a; }
+.tt-list { display: flex; flex-direction: column; gap: 12px; }
+.tt-item { display: flex; gap: 14px; align-items: flex-start; padding: 12px; border: 1px solid #e3e3e3; border-radius: 10px; text-decoration: none; color: inherit; }
+.tt-item:hover { border-color: #999; background: #fafafa; }
+.tt-first { border: 2px solid #f28e2b; }
+.tt-item img { width: 120px; height: 80px; object-fit: cover; border-radius: 6px; flex: 0 0 auto; }
+.tt-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tt-meta { font-size: 0.85em; color: #666; }
+.tt-title { font-weight: 700; font-size: 1.05em; line-height: 1.3; }
+.tt-desc { font-size: 0.9em; color: #444; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tt-wait { color: #888; }
+@media (max-width: 480px) { .tt-item img { width: 84px; height: 56px; } }

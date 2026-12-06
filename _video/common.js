@@ -17,8 +17,11 @@ function endCard(id, line) {
       <circle cx="32" cy="32" r="30" fill="#4e79a7"/>
       <text x="32" y="45" text-anchor="middle" font-family="Liberation Serif, serif" font-size="38" fill="#fff">Ω</text>
       <circle cx="50" cy="15" r="5" fill="#f28e2b"/></svg>
-    <div class="big" style="top:700px">Stochastika</div>
-    <div class="mid" style="top:860px">${line}</div>
-    <div class="mid hl" style="top:1080px;font-weight:800">stochastika.com</div>`;
+    <div style="position:absolute;left:80px;right:160px;top:700px;display:flex;flex-direction:column;gap:36px">
+      <div class="big" style="position:static">Stochastika</div>
+      <div class="mid" style="position:static">${line}</div>
+      <div class="mid hl" style="position:static;font-weight:800">stochastika.com</div>
+      <div class="mid" style="position:static;color:#2c5a8a">🔗 Σύνδεσμος στο προφίλ</div>
+    </div>`;
   document.body.appendChild(d);
 }
