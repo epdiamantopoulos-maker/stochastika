@@ -1,0 +1,58 @@
+---
+title: "Από το TikTok"
+description: "Τα πιο πρόσφατα άρθρα του Stochastika και του Holomorphika, για όσους έρχονται από τα βίντεο στο TikTok."
+lang: el
+toc: false
+page-layout: article
+---
+
+Είδατε ένα βίντεο στο [TikTok](https://www.tiktok.com/@epdiamantopoulos){target="_blank" rel="noopener"}; Εδώ είναι τα άρθρα των δύο blog, το **νεότερο πρώτο**. Το βίντεο που μόλις είδατε αντιστοιχεί συνήθως στο πρώτο άρθρο της λίστας.
+
+::: {.tt-blogs}
+[Stochastika]{.tt-badge .tt-st} Πιθανότητες και Στατιστική · [Holomorphika]{.tt-badge .tt-ho} Μιγαδική Ανάλυση
+:::
+
+```{=html}
+<div id="tt-list" class="tt-list"><p class="tt-wait">Φόρτωση άρθρων…</p></div>
+<script>
+// Διαβάζει τις ελληνικές ροές RSS των δύο blog, τις ενώνει και δείχνει τα άρθρα κατά ημερομηνία.
+(async () => {
+  const feeds = [
+    {name: "Stochastika", cls: "tt-st", url: "/el/index.xml"},
+    {name: "Holomorphika", cls: "tt-ho", url: "https://www.holomorphika.com/el/index.xml"}
+  ];
+  const read = async f => {
+    try {
+      const r = await fetch(f.url, {cache: "no-cache"});
+      if (!r.ok) throw new Error(r.status);
+      const xml = new DOMParser().parseFromString(await r.text(), "application/xml");
+      return [...xml.querySelectorAll("item")].map(it => ({
+        blog: f, title: it.querySelector("title")?.textContent.trim() ?? "",
+        link: it.querySelector("link")?.textContent.trim() ?? "",
+        desc: it.querySelector("description")?.textContent.trim() ?? "",
+        img: it.getElementsByTagNameNS("http://search.yahoo.com/mrss/", "content")[0]?.getAttribute("url") ?? "",
+        date: new Date(it.querySelector("pubDate")?.textContent ?? 0)
+      }));
+    } catch (e) { console.warn("RSS", f.name, e); return []; }
+  };
+  const items = (await Promise.all(feeds.map(read))).flat()
+    .filter(x => x.link && x.date <= new Date()).sort((a, b) => b.date - a.date).slice(0, 15);
+  const box = document.getElementById("tt-list");
+  if (!items.length) {
+    box.innerHTML = `<p>Δείτε τα άρθρα στο <a href="/el/">Stochastika</a> και στο <a href="https://www.holomorphika.com/el/">Holomorphika</a>.</p>`;
+    return;
+  }
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  const day = d => d.toLocaleDateString("el-GR", {day: "numeric", month: "long", year: "numeric"});
+  box.innerHTML = items.map((x, i) => `
+    <a class="tt-item${i === 0 ? " tt-first" : ""}" href="${esc(x.link)}">
+      ${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+      <span class="tt-body">
+        <span class="tt-meta"><span class="tt-badge ${x.blog.cls}">${x.blog.name}</span> ${day(x.date)}${i === 0 ? ' · <b>νεότερο</b>' : ""}</span>
+        <span class="tt-title">${esc(x.title)}</span>
+        <span class="tt-desc">${esc(x.desc)}</span>
+      </span>
+    </a>`).join("");
+})();
+</script>
+```
