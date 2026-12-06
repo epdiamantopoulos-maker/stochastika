@@ -1,0 +1,15 @@
+---
+title: "Η σελίδα δεν βρέθηκε · Page not found"
+lang: el
+toc: false
+page-layout: article
+---
+
+Η σελίδα που ζητήσατε δεν υπάρχει. Ίσως άλλαξε διεύθυνση ή δεν έχει δημοσιευτεί ακόμα.
+
+- [Όλα τα άρθρα στα ελληνικά](/el/index.html)
+- [Τα πιο πρόσφατα άρθρα, για όσους έρχονται από το TikTok](/tiktok.html)
+
+The page you asked for does not exist. It may have moved or not been published yet.
+
+- [All articles in English](/en/index.html)

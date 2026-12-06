@@ -16,7 +16,10 @@
       if (p.indexOf("en") === 0) { lang = "en"; break; }
     }
   }
-  var base = location.pathname.replace(/index\.html$/, "");
-  location.replace(base + lang + "/index.html");
+  // Μόνο στην αρχική. Το Cloudflare Pages, όταν δεν βρίσκει μια σελίδα και δεν
+  // υπάρχει 404.html, σερβίρει την αρχική: χωρίς αυτόν τον έλεγχο η μεταφορά θα
+  // επαναλαμβανόταν (/x → /xel/ → /xel/el/ …).
+  if (!/^\/(index\.html)?$/.test(location.pathname)) return;
+  location.replace("/" + lang + "/index.html");
 })();
 </script>
