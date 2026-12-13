@@ -191,7 +191,7 @@ power.t.test(delta = 50, sd = 100, sig.level = 0.05, power = 0.80, type = "one.s
 - For fixed $n$, a smaller $\alpha$ means a larger $\beta$. Only a larger sample reduces both.
 - The sample size for power $1 - \beta$ is $n \ge \bigl((z_\alpha + z_\beta)\sigma/\delta\bigr)^2$. Which mistake is worse depends on its consequences.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.** Consider $H_0$: "the proportion of employed adults is at least 88%".
 

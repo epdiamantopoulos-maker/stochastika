@@ -196,7 +196,7 @@ mean(covers)
 - The interval does **not** contain 95% of the data and does **not** predict where the next mean will fall with probability 95%.
 - A higher level means a wider interval. A four times larger sample halves the width.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

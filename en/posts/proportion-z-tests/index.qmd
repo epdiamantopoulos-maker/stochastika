@@ -1,0 +1,295 @@
+---
+title: "Tests for proportions: one- and two-sample z-tests"
+description: "The z-test for one proportion and for comparing two proportions: the statistic, the np₀ > 5 condition, the pooled estimate for two groups, the link with the chi-square test (z² = χ²) and the exact binomial test, with an interactive calculator and R."
+date: 2027-07-16
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [one proportion z-test, two proportion z-test, test for a proportion, comparing two proportions, prop.test, binom.test, pooled proportion, chi-square and z-test, exact binomial test, difference in proportions]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+# for numbers inside LaTeX
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+ph <- 13173 / 25468
+zb <- (ph - 0.5) / sqrt(0.25 / 25468)
+p1 <- 358 / 958; p2 <- 267 / 869; pp <- (358 + 267) / (958 + 869)
+sD <- sqrt(pp * (1 - pp) * (1 / 958 + 1 / 869)); zs <- (p1 - p2) / sD
+```
+
+Are more boys born than girls? In a sample of 25,468 births there were 13,173 boys, that is `r pct(ph, 2)`. The difference from 50% looks small. Is it real or due to chance? We will answer with the [general recipe](../test-statistic-recipe/index.qmd) for a test, as we did for the [mean](../z-test-t-test-mean/index.qmd), this time for a **proportion**.
+
+## The z-test for one proportion
+
+We want to test whether the unknown proportion $p$ of a population equals a value $p_0$. If $H_0: p = p_0$ is true, the number of successes follows $B(n, p_0)$, and for large enough $n$ the [normal approximation](../normal-approximation/index.qmd) gives
+
+$$\hat p \sim N\!\left(p_0,\ \frac{p_0 q_0}{n}\right), \qquad q_0 = 1 - p_0.$$
+
+The test statistic is
+
+$$z_0 = \frac{\hat p - p_0}{\sqrt{p_0 q_0 / n}} = \frac{\sqrt n\,(\hat p - p_0)}{\sqrt{p_0 q_0}} \sim N(0, 1).$$
+
+The standard error uses $p_0$, because we compute the distribution assuming $H_0$ is true. The p-value is computed, as always, in the direction of $H_1$: $P(\lvert Z\rvert \ge \lvert z_0\rvert)$ for $H_1: p \ne p_0$, $P(Z \ge z_0)$ for $H_1: p > p_0$, $P(Z \le z_0)$ for $H_1: p < p_0$.
+
+**Condition.** The normal approximation is reliable when $n p_0 > 5$ and $n q_0 > 5$. If $p_0 = 0.5$ a few dozen observations are enough; if $p_0 = 0.1$ at least 50 are needed. Many textbooks suggest the stricter threshold of 10. When the condition fails, we use the **exact binomial test**, which computes the p-value directly from $B(n, p_0)$.
+
+**Example: the births.** The question "is a boy more likely?" is one-sided: $H_0: p \le 0.5$ versus $H_1: p > 0.5$. We find
+
+$$z_0 = \frac{\sqrt{25{,}468}\,(0.51724 - 0.5)}{\sqrt{0.5 \cdot 0.5}} = `r fmm(zb)`, \qquad p = P(Z \ge `r fmm(zb)`) < 0.001.$$
+
+We reject $H_0$: the proportion of boys is significantly greater than 50%. With such a large sample, even a difference of 1.7 percentage points lies five standard errors away from $H_0$. The two-sided test gives the same conclusion.
+
+## The link with the chi-square test
+
+The same test can be run as a chi-square goodness-of-fit test with two categories: we observe $n_1$ "yes" and $n_2$ "no" out of $N$, while $H_0$ predicts $p_0 N$ and $q_0 N$. With a little algebra
+
+$$\chi^2_0 = \frac{(n_1 - p_0 N)^2}{p_0 N} + \frac{(n_2 - q_0 N)^2}{q_0 N} = \frac{N(\hat p - p_0)^2}{p_0 q_0} = z_0^2.$$
+
+The two tests give **the same** two-sided p-value, because if $Z \sim N(0, 1)$ then $Z^2 \sim \chi^2(1)$. The difference is that the chi-square test is two-sided by nature, while the z-test also allows a one-sided alternative. For the births, $z_0^2 = `r fmm(zb^2)`$: this is the `X-squared` reported by R's `prop.test()`.
+
+## The z-test for two proportions
+
+Often we want to compare two independent groups: is the proportion of smokers the same in men and women? We test $H_0: p_1 = p_2$. If $H_0$ is true, the two groups share the same proportion $p$, and we estimate it by **pooling** the samples:
+
+$$\hat p = \frac{x_1 + x_2}{n_1 + n_2} = \frac{n_1 \hat p_1 + n_2 \hat p_2}{n_1 + n_2}.$$
+
+Under $H_0$, the difference $\hat p_1 - \hat p_2$ is approximately $N(0, s_D^2)$, with
+
+$$s_D = \sqrt{\hat p (1 - \hat p)\left(\frac{1}{n_1} + \frac{1}{n_2}\right)}, \qquad z_0 = \frac{\hat p_1 - \hat p_2}{s_D}.$$
+
+Some textbooks compute the standard error separately for each group, $\sqrt{\hat p_1 \hat q_1/n_1 + \hat p_2 \hat q_2/n_2}$. That is the right one for the [confidence interval](../confidence-intervals-variance-proportion/index.qmd) of the difference. For the test we prefer the pooled estimate, because we compute the distribution assuming $p_1 = p_2$.
+
+**Example: smokers.** In a sample of 958 men there were 358 smokers ($\hat p_1 = `r fmm(p1, 4)`$), and among 869 women 267 smokers ($\hat p_2 = `r fmm(p2, 4)`$). We test $H_0: p_1 \le p_2$ versus $H_1: p_1 > p_2$. The pooled proportion is $\hat p = 625/1{,}827 = `r fmm(pp, 4)`$, and
+
+$$s_D = `r fmm(sD, 4)`, \qquad z_0 = \frac{`r fmm(p1, 4)` - `r fmm(p2, 4)`}{`r fmm(sD, 4)`} = `r fmm(zs)`, \qquad p = P(Z \ge `r fmm(zs)`) = `r fmm(pnorm(-zs), 4)`.$$
+
+We reject $H_0$: the proportion of smokers is significantly higher among men. Here too $z_0^2 = `r fmm(zs^2, 3)`$ is the statistic of the chi-square test of independence for the 2 × 2 table, without continuity correction.
+
+## Calculator
+
+Choose a test for one or two proportions, enter the data or load an example. For one proportion the calculator also gives the exact binomial p-value, so you can see when the normal approximation is good.
+
+::: {.ix-panel}
+::: {.ix-title}
+z-tests for proportions
+:::
+
+```{ojs}
+//| echo: false
+viewof mode99 = Inputs.radio(new Map([["One proportion", 1], ["Two proportions", 2]]), {value: 1, label: "Test"})
+viewof x99 = Inputs.number({value: 65, label: "Successes x₁"})
+viewof n99 = Inputs.number({value: 100, label: "Size n₁"})
+viewof p099 = Inputs.number({value: 0.5, label: "p₀ (one proportion)"})
+viewof x299 = Inputs.number({value: 267, label: "Successes x₂ (two)"})
+viewof n299 = Inputs.number({value: 869, label: "Size n₂ (two)"})
+viewof h199 = Inputs.radio(new Map([["≠ (two-sided)", "two"], ["> (right)", "greater"], ["< (left)", "less"]]), {value: "greater", label: "H₁"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const presets = [
+    ["Coin: 65 heads in 100", 1, 65, 100, 0.5, 267, 869, "greater"],
+    ["Births of boys", 1, 13173, 25468, 0.5, 267, 869, "greater"],
+    ["Small sample: 3 in 10, p₀ = 0.1", 1, 3, 10, 0.1, 267, 869, "greater"],
+    ["Smokers: men and women", 2, 358, 958, 0.5, 267, 869, "greater"]
+  ];
+  const set = (v, x) => { v.value = x; v.dispatchEvent(new Event("input", {bubbles: true})); };
+  return html`<div class="ix-note">Examples: ${presets.map(([lab, m, x, n, p0, x2, n2, h]) => {
+    const b = html`<button>${lab}</button>`;
+    b.onclick = () => { set(viewof mode99, m); set(viewof x99, x); set(viewof n99, n); set(viewof p099, p0); set(viewof x299, x2); set(viewof n299, n2); set(viewof h199, h); };
+    return b; })}</div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString();
+  const fp = v => v < 0.0001 ? "< 0.0001" : fm(v, 4);
+  const ok = (x, n) => Number.isInteger(x) && Number.isInteger(n) && n >= 1 && x >= 0 && x <= n;
+  if (!ok(x99, n99) || (mode99 === 2 && !ok(x299, n299))) return html`<div class="ix-note">Successes and sizes must be integers, with 0 ≤ x ≤ n.</div>`;
+  if (mode99 === 1 && !(p099 > 0 && p099 < 1)) return html`<div class="ix-note">p₀ must be between 0 and 1.</div>`;
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), up = z => z > 0 ? 0.5 * (1 - erf(z / Math.SQRT2)) : 1 - Phi(z);
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  let rows, z0, se, exact = null, cond;
+  if (mode99 === 1) {
+    const ph = x99 / n99; se = Math.sqrt(p099 * (1 - p099) / n99); z0 = (ph - p099) / se;
+    const lp = k => lgam(n99 + 1) - lgam(k + 1) - lgam(n99 - k + 1) + k * Math.log(p099) + (n99 - k) * Math.log(1 - p099);
+    const pk = d3.range(0, n99 + 1).map(k => Math.exp(lp(k))), px = pk[x99];
+    exact = h199 === "greater" ? d3.sum(pk.slice(x99)) : h199 === "less" ? d3.sum(pk.slice(0, x99 + 1)) : Math.min(1, d3.sum(pk.filter(v => v <= px * (1 + 1e-7))));
+    cond = n99 * p099 > 5 && n99 * (1 - p099) > 5;
+    rows = [["p̂ = x₁/n₁", fm(ph)], ["Standard error √(p₀q₀/n)", fm(se, 5)], ["n·p₀ and n·q₀", `${fm(n99 * p099, 1)} and ${fm(n99 * (1 - p099), 1)} ${cond ? "✓" : "✗ (< 5)"}`]];
+  } else {
+    const p1 = x99 / n99, p2 = x299 / n299, pp = (x99 + x299) / (n99 + n299);
+    se = Math.sqrt(pp * (1 - pp) * (1 / n99 + 1 / n299)); z0 = (p1 - p2) / se;
+    cond = Math.min(x99, n99 - x99, x299, n299 - x299) > 5;
+    rows = [["p̂₁ and p̂₂", `${fm(p1)} and ${fm(p2)}`], ["Pooled p̂", fm(pp)], ["Standard error s_D", fm(se, 5)], ["Successes and failures > 5 in each group", cond ? "✓" : "✗"]];
+  }
+  if (!(se > 0)) return html`<div class="ix-note">The standard error is zero: the statistic is undefined.</div>`;
+  const p = h199 === "two" ? 2 * up(Math.abs(z0)) : h199 === "greater" ? up(z0) : up(-z0);
+  const inP = x => h199 === "two" ? Math.abs(x) >= Math.abs(z0) : h199 === "greater" ? x >= z0 : x <= z0;
+  const W = 460, H = 170, L = 10, R = W - 10, B = H - 24, xx = d3.range(-5, 5.0001, 0.02), dz = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+  const xs = d3.scaleLinear([-5, 5], [L, R]), ys = d3.scaleLinear([0, 0.42], [B, 18]), zc = Math.max(-5, Math.min(5, z0));
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.area().defined(inP).x(x => xs(x)).y0(B).y1(x => ys(dz(x)))(xx)).attr("fill", "#f28e2b").attr("opacity", 0.75);
+  svg.append("path").attr("d", d3.line().x(x => xs(x)).y(x => ys(dz(x)))(xx)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", xs(zc)).attr("x2", xs(zc)).attr("y1", 16).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "5 3");
+  svg.append("text").attr("x", Math.max(40, Math.min(W - 40, xs(zc)))).attr("y", 12).attr("text-anchor", "middle").style("font", "15px sans-serif").text((Math.abs(z0) > 5 ? "z₀ = " + fm(z0, 2) + " →" : "z₀ = " + fm(z0, 2)));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [-4, -2, 0, 2, 4].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> N(0, 1) distribution under H₀ &nbsp; <span style="color:#f28e2b">■</span> p-value</div>
+    <table class="ix-tbl">
+      ${rows.map(([a, b]) => html`<tr><td>${a}</td><td>${b}</td></tr>`)}
+      <tr><td>Statistic z₀ (and χ² = z₀²)</td><td>${fm(z0, 3)} &nbsp; (${fm(z0 * z0, 3)})</td></tr>
+      <tr><td>p-value (normal approximation)</td><td><b>${fp(p)}</b></td></tr>
+      ${exact !== null ? html`<tr><td>Exact binomial p-value</td><td>${fp(exact)}</td></tr>` : ""}
+      <tr><td>Decision (α = 0.05)</td><td>${p <= 0.05 ? html`<span class="ix-no">reject H₀</span>` : html`<span class="ix-ok">do not reject H₀</span>`}</td></tr>
+    </table>
+    ${cond ? "" : html`<div class="ix-note"><span class="ix-no">The condition fails:</span> the normal approximation is not reliable${exact !== null ? "; prefer the exact p-value" : ""}.</div>`}</div>`;
+}
+```
+:::
+
+A few observations:
+
+- In "Coin", 65 heads in 100 tosses give $z_0 = 3$ and a one-sided p-value of 0.0013, very close to the exact 0.0018. The coin is probably biased.
+- In "Small sample", $n p_0 = 1$. The normal approximation gives $p = 0.018$ and rejects $H_0$, while the exact value is 0.070 and does not reject. With 4 successes out of 10 the two values are 0.0008 and 0.013: the normal approximation systematically overstates the strength of the evidence.
+- In "Smokers", switch $H_1$ to two-sided: the p-value doubles to 0.0028, and $z_0^2 = 8.94$ is the chi-square statistic.
+
+## In R
+
+```{r}
+#| label: prop-r
+# one proportion: births of boys, H₁: p > 0.5
+z0 <- (13173 / 25468 - 0.5) / sqrt(0.5 * 0.5 / 25468)
+c(z0 = z0, p = pnorm(z0, lower.tail = FALSE))
+# prop.test() reports χ² = z₀² (without continuity correction)
+prop.test(13173, 25468, p = 0.5, alternative = "greater", correct = FALSE)$statistic
+# exact binomial test for small samples
+binom.test(3, 10, p = 0.1, alternative = "greater")$p.value
+# two proportions: smokers
+prop.test(c(358, 267), c(958, 869), alternative = "greater", correct = FALSE)
+```
+
+By default `prop.test()` applies **Yates' continuity correction**, which makes the test slightly more conservative. With `correct = FALSE` we get exactly the z-test of this post.
+
+## Summary
+
+- For one proportion: $z_0 = (\hat p - p_0)/\sqrt{p_0 q_0/n}$, provided $n p_0 > 5$ and $n q_0 > 5$. Otherwise, the exact binomial test.
+- For two proportions: $z_0 = (\hat p_1 - \hat p_2)/s_D$, with the pooled proportion $\hat p$ in the standard error.
+- In both cases $z_0^2$ is the statistic of the corresponding chi-square test, which however is only two-sided.
+- In R: `prop.test(..., correct = FALSE)` for the z-test, `binom.test()` for the exact test.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz99 = [
+  {q: "In the z-test for one proportion, the standard error is computed with:",
+   opts: ["The value p₀ under H₀", "The sample proportion p̂", "Always 0.5"], ans: 0,
+   why: "The distribution of p̂ is computed assuming H₀ is true, i.e. p = p₀."},
+  {q: "We want to test H₀: p = 0.02 with a sample of 100 people. What do you suggest?",
+   opts: ["An exact binomial test", "A z-test", "A t-test"], ans: 0,
+   why: "n·p₀ = 2 < 5, so the normal approximation is not reliable."},
+  {q: "When comparing two proportions, the pooled proportion p̂ is:",
+   opts: ["(x₁ + x₂)/(n₁ + n₂)", "(p̂₁ + p̂₂)/2", "p̂₁ − p̂₂"], ans: 0,
+   why: "We pool the two samples, because under H₀ they share the same proportion. (p̂₁ + p̂₂)/2 coincides only when n₁ = n₂."},
+  {q: "A z-test gave z₀ = 2. What is the statistic of the corresponding chi-square test?",
+   opts: ["4", "2", "1.41"], ans: 0,
+   why: "χ² = z₀² = 4, with the same two-sided p-value."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz99.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz99.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check99 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A teacher believes that 85% of pupils want to visit the zoo. In a sample of 50 pupils, 39 said yes. Compute $z_0$ for $H_0: p = 0.85$.
+
+```{ojs}
+//| echo: false
+check99(-1.386)
+```
+
+**3.** A company believes that **more** than 70% of the population supports a ban on aerosols. In a survey, 813 of 1,084 respondents supported it. Compute $z_0$.
+
+```{ojs}
+//| echo: false
+check99(3.592)
+```
+
+**4.** Of 195 patients on drug A, 41 improved, while of 605 patients on drug B, 351 improved. Compute the pooled proportion $\hat p$.
+
+```{ojs}
+//| echo: false
+check99(0.49)
+```
+
+**5.** In city A, 65 of 1,000 residents were born in another country, while in city B 17 of 1,000 were. Do the two proportions differ significantly at $\alpha = 0.05$?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\hat p = 0.78$, $z_0$ $= (0.78 - 0.85)/\sqrt{0.85 \cdot 0.15/50}$ $= -0.07/0.0505$ $= -1.386$. The two-sided p-value is 0.166: we do not reject the teacher's claim. The condition holds, $n q_0 = 7.5 > 5$.
+3. $\hat p = 0.75$, $z_0$ $= (0.75 - 0.70)/\sqrt{0.7 \cdot 0.3/1{,}084}$ $= 0.05/0.0139$ $= 3.59$, and $p = P(Z \ge 3.59) < 0.001$. The claim is supported.
+4. $\hat p$ $= (41 + 351)/(195 + 605)$ $= 392/800$ $= 0.49$. With $\hat p_1 = 0.210$ and $\hat p_2 = 0.580$ we find $s_D = 0.0412$ and $z_0 = -8.99$: drug B is significantly more effective.
+5. $\hat p_1 = 0.065$, $\hat p_2 = 0.017$, $\hat p = 0.041$, $s_D$ $= \sqrt{0.041 \cdot 0.959 \cdot 2/1{,}000}$ $= 0.00887$ and $z_0 = 0.048/0.00887 = 5.41$. The two-sided p-value is below 0.001, so the proportions differ significantly.
+:::
+
+---
+
+**Next post:** *Tests for variances: chi-square and F.*

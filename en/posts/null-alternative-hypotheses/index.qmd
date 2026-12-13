@@ -184,7 +184,7 @@ t.test(x, mu = 800, alternative = "greater")$p.value
 - Use a one-sided test only when the direction is known and matters **before** the data. Otherwise the real $\alpha$ doubles.
 - What goes into $H_0$ decides which mistake we limit with $\alpha$.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

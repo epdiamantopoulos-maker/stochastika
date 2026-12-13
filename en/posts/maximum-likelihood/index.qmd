@@ -238,7 +238,7 @@ y <- c(4, 7, 5, 8); c(mle = mean((y - mean(y))^2), var = var(y))
 - Examples: $\hat p = k/n$, $\hat\lambda = 1/\bar x$ for the exponential, $\hat\mu = \bar x$ and $\hat\sigma^2 = S_n^2$ for the normal, $\hat\theta = \max x_i$ for $U(0, \theta)$.
 - The MLE is invariant and, for regular models, consistent, asymptotically normal and asymptotically efficient. It is not always unbiased, unique or consistent.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

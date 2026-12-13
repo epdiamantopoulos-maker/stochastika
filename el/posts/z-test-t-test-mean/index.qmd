@@ -1,0 +1,361 @@
+---
+title: "Έλεγχοι για τη μέση τιμή: z-test και t-test"
+description: "Ο έλεγχος για τη μέση τιμή ενός πληθυσμού από ένα δείγμα: πότε χρησιμοποιούμε z-test και πότε t-test, οι προϋποθέσεις, δίπλευρος και μονόπλευρος έλεγχος με την t.test() της R, πώς γράφουμε το αποτέλεσμα, και γιατί ο «κανόνας του 30» αφορά την κανονική προσέγγιση, με διαδραστικό υπολογιστή για τα δικά σας δεδομένα."
+date: 2027-07-14
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [t-test ενός δείγματος, one sample t-test, z-test, έλεγχος μέσης τιμής, t.test R, μονόπλευρος έλεγχος, δίπλευρος έλεγχος, προϋποθέσεις t-test, βαθμοί ελευθερίας, αναφορά αποτελέσματος t-test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# ελληνικοί χαρακτήρες στα γραφήματα και σε locale "C"
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+# για αριθμούς μέσα σε LaTeX
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+milk <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+tm <- t.test(milk, mu = 500)
+protein <- c(4.1, 3.9, 4.2, 3.8, 4, 4, 4.1, 4.3, 4.4, 4.9, 3.9, 4, 4.6, 4.7, 4.7, 4.6, 4, 4, 3.8, 4.1)
+tp <- t.test(protein, mu = 4, alternative = "greater")
+z_milk <- (mean(milk) - 500) / (8 / sqrt(10))
+```
+
+Μια γραμμή παραγωγής γεμίζει συσκευασίες γάλακτος των 500 γραμμαρίων. Είναι ρυθμισμένη σωστά, ή γεμίζει κατά μέσο όρο περισσότερο ή λιγότερο; Είναι το πιο συνηθισμένο ερώτημα ελέγχου: ταιριάζει η μέση τιμή ενός πληθυσμού με μια συγκεκριμένη τιμή $\mu_0$; Θα το απαντήσουμε εφαρμόζοντας τη [γενική συνταγή](../test-statistic-recipe/index.qmd) του προηγούμενου άρθρου.
+
+## Οι υποθέσεις
+
+Ανάλογα με το ερευνητικό ερώτημα, ελέγχουμε μία από τρεις εκδοχές:
+
+| Ερώτημα | $H_0$ | $H_1$ | Έλεγχος |
+|:--|:--|:--|:--|
+| Το μ διαφέρει από το $\mu_0$; | $\mu = \mu_0$ | $\mu \ne \mu_0$ | δίπλευρος |
+| Το μ είναι μεγαλύτερο από το $\mu_0$; | $\mu \le \mu_0$ | $\mu > \mu_0$ | μονόπλευρος |
+| Το μ είναι μικρότερο από το $\mu_0$; | $\mu \ge \mu_0$ | $\mu < \mu_0$ | μονόπλευρος |
+
+Ο ισχυρισμός που θέλουμε να στηρίξουμε μπαίνει πάντα στην $H_1$, όπως είδαμε στο άρθρο για τη [διατύπωση των υποθέσεων](../null-alternative-hypotheses/index.qmd).
+
+## z ή t;
+
+Το στατιστικό είναι η απόσταση του $\bar x$ από το $\mu_0$ σε τυπικά σφάλματα. Η διαφορά των δύο ελέγχων είναι **ποιο τυπικό σφάλμα** ξέρουμε:
+
+- **z-test**: αν η τυπική απόκλιση $\sigma$ του πληθυσμού είναι **γνωστή** (π.χ. από μακρόχρονη εμπειρία με το ίδιο μηχάνημα),
+$$z_0 = \frac{\bar x - \mu_0}{\sigma/\sqrt n} \sim N(0, 1).$$
+- **t-test**: αν το $\sigma$ είναι **άγνωστο** και το εκτιμούμε με την τυπική απόκλιση $s$ του δείγματος,
+$$t_0 = \frac{\bar x - \mu_0}{s/\sqrt n} \sim t(n - 1).$$
+
+Στην πράξη το $\sigma$ σχεδόν ποτέ δεν είναι γνωστό, και ο έλεγχος που χρησιμοποιούμε είναι το t-test. Ο γνωστός κανόνας «για $n > 30$ χρησιμοποιούμε την κανονική» σημαίνει μόνο ότι για μεγάλο $n$ η $t(n-1)$ είναι πολύ κοντά στην $N(0, 1)$, οπότε οι δύο κατανομές δίνουν σχεδόν την ίδια τιμή p. Το στατιστικό παραμένει το ίδιο $t_0$ με το $s$.
+
+**Προϋποθέσεις.** (α) Οι παρατηρήσεις είναι ανεξάρτητες, π.χ. από τυχαίο δείγμα. (β) Ο $\bar X$ ακολουθεί κανονική κατανομή: αυτό ισχύει αν η ίδια η μεταβλητή είναι κανονική, ή κατά προσέγγιση αν το δείγμα είναι μεγάλο, χάρη στο [ΚΟΘ](../central-limit-theorem/index.qmd). Με μικρό δείγμα ελέγχουμε γραφικά ότι δεν υπάρχουν έντονη ασυμμετρία ή ακραίες τιμές.
+
+## Τρία παραδείγματα
+
+**1. Δίπλευρος έλεγχος: οι συσκευασίες γάλακτος.** Ζυγίζουμε 10 συσκευασίες: 490, 503, 499, 492, 500, 501, 489, 478, 498, 508 γραμμάρια. Ελέγχουμε $H_0: \mu = 500$ έναντι $H_1: \mu \ne 500$. Βρίσκουμε $\bar x = `r fmm(mean(milk), 1)`$ και $s = `r fmm(sd(milk))`$, άρα
+
+$$t_0 = \frac{495{,}8 - 500}{8{,}64/\sqrt{10}} = `r fmm(tm$statistic, 3)`, \qquad p = P(\lvert T\rvert \ge `r fmm(abs(tm$statistic), 3)`) = `r fmm(tm$p.value, 3)`.$$
+
+Με $p > 0{,}05$ δεν απορρίπτουμε την $H_0$. Γράφουμε: *το μέσο βάρος των 10 συσκευασιών δεν διαφέρει σημαντικά από τα 500 γραμμάρια ($t(9) = `r fmm(tm$statistic)`$, $p = `r fmm(tm$p.value, 3)`$).* Αυτό **δεν** αποδεικνύει ότι η γραμμή είναι σωστά ρυθμισμένη: με 10 συσκευασίες ο έλεγχος έχει μικρή [ισχύ](../type-i-ii-errors-power/index.qmd).
+
+**2. Μονόπλευρος έλεγχος: πρωτεΐνη σε μπάρες δημητριακών.** Μια εταιρεία θέλει να δείξει ότι οι μπάρες της περιέχουν κατά μέσο όρο **περισσότερα** από 4 γραμμάρια πρωτεΐνης. Σε 20 μπάρες βρίσκει $\bar x = `r fmm(mean(protein), 3)`$ και $s = `r fmm(sd(protein), 4)`$. Ελέγχει $H_0: \mu \le 4$ έναντι $H_1: \mu > 4$:
+
+$$t_0 = \frac{4{,}205 - 4}{0{,}3316/\sqrt{20}} = `r fmm(tp$statistic, 3)`, \qquad p = P(T \ge `r fmm(tp$statistic, 3)`) = `r fmm(tp$p.value, 4)`.$$
+
+Απορρίπτουμε την $H_0$: *η μέση ποσότητα πρωτεΐνης είναι σημαντικά μεγαλύτερη από 4 γραμμάρια ($t(19) = `r fmm(tp$statistic)`$, $p = `r fmm(tp$p.value, 3)`$).*
+
+**3. z-test: όταν το σ είναι γνωστό.** Ας υποθέσουμε ότι από τα στοιχεία του κατασκευαστή η γεμιστική μηχανή έχει γνωστή τυπική απόκλιση $\sigma = 8$ γραμμάρια. Τότε για τις ίδιες 10 συσκευασίες
+
+$$z_0 = \frac{495{,}8 - 500}{8/\sqrt{10}} = `r fmm(z_milk, 3)`, \qquad p = 2\,P(Z \ge `r fmm(abs(z_milk), 3)`) = `r fmm(2 * pnorm(-abs(z_milk)), 3)`.$$
+
+Η τιμή p είναι μικρότερη από του t-test, όχι μόνο επειδή το $\sigma = 8$ είναι λίγο μικρότερο από το $s = 8{,}64$, αλλά κυρίως επειδή η $N(0, 1)$ έχει λεπτότερες ουρές από την $t(9)$. Η γνώση του $\sigma$ είναι πληροφορία, και κάνει τον έλεγχο λίγο ισχυρότερο.
+
+## Υπολογιστής για τα δικά σας δεδομένα
+
+Γράψτε ή επικολλήστε τα δεδομένα σας, ή φορτώστε ένα από τα παραδείγματα. Ο υπολογιστής δείχνει τις παρατηρήσεις, τη μέση τιμή και το 95% διάστημα εμπιστοσύνης σε σχέση με το $\mu_0$, και κάνει τον έλεγχο που επιλέξατε. Αν δώσετε γνωστό $\sigma$, γίνεται z-test.
+
+::: {.ix-panel}
+::: {.ix-title}
+Έλεγχος για τη μέση τιμή ενός δείγματος
+:::
+
+```{ojs}
+//| echo: false
+viewof txt98 = Inputs.textarea({value: "490 503 499 492 500 501 489 478 498 508", rows: 3, label: "Δεδομένα (χωρίστε με κενό ή «;», δεκαδικά με κόμμα)"})
+viewof mu098 = Inputs.number({value: 500, label: "Τιμή μ₀ της H₀"})
+viewof h198 = Inputs.radio(new Map([["μ ≠ μ₀", "two"], ["μ > μ₀", "greater"], ["μ < μ₀", "less"]]), {value: "two", label: "H₁"})
+viewof sig98 = Inputs.number({value: 0, label: "Γνωστό σ (0 = άγνωστο)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const presets = [
+    ["Γάλα", "490 503 499 492 500 501 489 478 498 508", 500, "two"],
+    ["Πρωτεΐνη", "4,1 3,9 4,2 3,8 4 4 4,1 4,3 4,4 4,9 3,9 4 4,6 4,7 4,7 4,6 4 4 3,8 4,1", 4, "greater"],
+    ["Βροχή", "190 170 202 210 180 170 205 185 188 195 208 190 192", 200, "greater"]
+  ];
+  const set = (v, x) => { v.value = x; v.dispatchEvent(new Event("input", {bubbles: true})); };
+  return html`<div class="ix-note">Παραδείγματα: ${presets.map(([lab, d, m, h]) => {
+    const b = html`<button>${lab}</button>`;
+    b.onclick = () => { set(viewof txt98, d); set(viewof mu098, m); set(viewof h198, h); set(viewof sig98, 0); };
+    return b; })}</div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const fp = v => v < 0.001 ? "< 0,001" : fm(v, 4);
+  const x = txt98.replace(/,\s+/g, " ").split(/[\s;]+/).filter(s => s.length).map(s => Number(s.replace(",", "."))).filter(Number.isFinite);
+  const n = x.length;
+  if (n < 2) return html`<div class="ix-note">Χρειάζονται τουλάχιστον δύο αριθμοί.</div>`;
+  const mean = d3.mean(x), s = d3.deviation(x), known = sig98 > 0, sd = known ? sig98 : s;
+  const se = sd / Math.sqrt(n), df = n - 1, F = D98.make(known ? 0 : df);
+  if (!(se > 0)) return html`<div class="ix-note">Όλες οι τιμές είναι ίσες: το τυπικό σφάλμα είναι μηδέν.</div>`;
+  const t0 = (mean - mu098) / se;
+  const p = h198 === "two" ? 2 * (1 - F.cdf(Math.abs(t0))) : h198 === "greater" ? 1 - F.cdf(t0) : F.cdf(t0);
+  const q = F.q(0.975), ci = [mean - q * se, mean + q * se];
+  const lo = Math.min(d3.min(x), ci[0], mu098), hi = Math.max(d3.max(x), ci[1], mu098), pad = 0.08 * (hi - lo || 1);
+  const W = 460, H = 150, L = 12, R = W - 12;
+  const xs = d3.scaleLinear([lo - pad, hi + pad], [L, R]).nice();
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bins = new Map(), bw = (xs.domain()[1] - xs.domain()[0]) / 60;
+  x.forEach(v => { const k = Math.round(v / bw); const c = bins.get(k) || 0; bins.set(k, c + 1);
+    svg.append("circle").attr("cx", xs(v)).attr("cy", 70 - c * 9).attr("r", 4).attr("fill", "#9ecae1").attr("stroke", "#4e79a7"); });
+  svg.append("line").attr("x1", xs(ci[0])).attr("x2", xs(ci[1])).attr("y1", 95).attr("y2", 95).attr("stroke", "#4e79a7").attr("stroke-width", 5).attr("opacity", 0.6);
+  svg.append("circle").attr("cx", xs(mean)).attr("cy", 95).attr("r", 6).attr("fill", "#4e79a7");
+  svg.append("line").attr("x1", xs(mu098)).attr("x2", xs(mu098)).attr("y1", 8).attr("y2", 112).attr("stroke", "#c62828").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  svg.append("text").attr("x", xs(mu098)).attr("y", 8).attr("dy", "0.7em").attr("dx", 4).style("font", "14px sans-serif").attr("fill", "#c62828").text("μ₀");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", 118).attr("y2", 118).attr("stroke", "#333");
+  xs.ticks(6).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", 136).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 3)));
+  const name = known ? "z" : `t(${df})`, rej = p <= 0.05;
+  const dir = h198 === "two" ? "διαφέρει σημαντικά από" : h198 === "greater" ? "είναι σημαντικά μεγαλύτερη από" : "είναι σημαντικά μικρότερη από";
+  const sent = `Η μέση τιμή του δείγματος ${rej ? "" : "δεν "}${dir} το ${fm(mu098, 4)} (${name} = ${fm(t0, 2)}, p ${p < 0.001 ? "< 0,001" : "= " + fm(p, 3)}).`;
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">●</span> παρατηρήσεις &nbsp; <span style="color:#4e79a7">━●━</span> x̄ και 95% διάστημα εμπιστοσύνης &nbsp; <span style="color:#c62828">┆</span> μ₀</div>
+    <table class="ix-tbl">
+      <tr><td>n, x̄, ${known ? "σ" : "s"}</td><td>${n}, ${fm(mean, 4)}, ${fm(sd, 4)}</td></tr>
+      <tr><td>Τυπικό σφάλμα</td><td>${fm(se, 4)}</td></tr>
+      <tr><td>Στατιστικό ${known ? "z₀" : "t₀"}</td><td>${fm(t0)} &nbsp; (${known ? "κατανομή N(0, 1)" : `κατανομή t(${df})`})</td></tr>
+      <tr><td>Τιμή p</td><td><b>${fp(p)}</b></td></tr>
+      <tr><td>95% δ.ε. για το μ</td><td>(${fm(ci[0], 3)}, ${fm(ci[1], 3)})</td></tr>
+      <tr><td>Απόφαση (α = 0,05)</td><td>${rej ? html`<span class="ix-no">απορρίπτουμε την H₀</span>` : html`<span class="ix-ok">δεν απορρίπτουμε την H₀</span>`}</td></tr>
+    </table>
+    <div class="ix-note">${sent}${h198 !== "two" && p > 0.5 ? " Προσοχή: η μέση τιμή του δείγματος βρίσκεται στην αντίθετη πλευρά από την H₁." : ""}</div></div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+// συναρτήσεις κατανομής N(0, 1) και t(df)
+D98 = {
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const tiny = 1e-300, fix = v => Math.abs(v) < tiny ? tiny : v;
+  const betacf = (a, b, x) => { const qab = a + b, qap = a + 1, qam = a - 1; let c = 1, d = 1 / fix(1 - qab * x / qap), h = d;
+    for (let m = 1; m <= 300; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-13) break; }
+    return h; };
+  const ibeta = (a, b, x) => { if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; };
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const pz = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const pt = (t, df) => { const p = 0.5 * ibeta(df / 2, 0.5, df / (df + t * t)); return t > 0 ? 1 - p : p; };
+  const inv = (F, p) => { let lo = -60, hi = 60; for (let i = 0; i < 90; i++) { const m = (lo + hi) / 2; if (F(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const make = df => df ? {cdf: x => pt(x, df), q: p => inv(x => pt(x, df), p)} : {cdf: pz, q: p => inv(pz, p)};
+  return {make, pz, pt};
+}
+```
+:::
+
+Δοκιμάστε:
+
+- Φορτώστε το «Γάλα» και γράψτε $\sigma = 8$: ο έλεγχος γίνεται z-test και η τιμή p πέφτει από 0,159 σε 0,097, όπως στο παράδειγμα 3.
+- Φορτώστε την «Πρωτεΐνη» και αλλάξτε την $H_1$ σε «μ ≠ μ₀». Η τιμή p διπλασιάζεται, σε 0,012. Αυτό δίνει η `t.test()` αν ξεχάσουμε το `alternative = "greater"`.
+- Φορτώστε τη «Βροχή»: ένας μετεωρολόγος θέλει να δείξει ότι πέφτουν **περισσότερα** από 200 mm βροχής τον χρόνο, αλλά ο μέσος όρος των 13 ετών είναι 191 mm. Η τιμή p είναι 0,985. Αλλάξτε την $H_1$ σε «μ < μ₀» και δείτε ότι τα ίδια δεδομένα στηρίζουν το **αντίθετο**.
+- Παρατηρήστε ότι ο δίπλευρος έλεγχος απορρίπτει ακριβώς όταν η κόκκινη γραμμή του $\mu_0$ βρίσκεται έξω από το μπλε διάστημα εμπιστοσύνης.
+
+## Γιατί t και όχι κανονική για μικρά δείγματα
+
+Τι θα γινόταν αν χρησιμοποιούσαμε το $s$ αλλά την κρίσιμη τιμή 1,96 της κανονικής; Το παρακάτω στοιχείο προσομοιώνει 4.000 δείγματα μεγέθους $n$ από κανονικό πληθυσμό στον οποίο η $H_0$ **ισχύει**, και μετρά πόσο συχνά ο δίπλευρος έλεγχος την απορρίπτει, δηλαδή το πραγματικό ποσοστό σφαλμάτων τύπου I.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πραγματικό α με κρίσιμη τιμή 1,96 ή t, όταν η H₀ ισχύει
+:::
+
+```{ojs}
+//| echo: false
+viewof n98 = Inputs.range([3, 60], {step: 1, value: 5, label: "Μέγεθος δείγματος n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const rnd = mulberry32(98 + n98), norm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const tq = D98.make(n98 - 1).q(0.975), reps = 4000;
+  let rz = 0, rt = 0;
+  for (let r = 0; r < reps; r++) {
+    const x = Array.from({length: n98}, norm), m = d3.mean(x), s = d3.deviation(x), t = m / (s / Math.sqrt(n98));
+    if (Math.abs(t) > 1.96) rz++; if (Math.abs(t) > tq) rt++;
+  }
+  const exact = n => 2 * (1 - D98.pt(1.96, n - 1)), ns = d3.range(3, 61);
+  const W = 460, H = 200, L = 40, R = W - 10, B = H - 26;
+  const xs = d3.scaleLinear([3, 60], [L, R]), ys = d3.scaleLinear([0, 0.2], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.05, 0.1, 0.15, 0.2].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(0.05)).attr("y2", ys(0.05)).attr("stroke", "#59a14f").attr("stroke-width", 2.2);
+  svg.append("path").attr("d", d3.line().x(n => xs(n)).y(n => ys(exact(n)))(ns)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", xs(n98)).attr("x2", xs(n98)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "3 3");
+  svg.append("circle").attr("cx", xs(n98)).attr("cy", ys(Math.min(rz / reps, 0.2))).attr("r", 5).attr("fill", "#f28e2b").attr("stroke", "#333");
+  svg.append("circle").attr("cx", xs(n98)).attr("cy", ys(rt / reps)).attr("r", 5).attr("fill", "#59a14f").attr("stroke", "#333");
+  [3, 10, 20, 30, 40, 50, 60].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">━</span> πραγματικό α με κρίσιμη τιμή 1,96 &nbsp; <span style="color:#59a14f">━</span> με κρίσιμη τιμή της t(n − 1): ακριβώς 0,05 &nbsp; κουκκίδες: η προσομοίωση για το n που επιλέξατε. Οριζόντια: n</div>
+    <table class="ix-tbl">
+      <tr><th></th><th>Κρίσιμη τιμή</th><th>Απορρίψεις στις 4.000</th></tr>
+      <tr><td>Κανονική</td><td>1,96</td><td>${fm(rz / reps)} (θεωρητικά ${fm(exact(n98))})</td></tr>
+      <tr><td>Student t(${n98 - 1})</td><td>${fm(tq)}</td><td>${fm(rt / reps)} (θεωρητικά 0,05)</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Με $n = 5$ ο «έλεγχος με 1,96» απορρίπτει μια αληθή $H_0$ σε περίπου 12% των περιπτώσεων, πάνω από διπλάσιο του 5% που υποσχόμαστε. Με $n = 30$ το ποσοστό είναι 6%, και με $n = 60$ περίπου 5,5%. Η $t$ δίνει ακριβώς 5% για κάθε $n$. Γι' αυτό το t-test είναι η σωστή επιλογή όταν το $\sigma$ είναι άγνωστο, ανεξάρτητα από το μέγεθος του δείγματος.
+
+## Σε R
+
+```{r}
+#| label: ttest-r
+milk <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+# δίπλευρος έλεγχος (η προεπιλογή)
+t.test(milk, mu = 500)
+# μονόπλευρος έλεγχος: προσοχή στο alternative
+protein <- c(4.1, 3.9, 4.2, 3.8, 4, 4, 4.1, 4.3, 4.4, 4.9, 3.9, 4, 4.6, 4.7, 4.7, 4.6, 4, 4, 3.8, 4.1)
+t.test(protein, mu = 4, alternative = "greater")$p.value
+# z-test με γνωστό σ = 8: η R δεν έχει έτοιμη συνάρτηση
+z0 <- (mean(milk) - 500) / (8 / sqrt(length(milk)))
+c(z0 = z0, p = 2 * pnorm(-abs(z0)))
+```
+
+Η έξοδος της `t.test()` περιέχει όλα όσα χρειάζεται η αναφορά: το στατιστικό `t`, τους βαθμούς ελευθερίας `df`, την τιμή `p-value` και το διάστημα εμπιστοσύνης. Σε μονόπλευρο έλεγχο το διάστημα που τυπώνει είναι επίσης μονόπλευρο, π.χ. $(4{,}077, \infty)$.
+
+## Σύνοψη
+
+- Για τη μέση τιμή ενός πληθυσμού ελέγχουμε $H_0: \mu = \mu_0$ (ή $\le$, $\ge$) με στατιστικό $(\bar x - \mu_0)/(\text{τυπικό σφάλμα})$.
+- Με γνωστό $\sigma$ κάνουμε z-test, με $N(0, 1)$. Με άγνωστο $\sigma$, που είναι ο κανόνας, κάνουμε t-test, με $t(n-1)$, για κάθε μέγεθος δείγματος.
+- Προϋποθέσεις: ανεξάρτητες παρατηρήσεις, και κανονικός πληθυσμός ή αρκετά μεγάλο δείγμα.
+- Αναφέρουμε το αποτέλεσμα ως $t(\text{df}) = t_0$, $p = \ldots$, και θυμόμαστε ότι η `t.test()` κάνει δίπλευρο έλεγχο αν δεν ορίσουμε `alternative`.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz98 = [
+  {q: "Πότε χρησιμοποιούμε z-test αντί για t-test για μια μέση τιμή;",
+   opts: ["Όταν η τυπική απόκλιση σ του πληθυσμού είναι γνωστή", "Όταν το δείγμα είναι μικρό", "Όταν ο έλεγχος είναι μονόπλευρος"], ans: 0,
+   why: "Η διαφορά είναι αν το τυπικό σφάλμα υπολογίζεται με το γνωστό σ ή εκτιμάται με το s."},
+  {q: "Η t.test(x, mu = 10) έδωσε t = 2,3 και p-value = 0,03. Θέλαμε να ελέγξουμε H₁: μ > 10. Η σωστή τιμή p είναι:",
+   opts: ["0,015", "0,03", "0,97"], ans: 0,
+   why: "Χωρίς alternative η R κάνει δίπλευρο έλεγχο. Το t είναι θετικό, δηλαδή προς την H₁, άρα p = 0,03/2."},
+  {q: "Ένα t-test με n = 12 έδωσε p = 0,21. Ποιο συμπέρασμα είναι σωστό;",
+   opts: ["Τα δεδομένα δεν δίνουν σημαντική ένδειξη ότι μ ≠ μ₀", "Αποδείχθηκε ότι μ = μ₀", "Η H₀ ισχύει με πιθανότητα 0,21"], ans: 0,
+   why: "Η μη απόρριψη δεν αποδεικνύει την H₀, και η τιμή p δεν είναι η πιθανότητα της H₀."},
+  {q: "Πόσους βαθμούς ελευθερίας έχει το t-test ενός δείγματος με 25 παρατηρήσεις;",
+   opts: ["24", "25", "23"], ans: 0,
+   why: "Το t-test ενός δείγματος έχει n − 1 βαθμούς ελευθερίας."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz98.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+        score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz98.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check98 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε μια έρευνα, 55 καταναλωτές βαθμολόγησαν μια νέα μπύρα σε κλίμακα από −5 έως 5, όπου το 0 είναι ουδέτερο. Η μέση βαθμολογία ήταν 1,1 με τυπική απόκλιση 0,4. Υπολογίστε το στατιστικό $t_0$ για την $H_0: \mu = 0$.
+
+```{ojs}
+//| echo: false
+check98(20.39)
+```
+
+**3.** Οι 120 φοιτητές μιας χρονιάς πέτυχαν μέση βαθμολογία 82 με τυπική απόκλιση 3,2, ενώ η συνήθης μέση βαθμολογία είναι 78. Υπολογίστε το $t_0$ για τον ισχυρισμό ότι η φετινή χρονιά είναι καλύτερη.
+
+```{ojs}
+//| echo: false
+check98(13.69)
+```
+
+**4.** Ένας φοιτητής πιστεύει ότι ένας καθηγητής λέει κατά μέσο όρο **περισσότερα** από 3 ανέκδοτα ανά μάθημα. Σε 16 μαθήματα μετρά: 4, 5, 3, 2, 1, 0, 5, 4, 2, 3, 3, 3, 5, 4, 2, 1. Χρησιμοποιήστε τον υπολογιστή ή την R για να βρείτε την τιμή p του ελέγχου $H_0: \mu \le 3$ έναντι $H_1: \mu > 3$.
+
+```{ojs}
+//| echo: false
+check98(0.564)
+```
+
+**5.** Γιατί στο προηγούμενο ερώτημα η τιμή p είναι μεγαλύτερη από 0,5; Τι θα πρέπει να γράψει ο φοιτητής;
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $t_0$ $= 1{,}1/(0{,}4/\sqrt{55})$ $= 1{,}1/0{,}0539$ $= 20{,}39$, με 54 βαθμούς ελευθερίας και $p < 0{,}001$. Η μέση γνώμη διαφέρει σημαντικά από το ουδέτερο 0, προς τη θετική πλευρά.
+3. Ελέγχουμε $H_0: \mu \le 78$ έναντι $H_1: \mu > 78$. $t_0$ $= (82 - 78)/(3{,}2/\sqrt{120})$ $= 4/0{,}292$ $= 13{,}69$, με 119 βαθμούς ελευθερίας και $p < 0{,}001$.
+4. $\bar x = 2{,}9375$, $s = 1{,}526$, $t_0 = -0{,}164$ με 15 βαθμούς ελευθερίας, και $p = P(T \ge -0{,}164) = 0{,}564$. Στην R: `t.test(jokes, mu = 3, alternative = "greater")`.
+5. Ο μέσος όρος του δείγματος (2,94) είναι **μικρότερος** από 3, δηλαδή στην αντίθετη πλευρά από την $H_1$. Τα δεδομένα δεν δίνουν καμία ένδειξη υπέρ του ισχυρισμού: «το μέσο πλήθος ανεκδότων δεν είναι σημαντικά μεγαλύτερο από 3 ($t(15) = -0{,}16$, $p = 0{,}564$).»
+:::
+
+---
+
+**Επόμενο άρθρο:** *Έλεγχοι για αναλογίες: z-test για μία και για δύο αναλογίες.*

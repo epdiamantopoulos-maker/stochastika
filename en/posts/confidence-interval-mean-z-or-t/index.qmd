@@ -198,7 +198,7 @@ round(qt(0.975, df = c(2, 4, 9, 19, 29, 99)), 3)
 - $\bar x \pm 1.96\,s/\sqrt n$ in small samples gives coverage below 95%. With unknown $\sigma$, always use the t.
 - For skewed populations and small samples, even the t method has coverage below the nominal level.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 
