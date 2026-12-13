@@ -129,7 +129,7 @@ Two random variables are **equal** when they are equal as functions $\Omega \to 
 
 In the diagram, compare "Number of heads" with "Number of tails" for $P(H) = 0.5$. The bars are identical: $1/8, 3/8, 3/8, 1/8$. The two functions differ, though: at HHH the first gives 3 and the second 0. Such random variables are called **identically distributed**. If you change $P(H)$ to 0.7, the two distributions no longer match: being identically distributed depends on the probabilities, whereas equality is a property of the functions themselves.
 
-An even simpler example from the lecture slides: if $X$ takes the values $-1$ and $1$ with probability $0.5$ each and $Y = -X$, then $Y \neq X$ (whenever $X = 1$, $Y = -1$), yet $P(Y = -1) = P(X = 1) = 0.5$ and $P(Y = 1) = P(X = -1) = 0.5$.
+An even simpler example: if $X$ takes the values $-1$ and $1$ with probability $0.5$ each and $Y = -X$, then $Y \neq X$ (whenever $X = 1$, $Y = -1$), yet $P(Y = -1) = P(X = 1) = 0.5$ and $P(Y = 1) = P(X = -1) = 0.5$.
 
 ## In R
 

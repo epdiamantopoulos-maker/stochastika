@@ -37,7 +37,7 @@ $Y = X - 1$, with values $0, 1, 2, \ldots$, and
 
 $$P(Y = n) = P(X = n + 1) = (1 - p)^n p, \qquad n = 0, 1, 2, \ldots$$
 
-Both are called the **geometric distribution**, because their probabilities form a geometric progression with ratio $1 - p$. Following the lecture slides, we write $X \sim GT(p)$ for the number of trials and $Y \sim GF(p)$ for the number of failures. The probabilities add up to 1, by the geometric series $\sum_{k \ge 0} a^k = 1/(1 - a)$ for $|a| < 1$:
+Both are called the **geometric distribution**, because their probabilities form a geometric progression with ratio $1 - p$. Here we write $X \sim GT(p)$ for the number of trials and $Y \sim GF(p)$ for the number of failures. The probabilities add up to 1, by the geometric series $\sum_{k \ge 0} a^k = 1/(1 - a)$ for $|a| < 1$:
 
 $$\sum_{n=1}^{\infty}(1 - p)^{n-1}p = \frac{p}{1 - (1 - p)} = 1.$$
 

@@ -17,7 +17,7 @@ fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
 pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
 ```
 
-In the [previous post](../poisson-distribution/index.qmd) we gave the Poisson formula without proof. Here we show where it comes from: it is the limit of the [binomial](../binomial-distribution/index.qmd) when there are very many trials and success in each is very rare. Then we find its generating functions, show that a sum of independent Poissons is Poisson, and solve the remaining problems from the lecture.
+In the [previous post](../poisson-distribution/index.qmd) we gave the Poisson formula without proof. Here we show where it comes from: it is the limit of the [binomial](../binomial-distribution/index.qmd) when there are very many trials and success in each is very rare. Then we find its generating functions, show that a sum of independent Poissons is Poisson, and solve a few typical problems.
 
 ## The Poisson as a limit of Bernoulli trials
 

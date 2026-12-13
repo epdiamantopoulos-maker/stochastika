@@ -17,7 +17,7 @@ fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
 pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
 ```
 
-In the [previous post](../binomial-distribution/index.qmd) we saw where the binomial distribution $B(n, p)$ comes from, and found its mean and variance by writing it as a sum of Bernoulli variables. Here we recover the same moments with the generating functions of the third section, and solve the problems from the lecture.
+In the [previous post](../binomial-distribution/index.qmd) we saw where the binomial distribution $B(n, p)$ comes from, and found its mean and variance by writing it as a sum of Bernoulli variables. Here we recover the same moments with the generating functions of the third section, and solve a few typical problems.
 
 ## The probability generating function
 

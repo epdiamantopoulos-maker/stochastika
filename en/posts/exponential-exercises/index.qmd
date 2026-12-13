@@ -124,7 +124,7 @@ Within about 16 years, 80% of the parts have failed, and only 20% are still work
 (d) $P(9 \le X \le 11) = e^{-0.9} - e^{-1.1} \approx 0.407 - 0.333 = 0.074$.
 :::
 
-In the lecture slides, (c) was phrased as "What is the lifetime of 80% of the parts?", which can also be read as "how long do at least 80% last". That second reading gives the 20th percentile, $10 \ln 1.25 \approx 2.2$ years. That is why we phrased the question so that it has only one reading.
+In a common wording of this problem, (c) reads "What is the lifetime of 80% of the parts?", which can also be read as "how long do at least 80% last". That second reading gives the 20th percentile, $10 \ln 1.25 \approx 2.2$ years. That is why we phrased the question so that it has only one reading.
 
 ## Problem 4: running shoes
 

@@ -141,7 +141,7 @@ Here the probability concerns the whole sequence: with probability 1, the sequen
 If $X_1, X_2, \ldots$ are independent random variables with the same distribution and finite mean $\mu$, then $\bar X_n \to \mu$ almost surely.
 :::
 
-The strong law is what fully justifies our experience: in one (almost every) run of tosses, the relative frequency of heads **eventually** settles at $1/2$ and never leaves again. Its proof is more demanding and beyond the scope of the course.
+The strong law is what fully justifies our experience: in one (almost every) run of tosses, the relative frequency of heads **eventually** settles at $1/2$ and never leaves again. Its proof is more demanding and beyond the scope of this post.
 
 **An example of the difference.** Take **independent** $X_n$ with $P(X_n = 1) = 1/n$ and $X_n = 0$ otherwise, as in the first example. Then $X_n \xrightarrow{P} 0$. However, the expected number of ones up to $n$ is $1 + 1/2 + \cdots + 1/n \approx \ln n$, which tends to infinity. Indeed, with probability 1 **infinitely many** ones appear (the Borel–Cantelli lemma), so the sequence almost never converges to 0. If instead $P(X_n = 1) = 1/n^2$, the expected number of ones is finite ($\sum 1/n^2 = \pi^2/6$), only finitely many ones appear, and $X_n \to 0$ almost surely.
 

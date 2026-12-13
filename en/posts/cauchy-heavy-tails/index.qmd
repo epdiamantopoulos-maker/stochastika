@@ -17,7 +17,7 @@ fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
 pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
 ```
 
-The [law of large numbers](../weak-strong-law-of-large-numbers/index.qmd) and the [central limit theorem](../central-limit-theorem/index.qmd) both rest on an assumption that is easy to forget: the law needs the mean to **exist**, and the CLT needs a **finite variance**. In most examples in the course, dice, coins, normals and exponentials, these assumptions hold automatically. This post looks at what happens when they do not. It is not a mathematical curiosity: incomes, insurance claims, file sizes and stock returns often have such "heavy tails".
+The [law of large numbers](../weak-strong-law-of-large-numbers/index.qmd) and the [central limit theorem](../central-limit-theorem/index.qmd) both rest on an assumption that is easy to forget: the law needs the mean to **exist**, and the CLT needs a **finite variance**. In most examples we have seen, dice, coins, normals and exponentials, these assumptions hold automatically. This post looks at what happens when they do not. It is not a mathematical curiosity: incomes, insurance claims, file sizes and stock returns often have such "heavy tails".
 
 ## The Cauchy distribution
 
@@ -128,7 +128,7 @@ The generalized CLT says that, with a suitable normalization, sums of such varia
 
 ## What to do in practice
 
-- **Look at the data first.** A [box plot](../quartiles-boxplot/index.qmd) with many outliers on both sides, or a [sample kurtosis](../sample-variance-skewness-kurtosis/index.qmd) that changes dramatically from sample to sample, is a warning sign. In the course's matching exercise, the Cauchy sample had skewness 69.9 and kurtosis 6693: such values do not measure any feature of the population; they just show that its moments do not exist.
+- **Look at the data first.** A [box plot](../quartiles-boxplot/index.qmd) with many outliers on both sides, or a [sample kurtosis](../sample-variance-skewness-kurtosis/index.qmd) that changes dramatically from sample to sample, is a warning sign. In the [matching exercise](../sample-variance-skewness-kurtosis/index.qmd) of the post on kurtosis, the Cauchy sample had skewness 69.9 and kurtosis 6693: such values do not measure any feature of the population; they just show that its moments do not exist.
 - **Use robust measures.** The median, the [trimmed mean](../arithmetic-harmonic-geometric-mean/index.qmd) and the interquartile range work even when the moments do not exist.
 - **Do not blindly trust intervals of the form $\bar x \pm 1.96\,s/\sqrt n$** for heavy-tailed data. Transforming the data, e.g. with a logarithm, often helps.
 

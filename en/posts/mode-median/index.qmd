@@ -29,7 +29,7 @@ The **median** of $X$ is any $x_0 \in \mathbb{R}$ with
 
 $$P(X \le x_0) \ge \tfrac12 \quad \text{and} \quad P(X \ge x_0) \ge \tfrac12.$$
 
-It is written $\delta$ (in the course notes) or $m$. The median cuts the distribution in half: at least half of the probability lies to its left (including $x_0$ itself) and at least half to its right.
+It is written $\delta$ or $m$. The median cuts the distribution in half: at least half of the probability lies to its left (including $x_0$ itself) and at least half to its right.
 
 - For a **continuous** random variable the definition reduces to $F_X(x_0) = 1/2$, because $P(X = x_0) = 0$.
 - For a **discrete** random variable the equation $F_X(x_0) = 1/2$ often has no solution, and both inequalities are needed. The median may also fail to be unique.

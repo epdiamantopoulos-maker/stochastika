@@ -22,7 +22,7 @@ ages <- c(21, 43, 50, 25, 55, 30, 28, 40, 31, 51, 18, 47, 52, 34, 47, 32, 27, 41
 inc <- c(18, 20, 21, 22, 23, 24, 25, 27, 140)
 ```
 
-This post closes the descriptive statistics section. The five problems use what we saw in [frequency tables](../frequency-tables/index.qmd), [means](../arithmetic-harmonic-geometric-mean/index.qmd), [quartiles](../quartiles-boxplot/index.qmd) and [variance, skewness and kurtosis](../sample-variance-skewness-kurtosis/index.qmd). As in the slides, the variance $s^2$ is defined with division by $n$. At the end there is a calculator that gives every measure for whatever data you enter. Use it to check your solutions.
+This post closes the descriptive statistics section. The five problems use what we saw in [frequency tables](../frequency-tables/index.qmd), [means](../arithmetic-harmonic-geometric-mean/index.qmd), [quartiles](../quartiles-boxplot/index.qmd) and [variance, skewness and kurtosis](../sample-variance-skewness-kurtosis/index.qmd). As in the previous posts, the variance $s^2$ is defined with division by $n$. At the end there is a calculator that gives every measure for whatever data you enter. Use it to check your solutions.
 
 ## Problem 1: grouped data
 
@@ -124,7 +124,7 @@ viewof b70 = Inputs.number({label: "b", value: 1, step: 0.1, width: 90})
   if (x0.length < 2) return html`<div class="ix-note">Enter at least two numbers.</div>`;
   const x = x0.map(v => a70 + b70 * v).sort((p, q) => p - q), n = x.length;
   const at = i => x[Math.min(n, Math.max(1, i)) - 1];
-  // quantile by the course rule: position (n + 1)p, average of neighbours if not an integer
+  // quantile by the midpoint rule: position (n + 1)p, average of neighbours if not an integer
   const q = p => { const h = (n + 1) * p; return Number.isInteger(h) ? at(h) : (at(Math.floor(h)) + at(Math.ceil(h))) / 2; };
   const m = d3.mean(x), mom = k => d3.mean(x, v => (v - m) ** k), s2 = mom(2), s = Math.sqrt(s2);
   const Q1 = q(0.25), Me = q(0.5), Q3 = q(0.75), IR = Q3 - Q1;

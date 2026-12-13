@@ -169,7 +169,7 @@ $$P(Y > y) = P\Big(X > \theta + \frac y2\Big) = \int_{\theta + y/2}^{\infty} e^{
 
 so, as in the previous problem, $Y \sim \text{Exp}(1/2) = \chi^2(2)$.
 
-In the slides the density is given for $0 < x < \theta$. There, however, its integral is $e^{\theta} - 1$, not 1, so it is not a density. The correct range is $x > \theta$: $X$ is an $\text{Exp}(1)$ shifted by $\theta$. Also, the density of $\chi^2(2)$ is $\frac12 e^{-x/2}$, not $2e^{-x/2}$.
+Some versions of this problem give the density for $0 < x < \theta$. There, however, its integral is $e^{\theta} - 1$, not 1, so it is not a density. The correct range is $x > \theta$: $X$ is an $\text{Exp}(1)$ shifted by $\theta$. Also, the density of $\chi^2(2)$ is $\frac12 e^{-x/2}$, not $2e^{-x/2}$.
 :::
 
 ## Problem 7: how many bales fit on a truck
@@ -259,7 +259,7 @@ check65(16)
 ::: {.callout-tip collapse="true"}
 ## Solution
 
-The density is $\frac{x^3 e^{-x}}{\Gamma(4)}$, since $\Gamma(4) = 3! = 6$, so each machine's output is $\text{Gamma}(4, 1)$, with mean $4$ and variance $4$ tonnes. This is what the hint in the slides refers to: $\int_0^\infty x^{z - 1} e^{-x}\,dx$ $= \Gamma(z)$.
+The density is $\frac{x^3 e^{-x}}{\Gamma(4)}$, since $\Gamma(4) = 3! = 6$, so each machine's output is $\text{Gamma}(4, 1)$, with mean $4$ and variance $4$ tonnes. This is where the familiar identity helps: $\int_0^\infty x^{z - 1} e^{-x}\,dx$ $= \Gamma(z)$.
 
 (a) The total $S$ of the 100 machines has mean 400 and variance 400, so $\sigma = 20$. By the central limit theorem,
 
