@@ -1,0 +1,361 @@
+---
+title: "Tests for a mean: the z-test and the t-test"
+description: "Testing the mean of a population from one sample: when to use a z-test and when a t-test, the assumptions, two-sided and one-sided tests with R's t.test(), how to report the result, and why the \"rule of 30\" is about the normal approximation, with an interactive calculator for your own data."
+date: 2027-07-14
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [one sample t-test, z-test, test for a mean, t.test in R, one-sided test, two-sided test, t-test assumptions, degrees of freedom, how to report a t-test, z-test vs t-test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+# for numbers inside LaTeX
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+milk <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+tm <- t.test(milk, mu = 500)
+protein <- c(4.1, 3.9, 4.2, 3.8, 4, 4, 4.1, 4.3, 4.4, 4.9, 3.9, 4, 4.6, 4.7, 4.7, 4.6, 4, 4, 3.8, 4.1)
+tp <- t.test(protein, mu = 4, alternative = "greater")
+z_milk <- (mean(milk) - 500) / (8 / sqrt(10))
+```
+
+A production line fills 500-gram cartons of milk. Is it set correctly, or does it fill more or less on average? This is the most common testing question: does the mean of a population match a specific value $\mu_0$? We will answer it by applying the [general recipe](../test-statistic-recipe/index.qmd) from the previous post.
+
+## The hypotheses
+
+Depending on the research question, we test one of three versions:
+
+| Question | $H_0$ | $H_1$ | Test |
+|:--|:--|:--|:--|
+| Does μ differ from $\mu_0$? | $\mu = \mu_0$ | $\mu \ne \mu_0$ | two-sided |
+| Is μ greater than $\mu_0$? | $\mu \le \mu_0$ | $\mu > \mu_0$ | one-sided |
+| Is μ less than $\mu_0$? | $\mu \ge \mu_0$ | $\mu < \mu_0$ | one-sided |
+
+The claim we want to support always goes in $H_1$, as we saw in the post on [stating the hypotheses](../null-alternative-hypotheses/index.qmd).
+
+## z or t?
+
+The statistic is the distance of $\bar x$ from $\mu_0$ in standard errors. The two tests differ in **which standard error** we know:
+
+- **z-test**: if the population standard deviation $\sigma$ is **known** (for example from long experience with the same machine),
+$$z_0 = \frac{\bar x - \mu_0}{\sigma/\sqrt n} \sim N(0, 1).$$
+- **t-test**: if $\sigma$ is **unknown** and we estimate it with the sample standard deviation $s$,
+$$t_0 = \frac{\bar x - \mu_0}{s/\sqrt n} \sim t(n - 1).$$
+
+In practice $\sigma$ is almost never known, and the test we use is the t-test. The familiar rule "for $n > 30$ use the normal" only means that for large $n$ the $t(n-1)$ is very close to $N(0, 1)$, so the two distributions give almost the same p-value. The statistic is still the same $t_0$ with $s$.
+
+**Assumptions.** (a) The observations are independent, e.g. from a random sample. (b) $\bar X$ is normally distributed: this holds if the variable itself is normal, or approximately if the sample is large, thanks to the [CLT](../central-limit-theorem/index.qmd). With a small sample we check graphically that there is no strong skewness and no outliers.
+
+## Three examples
+
+**1. Two-sided test: the milk cartons.** We weigh 10 cartons: 490, 503, 499, 492, 500, 501, 489, 478, 498, 508 grams. We test $H_0: \mu = 500$ versus $H_1: \mu \ne 500$. We find $\bar x = `r fmm(mean(milk), 1)`$ and $s = `r fmm(sd(milk))`$, so
+
+$$t_0 = \frac{495.8 - 500}{8.64/\sqrt{10}} = `r fmm(tm$statistic, 3)`, \qquad p = P(\lvert T\rvert \ge `r fmm(abs(tm$statistic), 3)`) = `r fmm(tm$p.value, 3)`.$$
+
+With $p > 0.05$ we do not reject $H_0$. We write: *the mean weight of the 10 cartons does not differ significantly from 500 grams ($t(9) = `r fmm(tm$statistic)`$, $p = `r fmm(tm$p.value, 3)`$).* This does **not** prove the line is set correctly: with 10 cartons the test has low [power](../type-i-ii-errors-power/index.qmd).
+
+**2. One-sided test: protein in cereal bars.** A company wants to show that its bars contain on average **more** than 4 grams of protein. In 20 bars it finds $\bar x = `r fmm(mean(protein), 3)`$ and $s = `r fmm(sd(protein), 4)`$. It tests $H_0: \mu \le 4$ versus $H_1: \mu > 4$:
+
+$$t_0 = \frac{4.205 - 4}{0.3316/\sqrt{20}} = `r fmm(tp$statistic, 3)`, \qquad p = P(T \ge `r fmm(tp$statistic, 3)`) = `r fmm(tp$p.value, 4)`.$$
+
+We reject $H_0$: *the mean protein content is significantly greater than 4 grams ($t(19) = `r fmm(tp$statistic)`$, $p = `r fmm(tp$p.value, 3)`$).*
+
+**3. z-test: when σ is known.** Suppose the manufacturer's data say the filling machine has a known standard deviation $\sigma = 8$ grams. Then for the same 10 cartons
+
+$$z_0 = \frac{495.8 - 500}{8/\sqrt{10}} = `r fmm(z_milk, 3)`, \qquad p = 2\,P(Z \ge `r fmm(abs(z_milk), 3)`) = `r fmm(2 * pnorm(-abs(z_milk)), 3)`.$$
+
+The p-value is smaller than the t-test's, not only because $\sigma = 8$ is a little smaller than $s = 8.64$, but mainly because $N(0, 1)$ has thinner tails than $t(9)$. Knowing $\sigma$ is information, and it makes the test slightly more powerful.
+
+## A calculator for your own data
+
+Type or paste your data, or load one of the examples. The calculator shows the observations, the mean and the 95% confidence interval relative to $\mu_0$, and runs the test you chose. If you give a known $\sigma$, it runs a z-test.
+
+::: {.ix-panel}
+::: {.ix-title}
+One-sample test for a mean
+:::
+
+```{ojs}
+//| echo: false
+viewof txt98 = Inputs.textarea({value: "490, 503, 499, 492, 500, 501, 489, 478, 498, 508", rows: 3, label: "Data (separated by commas or spaces)"})
+viewof mu098 = Inputs.number({value: 500, label: "Value μ₀ under H₀"})
+viewof h198 = Inputs.radio(new Map([["μ ≠ μ₀", "two"], ["μ > μ₀", "greater"], ["μ < μ₀", "less"]]), {value: "two", label: "H₁"})
+viewof sig98 = Inputs.number({value: 0, label: "Known σ (0 = unknown)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const presets = [
+    ["Milk", "490, 503, 499, 492, 500, 501, 489, 478, 498, 508", 500, "two"],
+    ["Protein", "4.1, 3.9, 4.2, 3.8, 4, 4, 4.1, 4.3, 4.4, 4.9, 3.9, 4, 4.6, 4.7, 4.7, 4.6, 4, 4, 3.8, 4.1", 4, "greater"],
+    ["Rain", "190, 170, 202, 210, 180, 170, 205, 185, 188, 195, 208, 190, 192", 200, "greater"]
+  ];
+  const set = (v, x) => { v.value = x; v.dispatchEvent(new Event("input", {bubbles: true})); };
+  return html`<div class="ix-note">Examples: ${presets.map(([lab, d, m, h]) => {
+    const b = html`<button>${lab}</button>`;
+    b.onclick = () => { set(viewof txt98, d); set(viewof mu098, m); set(viewof h198, h); set(viewof sig98, 0); };
+    return b; })}</div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const fp = v => v < 0.001 ? "< 0.001" : fm(v, 4);
+  const x = txt98.split(/[\s,;]+/).filter(s => s.length).map(Number).filter(Number.isFinite);
+  const n = x.length;
+  if (n < 2) return html`<div class="ix-note">At least two numbers are needed.</div>`;
+  const mean = d3.mean(x), s = d3.deviation(x), known = sig98 > 0, sd = known ? sig98 : s;
+  const se = sd / Math.sqrt(n), df = n - 1, F = D98.make(known ? 0 : df);
+  if (!(se > 0)) return html`<div class="ix-note">All values are equal: the standard error is zero.</div>`;
+  const t0 = (mean - mu098) / se;
+  const p = h198 === "two" ? 2 * (1 - F.cdf(Math.abs(t0))) : h198 === "greater" ? 1 - F.cdf(t0) : F.cdf(t0);
+  const q = F.q(0.975), ci = [mean - q * se, mean + q * se];
+  const lo = Math.min(d3.min(x), ci[0], mu098), hi = Math.max(d3.max(x), ci[1], mu098), pad = 0.08 * (hi - lo || 1);
+  const W = 460, H = 150, L = 12, R = W - 12;
+  const xs = d3.scaleLinear([lo - pad, hi + pad], [L, R]).nice();
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const bins = new Map(), bw = (xs.domain()[1] - xs.domain()[0]) / 60;
+  x.forEach(v => { const k = Math.round(v / bw); const c = bins.get(k) || 0; bins.set(k, c + 1);
+    svg.append("circle").attr("cx", xs(v)).attr("cy", 70 - c * 9).attr("r", 4).attr("fill", "#9ecae1").attr("stroke", "#4e79a7"); });
+  svg.append("line").attr("x1", xs(ci[0])).attr("x2", xs(ci[1])).attr("y1", 95).attr("y2", 95).attr("stroke", "#4e79a7").attr("stroke-width", 5).attr("opacity", 0.6);
+  svg.append("circle").attr("cx", xs(mean)).attr("cy", 95).attr("r", 6).attr("fill", "#4e79a7");
+  svg.append("line").attr("x1", xs(mu098)).attr("x2", xs(mu098)).attr("y1", 8).attr("y2", 112).attr("stroke", "#c62828").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  svg.append("text").attr("x", xs(mu098)).attr("y", 8).attr("dy", "0.7em").attr("dx", 4).style("font", "14px sans-serif").attr("fill", "#c62828").text("μ₀");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", 118).attr("y2", 118).attr("stroke", "#333");
+  xs.ticks(6).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", 136).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 3)));
+  const name = known ? "z" : `t(${df})`, rej = p <= 0.05;
+  const dir = h198 === "two" ? "differ significantly from" : h198 === "greater" ? "significantly greater than" : "significantly less than";
+  const sent = `The sample mean ${h198 === "two" ? (rej ? "differs" : "does not differ") + " significantly from" : (rej ? "is " : "is not ") + dir} ${fm(mu098, 4)} (${name} = ${fm(t0, 2)}, p ${p < 0.001 ? "< 0.001" : "= " + fm(p, 3)}).`;
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#9ecae1">●</span> observations &nbsp; <span style="color:#4e79a7">━●━</span> x̄ and 95% confidence interval &nbsp; <span style="color:#c62828">┆</span> μ₀</div>
+    <table class="ix-tbl">
+      <tr><td>n, x̄, ${known ? "σ" : "s"}</td><td>${n}, ${fm(mean, 4)}, ${fm(sd, 4)}</td></tr>
+      <tr><td>Standard error</td><td>${fm(se, 4)}</td></tr>
+      <tr><td>Statistic ${known ? "z₀" : "t₀"}</td><td>${fm(t0)} &nbsp; (${known ? "distribution N(0, 1)" : `distribution t(${df})`})</td></tr>
+      <tr><td>p-value</td><td><b>${fp(p)}</b></td></tr>
+      <tr><td>95% CI for μ</td><td>(${fm(ci[0], 3)}, ${fm(ci[1], 3)})</td></tr>
+      <tr><td>Decision (α = 0.05)</td><td>${rej ? html`<span class="ix-no">reject H₀</span>` : html`<span class="ix-ok">do not reject H₀</span>`}</td></tr>
+    </table>
+    <div class="ix-note">${sent}${h198 !== "two" && p > 0.5 ? " Note: the sample mean lies on the opposite side from H₁." : ""}</div></div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+// distribution functions of N(0, 1) and t(df)
+D98 = {
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgam(1 - z);
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const tiny = 1e-300, fix = v => Math.abs(v) < tiny ? tiny : v;
+  const betacf = (a, b, x) => { const qab = a + b, qap = a + 1, qam = a - 1; let c = 1, d = 1 / fix(1 - qab * x / qap), h = d;
+    for (let m = 1; m <= 300; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 / fix(1 + aa * d); c = fix(1 + aa / c); const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-13) break; }
+    return h; };
+  const ibeta = (a, b, x) => { if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; };
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const pz = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const pt = (t, df) => { const p = 0.5 * ibeta(df / 2, 0.5, df / (df + t * t)); return t > 0 ? 1 - p : p; };
+  const inv = (F, p) => { let lo = -60, hi = 60; for (let i = 0; i < 90; i++) { const m = (lo + hi) / 2; if (F(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const make = df => df ? {cdf: x => pt(x, df), q: p => inv(x => pt(x, df), p)} : {cdf: pz, q: p => inv(pz, p)};
+  return {make, pz, pt};
+}
+```
+:::
+
+Try this:
+
+- Load "Milk" and enter $\sigma = 8$: the test becomes a z-test and the p-value drops from 0.159 to 0.097, as in example 3.
+- Load "Protein" and switch $H_1$ to "μ ≠ μ₀". The p-value doubles, to 0.012. This is what `t.test()` gives if we forget `alternative = "greater"`.
+- Load "Rain": a meteorologist wants to show that **more** than 200 mm of rain falls per year, but the 13-year mean is 191 mm. The p-value is 0.985. Switch $H_1$ to "μ < μ₀" and see that the same data support the **opposite**.
+- Notice that the two-sided test rejects exactly when the red $\mu_0$ line lies outside the blue confidence interval.
+
+## Why t and not the normal for small samples
+
+What would happen if we used $s$ but the normal critical value 1.96? The interactive below simulates 4,000 samples of size $n$ from a normal population in which $H_0$ **is true**, and counts how often the two-sided test rejects it: the actual Type I error rate.
+
+::: {.ix-panel}
+::: {.ix-title}
+Actual α with critical value 1.96 or t, when H₀ is true
+:::
+
+```{ojs}
+//| echo: false
+viewof n98 = Inputs.range([3, 60], {step: 1, value: 5, label: "Sample size n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const rnd = mulberry32(98 + n98), norm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const tq = D98.make(n98 - 1).q(0.975), reps = 4000;
+  let rz = 0, rt = 0;
+  for (let r = 0; r < reps; r++) {
+    const x = Array.from({length: n98}, norm), m = d3.mean(x), s = d3.deviation(x), t = m / (s / Math.sqrt(n98));
+    if (Math.abs(t) > 1.96) rz++; if (Math.abs(t) > tq) rt++;
+  }
+  const exact = n => 2 * (1 - D98.pt(1.96, n - 1)), ns = d3.range(3, 61);
+  const W = 460, H = 200, L = 40, R = W - 10, B = H - 26;
+  const xs = d3.scaleLinear([3, 60], [L, R]), ys = d3.scaleLinear([0, 0.2], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.05, 0.1, 0.15, 0.2].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(0.05)).attr("y2", ys(0.05)).attr("stroke", "#59a14f").attr("stroke-width", 2.2);
+  svg.append("path").attr("d", d3.line().x(n => xs(n)).y(n => ys(exact(n)))(ns)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", xs(n98)).attr("x2", xs(n98)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "3 3");
+  svg.append("circle").attr("cx", xs(n98)).attr("cy", ys(Math.min(rz / reps, 0.2))).attr("r", 5).attr("fill", "#f28e2b").attr("stroke", "#333");
+  svg.append("circle").attr("cx", xs(n98)).attr("cy", ys(rt / reps)).attr("r", 5).attr("fill", "#59a14f").attr("stroke", "#333");
+  [3, 10, 20, 30, 40, 50, 60].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">━</span> actual α with critical value 1.96 &nbsp; <span style="color:#59a14f">━</span> with the t(n − 1) critical value: exactly 0.05 &nbsp; dots: the simulation for the chosen n. Horizontal axis: n</div>
+    <table class="ix-tbl">
+      <tr><th></th><th>Critical value</th><th>Rejections out of 4,000</th></tr>
+      <tr><td>Normal</td><td>1.96</td><td>${fm(rz / reps)} (theory ${fm(exact(n98))})</td></tr>
+      <tr><td>Student t(${n98 - 1})</td><td>${fm(tq)}</td><td>${fm(rt / reps)} (theory 0.05)</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $n = 5$ the "1.96 test" rejects a true $H_0$ about 12% of the time, more than double the promised 5%. With $n = 30$ the rate is 6%, and with $n = 60$ about 5.5%. The $t$ gives exactly 5% for every $n$. That is why the t-test is the right choice when $\sigma$ is unknown, whatever the sample size.
+
+## In R
+
+```{r}
+#| label: ttest-r
+milk <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+# two-sided test (the default)
+t.test(milk, mu = 500)
+# one-sided test: mind the alternative argument
+protein <- c(4.1, 3.9, 4.2, 3.8, 4, 4, 4.1, 4.3, 4.4, 4.9, 3.9, 4, 4.6, 4.7, 4.7, 4.6, 4, 4, 3.8, 4.1)
+t.test(protein, mu = 4, alternative = "greater")$p.value
+# z-test with known σ = 8: base R has no ready-made function
+z0 <- (mean(milk) - 500) / (8 / sqrt(length(milk)))
+c(z0 = z0, p = 2 * pnorm(-abs(z0)))
+```
+
+The output of `t.test()` contains everything the report needs: the statistic `t`, the degrees of freedom `df`, the `p-value` and the confidence interval. In a one-sided test the interval it prints is one-sided as well, e.g. $(4.077, \infty)$.
+
+## Summary
+
+- For the mean of a population we test $H_0: \mu = \mu_0$ (or $\le$, $\ge$) with the statistic $(\bar x - \mu_0)/(\text{standard error})$.
+- With known $\sigma$ we run a z-test, with $N(0, 1)$. With unknown $\sigma$, which is the rule, we run a t-test, with $t(n-1)$, for any sample size.
+- Assumptions: independent observations, and a normal population or a large enough sample.
+- We report the result as $t(\text{df}) = t_0$, $p = \ldots$, and remember that `t.test()` runs a two-sided test unless we set `alternative`.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz98 = [
+  {q: "When do we use a z-test instead of a t-test for a mean?",
+   opts: ["When the population standard deviation σ is known", "When the sample is small", "When the test is one-sided"], ans: 0,
+   why: "The difference is whether the standard error uses the known σ or is estimated with s."},
+  {q: "t.test(x, mu = 10) gave t = 2.3 and p-value = 0.03. We wanted to test H₁: μ > 10. The correct p-value is:",
+   opts: ["0.015", "0.03", "0.97"], ans: 0,
+   why: "Without alternative R runs a two-sided test. t is positive, i.e. towards H₁, so p = 0.03/2."},
+  {q: "A t-test with n = 12 gave p = 0.21. Which conclusion is correct?",
+   opts: ["The data give no significant evidence that μ ≠ μ₀", "It was proven that μ = μ₀", "H₀ is true with probability 0.21"], ans: 0,
+   why: "Not rejecting does not prove H₀, and the p-value is not the probability of H₀."},
+  {q: "How many degrees of freedom does a one-sample t-test with 25 observations have?",
+   opts: ["24", "25", "23"], ans: 0,
+   why: "A one-sample t-test has n − 1 degrees of freedom."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz98.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz98.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check98 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In a survey, 55 consumers rated a new beer on a scale from −5 to 5, where 0 is neutral. The mean rating was 1.1 with a standard deviation of 0.4. Compute the statistic $t_0$ for $H_0: \mu = 0$.
+
+```{ojs}
+//| echo: false
+check98(20.39)
+```
+
+**3.** The 120 students of one year achieved a mean score of 82 with a standard deviation of 3.2, while the usual mean score is 78. Compute $t_0$ for the claim that this year's students are better.
+
+```{ojs}
+//| echo: false
+check98(13.69)
+```
+
+**4.** A student believes that a lecturer tells on average **more** than 3 jokes per lecture. In 16 lectures he counts: 4, 5, 3, 2, 1, 0, 5, 4, 2, 3, 3, 3, 5, 4, 2, 1. Use the calculator or R to find the p-value of the test $H_0: \mu \le 3$ versus $H_1: \mu > 3$.
+
+```{ojs}
+//| echo: false
+check98(0.564)
+```
+
+**5.** Why is the p-value in the previous question greater than 0.5? What should the student write?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $t_0$ $= 1.1/(0.4/\sqrt{55})$ $= 1.1/0.0539$ $= 20.39$, with 54 degrees of freedom and $p < 0.001$. The mean opinion differs significantly from the neutral 0, towards the positive side.
+3. We test $H_0: \mu \le 78$ versus $H_1: \mu > 78$. $t_0$ $= (82 - 78)/(3.2/\sqrt{120})$ $= 4/0.292$ $= 13.69$, with 119 degrees of freedom and $p < 0.001$.
+4. $\bar x = 2.9375$, $s = 1.526$, $t_0 = -0.164$ with 15 degrees of freedom, and $p = P(T \ge -0.164) = 0.564$. In R: `t.test(jokes, mu = 3, alternative = "greater")`.
+5. The sample mean (2.94) is **less** than 3, i.e. on the opposite side from $H_1$. The data give no evidence at all for the claim: "the mean number of jokes is not significantly greater than 3 ($t(15) = -0.16$, $p = 0.564$)."
+:::
+
+---
+
+**Next post:** *Tests for proportions: one- and two-sample z-tests.*

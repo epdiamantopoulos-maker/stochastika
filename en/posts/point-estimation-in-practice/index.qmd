@@ -147,7 +147,7 @@ c(lambda_hat = 1 / mean(w), unbiased = (length(w) - 1) / sum(w), se_delta = 1 / 
 - For a function $g(\theta)$ we use $g(\hat\theta)$ (plug-in principle), with standard error about $|g'(\hat\theta)|\operatorname{SE}(\hat\theta)$ (delta method).
 - Consistency carries over to continuous functions, unbiasedness does not.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

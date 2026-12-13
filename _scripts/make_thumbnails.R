@@ -968,6 +968,39 @@ thumbs[["type-i-ii-errors-power"]] <- function() {
   segments(700, 0, 960, 0, lwd = 4, col = ink)
 }
 
+thumbs[["test-statistic-recipe"]] <- function() {
+  x <- seq(-4.5, 4.5, length.out = 400); t0 <- 1.54; df <- 9
+  blank(c(-4.5, 4.5), c(-0.03, 0.42))
+  for (side in c(-1, 1)) { r <- x[side * x >= t0]; polygon(c(r, rev(r)), c(dt(r, df), rep(0, length(r))), col = a(col["orange"], 0.8), border = NA) }
+  lines(x, dt(x, df), lwd = 7, col = col["blue"])
+  cr <- qt(0.975, df)
+  segments(c(-4.5, cr), -0.015, c(-cr, 4.5), -0.015, lwd = 9, col = col["red"])
+  segments(c(-t0, t0), 0, c(-t0, t0), 0.39, lwd = 4, lty = 2, col = ink)
+  segments(-4.5, 0, 4.5, 0, lwd = 4, col = ink)
+}
+
+thumbs[["z-test-t-test-mean"]] <- function() {
+  x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+  blank(c(474, 512), c(0, 1))
+  k <- ave(round(x / 1.2), round(x / 1.2), FUN = seq_along)
+  points(x, 0.5 + 0.09 * k, pch = 21, cex = 4.2, bg = "#9ecae1", col = col["blue"], lwd = 3)
+  ci <- t.test(x)$conf.int
+  segments(ci[1], 0.3, ci[2], 0.3, lwd = 16, col = a(col["blue"], 0.6))
+  points(mean(x), 0.3, pch = 19, cex = 4, col = col["blue"])
+  segments(500, 0.08, 500, 0.95, lwd = 6, lty = 2, col = col["red"])
+  segments(474, 0.15, 512, 0.15, lwd = 4, col = ink)
+}
+
+thumbs[["proportion-z-tests"]] <- function() {
+  p <- c(358 / 958, 267 / 869); pp <- 625 / 1827
+  blank(c(0, 4), c(0, 0.5))
+  rect(c(0.6, 2.2), 0, c(1.8, 3.4), p, col = c(col["blue"], col["orange"]), border = NA)
+  se <- sqrt(p * (1 - p) / c(958, 869))
+  segments(c(1.2, 2.8), p - 1.96 * se, c(1.2, 2.8), p + 1.96 * se, lwd = 6, col = ink)
+  segments(0.3, pp, 3.7, pp, lwd = 5, lty = 2, col = col["green"])
+  segments(0.3, 0, 3.7, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

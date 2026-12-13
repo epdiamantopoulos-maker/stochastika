@@ -232,7 +232,7 @@ c(max = mean(M), corrected = mean((n + 1) / n * M), twice_mean = mean(2 * rowMea
 - $S_n^2 = \frac1n \sum (X_k - \bar X)^2$ has $E(S_n^2) = \frac{n-1}{n}\sigma^2$, because distances from $\bar X$ are systematically smaller than distances from $\mu$. $s_n^2$, dividing by $n - 1$, is unbiased.
 - Unbiasedness is not preserved by nonlinear transformations ($s$ for $\sigma$), and on its own it does not make an estimator good.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

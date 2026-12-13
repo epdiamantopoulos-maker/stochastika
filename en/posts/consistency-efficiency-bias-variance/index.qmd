@@ -186,7 +186,7 @@ sapply(c(n - 1, n, n + 1), function(d) mean((Q / d - 1)^2))
 - Among unbiased estimators, the **more efficient** is the one with the smaller variance.
 - $\operatorname{MSE}$ $= \operatorname{Var} + \operatorname{Bias}^2$. A biased estimator can have a smaller MSE than an unbiased one: this is the bias–variance trade-off.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

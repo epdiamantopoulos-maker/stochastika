@@ -197,7 +197,7 @@ mean(replicate(1000, binom.test(rbinom(1, 10, 0.5), 10)$p.value < 0.05))
 - The **p-value** is the probability, if $H_0$ holds, of seeing an outcome as extreme as or more extreme than the one observed. If $p < \alpha$, we reject $H_0$.
 - Not rejecting $H_0$ does **not** prove it: it only means the data were not enough to reject it.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

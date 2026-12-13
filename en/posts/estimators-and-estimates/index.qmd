@@ -147,7 +147,7 @@ round(rbind(normal = se(rnorm), uniform = se(function(k) runif(k, -1, 1)),
 - The key questions: does it land right on average (unbiasedness), does it improve with $n$ (consistency), how much does it spread (standard error).
 - There are many estimators for the same parameter, and the best one depends on the population model.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

@@ -236,7 +236,7 @@ rbind(wald = wald,
 - The **Wald** interval $\hat p \pm z\sqrt{\hat p(1-\hat p)/n}$ can fall outside $[0, 1]$, can have zero width, and has poor coverage for small $n$ or extreme $p$.
 - The **Wilson** interval solves $|\hat p - p| < z\sqrt{p(1-p)/n}$ for $p$, always stays inside $[0, 1]$ and has coverage close to the nominal level. It is the best default.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

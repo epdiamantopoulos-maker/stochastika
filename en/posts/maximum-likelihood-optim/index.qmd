@@ -260,7 +260,7 @@ round(res, 3)
 - The inverse of the Hessian gives the variances of the estimators, and hence the standard errors.
 - $\ell$ can have local maxima: use several starting points.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 

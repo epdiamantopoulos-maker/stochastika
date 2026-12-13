@@ -159,7 +159,7 @@ The model predicts that about $`r fmt(100 * exp(-10 / mean(wait)), 1)`\%$ of cus
 - Point estimate: a number. Interval estimate: an interval with a confidence level.
 - The model is a simplification. We need to check that it fits the data well enough.
 
-## Practice questions
+## Review questions
 
 **1. Quick quiz.**
 
