@@ -1,0 +1,296 @@
+---
+title: "Type I and Type II errors and statistical power"
+description: "The two mistakes a hypothesis test can make: the Type I error, with probability α, and the Type II error, with probability β. Power 1 − β and the power function, the trade-off between α and β, how sample size increases power, and which mistake is worse in each case, with interactives and R."
+date: 2027-07-09
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [type I error, type II error, statistical power, power function, beta, significance level, sample size for power, power.t.test, false positive, false negative]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+A court can make two kinds of mistake: convict an innocent person or acquit a guilty one. A [hypothesis test](../hypothesis-testing-logic/index.qmd) has exactly the same two. In the previous post we saw that [which hypothesis is $H_0$](../null-alternative-hypotheses/index.qmd) decides which mistake we limit with $\alpha$. Here we study both mistakes, and define the **power** of a test: its ability to detect a real effect.
+
+## Four possible outcomes
+
+The truth, whether $H_0$ holds or not, we will never learn. But our decision, combined with the unknown truth, gives four cases:
+
+| | $H_0$ is true | $H_0$ is false |
+|:--|:--:|:--:|
+| **We reject $H_0$** | Type I error <br> probability $\alpha$ | Correct decision <br> probability $1 - \beta$ (power) |
+| **We do not reject $H_0$** | Correct decision <br> probability $1 - \alpha$ | Type II error <br> probability $\beta$ |
+
+- **Type I error** (false positive): we reject a true $H_0$. We convict an innocent person. Its probability, $\alpha$, is set by us.
+- **Type II error** (false negative): we do not reject a false $H_0$. We acquit a guilty person. Its probability is denoted $\beta$.
+- The **power** of the test is the probability $1 - \beta$ of rejecting $H_0$ when it really is false: of "catching" a real effect.
+
+Note that the probabilities add up to 1 by **column**, not by row: each column is a different state of the world. $\alpha$ and $\beta$ are probabilities under different conditions, and in general they do not add up to 1.
+
+## Why β is not a single number
+
+$\alpha$ is computed assuming $H_0$ holds, and $H_0$ specifies a particular value of the parameter. $H_1$, however, usually contains many values: "$\mu > 800$" includes both 801 and 900. A test will easily detect a large departure and struggle with a small one. So $\beta$, and power, are **functions** of the true value of the parameter.
+
+**Example: toxin in mussels.** We test $H_0: \mu \le 800$ versus $H_1: \mu > 800$ (μg/kg), with $n = 16$ samples and a known measurement standard deviation $\sigma = 100$, so a standard error $\sigma/\sqrt n = 25$. With $\alpha = 0.05$ we reject when
+
+$$\bar x > 800 + 1.645 \cdot 25 = 841.1.$$
+
+If the true mean is $\mu = 850$, $\bar X$ follows $N(850, 25^2)$, and
+
+$$\beta = P(\bar X \le 841.1 \mid \mu = 850) = \Phi\!\left(\frac{841.1 - 850}{25}\right) = \Phi(-0.355) = 0.361.$$
+
+That is, if the toxin is at 850, the test will allow the harvest in 36% of cases. The power is only $0.639$. For $\mu = 820$ the power drops to $0.199$, while for $\mu = 900$ it rises to $0.991$.
+
+In general, for the one-sided test $H_1: \mu > \mu_0$ with known $\sigma$, the **power function** is
+
+$$\pi(\mu) = P(\text{reject} \mid \mu) = 1 - \Phi\!\left(z_\alpha - \frac{(\mu - \mu_0)\sqrt n}{\sigma}\right).$$
+
+At $\mu = \mu_0$ it equals $\alpha$, and it increases towards 1 as $\mu$ moves away from $\mu_0$.
+
+## The two curves
+
+The classic picture: the distribution of $\bar X$ if $H_0$ holds, and its distribution if the true mean is some $\mu$ in $H_1$. The critical value splits the axis. The red tail of the first curve is $\alpha$, the orange part of the second is $\beta$. Move the controls and see how they change.
+
+::: {.ix-panel}
+::: {.ix-title}
+α, β and power: H₀: μ ≤ 800 versus H₁: μ > 800, σ = 100
+:::
+
+```{ojs}
+//| echo: false
+viewof mu96 = Inputs.range([780, 900], {step: 1, value: 850, label: "True mean μ"})
+viewof n96 = Inputs.range([4, 100], {step: 1, value: 16, label: "Sample size n"})
+viewof a96 = Inputs.radio(new Map([["0.10", 0.10], ["0.05", 0.05], ["0.01", 0.01]]), {value: 0.05, label: "α"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const za = { 0.1: 1.2816, 0.05: 1.6449, 0.01: 2.3263 }[a96];
+  const mu0 = 800, se = 100 / Math.sqrt(n96), crit = mu0 + za * se, mu = mu96;
+  const beta = Phi((crit - mu) / se), power = 1 - beta;
+  const pdf = (x, m) => Math.exp(-0.5 * ((x - m) / se) ** 2) / (se * Math.sqrt(2 * Math.PI));
+  const lo = 700, hi = 960, xx = d3.range(lo, hi + 0.01, 0.5);
+  const W = 460, H = 210, L = 10, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([lo, hi], [L, R]), ys = d3.scaleLinear([0, 1.12 * pdf(mu0, mu0)], [B, 8]).clamp(true);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = (def, m, col, op) => svg.append("path").attr("d", d3.area().defined(def).x(x => xs(x)).y0(B).y1(x => ys(pdf(x, m)))(xx)).attr("fill", col).attr("opacity", op);
+  if (mu > mu0) area(x => x <= crit, mu, "#f28e2b", 0.5);
+  area(x => x >= crit, mu0, "#e15759", 0.8);
+  [[mu0, "#4e79a7"], [mu, "#2e7d32"]].forEach(([m, c]) => svg.append("path").attr("d", d3.line().x(x => xs(x)).y(x => ys(pdf(x, m)))(xx)).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.2));
+  svg.append("line").attr("x1", xs(crit)).attr("x2", xs(crit)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "5 3");
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [700, 750, 800, 850, 900, 950].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> distribution of x̄ if μ = 800 &nbsp; <span style="color:#2e7d32">━</span> if μ = ${mu} &nbsp; <span style="color:#e15759">■</span> α &nbsp; <span style="color:#f28e2b">■</span> β &nbsp; dashed: critical value</div>
+    <table class="ix-tbl">
+      <tr><td>We reject H₀ if x̄ ></td><td>${fm(crit, 1)}</td></tr>
+      <tr><td>${mu > mu0 ? "β = P(Type II error)" : "H₀ holds: P(rejection) ≤ α"}</td><td>${mu > mu0 ? fm(beta) : fm(power)}</td></tr>
+      <tr><td>Power 1 − β</td><td><b>${mu > mu0 ? fm(power) : "—"}</b></td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Three things to notice:
+
+- **If you lower $\alpha$**, the critical value moves right: the red shrinks, but the orange grows. With $n = 16$ and $\mu = 850$, going from $\alpha = 0.05$ to $\alpha = 0.01$ drops the power from 0.64 to 0.37. For fixed $n$, fewer Type I errors mean more Type II errors.
+- **If you raise $n$**, both curves narrow, because the standard error $\sigma/\sqrt n$ shrinks. $\alpha$ stays the same, but $\beta$ shrinks: with $n = 36$ the power for $\mu = 850$ becomes 0.91. The only way to reduce **both** mistakes is more data.
+- **If $\mu$ approaches 800**, the curves overlap and the power falls towards $\alpha$. Small departures need large samples to be detected.
+
+## The power function
+
+The two-curve picture shows one value of $\mu$ at a time. The power function shows them all at once: for every possible value of $\mu$, how often the test rejects.
+
+::: {.ix-panel}
+::: {.ix-title}
+Power function π(μ) for several n, with α = 0.05
+:::
+
+```{ojs}
+//| echo: false
+viewof sel96 = Inputs.checkbox(new Map([["n = 4", 4], ["n = 16", 16], ["n = 36", 36], ["n = 100", 100]]), {value: [4, 16, 36, 100], label: "Sample sizes"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 2) => (+v.toFixed(d)).toString();
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const pw = (mu, n) => 1 - Phi(1.6449 - (mu - 800) * Math.sqrt(n) / 100);
+  const cols = {4: "#bab0ac", 16: "#4e79a7", 36: "#f28e2b", 100: "#2e7d32"};
+  const mus = d3.range(760, 920.01, 1);
+  const W = 460, H = 220, L = 36, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([760, 920], [L, R]), ys = d3.scaleLinear([0, 1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => { svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(v)).attr("y2", ys(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", L - 4).attr("y", ys(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(fm(v, 2)); });
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", ys(0.05)).attr("y2", ys(0.05)).attr("stroke", "#e15759").attr("stroke-dasharray", "4 3");
+  svg.append("line").attr("x1", xs(800)).attr("x2", xs(800)).attr("y1", 8).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "3 3");
+  sel96.forEach(n => svg.append("path").attr("d", d3.line().x(m => xs(m)).y(m => ys(pw(m, n)))(mus)).attr("fill", "none").attr("stroke", cols[n]).attr("stroke-width", 2.4));
+  [760, 800, 840, 880, 920].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  return html`<div>${svg.node()}
+    <div class="ix-note">${[4, 16, 36, 100].map(n => html`<span style="color:${cols[n]}">━</span> n = ${n} &nbsp; `)} horizontal: the true μ &nbsp; red: α = 0.05</div>
+    <table class="ix-tbl"><tr><th>n</th><th>π(820)</th><th>π(850)</th><th>π(880)</th></tr>
+      ${[4, 16, 36, 100].map(n => html`<tr><td>${n}</td><td>${fm(pw(820, n))}</td><td>${fm(pw(850, n))}</td><td>${fm(pw(880, n))}</td></tr>`)}</table></div>`;
+}
+```
+:::
+
+All the curves pass through $\alpha = 0.05$ at $\mu = 800$: at the boundary of $H_0$, the probability of rejection is exactly the significance level. For $\mu < 800$, where $H_0$ holds, it is even smaller. An ideal test would have a power function of 0 to the left of 800 and 1 to the right. The larger $n$, the steeper the curve and the closer it gets to the ideal.
+
+## How large a sample for adequate power?
+
+A common goal when designing a study is power of at least 80% for the smallest departure $\delta = \mu - \mu_0$ of practical importance. From the power function, the condition $\pi(\mu_0 + \delta) \ge 1 - \beta$ gives
+
+$$n \ge \left(\frac{(z_\alpha + z_\beta)\,\sigma}{\delta}\right)^2.$$
+
+For the mussels, if we want an 80% chance of detecting toxin at 850 μg/kg ($\delta = 50$) with $\alpha = 0.05$: $n \ge \bigl((1.645 + 0.842) \cdot 100/50\bigr)^2$ $= 24.7$, so 25 samples. The formula resembles the one for [sample size in confidence intervals](../sample-size/index.qmd), with an extra term $z_\beta$ for power. When $\sigma$ is estimated from the data, R's `power.t.test()` does the corresponding calculation with the t distribution.
+
+## Which mistake is worse?
+
+There is no general answer: it depends on the consequences.
+
+- **Climbing rope.** $H_0$: the rope holds at least 300 kg. Type I error: we reject a good rope, a financial cost. Type II error: we accept a rope that does not hold, risking lives. Here the Type II error is far more serious, and we want high power, even at the cost of a larger $\alpha$.
+- **A supplement for a boy.** $H_0$: the supplement does not affect the baby's sex. Type I error: we "prove" an effect that does not exist, and couples spend money on a useless product. Here the Type I error is more serious, and we want a small $\alpha$.
+- **Medical screening.** $H_0$: the person does not have the disease. A false negative (Type II) may delay treatment, while a false positive (Type I) leads to anxiety and further tests. That is why screening tests are tuned for high [sensitivity](../sensitivity-specificity/index.qmd), i.e. high power.
+
+## Why low power is a problem
+
+A study with low power has two problems. The obvious one is that it often does **not** detect a real effect, and its "non-significant" result says almost nothing: absence of evidence is not evidence of absence. The less obvious one is that when such a study **does** find a significant result, the estimated effect is usually **exaggerated**: with a small sample, only the estimates that by chance came out very large clear the bar. That is why many "impressive" findings from small studies shrink or vanish when repeated with larger samples.
+
+## In R
+
+```{r}
+#| label: power-r
+# toxin: H₀: μ ≤ 800, σ = 100, n = 16, α = 0.05
+crit <- 800 + qnorm(0.95) * 100 / sqrt(16)
+power <- function(mu, n = 16, alpha = 0.05) 1 - pnorm(qnorm(1 - alpha) - (mu - 800) * sqrt(n) / 100)
+c(critical = crit, beta_850 = 1 - power(850), power_850 = power(850), power_850_alpha01 = power(850, alpha = 0.01))
+# sample size for 80% power with δ = 50
+ceiling(((qnorm(0.95) + qnorm(0.80)) * 100 / 50)^2)
+# the same with the t distribution, when σ is estimated from the sample
+power.t.test(delta = 50, sd = 100, sig.level = 0.05, power = 0.80, type = "one.sample", alternative = "one.sided")$n
+```
+
+## Summary
+
+- **Type I error**: rejecting a true $H_0$, with probability $\alpha$. **Type II error**: not rejecting a false $H_0$, with probability $\beta$.
+- **Power** $1 - \beta$ is the probability of detecting a real effect. It depends on the size of the effect, $n$, $\sigma$ and $\alpha$.
+- For fixed $n$, a smaller $\alpha$ means a larger $\beta$. Only a larger sample reduces both.
+- The sample size for power $1 - \beta$ is $n \ge \bigl((z_\alpha + z_\beta)\sigma/\delta\bigr)^2$. Which mistake is worse depends on its consequences.
+
+## Practice questions
+
+**1. Quick quiz.** Consider $H_0$: "the proportion of employed adults is at least 88%".
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz96 = [
+  {q: "\"We do not reject H₀ when the proportion is actually below 88%.\" What is this?",
+   opts: ["Type II error", "Type I error", "Correct decision"], ans: 0,
+   why: "H₀ is false and we do not reject it."},
+  {q: "\"We reject H₀ when the proportion is actually at least 88%.\" What is this?",
+   opts: ["Type I error", "Type II error", "Correct decision"], ans: 0,
+   why: "H₀ is true and we reject it: a false positive."},
+  {q: "\"We reject H₀ when the proportion is actually below 88%.\" The probability of this is called:",
+   opts: ["Power", "α", "β"], ans: 0,
+   why: "It is the correct rejection of a false H₀, with probability 1 − β."},
+  {q: "How can we reduce α and β at the same time?",
+   opts: ["By increasing the sample size", "By lowering α", "By using a two-sided test"], ans: 0,
+   why: "For fixed n, when one falls the other rises. A larger sample narrows the distributions and reduces both."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz96.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz96.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check96 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In the toxin example ($\sigma = 100$, $n = 16$, $\alpha = 0.05$, reject if $\bar x > 841.1$), what is the power of the test if $\mu = 880$?
+
+```{ojs}
+//| echo: false
+check96(0.9400444)
+```
+
+**3.** How many samples are needed for 90% power when $\mu = 850$, with $\alpha = 0.05$ and $\sigma = 100$? Given $z_{0.10} = 1.2816$.
+
+```{ojs}
+//| echo: false
+check96(35)
+```
+
+**4.** A test with $\alpha = 0.05$ has power 0.30 for the effect of interest. If the effect exists, what is the probability of a Type II error?
+
+```{ojs}
+//| echo: false
+check96(0.7)
+```
+
+**5.** A small study with 12 patients found no significant difference between two drugs ($p = 0.40$). A newspaper writes "the two drugs are equally effective". Comment.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\pi(880)$ $= P(\bar X > 841.1 \mid \mu = 880)$ $= 1 - \Phi\bigl((841.1 - 880)/25\bigr)$ $= 1 - \Phi(-1.555)$ $= 0.940$.
+3. $n \ge \bigl((1.645 + 1.2816) \cdot 100/50\bigr)^2$ $= 5.853^2$ $= 34.3$, so 35 samples.
+4. $\beta = 1 - 0.30 = 0.70$. The test will "miss" the effect 70% of the time.
+5. With 12 patients the power is most likely very low, so the study would give a non-significant result even if there were an important difference. Not rejecting $H_0$ does not prove the drugs are equivalent. The right statement is "the study found no statistically significant difference", together with a confidence interval for the difference, which will probably be very wide.
+:::
+
+---
+
+**Next post:** *Test statistics: a general recipe.*

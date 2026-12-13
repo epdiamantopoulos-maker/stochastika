@@ -939,6 +939,35 @@ thumbs[["estimation-exercises"]] <- function() {
   segments(7.8, 3, 8.3, 2.2, lwd = 9, col = col["green"]); segments(8.3, 2.2, 9.1, 4.1, lwd = 9, col = col["green"])
 }
 
+thumbs[["hypothesis-testing-logic"]] <- function() {
+  k <- 0:10; pr <- dbinom(k, 10, 0.5)
+  blank(c(-0.8, 10.8), c(0, 0.27))
+  rej <- k %in% c(0, 1, 9, 10)
+  rect(k - 0.38, 0, k + 0.38, pr, col = ifelse(rej, col["red"], a(col["blue"], 0.55)), border = NA)
+  rect(8.62, 0, 9.38, pr[10], border = ink, lwd = 5)
+  segments(-0.8, 0, 10.8, 0, lwd = 4, col = ink)
+}
+
+thumbs[["null-alternative-hypotheses"]] <- function() {
+  z <- seq(-4, 4, length.out = 400)
+  blank(c(-4, 4), c(0, 0.42))
+  rz <- z[z > 1.645]; polygon(c(rz, rev(rz)), c(dnorm(rz), rep(0, length(rz))), col = col["red"], border = NA)
+  lz <- z[z < -1.96]; polygon(c(lz, rev(lz)), c(dnorm(lz), rep(0, length(lz))), col = a(col["orange"], 0.7), border = NA)
+  lines(z, dnorm(z), lwd = 8, col = ink)
+  segments(-4, 0, 4, 0, lwd = 4, col = ink)
+}
+
+thumbs[["type-i-ii-errors-power"]] <- function() {
+  x <- seq(700, 960, length.out = 400); se <- 25; cr <- 841.1
+  blank(c(700, 960), c(0, 0.018))
+  b <- x[x <= cr]; polygon(c(b, rev(b)), c(dnorm(b, 850, se), rep(0, length(b))), col = a(col["orange"], 0.55), border = NA)
+  r <- x[x >= cr]; polygon(c(r, rev(r)), c(dnorm(r, 800, se), rep(0, length(r))), col = col["red"], border = NA)
+  lines(x, dnorm(x, 800, se), lwd = 7, col = col["blue"])
+  lines(x, dnorm(x, 850, se), lwd = 7, col = col["green"])
+  segments(cr, 0, cr, 0.0175, lwd = 4, lty = 2, col = ink)
+  segments(700, 0, 960, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))
