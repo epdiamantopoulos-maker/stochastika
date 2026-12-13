@@ -1,0 +1,289 @@
+---
+title: "Null and alternative hypotheses: stating them correctly"
+description: "The rules for stating the null and the alternative hypothesis: parameters, not sample statistics; equality always in H₀; H₁ as the claim we want to support; two-sided and one-sided tests; composite hypotheses; which error we control depending on which hypothesis is H₀; and why we do not change the direction after seeing the data."
+date: 2027-07-07
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [null hypothesis, alternative hypothesis, stating hypotheses, two-sided test, one-sided test, critical value, rejection region, composite hypothesis, research hypothesis]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In the [previous post](../hypothesis-testing-logic/index.qmd) we saw the logic of hypothesis testing: the null hypothesis $H_0$ plays the role of the presumption of innocence, and we reject it only if the data are very unlikely under it. The whole procedure, however, rests on the first step: **stating the hypotheses**. If $H_0$ and $H_1$ are stated wrongly, the rest of the test, however technically correct, answers the wrong question.
+
+## Five rules
+
+**1. Hypotheses are about the population.** They are written for **parameters**, such as the mean $\mu$, the proportion $p$ or the variance $\sigma^2$, and never for sample statistics such as $\bar x$ or $\hat p$. Writing "$H_0: \bar x = 50$" makes no sense: we compute $\bar x$, we do not need to test it.
+
+**2. Equality goes in $H_0$.** $H_0$ always contains one of $=$, $\le$, $\ge$, and $H_1$ one of $\ne$, $>$, $<$. The reason is practical: to compute the distribution of the test statistic "if $H_0$ holds", we need a specific value of the parameter, e.g. $\mu = 50$.
+
+**3. $H_1$ is the claim we want to support.** The alternative is the **research hypothesis**: that the drug works, that the new method is better, that the two variables are related. $H_0$ is the "boring" version: no effect, no difference, no relationship. Since the burden of proof is on $H_1$, what we want to show must go there.
+
+**4. The two hypotheses are complementary.** They do not overlap, and together they cover all possible values of the parameter. The pair "$H_0: \mu \le 800$, $H_1: \mu > 800$" is correct. "$H_0: \mu = 800$, $H_1: \mu > 810$" is not.
+
+**5. The hypotheses are stated before the data.** From the research question, not from what the sample "seems" to show. We will see why below.
+
+## Two-sided or one-sided?
+
+$H_1$ can be:
+
+- **two-sided**, $H_1: \mu \ne \mu_0$, when a departure in either direction matters: "does the mean price of family cars differ from €27,000?",
+- **one-sided**, $H_1: \mu > \mu_0$ or $H_1: \mu < \mu_0$, when only one direction matters for the decision and this is known **before** the data: "does the toxin in mussels exceed 800 μg/kg?".
+
+In the toxin case, the hypotheses are $H_0: \mu \le 800$ versus $H_1: \mu > 800$. Here $H_0$ is **composite**: it specifies not one value but an interval. We run the test at the boundary, $\mu = 800$, because that is the "hardest" case: if the rejection rule has probability $\alpha$ of rejecting when $\mu = 800$, then for $\mu < 800$ the probability is even smaller.
+
+A one-sided test puts all of $\alpha$ in one tail of the distribution. That is why it rejects more easily in the direction of $H_1$, but it **cannot** reject in the other direction, however extreme the result. In the interactive, the test statistic $Z$ follows $N(0, 1)$ if $H_0$ holds. See how the rejection region and the p-value change for the three forms of $H_1$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Rejection region and p-value for the three forms of H₁
+:::
+
+```{ojs}
+//| echo: false
+viewof h95 = Inputs.radio(new Map([["μ ≠ μ₀ (two-sided)", "two"], ["μ > μ₀", "gt"], ["μ < μ₀", "lt"]]), {value: "two", label: "Alternative H₁"})
+viewof a95 = Inputs.radio(new Map([["0.10", 0.10], ["0.05", 0.05], ["0.01", 0.01]]), {value: 0.05, label: "α"})
+viewof z95 = Inputs.range([-3.5, 3.5], {step: 0.01, value: 1.8, label: "Value z₀ from the sample"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString().replace("-", "−");
+  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const qn = p => { let lo = -10, hi = 10; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (Phi(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const a = a95, z0 = z95;
+  const c = h95 === "two" ? qn(1 - a / 2) : qn(1 - a);
+  const inRej = z => h95 === "two" ? Math.abs(z) > c : h95 === "gt" ? z > c : z < -c;
+  const p = h95 === "two" ? 2 * (1 - Phi(Math.abs(z0))) : h95 === "gt" ? 1 - Phi(z0) : Phi(z0);
+  const pdf = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+  const W = 460, H = 200, L = 10, R = W - 10, B = H - 24;
+  const xs = d3.scaleLinear([-4, 4], [L, R]), ys = d3.scaleLinear([0, 0.42], [B, 8]);
+  const zz = d3.range(-4, 4.001, 0.02);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const area = (f, col, op) => svg.append("path").attr("d", d3.area().defined(f).x(z => xs(z)).y0(B).y1(z => ys(pdf(z)))(zz)).attr("fill", col).attr("opacity", op);
+  area(inRej, "#e15759", 0.75);
+  const pTail = z => h95 === "two" ? Math.abs(z) >= Math.abs(z0) : h95 === "gt" ? z >= z0 : z <= z0;
+  area(pTail, "#f28e2b", 0.35);
+  svg.append("path").attr("d", d3.line().x(z => xs(z)).y(z => ys(pdf(z)))(zz)).attr("fill", "none").attr("stroke", "#333").attr("stroke-width", 2);
+  svg.append("line").attr("x1", xs(z0)).attr("x2", xs(z0)).attr("y1", 8).attr("y2", B).attr("stroke", "#1f4e79").attr("stroke-width", 2.5);
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  [-3, -2, -1, 0, 1, 2, 3].forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(String(v).replace("-", "−")));
+  const rej = inRej(z0);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#e15759">■</span> rejection region &nbsp; <span style="color:#f28e2b">■</span> p-value &nbsp; <span style="color:#1f4e79">━</span> z₀</div>
+    <table class="ix-tbl">
+      <tr><td>Critical value</td><td>${h95 === "two" ? "±" + fm(c, 3) : (h95 === "gt" ? "" : "−") + fm(c, 3)}</td></tr>
+      <tr><td>p-value</td><td><b>${fm(p)}</b></td></tr>
+      <tr><td>Decision</td><td>${rej ? html`<span class="ix-no">We reject H₀</span>` : html`<span class="ix-ok">We do not reject H₀</span>`}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+With $z_0 = 1.8$ and $\alpha = 0.05$, the one-sided test $H_1: \mu > \mu_0$ rejects ($p = 0.036$), while the two-sided one does not ($p = 0.072$). The test $H_1: \mu < \mu_0$ gives $p = 0.964$: the data point in the opposite direction from the one $H_1$ claims.
+
+## Do not change the direction after seeing the data
+
+A one-sided test is "easier" in one direction, and that is a temptation. Suppose a researcher has not decided in advance, looks at the sample, sees $\bar x > \mu_0$, and then picks $H_1: \mu > \mu_0$ with $\alpha = 0.05$. If $H_0$ holds, $Z$ is equally likely to come out positive or negative, and the researcher rejects whenever $|Z| > 1.645$. The real probability of rejecting a true $H_0$ is then $P(|Z| > 1.645) = 0.10$, **twice** the $\alpha$ they report.
+
+::: {.ix-panel}
+::: {.ix-title}
+H₀ holds: how often is it rejected in 2000 studies?
+:::
+
+```{ojs}
+//| echo: false
+viewof s95 = {
+  const b = html`<button>2000 new studies</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => (+v.toFixed(d)).toString();
+  let t = (s95 * 2246822519) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  const nrm = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  let honestTwo = 0, honestOne = 0, cheat = 0; const N = 2000;
+  for (let i = 0; i < N; i++) { const z = nrm(); if (Math.abs(z) > 1.96) honestTwo++; if (z > 1.645) honestOne++; if (Math.abs(z) > 1.645) cheat++; }
+  return html`<table class="ix-tbl">
+    <tr><th>Researcher</th><th>Rejections</th></tr>
+    <tr><td>Two-sided test, decided in advance</td><td>${fm(100 * honestTwo / N)}%</td></tr>
+    <tr><td>One-sided H₁: μ > μ₀, decided in advance</td><td>${fm(100 * honestOne / N)}%</td></tr>
+    <tr><td>One-sided, direction taken from the data</td><td><b>${fm(100 * cheat / N)}%</b></td></tr>
+  </table>
+  <div class="ix-note">In all three cases H₀ is true and the researcher reports α = 0.05. Every rejection is a mistake.</div>`;
+}
+```
+:::
+
+That is why the direction of $H_1$ must come from the research question and be recorded before data collection. In clinical trials this is done by **pre-registering** the protocol. When in doubt, the two-sided test is the safe choice.
+
+## Examples
+
+| Question | $H_0$ | $H_1$ |
+|:--|:--|:--|
+| Is the mean price of family cars €27,000? | $\mu = 27000$ | $\mu \ne 27000$ |
+| Does the toxin in mussels exceed 800 μg/kg? | $\mu \le 800$ | $\mu > 800$ |
+| Are at least 88% of adults employed? | $p \ge 0.88$ | $p < 0.88$ |
+| Does the rope hold at least 300 kg? | $\mu \ge 300$ | $\mu < 300$ |
+| Does a supplement raise the chance of having a boy? | $p \le 0.5$ | $p > 0.5$ |
+| Do an insect's colours occur in the ratio 2:1:1? | $p_1 = 0.5,\ p_2 = p_3 = 0.25$ | not $H_0$ |
+| Is the opinion of the teacher related to passing? | independence | dependence |
+
+In the last two rows the hypotheses concern whole distributions, not a single parameter. $H_1$ is simply "not $H_0$", and the corresponding tests, with the $\chi^2$ distribution, are two-sided by nature.
+
+## Which hypothesis is H₀ decides which error we control
+
+$\alpha$ controls only one mistake: rejecting a true $H_0$. So the choice of what goes into $H_0$ decides which mistake we keep rare.
+
+For the mussels, with $H_0: \mu \le 800$, we ban the harvest only if there is **strong evidence** that the toxin exceeds the limit. The rule protects fishers from unjustified bans. A health authority could, however, reverse the burden of proof: $H_0: \mu \ge 800$ (dangerous) versus $H_1: \mu < 800$ (safe). Then the harvest is allowed only if there is strong evidence of **safety**, and the rule protects consumers. The same data may lead to a different decision. Both formulations are statistically correct: the choice is a matter of which mistake costs more, which we study in the next post.
+
+## Common mistakes
+
+- **Hypotheses about sample statistics**: "$H_0: \bar x = 50$" instead of "$H_0: \mu = 50$".
+- **Equality in $H_1$**: "$H_1: \mu \ge 300$". Equality always goes in $H_0$.
+- **Overlap**: "$H_0: \mu \le 300$, $H_1: \mu \ge 300$". The value 300 cannot belong to both.
+- **Direction from the data**: choosing a one-sided test on the side the sample "points" to.
+- **"We accept $H_0$"**: not rejecting does not prove $H_0$. If we really want to show that two treatments are equivalent, we need dedicated **equivalence tests**, where the "difference" goes into $H_0$.
+
+## In R
+
+```{r}
+#| label: hyp-r
+# critical values for α = 0.05
+c(two_sided = qnorm(0.975), one_sided = qnorm(0.95))
+# p-values for z₀ = 1.8 and the three forms of H₁
+z0 <- 1.8
+c(two = 2 * pnorm(-abs(z0)), greater = pnorm(z0, lower.tail = FALSE), less = pnorm(z0))
+# in R's test functions the form of H₁ is given by the alternative argument
+x <- c(812, 845, 790, 860, 831, 805, 799, 842)
+t.test(x, mu = 800, alternative = "greater")$p.value
+```
+
+## Summary
+
+- Hypotheses are about population **parameters**, equality always goes in $H_0$, and the two hypotheses are complementary.
+- $H_1$ is the research claim, the one we want to support with the data.
+- Use a one-sided test only when the direction is known and matters **before** the data. Otherwise the real $\alpha$ doubles.
+- What goes into $H_0$ decides which mistake we limit with $\alpha$.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz95 = [
+  {q: "Which statement is correct?",
+   opts: ["H₀: μ = 50, H₁: μ ≠ 50", "H₀: x̄ = 50, H₁: x̄ ≠ 50", "H₀: μ ≠ 50, H₁: μ = 50"], ans: 0,
+   why: "Hypotheses are about the parameter μ, and equality goes in H₀."},
+  {q: "A company wants to show that its new battery lasts more than 20 hours on average. What is H₁?",
+   opts: ["μ > 20", "μ ≥ 20", "μ ≠ 20"], ans: 0,
+   why: "The claim we want to support goes in H₁, without equality."},
+  {q: "The test of H₁: μ > μ₀ gave z₀ = −2.8. What do we conclude?",
+   opts: ["We do not reject H₀", "We reject H₀", "We reject H₀ in favour of μ < μ₀"], ans: 0,
+   why: "A one-sided test rejects only in the direction of H₁. Here p = P(Z > −2.8) ≈ 0.997."},
+  {q: "Why is the composite H₀: μ ≤ 800 tested at μ = 800?",
+   opts: ["Because there the probability of wrongful rejection is largest", "Because H₀ says μ = 800", "Because it is the most likely value"], ans: 0,
+   why: "If the rule has probability α of rejecting at the boundary, it has an even smaller one for every μ < 800."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz95.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz95.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check95 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** What is the critical $z$ value for a one-sided test $H_1: \mu > \mu_0$ with $\alpha = 0.01$?
+
+```{ojs}
+//| echo: false
+check95(2.326348)
+```
+
+**3.** A test with $H_1: \mu \ne \mu_0$ gave $z_0 = -2.1$. What is the p-value?
+
+```{ojs}
+//| echo: false
+check95(0.03572884)
+```
+
+**4.** A researcher decides the direction of a one-sided test after seeing the sample, and uses $\alpha = 0.01$. What is the real probability of rejecting a true $H_0$?
+
+```{ojs}
+//| echo: false
+check95(0.02)
+```
+
+**5.** State $H_0$ and $H_1$: (a) a manufacturer claims its packets weigh 500 g on average, and an inspector wants to check whether they weigh less, (b) a teacher wants to show that a new method changes the mean score, which was 12.5, (c) a quality department wants to show that the defect rate is below 2%.
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $z_{0.01} = 2.326$, because $\Phi(2.326) = 0.99$. In R: `qnorm(0.99)`.
+3. $p$ $= 2\,P(Z > 2.1)$ $= 2 \cdot 0.0179$ $= 0.0357$. $H_0$ is rejected at the 0.05 level but not at the 0.01 level.
+4. They reject whenever $|Z| > z_{0.01} = 2.326$, so with probability $2 \cdot 0.01 = 0.02$, twice what they report.
+5. (a) $H_0: \mu \ge 500$ versus $H_1: \mu < 500$: the inspector wants to support the complaint that they weigh less. (b) $H_0: \mu = 12.5$ versus $H_1: \mu \ne 12.5$: "changes" has no direction. (c) $H_0: p \ge 0.02$ versus $H_1: p < 0.02$: what we want to show goes in $H_1$.
+:::
+
+---
+
+**Next post:** *Type I and Type II errors and statistical power.*

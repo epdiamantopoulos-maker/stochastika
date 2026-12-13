@@ -1,0 +1,297 @@
+---
+title: "The logic of hypothesis testing: statistics as a courtroom"
+description: "The idea of hypothesis testing through the analogy of a trial: the null hypothesis as the presumption of innocence, the data as evidence and the significance level as \"beyond reasonable doubt\". A coin on trial, the steps of every test, the history of 0.05 and why \"not rejecting\" does not mean \"proving\", with interactives and R."
+date: 2027-07-05
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [hypothesis testing, null hypothesis, alternative hypothesis, significance level, p-value, rejection region, statistical significance, Fisher 0.05, binom.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+# non-ASCII characters in output and plots under a "C" locale
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
+pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
+```
+
+In [estimation](../estimation-exercises/index.qmd) we asked "how large is the parameter?" and answered with an estimate and a confidence interval. Very often, though, the question is different, and the answer is "yes" or "no": Is the coin fair? Does the drug lower blood pressure? Do the two teaching methods differ? Does the toxin in mussels exceed the safety limit? These questions are answered by **hypothesis testing**. Its logic closely resembles a trial, and the analogy helps avoid the most common mistakes.
+
+## The coin in the dock
+
+A merchant claims that the coin he is selling you is fair, i.e. it lands heads with probability $p = 0.5$. Before buying it, you toss it 10 times. How many heads must you see not to buy it?
+
+We start by accepting the merchant's claim, just as a court starts from the presumption of innocence:
+
+$$H_0:\ p = 0.5 \qquad \text{versus} \qquad H_1:\ p \ne 0.5.$$
+
+$H_0$ is called the **null hypothesis** and $H_1$ the **alternative hypothesis**. If $H_0$ holds, the number $X$ of heads in the 10 tosses follows the [binomial](../binomial-distribution/index.qmd) $B(10, 0.5)$:
+
+| $k$ | 5 | 6 or 4 | 7 or 3 | 8 or 2 | 9 or 1 | 10 or 0 |
+|:--|:--:|:--:|:--:|:--:|:--:|:--:|
+| $P(X = k)$ | 0.246 | 0.205 | 0.117 | 0.044 | 0.0098 | 0.00098 |
+
+With 6 or 7 heads there is no reason for suspicion: such outcomes are very common for a fair coin. With 10 heads out of 10, though, something is up: a fair coin does that with probability 1 in 1024. Somewhere in between we must draw a line.
+
+## The courtroom analogy
+
+| Trial | Hypothesis test |
+|:--|:--|
+| Presumption of innocence | Null hypothesis $H_0$ |
+| The charge | Alternative hypothesis $H_1$ |
+| Evidence | The sample data |
+| "Beyond reasonable doubt" | Significance level $\alpha$ |
+| "Guilty" | We reject $H_0$ |
+| "Not guilty" | We do not reject $H_0$ |
+
+Three points of the analogy are worth keeping.
+
+**The burden of proof is on $H_1$.** The defendant does not have to prove innocence. The prosecution must prove guilt. Likewise, $H_0$ is taken to be true unless the data are **very unlikely** under it.
+
+**The bar is set before the trial.** How strong the evidence must be is not decided by the judge after seeing it. The significance level $\alpha$, usually 0.05, is set **before** the data are collected.
+
+**"Not guilty" does not mean "innocent".** A court that acquits someone because there was not enough evidence does not declare them innocent. It only says the charge was not proved. In the same way, when we **do not reject** $H_0$, we have **not** proved that the coin is fair. With 10 tosses, a coin with $p = 0.6$ passes the test almost every time. That is why we say "$H_0$ is not rejected" and not "$H_0$ is accepted" or "proved".
+
+## Where to draw the line
+
+We decide to reject $H_0$ when the outcome is so extreme that, if $H_0$ were true, outcomes as extreme or more extreme would occur with probability less than $\alpha$. This probability is called the **p-value**. For 9 heads out of 10, "as extreme or more extreme" means the outcomes 0, 1, 9 and 10, because $H_1$ is two-sided and a coin giving very few heads is just as suspicious:
+
+$$p = P(X \le 1) + P(X \ge 9) = 2\,(0.00098 + 0.0098) = 0.0215 < 0.05.$$
+
+$H_0$ is rejected. For 8 heads, however, $p = 2\,P(X \ge 8) = 0.109 > 0.05$, and $H_0$ is not rejected. So with $\alpha = 0.05$, we do not buy the coin if we see 0, 1, 9 or 10 heads. This set is called the **rejection region**.
+
+Note that with 10 tosses the test is very "lenient": it takes 9 heads out of 10 to convict. In the interactive, change the number of tosses and the heads you saw.
+
+::: {.ix-panel}
+::: {.ix-title}
+The coin in the dock: H₀: p = 0.5
+:::
+
+```{ojs}
+//| echo: false
+viewof n94 = Inputs.range([5, 100], {step: 1, value: 10, label: "Number of tosses n"})
+viewof k94 = Inputs.range([0, n94], {step: 1, value: Math.min(9, n94), label: "Heads you saw"})
+viewof a94 = Inputs.radio(new Map([["0.10", 0.10], ["0.05", 0.05], ["0.01", 0.01]]), {value: 0.05, label: "Significance level α"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 4) => (+v.toFixed(d)).toString();
+  const n = n94, k = Math.min(k94, n);
+  const lf = [0]; for (let i = 1; i <= n; i++) lf.push(lf[i - 1] + Math.log(i));
+  const pmf = d3.range(n + 1).map(j => Math.exp(lf[n] - lf[j] - lf[n - j] - n * Math.LN2));
+  const cdf = []; pmf.reduce((s, v, j) => (cdf[j] = s + v), 0);
+  const pval = j => Math.min(1, 2 * Math.min(cdf[j], 1 - (j > 0 ? cdf[j - 1] : 0)));
+  const rej = d3.range(n + 1).map(j => pval(j) < a94 - 1e-12);
+  const size = d3.sum(pmf.filter((v, j) => rej[j]));
+  const W = 460, H = 200, L = 10, R = W - 10, B = H - 24;
+  const xs = d3.scaleBand(d3.range(n + 1), [L, R]).padding(0.15), ys = d3.scaleLinear([0, d3.max(pmf) * 1.1], [B, 8]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  pmf.forEach((v, j) => svg.append("rect").attr("x", xs(j)).attr("width", xs.bandwidth()).attr("y", ys(v)).attr("height", B - ys(v))
+    .attr("fill", rej[j] ? "#e15759" : "#9ecae1").attr("stroke", j === k ? "#222" : "none").attr("stroke-width", 2));
+  svg.append("line").attr("x1", L).attr("x2", R).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  const step = n <= 20 ? 1 : n <= 50 ? 5 : 10;
+  d3.range(0, n + 1, step).forEach(j => svg.append("text").attr("x", xs(j) + xs.bandwidth() / 2).attr("y", H - 6).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(j));
+  const p = pval(k), guilty = p < a94;
+  const lo = rej.indexOf(false), hi = rej.lastIndexOf(false);
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#e15759">■</span> rejection region &nbsp; <span style="color:#9ecae1">■</span> outcomes compatible with H₀ &nbsp; outline: your outcome</div>
+    <table class="ix-tbl">
+      <tr><td>p-value for ${k} heads in ${n}</td><td><b>${fm(p)}</b></td></tr>
+      <tr><td>We do not reject for heads from</td><td>${lo} to ${hi}</td></tr>
+      <tr><td>Actual probability of rejection if H₀ holds</td><td>${fm(size)}</td></tr>
+      <tr><td>Verdict</td><td>${guilty ? html`<span class="ix-no">We reject H₀: the coin is not fair</span>` : html`<span class="ix-ok">We do not reject H₀</span>`}</td></tr>
+    </table>
+    <div class="ix-note">Because the number of heads is discrete, the actual probability of rejecting a true H₀ is usually a little below α.</div></div>`;
+}
+```
+:::
+
+With 100 tosses the test becomes much stricter: $H_0$ is already rejected with 61 heads, because with more evidence a small departure from 50% becomes convincing.
+
+## How often is a fair coin convicted?
+
+Let's hold 1000 trials. In each one we toss the coin $n$ times and decide with $\alpha = 0.05$. If the coin really is fair, we will wrongly "convict" it in about 5% of the trials, or fewer, because of discreteness. That is the price of the rule: sometimes we will convict the innocent. If the coin is rigged, we will catch it only if the departure is large enough or the tosses many enough. Try it.
+
+::: {.ix-panel}
+::: {.ix-title}
+1000 trials with α = 0.05
+:::
+
+```{ojs}
+//| echo: false
+viewof p94 = Inputs.range([0.3, 0.8], {step: 0.01, value: 0.5, label: "True probability of heads"})
+viewof m94 = Inputs.range([5, 200], {step: 1, value: 10, label: "Tosses in each trial"})
+viewof s94 = {
+  const b = html`<button>1000 new trials</button>`;
+  const wrap = html`<div style="margin:6px 0">${b}</div>`;
+  let k = 1;
+  Object.defineProperty(wrap, "value", {get: () => k});
+  b.onclick = () => { k++; wrap.dispatchEvent(new Event("input", {bubbles: true})); };
+  return wrap;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const fm = (v, d = 1) => (+v.toFixed(d)).toString();
+  const n = m94;
+  const lf = [0]; for (let i = 1; i <= n; i++) lf.push(lf[i - 1] + Math.log(i));
+  const pmf = d3.range(n + 1).map(j => Math.exp(lf[n] - lf[j] - lf[n - j] - n * Math.LN2));
+  const cdf = []; pmf.reduce((s, v, j) => (cdf[j] = s + v), 0);
+  const rej = d3.range(n + 1).map(j => Math.min(1, 2 * Math.min(cdf[j], 1 - (j > 0 ? cdf[j - 1] : 0))) < 0.05 - 1e-12);
+  let t = (s94 * 2654435761 + n * 131 + Math.round(p94 * 1000)) >>> 0;
+  const rnd = () => { t += 0x6D2B79F5; let r = Math.imul(t ^ t >>> 15, 1 | t); r ^= r + Math.imul(r ^ r >>> 7, 61 | r); return ((r ^ r >>> 14) >>> 0) / 4294967296; };
+  let conv = 0;
+  for (let r = 0; r < 1000; r++) { let x = 0; for (let i = 0; i < n; i++) if (rnd() < p94) x++; if (rej[x]) conv++; }
+  const fair = Math.abs(p94 - 0.5) < 1e-9;
+  return html`<table class="ix-tbl">
+    <tr><td>The coin is</td><td>${fair ? "fair (H₀ holds)" : "rigged (H₀ does not hold)"}</td></tr>
+    <tr><td>Convictions in 1000 trials</td><td><b>${conv}</b> (${fm(conv / 10)}%)</td></tr>
+    <tr><td>${fair ? "Wrongful convictions" : "Rigged coins that got away"}</td><td>${fair ? conv : 1000 - conv}</td></tr>
+  </table>
+  <div class="ix-note">${fair ? "Every conviction here is a mistake: we rejected a true H₀." : "Every acquittal here is a mistake: we did not reject a false H₀."} We will study the two kinds of mistake in a later post.</div>`;
+}
+```
+:::
+
+## The steps of a test
+
+Every hypothesis test, from the simplest to the most complex, follows the same order:
+
+1. **State the hypotheses** $H_0$ and $H_1$, from the research question and **before** seeing the data.
+2. **Set the significance level** $\alpha$, the probability of rejecting $H_0$ when it is true that we are willing to tolerate.
+3. **Choose the test statistic**, a quantity that measures how far the data are from $H_0$ and has a known distribution if $H_0$ holds. Here it was the number of heads, with distribution $B(10, 0.5)$.
+4. **Collect the data** from a representative sample.
+5. **Compute the p-value**, or check whether the test statistic falls in the rejection region.
+6. **Decide and state the conclusion** in words, e.g. "$H_0$ is rejected at the 0.05 significance level ($p = 0.021$): the coin is not fair".
+
+The order is not a formality. If we choose the hypotheses or $\alpha$ after seeing the data, the probability of convicting the innocent is no longer $\alpha$, but larger. We will come back to this when we discuss p-hacking.
+
+## Why 0.05?
+
+0.05 does not follow from any theorem. R. A. Fisher proposed it in 1925 in *Statistical Methods for Research Workers*, with a practical argument: for the normal distribution, about 5% of values lie more than two standard deviations from the mean, and it was "convenient" to take this as the limit of significance. He later also proposed the stricter 0.02 and 0.01, for when 1 in 20 does not seem convincing enough.
+
+Today 0.05 is the most common threshold in many sciences, but not everywhere. In particle physics a discovery requires a "5 sigma" deviation, i.e. $\alpha \approx 3 \cdot 10^{-7}$. In genetics, where millions of genes are tested at once, the usual threshold is $5 \cdot 10^{-8}$. $\alpha$ is a choice, and the right choice depends on the cost of a mistake.
+
+## In R
+
+```{r}
+#| label: coin-r
+# probabilities of the number of heads in 10 tosses, if the coin is fair
+round(dbinom(10:5, size = 10, prob = 0.5), 5)
+# p-value for 9 and for 8 heads out of 10 (two-sided test)
+c(nine = binom.test(9, 10, p = 0.5)$p.value, eight = binom.test(8, 10, p = 0.5)$p.value)
+# 1000 trials of a fair coin with 10 tosses: share of wrongful convictions
+mean(replicate(1000, binom.test(rbinom(1, 10, 0.5), 10)$p.value < 0.05))
+```
+
+## Summary
+
+- Hypothesis testing answers "yes or no" questions about the population, by comparing the data with a **null hypothesis** $H_0$.
+- As in a trial, $H_0$ is taken to be true unless the data are very unlikely under it. The bar is the **significance level** $\alpha$, set in advance.
+- The **p-value** is the probability, if $H_0$ holds, of seeing an outcome as extreme as or more extreme than the one observed. If $p < \alpha$, we reject $H_0$.
+- Not rejecting $H_0$ does **not** prove it: it only means the data were not enough to reject it.
+
+## Practice questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz94 = [
+  {q: "What corresponds to the presumption of innocence?",
+   opts: ["The null hypothesis H₀", "The alternative hypothesis H₁", "The significance level α"], ans: 0,
+   why: "H₀ is taken to be true until the data convincingly show otherwise."},
+  {q: "A test gave p = 0.32. Which conclusion is correct?",
+   opts: ["We do not reject H₀", "We proved that H₀ holds", "H₀ holds with probability 32%"], ans: 0,
+   why: "The data are not unusual enough to reject H₀, but that does not prove it."},
+  {q: "When is the significance level α set?",
+   opts: ["Before collecting the data", "After computing the p-value", "When the result is borderline"], ans: 0,
+   why: "If α is chosen after seeing the data, the probability of wrongful rejection is no longer α."},
+  {q: "With 10 tosses and α = 0.05, which outcome leads to rejecting H₀: p = 0.5?",
+   opts: ["9 heads", "8 heads", "7 heads"], ans: 0,
+   why: "For 9 heads p = 0.021 < 0.05, while for 8 heads p = 0.109 > 0.05."}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz94.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    const btns = item.opts.map(o => html`<button>${o}</button>`);
+    const opts = html`<div style="margin:4px 0 0 6px">${btns.map((b, j) => {
+      b.onclick = () => {
+        const ok = j === item.ans; done.set(k, ok);
+        btns.forEach(x => x.className = "");
+        b.className = ok ? "ix-picked-ok" : "ix-picked-no";
+        fb.innerHTML = (ok ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+        score.innerHTML = `<b>Correct: ${[...done.values()].filter(x => x).length} of ${quiz94.length}</b>`;
+      };
+      return b;
+    })}</div>`;
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div>${opts}${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check94 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const ok = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = ok ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Check your working, or open the solution below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In 10 tosses there were 7 heads. What is the p-value of the two-sided test of $H_0: p = 0.5$?
+
+```{ojs}
+//| echo: false
+check94(0.34375)
+```
+
+**3.** With 10 tosses, the rule "reject if I see 0, 1, 9 or 10 heads" rejects a fair coin with probability less than 0.05. What exactly is that probability?
+
+```{ojs}
+//| echo: false
+check94(0.021484375)
+```
+
+**4.** A researcher ran a test with $\alpha = 0.05$, found $p = 0.07$, and decided to use $\alpha = 0.10$ "because the result was close". What is wrong?
+
+**5.** A court acquits a defendant for lack of evidence. A newspaper writes "The court proved his innocence". What is the corresponding mistake in statistics?
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $p$ $= 2\,P(X \ge 7)$ $= 2\,(0.117 + 0.044 + 0.0098 + 0.001)$ $= 0.344$. $H_0$ is not rejected: 7 heads out of 10 is not at all unusual for a fair coin.
+3. $P(X \le 1) + P(X \ge 9)$ $= 2\,(1 + 10)/1024$ $= 22/1024$ $\approx 0.0215$.
+4. $\alpha$ must be set before the data. If we change it when the result does not "suit" us, the real probability of rejecting a true $H_0$ becomes larger than the one we state. The right thing is to report "$H_0$ is not rejected at the 0.05 level ($p = 0.07$)" and, if desired, to comment that the result deserves further study with more data.
+5. Writing "it was proved that $H_0$ holds" because it was not rejected. Not rejecting only means that the data were not convincing enough against it.
+:::
+
+---
+
+**Next post:** *Null and alternative hypotheses: stating them correctly.*
