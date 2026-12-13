@@ -154,7 +154,7 @@ $$P(X > 12) = 1 - P(X \le 12) = 1 - \sum_{k=0}^{12} e^{-10} \frac{10^k}{k!} \app
 
 The exact binomial value is 0.2080. The normal approximation with continuity correction would give $1 - \Phi\big((12.5 - 10)/\sqrt{9.95}\big)$ $\approx 0.214$: worse than the Poisson, because with $np = 10$ the distribution is still skewed.
 
-In the lecture slides the error rate is 5%. Then, however, $np = 100$ and the probability of more than 12 returns with errors is practically 1, so the problem loses its point. That is why we solve it with 0.5%.
+In a common wording of this problem the error rate is 5%. Then, however, $np = 100$ and the probability of more than 12 returns with errors is practically 1, so the problem loses its point. That is why we solve it with 0.5%.
 :::
 
 ## Problem 5: acceptance sampling
@@ -199,7 +199,7 @@ So $Y \sim \text{Poisson}(0.9\lambda)$ $= \text{Poisson}(0.18)$. This property i
 
 $$P(X > 3 \mid Y = 2) = P(Z > 1 \mid Y = 2) = P(Z \ge 2) = 1 - e^{-0.02}(1 + 0.02) \approx 0.0002.$$
 
-The wording in the slides does not give the area of the pane. For an area of $A$ m², simply replace $\lambda$ by $0.2A$.
+The wording of the problem does not give the area of the pane. For an area of $A$ m², simply replace $\lambda$ by $0.2A$.
 :::
 
 ## Problem 7: customers in a shop

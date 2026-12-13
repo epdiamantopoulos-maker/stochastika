@@ -58,7 +58,7 @@ Other **quantiles** are defined in the same way:
 ::: {.callout-note}
 ## One quartile, many rules
 
-There is no single rule for quartiles. The rule used in the course takes the average of the two neighbours when the position is not an integer. Other rules interpolate linearly: for position 5.25 they take $x_{(5)} + 0.25\,(x_{(6)} - x_{(5)})$. R offers nine variants in `quantile()`, and its default uses position $1 + (n - 1)p$ instead of $(n + 1)p$. In small samples the answers differ slightly. In large samples the difference is negligible.
+There is no single rule for quartiles. The rule we use here, the **midpoint rule**, takes the average of the two neighbours when the position is not an integer. Other rules interpolate linearly: for position 5.25 they take $x_{(5)} + 0.25\,(x_{(6)} - x_{(5)})$. R offers nine variants in `quantile()`, and its default uses position $1 + (n - 1)p$ instead of $(n + 1)p$. In small samples the answers differ slightly. In large samples the difference is negligible.
 :::
 
 ## The box plot
@@ -112,7 +112,7 @@ Quartiles, box plot and fences
 ```{ojs}
 //| echo: false
 viewof raw68 = Inputs.textarea({label: "Data", value: "0, 0, 1, 1, 1, 2, 3, 4, 1, 2, 2, 3, 3, 2, 1, 0, 1, 2, 7, 2", rows: 2, width: "100%"})
-viewof rule68 = Inputs.radio(new Map([["course rule", "slides"], ["interpolate at (n + 1)p", "t6"], ["R default", "t7"]]), {value: "slides", label: "Quartile rule"})
+viewof rule68 = Inputs.radio(new Map([["midpoint", "slides"], ["interpolate at (n + 1)p", "t6"], ["R default", "t7"]]), {value: "slides", label: "Quartile rule"})
 viewof wh68 = Inputs.radio(new Map([["Tukey: up to 1.5·IQR", "tukey"], ["to min and max", "minmax"]]), {value: "tukey", label: "Whiskers"})
 ```
 
@@ -175,11 +175,11 @@ viewof wh68 = Inputs.radio(new Map([["Tukey: up to 1.5·IQR", "tukey"], ["to min
 ```
 :::
 
-With the course rule, $Q_3 = 2.5$. Interpolating at position $15.75$ gives $2 + 0.75 \cdot 1 = 2.75$, and R's default gives $2.25$. The value 7 is an outlier under all three rules.
+With the midpoint rule, $Q_3 = 2.5$. Interpolating at position $15.75$ gives $2 + 0.75 \cdot 1 = 2.75$, and R's default gives $2.25$. The value 7 is an outlier under all three rules.
 
 ## In R
 
-`summary()` gives the five numbers plus the mean, using the default rule of `quantile()`. `fivenum()` gives Tukey's "hinges", which here coincide with the course rule.
+`summary()` gives the five numbers plus the mean, using the default rule of `quantile()`. `fivenum()` gives Tukey's "hinges", which here coincide with the midpoint rule.
 
 ```{r}
 #| label: quartiles-r
@@ -277,7 +277,7 @@ check68 = (exact) => {
 }
 ```
 
-**2.** For the observations $2, 4, 4, 5, 7, 8, 9, 11, 30$, find the interquartile range using the course rule.
+**2.** For the observations $2, 4, 4, 5, 7, 8, 9, 11, 30$, find the interquartile range using the midpoint rule.
 
 ```{ojs}
 //| echo: false

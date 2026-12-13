@@ -126,7 +126,7 @@ viewof d310 = Inputs.select(pgfs310, {label: "Distribution"})
 ```
 :::
 
-The "sum of two dice" option shows one more thing: its PGF is the **square** of the PGF of one die. Multiplying the polynomials, the coefficient of $z^7$ collects all the ways to get $a + b = 7$, namely $6/36$. In general, for **independent** $X$ and $Y$, $G_{X+Y} = G_X \cdot G_Y$. We will prove it once we define independence of random variables, in lecture 4.
+The "sum of two dice" option shows one more thing: its PGF is the **square** of the PGF of one die. Multiplying the polynomials, the coefficient of $z^7$ collects all the ways to get $a + b = 7$, namely $6/36$. In general, for **independent** $X$ and $Y$, $G_{X+Y} = G_X \cdot G_Y$. We will prove it once we define [independence of random variables](../independent-random-variables/index.qmd).
 
 ## A trick with complex numbers: how likely is X to be a multiple of m?
 

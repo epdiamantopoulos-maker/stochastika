@@ -17,7 +17,7 @@ fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, big.mark = ",")
 pct <- function(x, d = 1) paste0(fmt(100 * x, d), "%")
 ```
 
-A spam filter does not just answer "spam" or "not spam". A statistical model, such as the logistic regression we will meet later in the course, gives each email an **estimated probability** of being spam. To turn that probability into a decision we must pick a **threshold** $a$: above $a$, the email goes to the junk folder. Which threshold should we choose?
+A spam filter does not just answer "spam" or "not spam". A statistical model, such as the logistic regression we will meet in a later post, gives each email an **estimated probability** of being spam. To turn that probability into a decision we must pick a **threshold** $a$: above $a$, the email goes to the junk folder. Which threshold should we choose?
 
 ## Every threshold, a confusion matrix
 

@@ -45,7 +45,7 @@ the counterpart of $\operatorname{Var}(X)$ $= E(X^2) - [E(X)]^2$.
 ::: {.callout-note}
 ## $n$ or $n - 1$?
 
-Here we divide by $n$, as in the course slides. R's `var()` and `sd()`, like most software, divide by $n - 1$. The $n - 1$ version is called the **sample variance** and is often also written $s^2$. When we want to estimate the variance of the **population** from a sample, dividing by $n - 1$ corrects a systematic underestimate. Why this happens is the subject of the post on unbiasedness, in the estimation section. For large $n$ the difference is negligible: the ratio of the two is $n/(n-1)$.
+Here we divide by $n$, as many descriptive statistics textbooks do. R's `var()` and `sd()`, like most software, divide by $n - 1$. The $n - 1$ version is called the **sample variance** and is often also written $s^2$. When we want to estimate the variance of the **population** from a sample, dividing by $n - 1$ corrects a systematic underestimate. Why this happens is the subject of the post on unbiasedness, in the estimation section. For large $n$ the difference is negligible: the ratio of the two is $n/(n-1)$.
 :::
 
 **Problem 1.** Find the variance and the standard deviation of the 20 observations
@@ -299,7 +299,7 @@ check69(1.5)
 
 **4.** A sample has $n = 10$, $\sum x_k = 50$ and $\sum x_k^2 = 290$. Find the standard deviation with the shortcut formula, dividing by $n$ and by $n - 1$.
 
-**5.** The course slides contain a matching exercise with samples from a normal, a double exponential (Laplace), a Cauchy and a Weibull distribution and the $(\gamma, \alpha)$ pairs $(69.9,\ 6693)$, $(0.06,\ 5.90)$, $(0.03,\ 2.96)$ and $(1.08,\ 4.46)$. Which pair belongs to which distribution? Why does the Cauchy give such large values?
+**5.** A classic matching exercise gives four samples, from a normal, a double exponential (Laplace), a Cauchy and a Weibull distribution, and the $(\gamma, \alpha)$ pairs $(69.9,\ 6693)$, $(0.06,\ 5.90)$, $(0.03,\ 2.96)$ and $(1.08,\ 4.46)$. Which pair belongs to which distribution? Why does the Cauchy give such large values?
 
 ::: {.callout-tip collapse="true"}
 ## Answers
