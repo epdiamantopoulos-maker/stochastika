@@ -2,7 +2,10 @@ project:
   type: website
   output-dir: _site
   # σχετικοί σύνδεσμοι στις ροές RSS → απόλυτοι (για R-bloggers κ.λπ.)
-  post-render: _scripts/fix_feed_links.py
+  # sitemap με τελικές διευθύνσεις και <link rel="canonical"> (Search Console)
+  post-render:
+    - _scripts/fix_feed_links.py
+    - _scripts/seo_canonical.py
   render:
     - "*.qmd"
     - "!STYLE_GUIDE.md"
