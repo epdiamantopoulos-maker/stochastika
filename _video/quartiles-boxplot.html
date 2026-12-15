@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Χρόνοι (σε λεπτά) που έκαναν 15 υπάλληλοι για να φτάσουν στη δουλειά:</div>
+  <svg id="d1" width="1080" height="400" style="position:absolute;left:0;top:560px"></svg>
+  <div class="big" id="q1" style="top:1020px">Πώς τα συνοψίζουμε σε <span class="hl">μία εικόνα</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Θηκόγραμμα (box plot)</div>
+  <svg id="bx" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m" style="top:1100px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Κανόνας <span class="hl">1,5 · IQR</span></div>
+  <div class="mid" id="s3b" style="top:520px">Ιδιάζουσα τιμή: πέρα από <span class="nw">Q₁ − 1,5 · IQR</span> ή <span class="nw">Q₃ + 1,5 · IQR</span>.</div>
+  <div class="mid" id="s3c" style="top:820px">Εδώ: <span class="nw">32 + 1,5 · 12 = 50</span>. Τα 75 λεπτά είναι ιδιάζουσα τιμή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Τεταρτημόρια και θηκόγραμμα, με λυμένες ασκήσεις:");
+const d = [12, 15, 18, 20, 20, 22, 24, 25, 27, 30, 32, 32, 38, 42, 75];   // Q1 = 20, M = 25, Q3 = 32 με κάθε συνήθη ορισμό
+const X = v => 100 + v / 80 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  const cnt = {}; let h = `<line x1="80" x2="920" y1="300" y2="300" stroke="#8796a8" stroke-width="4"/>`;
+  d.forEach((v, i) => { const k = (cnt[v] = (cnt[v] || 0) + 1); h += `<circle cx="${X(v)}" cy="${300 - k * 34}" r="15" fill="${v === 75 ? "#c62828" : "#4e79a7"}" opacity="${fadeIn(t, 0.8 + i * 0.15, 0.2)}"/>`; });
+  for (const v of [0, 20, 40, 60, 80]) h += `<text x="${X(v)}" y="350" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("d1").innerHTML = h;
+  document.getElementById("q1").style.opacity = fadeIn(t, 3.5);
+  // θηκόγραμμα βήμα-βήμα
+  const st = [7, 8.5, 10, 11.5, 13, 14.5], o = st.map(a => fadeIn(t, a)), Y0 = 260;
+  let b = `<line x1="80" x2="920" y1="520" y2="520" stroke="#8796a8" stroke-width="4"/>`;
+  for (const v of [0, 20, 40, 60, 80]) b += `<text x="${X(v)}" y="570" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  d.forEach(v => b += `<circle cx="${X(v)}" cy="470" r="10" fill="#c9d3df"/>`);
+  b += `<line x1="${X(25)}" x2="${X(25)}" y1="${Y0 - 110}" y2="${Y0 + 110}" stroke="#f28e2b" stroke-width="10" opacity="${o[0]}"/>
+    <rect x="${X(20)}" y="${Y0 - 110}" width="${X(32) - X(20)}" height="220" fill="#4e79a7" fill-opacity="0.25" stroke="#4e79a7" stroke-width="7" opacity="${o[1]}"/>
+    <line x1="${X(12)}" x2="${X(20)}" y1="${Y0}" y2="${Y0}" stroke="#4e79a7" stroke-width="6" opacity="${o[3]}"/><line x1="${X(32)}" x2="${X(42)}" y1="${Y0}" y2="${Y0}" stroke="#4e79a7" stroke-width="6" opacity="${o[3]}"/>
+    <line x1="${X(12)}" x2="${X(12)}" y1="${Y0 - 50}" y2="${Y0 + 50}" stroke="#4e79a7" stroke-width="6" opacity="${o[3]}"/><line x1="${X(42)}" x2="${X(42)}" y1="${Y0 - 50}" y2="${Y0 + 50}" stroke="#4e79a7" stroke-width="6" opacity="${o[3]}"/>
+    <circle cx="${X(75)}" cy="${Y0}" r="18" fill="#c62828" opacity="${o[4]}"/>
+    <text x="${X(25)}" y="${Y0 - 130}" text-anchor="middle" font-size="36" font-weight="800" fill="#f28e2b" opacity="${o[0]}">M = 25</text>
+    <text x="${X(20)}" y="${Y0 + 160}" text-anchor="end" font-size="36" font-weight="800" fill="#4e79a7" opacity="${o[1]}">Q₁ = 20</text>
+    <text x="${X(32)}" y="${Y0 + 160}" text-anchor="start" font-size="36" font-weight="800" fill="#4e79a7" opacity="${o[1]}">Q₃ = 32</text>`;
+  document.getElementById("bx").innerHTML = b;
+  const msg = ["Η διάμεσος χωρίζει τα δεδομένα στη μέση.", "Το κουτί: από το Q₁ στο Q₃, το μεσαίο 50%.", "IQR = Q₃ − Q₁ = 12", "Οι «μουστάκες» ως την πιο ακραία μη ιδιάζουσα τιμή.", "Η ιδιάζουσα τιμή σημειώνεται χωριστά."];
+  const k = st.filter(a => t >= a).length - 1;
+  document.getElementById("m").textContent = k >= 0 ? msg[Math.min(k, 4)] : "";
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

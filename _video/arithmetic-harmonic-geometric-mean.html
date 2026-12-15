@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 56px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Πας στη δουλειά με <span class="blue" style="font-weight:800">60 km/h</span> και γυρίζεις με <span class="blue" style="font-weight:800">40 km/h</span>.</div>
+  <div class="mid" id="q1" style="top:560px">Ποια είναι η μέση ταχύτητα;</div>
+  <div class="opt" id="o0" style="top:720px">Α. 50 km/h</div>
+  <div class="opt" id="o1" style="top:870px">Β. 48 km/h</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αρμονικός μέσος</div>
+  <div class="mid" style="top:290px">Για 120 km: 2 ώρες πήγαινε, 3 ώρες έλα. Συνολικά 240 km σε 5 ώρες:</div>
+  <div class="big hl" id="m1" style="top:580px">48 km/h</div>
+  <div class="mid" id="m2" style="top:780px;font-size:56px"><span class="nw">H = 2 / (1/60 + 1/40) = 48</span></div>
+  <div class="small" id="m3" style="top:920px">Για ρυθμούς σε ίσες αποστάσεις, ο σωστός μέσος είναι ο αρμονικός.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Γεωμετρικός μέσος</div>
+  <div class="mid" style="top:290px">Μια μετοχή ανεβαίνει <span class="green" style="font-weight:800">+50%</span> και μετά πέφτει <span class="red" style="font-weight:800">−50%</span>. Ο αριθμητικός μέσος λέει 0%.</div>
+  <div class="mid" id="g1" style="top:620px"><span class="nw">100 € → 150 € → <span class="red" style="font-weight:800">75 €</span></span></div>
+  <div class="mid" id="g2" style="top:760px;font-size:56px"><span class="nw">G = √(1,5 · 0,5) ≈ 0,866</span>: <span class="red" style="font-weight:800">−13,4%</span> ανά περίοδο</div>
+  <div class="small" id="g3" style="top:1000px">Για ποσοστά μεταβολής που πολλαπλασιάζονται, ο σωστός μέσος είναι ο γεωμετρικός.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Αριθμητικός, αρμονικός, γεωμετρικός: πότε ο καθένας;");
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 16.5], ["s3", 16.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("o0").style.opacity = fadeIn(t, 2.8);
+  document.getElementById("o1").style.opacity = fadeIn(t, 3.1);
+  document.getElementById("o1").className = "opt" + (t > 6 ? " ok" : "");
+  ["m1", "m2", "m3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 9 + k * 1.6));
+  ["g1", "g2", "g3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 19 + k * 1.8));
+};
+render(0);
+</script>
+</body></html>
