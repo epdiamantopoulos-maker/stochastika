@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 54px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα λεωφορείο φτάνει τυχαία, ομοιόμορφα μέσα σε <span class="blue" style="font-weight:800">θ λεπτά</span>. Το θ είναι άγνωστο.</div>
+  <div class="mid" id="q0" style="top:600px">Χρόνοι αναμονής σε 5 μέρες: 1,2 · 3,5 · 4,1 · 0,8 · 2,9</div>
+  <div class="big" id="q1" style="top:820px">Πόσο είναι το θ;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μέθοδος των ροπών</div>
+  <svg id="g" width="1080" height="380" style="position:absolute;left:0;top:300px"></svg>
+  <div class="st" id="t1" style="top:740px">1. Ροπή πληθυσμού: <span class="blue">E(X) = θ/2</span></div>
+  <div class="st" id="t2" style="top:840px">2. Ροπή δείγματος: <span class="blue">x̄ = 2,5</span></div>
+  <div class="st" id="t3" style="top:940px">3. Εξισώνουμε: θ/2 = 2,5</div>
+  <div class="big hl" id="t4" style="top:1060px">εκτίμηση: θ = 2x̄ = 5 λεπτά</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Η πιο παλιά γενική μέθοδος.</div>
+  <div class="mid" id="s3b" style="top:600px">Για k άγνωστες παραμέτρους, εξισώνεις τις k πρώτες ροπές και λύνεις το σύστημα.</div>
+  <div class="small" id="s3c" style="top:900px">Απλή και γρήγορη, συχνά δίνει καλές αρχικές τιμές για τη μέγιστη πιθανοφάνεια.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η μέθοδος των ροπών, με παραδείγματα:");
+const d = [1.2, 3.5, 4.1, 0.8, 2.9], X = v => 100 + v / 6 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q0").style.opacity = fadeIn(t, 2);
+  document.getElementById("q1").style.opacity = fadeIn(t, 4);
+  const th = fadeIn(t, 13.5);
+  let h = `<line x1="80" x2="920" y1="200" y2="200" stroke="#8796a8" stroke-width="4"/>`;
+  for (let v = 0; v <= 6; v++) h += `<text x="${X(v)}" y="250" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  d.forEach((v, i) => h += `<circle cx="${X(v)}" cy="170" r="16" fill="#4e79a7" opacity="${fadeIn(t, 7.5 + i * 0.25)}"/>`);
+  h += `<line x1="${X(2.5)}" x2="${X(2.5)}" y1="90" y2="200" stroke="#4e79a7" stroke-width="6" opacity="${fadeIn(t, 10)}"/><text x="${X(2.5)}" y="75" text-anchor="middle" font-size="36" font-weight="800" fill="#4e79a7" opacity="${fadeIn(t, 10)}">x̄</text>
+    <rect x="${X(0)}" y="120" width="${(X(5) - X(0)) * th}" height="80" fill="#f28e2b" opacity="0.2"/><line x1="${X(5)}" x2="${X(5)}" y1="90" y2="200" stroke="#f28e2b" stroke-width="7" opacity="${th}"/><text x="${X(5)}" y="75" text-anchor="middle" font-size="36" font-weight="800" fill="#f28e2b" opacity="${th}">θ = 5</text>`;
+  document.getElementById("g").innerHTML = h;
+  ["t1", "t2", "t3", "t4"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 8.5 + k * 1.6));
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

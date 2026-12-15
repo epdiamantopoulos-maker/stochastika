@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .row { position: absolute; left: 80px; width: 840px; height: 120px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; display: flex; align-items: center; font-size: 46px; font-weight: 700; box-sizing: border-box; padding: 0 28px; }
+  .row .a { width: 420px; color: #4a5a6b; } .row .b { color: #f28e2b; font-weight: 800; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Έχεις ένα δείγμα. Θέλεις <b>έναν αριθμό</b> για την άγνωστη παράμετρο.</div>
+  <div class="big" id="q1" style="top:560px">Ποιον τύπο χρησιμοποιείς;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Οι βασικοί σημειακοί εκτιμητές</div>
+  <div id="rows"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Πάντα με το <span class="hl">τυπικό σφάλμα</span> του.</div>
+  <div class="mid" id="s3b" style="top:700px">Ο μέσος 50 μετρήσεων με <span class="nw">s = 12</span>: <span class="nw">x̄ ± 12/√50 = x̄ ± 1,7</span>.</div>
+  <div class="small" id="s3c" style="top:960px">Μια εκτίμηση χωρίς μέτρο ακρίβειας λέει τη μισή αλήθεια.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Σημειακή εκτίμηση στην πράξη, με R:");
+const R = [["μέση τιμή μ", "x̄"], ["διακύμανση σ²", "s² (διά n − 1)"], ["ποσοστό p", "p̂ = x/n"], ["Poisson λ", "x̄"], ["εκθετική λ", "1/x̄"]];
+document.getElementById("rows").innerHTML = R.map(([a, b], i) => `<div class="row" id="r${i}" style="top:${300 + i * 150}px"><span class="a">${a}</span><span class="b">→ ${b}</span></div>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 5], ["s2", 5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  R.forEach((_, i) => { const e = document.getElementById("r" + i); e.style.opacity = fadeIn(t, 6 + i * 2); e.style.transform = `translateX(${(1 - ease((t - 6 - i * 2) / 0.5)) * 60}px)`; });
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

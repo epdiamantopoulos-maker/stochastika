@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 46px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+  .no { background: #c62828; color: #fff; box-shadow: none; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">95% διάστημα εμπιστοσύνης για το μ: <span class="nw blue" style="font-weight:800">(48,2, 53,1)</span>. Τι σημαίνει;</div>
+  <div class="opt" id="o0" style="top:600px">Α. Το μ είναι στο διάστημα με πιθανότητα 95%</div>
+  <div class="opt" id="o1" style="top:800px">Β. Η μέθοδος «πιάνει» το μ στο 95% των δειγμάτων</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">100 δείγματα, 100 διαστήματα</div>
+  <svg id="g" width="1080" height="880" style="position:absolute;left:0;top:290px"></svg>
+  <div class="mid" id="m" style="top:1200px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px;font-size:78px">Το μ είναι σταθερό. <span class="hl">Το διάστημα</span> είναι τυχαίο.</div>
+  <div class="mid" id="s3b" style="top:760px">Όταν υπολογίσεις ένα συγκεκριμένο διάστημα, είτε περιέχει το μ είτε όχι. Το «95%» αφορά τη <b>μέθοδο</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Τι σημαίνει (και τι δεν σημαίνει) το 95%:");
+const r = rng(86), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const I = Array.from({length: 100}, () => { const m = nrm() / Math.sqrt(25) * 10 + 50, h = 1.96 * 10 / 5; return [m - h, m + h]; });
+const X = v => 540 + (v - 50) * 70;
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 20], ["s3", 20, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("o0").style.opacity = fadeIn(t, 2);
+  document.getElementById("o1").style.opacity = fadeIn(t, 2.4);
+  document.getElementById("o0").className = "opt" + (t > 6 ? " no" : "");
+  document.getElementById("o1").className = "opt" + (t > 6 ? " ok" : "");
+  const n = Math.round(100 * ease((t - 9) / 7)); let miss = 0;
+  let h = `<line x1="${X(50)}" x2="${X(50)}" y1="0" y2="860" stroke="#1f2d3d" stroke-width="4"/><text x="${X(50) + 10}" y="30" font-size="34" font-weight="800" fill="#1f2d3d">μ</text>`;
+  I.slice(0, n).forEach(([a, b], i) => { const ok = a <= 50 && 50 <= b; if (!ok) miss++; h += `<line x1="${Math.max(90, X(a))}" x2="${Math.min(910, X(b))}" y1="${50 + i * 8.1}" y2="${50 + i * 8.1}" stroke="${ok ? "#4e79a7" : "#c62828"}" stroke-width="${ok ? 4 : 6}"/>`; });
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m").innerHTML = `Περιέχουν το μ: <span class="green" style="font-weight:800">${n - miss}</span> από ${n}`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>

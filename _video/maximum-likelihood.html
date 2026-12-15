@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .coin { display: inline-block; width: 74px; height: 74px; border-radius: 50%; margin-right: 10px; font-weight: 800; font-size: 36px; text-align: center; line-height: 74px; }
+  .K { background: #f2c14e; color: #7a5a00; } .G { background: #c9d3df; color: #4a5a6b; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα κέρμα, ίσως πειραγμένο. 10 ρίψεις:</div>
+  <div id="coins" style="position:absolute;left:80px;top:500px;width:860px"></div>
+  <div class="big" id="q1" style="top:680px">Ποια τιμή του p κάνει αυτό το αποτέλεσμα <span class="hl">πιο πιθανό</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Συνάρτηση πιθανοφάνειας</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">L(p) = p<sup>7</sup> (1 − p)<sup>3</sup></span></div>
+  <svg id="g" width="1080" height="680" style="position:absolute;left:0;top:420px"></svg>
+  <div class="mid" id="m" style="top:1170px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Μέγιστη πιθανοφάνεια: <span class="hl">p̂ = 7/10</span></div>
+  <div class="mid" id="s3b" style="top:700px">Λογαριθμίζεις, παραγωγίζεις, βάζεις ίσο με 0: <span class="nw">7/p − 3/(1 − p) = 0</span>.</div>
+  <div class="small" id="s3c" style="top:1000px">Η πιο διαδεδομένη μέθοδος εκτίμησης: συνεπής και, για μεγάλα δείγματα, η πιο αποτελεσματική.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η μέγιστη πιθανοφάνεια βήμα βήμα:");
+document.getElementById("coins").innerHTML = "ΚΚΓΚΚΚΓΚΓΚ".split("").map(c => `<span class="coin ${c === "Κ" ? "K" : "G"}">${c}</span>`).join("");
+const L = p => Math.pow(p, 7) * Math.pow(1 - p, 3), Lm = L(0.7), X = p => 100 + p * 800, Y = v => 560 - v / Lm * 500;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.querySelectorAll(".coin").forEach((c, i) => c.style.opacity = fadeIn(t, 0.6 + i * 0.15, 0.2));
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.8);
+  // ένας «ανιχνευτής» σαρώνει το p από 0,2 στο 0,95 και επιστρέφει στο 0,7
+  const u = (t - 8) / 9, p = u < 0 ? 0.2 : u < 0.55 ? 0.2 + 0.75 * ease(u / 0.55) : 0.95 - 0.25 * ease((u - 0.55) / 0.45);
+  const q = []; for (let x = 0; x <= 1.0001; x += 0.005) q.push(`${X(x)},${Y(L(x))}`);
+  document.getElementById("g").innerHTML = `<line x1="80" x2="920" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${q.join(" L")}" fill="none" stroke="#4e79a7" stroke-width="8"/>
+    <line x1="${X(p)}" x2="${X(p)}" y1="${Y(L(p))}" y2="560" stroke="#f28e2b" stroke-width="5" stroke-dasharray="10 8"/>
+    <circle cx="${X(p)}" cy="${Y(L(p))}" r="18" fill="#f28e2b"/>
+    ${[0, 0.25, 0.5, 0.75, 1].map(v => `<text x="${X(v)}" y="610" text-anchor="middle" font-size="34" fill="#8796a8">${String(v).replace(".", ",")}</text>`).join("")}`;
+  document.getElementById("m").innerHTML = `p = <span class="hl" style="font-weight:800">${p.toFixed(2).replace(".", ",")}</span>`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

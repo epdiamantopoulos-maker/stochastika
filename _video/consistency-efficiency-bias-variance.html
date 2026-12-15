@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .cap { position: absolute; width: 400px; text-align: center; font-size: 38px; font-weight: 800; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Αμερόληπτος εκτιμητής = «κατά μέσο όρο σωστός».</div>
+  <div class="big" id="q1" style="top:520px">Είναι πάντα ο <span class="hl">καλύτερος</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μεροληψία και διακύμανση</div>
+  <svg id="g" width="1080" height="1000" style="position:absolute;left:0;top:280px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px;font-size:64px"><span class="nw">MSE = μεροληψία² + διακύμανση</span></div>
+  <div class="mid" id="s3b" style="top:480px">Ένας ελαφρά μεροληπτικός εκτιμητής με μικρή διακύμανση μπορεί να πέφτει <b>πιο κοντά</b> από έναν αμερόληπτο που «σκορπίζει».</div>
+  <div class="small" id="s3c" style="top:960px">Συνέπεια: με μεγάλο n, ο εκτιμητής πλησιάζει την παράμετρο.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Συνέπεια, αποτελεσματικότητα, μεροληψία και διακύμανση:");
+const r = rng(81), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const cfg = [[0, 0.4, ["χωρίς μεροληψία", "μικρή διακύμανση"], "#3b8f3b"], [0, 1.4, ["χωρίς μεροληψία", "μεγάλη διακύμανση"], "#f28e2b"], [1.4, 0.4, ["με μεροληψία", "μικρή διακύμανση"], "#f28e2b"], [1.4, 1.4, ["με μεροληψία", "μεγάλη διακύμανση"], "#c62828"]];
+const pts = cfg.map(([b, s]) => Array.from({length: 20}, () => [b + s * nrm(), b * 0.6 + s * nrm()]));
+window.render = t => {
+  showScenes(t, [["s1", 0, 5], ["s2", 5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  let h = "";
+  cfg.forEach(([, , lab, col], k) => { const cx = k % 2 ? 710 : 290, cy = k < 2 ? 210 : 690, o = fadeIn(t, 6 + k * 1.6);
+    h += `<g opacity="${o}">${[4, 3, 2, 1].map(q => `<circle cx="${cx}" cy="${cy}" r="${q * 45}" fill="${q % 2 ? "#fff" : "#eef2f7"}" stroke="#c9d3df" stroke-width="3"/>`).join("")}<circle cx="${cx}" cy="${cy}" r="8" fill="#1f2d3d"/>`;
+    pts[k].forEach(([x, y], i) => { if (Math.hypot(x, y) * 45 < 180 && t > 6.5 + k * 1.6 + i * 0.05) h += `<circle cx="${cx + x * 45}" cy="${cy + y * 45}" r="10" fill="${col}"/>`; });
+    h += lab.map((l, q) => `<text x="${cx}" y="${cy + 222 + q * 38}" text-anchor="middle" font-size="32" font-weight="800" fill="${col}">${l}</text>`).join("") + `</g>`; });
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>
