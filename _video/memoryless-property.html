@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 54px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Η λάμπα έχει εκθετική διάρκεια ζωής με μέση τιμή 1.000 ώρες. Λειτουργεί ήδη <span class="blue" style="font-weight:800">1.000 ώρες</span>.</div>
+  <div class="mid" id="q1" style="top:640px">Πιθανότητα να αντέξει <b>άλλες 1.000</b>;</div>
+  <div class="opt" id="o0" style="top:820px">Α. Μικρότερη από μιας καινούργιας</div>
+  <div class="opt" id="o1" style="top:1000px">Β. Ίδια με μιας καινούργιας</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Έλλειψη μνήμης</div>
+  <div class="mid" style="top:290px;font-size:54px"><span class="nw">P(X &gt; t + a | X &gt; a) = P(X &gt; t)</span></div>
+  <svg id="g" width="1080" height="660" style="position:absolute;left:0;top:420px"></svg>
+  <div class="mid" id="m2" style="top:1060px;font-size:54px">Η ουρά μετά το a είναι <b>ίδιο σχήμα</b>, απλώς μικρότερη. Στην κλίμακα της, ξεκινά από την αρχή.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px"><span class="nw">e<sup>−1</sup> ≈ <span class="hl">37%</span></span></div>
+  <div class="mid" id="s3b" style="top:520px">και για την καινούργια, και για τη «μεταχειρισμένη».</div>
+  <div class="small" id="s3c" style="top:780px">Η ανθρώπινη ζωή δεν είναι έτσι: ένας 90χρονος δεν έχει την προσδόκιμη ζωή ενός νεογέννητου. Η εκθετική είναι η μόνη συνεχής κατανομή χωρίς μνήμη.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η απόδειξη και η γεωμετρική εικόνα:");
+const L = 100, R = 900, B = 560, X = v => L + v / 4 * (R - L), Y = v => B - v * 500;
+const curve = (a, b, sc = 1, sh = 0) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.02) p.push(`${X(x + sh)},${Y(sc * Math.exp(-x))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  document.getElementById("o0").style.opacity = fadeIn(t, 3.2);
+  document.getElementById("o1").style.opacity = fadeIn(t, 3.5);
+  document.getElementById("o1").className = "opt" + (t > 6.8 ? " ok" : "");
+  // η ουρά μετά το a = 1 μεγεθύνεται κατά e και μετακινείται στο 0: συμπίπτει με την αρχική
+  const m = ease((t - 12) / 3), sc = Math.exp(1 * m) * Math.exp(-1), sh = 1 - m;
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${curve(0, 4)}" fill="none" stroke="#4e79a7" stroke-width="8" opacity="${fadeIn(t, 9)}"/>
+    <line x1="${X(1)}" x2="${X(1)}" y1="${Y(1) - 10}" y2="${B}" stroke="#1f2d3d" stroke-width="4" stroke-dasharray="10 8" opacity="${fadeIn(t, 10) * (1 - m)}"/>
+    <path d="M${curve(0, 3, sc / Math.exp(-0), sh).replace(/NaN/g, "0")}" fill="none" stroke="#f28e2b" stroke-width="8" stroke-dasharray="20 10" opacity="${fadeIn(t, 10.5)}"/>
+    <text x="${X(1) + 12}" y="${B + 50}" font-size="36" font-weight="700" fill="#1f2d3d" opacity="${1 - m}">a = 1.000 ώρες</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 15.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

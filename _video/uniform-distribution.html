@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Το λεωφορείο περνά κάθε <span class="blue" style="font-weight:800">15 λεπτά</span>. Φτάνεις στη στάση σε τυχαία στιγμή.</div>
+  <div class="big" id="q1" style="top:640px">Πιθανότητα να περιμένεις πάνω από <span class="hl">10 λεπτά</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ομοιόμορφη κατανομή U(0, 15)</div>
+  <svg id="g" width="1080" height="720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1070px"><span class="nw">P(X &gt; 10) = 5/15 = <span class="hl" style="font-weight:800">1/3</span></span></div>
+  <div class="mid" id="m2" style="top:1180px"><span class="nw">E(X) = 7,5 λεπτά</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Πιθανότητα = <span class="hl">λόγος μηκών</span>.</div>
+  <div class="mid" id="s3b" style="top:600px">Διαστήματα ίσου μήκους μέσα στο [α, β] έχουν ίση πιθανότητα.</div>
+  <div class="mid" id="s3c" style="top:860px"><span class="nw">Var X = (β − α)² / 12</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η ομοιόμορφη κατανομή με λυμένες ασκήσεις:");
+const L = 120, R = 870, X = v => L + v / 15 * (R - L), B = 560, H = 380;
+// 40 «τυχαίοι» χρόνοι αναμονής που πέφτουν σαν κουκκίδες
+const r = rng(48), w = Array.from({length: 40}, () => 15 * r());
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 18.5], ["s3", 18.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const sh = fadeIn(t, 10.5);
+  let h = `<rect x="${X(0)}" y="${B - H}" width="${X(15) - X(0)}" height="${H}" fill="#4e79a7" opacity="0.2"/>
+    <rect x="${X(10)}" y="${B - H}" width="${X(15) - X(10)}" height="${H}" fill="#f28e2b" opacity="${0.75 * sh}"/>
+    <line x1="${X(0)}" x2="${X(15)}" y1="${B - H}" y2="${B - H}" stroke="#4e79a7" stroke-width="8"/>
+    <line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <text x="${X(0) - 14}" y="${B - H + 12}" text-anchor="end" font-size="34" fill="#4e79a7" font-weight="700">1/15</text>`;
+  for (const v of [0, 5, 10, 15]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="38" font-weight="700" fill="#4a5a6b">${v}</text>`;
+  w.forEach((v, k) => { const o = ease((t - 6.8 - k * 0.08) / 0.3); h += `<circle cx="${X(v)}" cy="${B + 100}" r="11" fill="${v > 10 && sh > 0 ? "#f28e2b" : "#4e79a7"}" opacity="${o}"/>`; });
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m1").style.opacity = fadeIn(t, 11.5);
+  document.getElementById("m2").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

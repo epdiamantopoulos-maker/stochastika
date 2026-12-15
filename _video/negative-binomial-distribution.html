@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .s { display: inline-block; width: 70px; height: 70px; border-radius: 50%; margin: 0 8px 10px 0; font-weight: 800; font-size: 40px; text-align: center; line-height: 70px; color: #fff; }
+  .hit { background: #3b8f3b; } .mis { background: #c9d3df; color: #4a5a6b; }
+  .row { position: absolute; left: 80px; width: 860px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένας παίκτης ευστοχεί στο τρίποντο με πιθανότητα <span class="blue" style="font-weight:800">40%</span>.</div>
+  <div class="big" id="q1" style="top:520px">Πόσα σουτ χρειάζεται για <span class="hl">3 εύστοχα</span>;</div>
+  <div class="row" id="r1" style="top:900px"></div>
+  <div class="row" id="r2" style="top:1000px"></div>
+  <div class="row" id="r3" style="top:1100px"></div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αρνητική διωνυμική, r = 3, p = 0,4</div>
+  <div class="mid" style="top:290px;font-size:54px"><span class="nw">P(X = k) = C(k − 1, 2) · 0,4³ · 0,6<sup>k−3</sup></span></div>
+  <svg id="h" width="1080" height="700" style="position:absolute;left:0;top:420px"></svg>
+  <div class="big" id="m2" style="top:1180px"><span class="nw">E(X) = r/p = <span class="hl">7,5</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px;font-size:80px">Αναμονή για την 1η + για τη 2η + για την 3η επιτυχία.</div>
+  <div class="mid" id="s3b" style="top:780px">Η αρνητική διωνυμική είναι <b>άθροισμα r γεωμετρικών</b>, γι' αυτό <span class="nw">E(X) = r · (1/p)</span>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η αρνητική διωνυμική με διαδραστικά:");
+// τρεις «τυχαίες» σειρές σουτ μέχρι το 3ο εύστοχο
+const r = rng(46), rows = [0, 1, 2].map(() => { const s = []; let h = 0; while (h < 3) { const x = r() < 0.4; s.push(x); if (x) h++; } return s; });
+rows.forEach((s, i) => document.getElementById("r" + (i + 1)).innerHTML = s.map(x => `<span class="s ${x ? "hit" : "mis"}">${x ? "✓" : "✗"}</span>`).join("") + `<span style="font-size:44px;font-weight:800;margin-left:10px;vertical-align:top;line-height:70px">${s.length} σουτ</span>`);
+const C = k => (k - 1) * (k - 2) / 2;
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.5);
+  ["r1", "r2", "r3"].forEach((id, i) => document.getElementById(id).style.opacity = fadeIn(t, 3 + i * 1.2));
+  const B = 620; let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 3; k <= 20; k++) { const p = C(k) * 0.064 * Math.pow(0.6, k - 3), f = ease((t - 9 - (k - 3) * 0.12) / 0.4), H = p / 0.14 * 520 * f, cx = 90 + (k - 3) * 46;
+    h += `<rect x="${cx}" y="${B - H}" width="38" height="${H}" rx="5" fill="#4e79a7"/>${k % 5 === 0 || k === 3 ? `<text x="${cx + 19}" y="${B + 46}" text-anchor="middle" font-size="34" font-weight="700" fill="#4a5a6b">${k}</text>` : ""}`; }
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>

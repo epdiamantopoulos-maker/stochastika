@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .lg { position: absolute; left: 80px; font-size: 50px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Μια λάμπα LED έχει μέση διάρκεια ζωής <span class="blue" style="font-weight:800">1.000 ώρες</span>.</div>
+  <div class="big" id="q1" style="top:560px">Τι ποσοστό των λαμπών «σβήνει» πριν από τον μέσο όρο;</div>
+  <div class="big hl" id="q2" style="top:1000px">Όχι 50%.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Εκθετική κατανομή, λ = 1/1.000</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">f(x) = λ e<sup>−λx</sup></span>, <span class="nw">P(X &gt; x) = e<sup>−λx</sup></span></div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:420px"></svg>
+  <div class="lg" id="l1" style="top:1100px">πριν από τις 1.000 ώρες: <span class="hl">1 − e<sup>−1</sup> ≈ 63%</span></div>
+  <div class="lg" id="l2" style="top:1190px">διάμεσος: <span class="green">ln 2 / λ ≈ 693 ώρες</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Ο χρόνος <span class="hl">μέχρι το πρώτο γεγονός</span>.</div>
+  <div class="mid" id="s3b" style="top:600px">Αν τα γεγονότα έρχονται σαν Poisson με ρυθμό λ, ο χρόνος αναμονής είναι εκθετικός με μέση τιμή 1/λ.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η εκθετική κατανομή με διαδραστικά:");
+const L = 100, R = 900, B = 540, X = v => L + v / 4000 * (R - L), Y = v => B - v * 1000 * 440, f = x => Math.exp(-x / 1000) / 1000;
+const path = (a, b) => { const p = []; for (let x = a; x <= b + 1e-9; x += 20) p.push(`${X(x)},${Y(f(x))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 4.5);
+  const g = ease((t - 8) / 2), sh = fadeIn(t, 11);
+  let h = `<path d="M${X(0)},${B} L${path(0, 1000)} L${X(1000)},${B} Z" fill="#f28e2b" opacity="${0.55 * sh}"/>
+    <path d="M${path(0, 4000 * g)}" fill="none" stroke="#4e79a7" stroke-width="8"/>
+    <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${X(693)}" x2="${X(693)}" y1="${Y(f(693))}" y2="${B}" stroke="#3b8f3b" stroke-width="7" opacity="${fadeIn(t, 13.5)}"/>
+    <line x1="${X(1000)}" x2="${X(1000)}" y1="${Y(f(1000)) - 40}" y2="${B}" stroke="#1f2d3d" stroke-width="5" stroke-dasharray="10 8" opacity="${sh}"/>
+    <text x="${X(1000) + 12}" y="${Y(f(1000)) - 40}" font-size="34" font-weight="700" fill="#1f2d3d" opacity="${sh}">μέση τιμή</text>`;
+  for (const v of [0, 1000, 2000, 3000, 4000]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" fill="#8796a8">${v.toLocaleString("el-GR")}</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("l1").style.opacity = fadeIn(t, 11.5);
+  document.getElementById("l2").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+};
+render(0);
+</script>
+</body></html>

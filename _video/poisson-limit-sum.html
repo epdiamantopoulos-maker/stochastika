@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">1.000 οδηγοί περνούν από μια διασταύρωση. Ο καθένας έχει πιθανότητα <span class="blue" style="font-weight:800">0,3%</span> να τρακάρει.</div>
+  <div class="big" id="q1" style="top:680px">Διωνυμική με n = 1.000; Υπάρχει πιο εύκολος δρόμος.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">B(n, 3/n) → Poisson(3)</div>
+  <svg id="h" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="nn" style="top:1130px;font-size:80px"></div>
+  <div class="small" id="lg" style="top:1260px"><span class="blue">■</span> διωνυμική · <span class="hl">━</span> Poisson(3)</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Μεγάλο n, μικρό p: <span class="nw">B(n, p) ≈ Poisson(np)</span></div>
+  <div class="mid" id="s3b" style="top:520px">Και ένα δώρο: άθροισμα ανεξάρτητων Poisson είναι Poisson.</div>
+  <div class="big hl" id="s3c" style="top:820px;font-size:76px"><span class="nw">Poisson(2) + Poisson(3)</span><br><span class="nw">= Poisson(5)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Δες τη σύγκλιση με διαδραστικό και την απόδειξη:");
+const binom = (n, p) => { const q = [Math.pow(1 - p, n)]; for (let k = 1; k <= 10; k++) q.push(k <= n ? q[k - 1] * (n - k + 1) / k * p / (1 - p) : 0); return q; };
+const pois = [0]; pois[0] = Math.exp(-3); for (let k = 1; k <= 10; k++) pois.push(pois[k - 1] * 3 / k);
+const NS = [6, 10, 20, 50, 1000];
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  const i = Math.max(0, Math.min(4, Math.floor((t - 7.5) / 2.2))), n = NS[i], b = binom(n, 3 / n), B = 660;
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 0; k <= 10; k++) {
+    const cx = 100 + k * 74, H = b[k] / 0.33 * 600, Hp = pois[k] / 0.33 * 600;
+    h += `<rect x="${cx}" y="${B - H}" width="60" height="${H}" rx="6" fill="#4e79a7"/>
+      <line x1="${cx - 6}" x2="${cx + 66}" y1="${B - Hp}" y2="${B - Hp}" stroke="#f28e2b" stroke-width="8"/>
+      <text x="${cx + 30}" y="${B + 48}" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${k}</text>`;
+  }
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("nn").innerHTML = `n = <span class="blue">${n.toLocaleString("el-GR")}</span>, p = 3/${n.toLocaleString("el-GR")}`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>
