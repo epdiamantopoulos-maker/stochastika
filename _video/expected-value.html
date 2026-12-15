@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ποντάρεις 1 € στο <span class="red" style="font-weight:800">κόκκινο</span> στη ρουλέτα: 18 κόκκινα, 18 μαύρα και το 0.</div>
+  <div class="big" id="q1" style="top:640px">Πόσα κερδίζεις «κατά μέσο όρο»;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αναμενόμενη τιμή = κέντρο βάρους</div>
+  <div class="mid" style="top:290px;font-size:54px">X με τιμές 0, 1, 2, 3 και πιθανότητες 0,1 · 0,2 · 0,3 · 0,4</div>
+  <svg id="see" width="1080" height="700" style="position:absolute;left:0;top:500px"></svg>
+  <div class="mid" id="ev" style="top:1230px"><span class="nw">E(X) = Σ x · p(x) = <span class="hl" style="font-weight:800">2</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Ρουλέτα, κέρδος ανά 1 €:</div><div class="mid" style="top:400px;font-size:52px"><span class="nw">E = 18/37 · 1 + 19/37 · (−1)</span></div>
+  <div class="big red" id="s3b" style="top:520px">= −1/37 ≈ −2,7 λεπτά</div>
+  <div class="mid" id="s3c" style="top:850px">Σε κάθε παιχνίδι μπορεί να κερδίσεις. Σε χιλιάδες παιχνίδια, το καζίνο κερδίζει πάντα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ισορρόπησε τη «τραμπάλα» της E(X):");
+const p = [0.1, 0.2, 0.3, 0.4], X = v => 160 + v * 240;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 18.5], ["s3", 18.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  // το υπομόχλιο ξεκινά στο 0,5 και γλιστρά στο 2· η δοκός γέρνει ανάλογα με τη ροπή
+  const fx = 0.5 + 1.5 * ease((t - 8.5) / 5), tq = p.reduce((s, q, v) => s + q * (v - fx), 0);
+  const ang = Math.max(-14, Math.min(14, tq * 12)), cy = 380, cx = X(fx);
+  let h = `<g transform="rotate(${ang} ${cx} ${cy})">
+    <rect x="${X(0) - 60}" y="${cy - 14}" width="${X(3) - X(0) + 120}" height="28" rx="10" fill="#8796a8"/>`;
+  p.forEach((q, v) => { const hh = q * 600; h += `<rect x="${X(v) - 50}" y="${cy - 14 - hh}" width="100" height="${hh}" rx="10" fill="#4e79a7"/>
+      <text x="${X(v)}" y="${cy - 30 - hh}" text-anchor="middle" font-size="36" font-weight="700" fill="#4e79a7">${String(q).replace(".", ",")}</text>
+      <text x="${X(v)}" y="${cy + 70}" text-anchor="middle" font-size="40" font-weight="800" fill="#4a5a6b">${v}</text>`; });
+  h += `</g><path d="M${cx},${cy + 14} L${cx - 50},${cy + 140} L${cx + 50},${cy + 140} Z" fill="#f28e2b"/>
+    <line x1="80" x2="920" y1="${cy + 140}" y2="${cy + 140}" stroke="#c9d3df" stroke-width="6"/>`;
+  document.getElementById("see").innerHTML = h;
+  document.getElementById("ev").style.opacity = fadeIn(t, 14);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

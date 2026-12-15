@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .m { position: absolute; left: 80px; font-size: 54px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις 3 κέρματα. X = πλήθος κορωνών.</div>
+  <div class="big" id="q1" style="top:500px">P(X <span class="hl">&lt;</span> 2) ή P(X <span class="hl">≤</span> 2);</div>
+  <div class="mid" id="q2" style="top:760px">Ένα σύμβολο αλλάζει την απάντηση από <span class="blue" style="font-weight:800">1/2</span> σε <span class="blue" style="font-weight:800">7/8</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Συνάρτηση κατανομής F(x) = P(X ≤ x)</div>
+  <svg id="cdf" width="1080" height="820" style="position:absolute;left:0;top:300px"></svg>
+  <div class="m" id="m1" style="top:1160px">P(X &lt; 2) = F(1) = <span class="blue">1/2</span></div>
+  <div class="m" id="m2" style="top:1250px">P(X ≤ 2) = F(2) = <span class="hl">7/8</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Μια σκάλα που ανεβαίνει από το 0 στο 1.</div>
+  <div class="mid" id="s3b" style="top:700px">Κάθε σκαλοπάτι έχει ύψος <span class="nw">P(X = x)</span>.</div>
+  <div class="mid" id="s3c" style="top:900px"><span class="nw">P(a &lt; X ≤ b) = F(b) − F(a)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Δες τη σκάλα της F(x) για όποια κατανομή θέλεις:");
+const pm = [1 / 8, 3 / 8, 3 / 8, 1 / 8], F = [1 / 8, 1 / 2, 7 / 8, 1];
+const L = 150, R = 900, T = 40, B = 700, X = v => L + (v + 1) / 5 * (R - L), Y = v => B - v * (B - T);
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.5);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.2);
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/><line x1="${L}" x2="${L}" y1="${T}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (const v of [0, 0.5, 1]) h += `<text x="${L - 16}" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${["0", "1/2", "1"][[0, 0.5, 1].indexOf(v)]}</text><line x1="${L}" x2="${R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e3e8ef" stroke-width="2"/>`;
+  for (let x = 0; x <= 3; x++) h += `<text x="${X(x)}" y="${B + 50}" text-anchor="middle" font-size="36" fill="#4a5a6b" font-weight="700">${x}</text>`;
+  // σκαλοπάτια: εμφανίζονται ένα-ένα
+  for (let k = 0; k <= 3; k++) {
+    const f = ease((t - 7.5 - k * 1.2) / 0.8); if (f <= 0) continue;
+    const x1 = X(k), x2 = k < 3 ? X(k + 1) : R, y = Y(F[k]), y0 = Y(k ? F[k - 1] : 0);
+    h += `<line x1="${x1}" x2="${x1}" y1="${y0}" y2="${y0 + (y - y0) * f}" stroke="#f28e2b" stroke-width="5" stroke-dasharray="8 6"/>
+      <line x1="${x1}" x2="${x1 + (x2 - x1) * f}" y1="${y}" y2="${y}" stroke="#4e79a7" stroke-width="9"/>
+      <circle cx="${x1}" cy="${y}" r="13" fill="#4e79a7"/>
+      <text x="${x1 + 20}" y="${y - 18}" font-size="34" font-weight="700" fill="#f28e2b" opacity="${f}">+${["1/8", "3/8", "3/8", "1/8"][k]}</text>`;
+  }
+  h += `<line x1="${L}" x2="${X(0)}" y1="${B}" y2="${B}" stroke="#4e79a7" stroke-width="9" opacity="${fadeIn(t, 7.2)}"/>`;
+  document.getElementById("cdf").innerHTML = h;
+  document.getElementById("m1").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("m2").style.opacity = fadeIn(t, 15);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>
