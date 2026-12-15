@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .ball { display: inline-block; width: 70px; height: 70px; border-radius: 50%; margin: 6px; }
+  .rb { background: #c62828; } .bb { background: #4e79a7; }
+  .urn { position: absolute; top: 560px; width: 380px; height: 330px; border: 6px solid #8796a8; border-top: none; border-radius: 0 0 60px 60px; box-sizing: border-box; padding: 40px 20px; text-align: center; }
+  .ul { position: absolute; top: 910px; width: 380px; text-align: center; font-size: 50px; font-weight: 800; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα κέρμα για να διαλέξεις δοχείο, και τραβάς μία μπάλα.</div>
+  <div class="urn" style="left:90px"><span class="ball rb"></span><span class="ball rb"></span><span class="ball rb"></span><span class="ball bb"></span><span class="ball bb"></span></div>
+  <div class="urn" style="left:560px"><span class="ball rb"></span><span class="ball bb"></span><span class="ball bb"></span><span class="ball bb"></span><span class="ball bb"></span></div>
+  <div class="ul" style="left:90px">Ι: 3 από 5</div>
+  <div class="ul" style="left:560px">ΙΙ: 1 από 5</div>
+  <div class="big" id="q1" style="top:1080px">P(<span class="red">κόκκινη</span>) = ;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Σπάμε το πρόβλημα σε σενάρια</div>
+  <svg id="area" width="1080" height="700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="f1" style="top:1060px;font-size:54px"><span class="nw">½ · 3/5 + ½ · 1/5 = <span class="hl" style="font-weight:800">2/5</span></span></div>
+  <div class="small" id="f2" style="top:1170px">Η κόκκινη επιφάνεια είναι το 40% του τετραγώνου.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Ολική πιθανότητα</div>
+  <div class="mid" style="top:520px;font-size:54px"><span class="nw">P(B) = Σ P(Aᵢ) · P(B | Aᵢ)</span></div>
+  <div class="mid" id="s3b" style="top:720px">Ένας <span class="blue" style="font-weight:800">σταθμισμένος μέσος</span> των πιθανοτήτων σε κάθε σενάριο.</div>
+  <div class="small" id="s3c" style="top:1000px">Τα σενάρια πρέπει να είναι ξένα μεταξύ τους και να καλύπτουν όλο τον δειγματικό χώρο.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Άλλαξε τα σενάρια στο διαδραστικό διάγραμμα εμβαδών:");
+const scenes = [["s1", 0, 7], ["s2", 7, 18], ["s3", 18, 26.5], ["s4", 26.5, 30.5]];
+const ar = document.getElementById("area");
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 3);
+  // τετράγωνο: αριστερά δοχείο Ι (πλάτος ½), δεξιά ΙΙ· το κόκκινο γεμίζει από κάτω
+  const L = 140, T = 60, S = 600, g1 = ease((t - 8.5) / 1.5) * 0.6, g2 = ease((t - 10) / 1.5) * 0.2;
+  ar.innerHTML = `<rect x="${L}" y="${T}" width="${S}" height="${S}" fill="#dfe8f2" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${L + S / 2}" y1="${T}" x2="${L + S / 2}" y2="${T + S}" stroke="#8796a8" stroke-width="4"/>
+    <rect x="${L}" y="${T + S - S * g1}" width="${S / 2}" height="${S * g1}" fill="#c62828" opacity="0.8"/>
+    <rect x="${L + S / 2}" y="${T + S - S * g2}" width="${S / 2}" height="${S * g2}" fill="#c62828" opacity="0.8"/>
+    <text x="${L + S / 4}" y="${T - 14}" text-anchor="middle" font-size="44" font-weight="800" fill="#4e79a7">Ι (½)</text>
+    <text x="${L + 3 * S / 4}" y="${T - 14}" text-anchor="middle" font-size="44" font-weight="800" fill="#4e79a7">ΙΙ (½)</text>
+    <text x="${L + S + 24}" y="${T + S - S * 0.6 + 14}" font-size="40" font-weight="700" fill="#c62828" opacity="${g1 > 0.59 ? 1 : 0}">3/5</text>
+    <text x="${L + S + 24}" y="${T + S - S * 0.2 + 14}" font-size="40" font-weight="700" fill="#c62828" opacity="${g2 > 0.19 ? 1 : 0}">1/5</text>`;
+  document.getElementById("f1").style.opacity = fadeIn(t, 12);
+  document.getElementById("f2").style.opacity = fadeIn(t, 14);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

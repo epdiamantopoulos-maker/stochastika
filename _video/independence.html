@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 54px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα ζάρι. A = «άρτιο», B = «περιττό». Δεν μπορούν να συμβούν μαζί.</div>
+  <div class="big" style="top:560px">Είναι ανεξάρτητα;</div>
+  <div class="opt" id="o0" style="top:800px">Ναι, δεν «αγγίζονται»</div>
+  <div class="opt" id="o1" style="top:950px">Όχι, είναι εξαρτημένα</div>
+</div>
+<div class="scene" id="s2">
+  <div class="big red" style="top:300px">Εξαρτημένα!</div>
+  <div class="mid" style="top:480px">Αν μάθεις ότι έγινε το A, ξέρεις <b>με βεβαιότητα</b> ότι δεν έγινε το B.</div>
+  <div class="mid" style="top:800px"><span class="nw">P(B | A) = 0</span>, ενώ <span class="nw">P(B) = 1/2</span>.</div>
+  <div class="small" style="top:1000px">Ασυμβίβαστα με θετικές πιθανότητες δεν είναι ποτέ ανεξάρτητα.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ανεξαρτησία</div>
+  <div class="mid" style="top:290px">Η πληροφορία για το A <span class="green" style="font-weight:800">δεν αλλάζει</span> την πιθανότητα του B:</div>
+  <svg id="sq" width="1080" height="640" style="position:absolute;left:0;top:500px"></svg>
+  <div class="mid" id="f3" style="top:1200px"><span class="nw">P(A ∩ B) = P(A) · P(B)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Παίξε με το διάγραμμα εμβαδών και δες πότε είναι ανεξάρτητα:");
+const sq = document.getElementById("sq");
+const scenes = [["s1", 0, 8], ["s2", 8, 15.5], ["s3", 15.5, 26.5], ["s4", 26.5, 30.5]];
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("o0").style.opacity = fadeIn(t, 2.5);
+  document.getElementById("o1").style.opacity = fadeIn(t, 2.9);
+  document.getElementById("o1").className = "opt" + (t > 6.3 ? " ok" : "");
+  // τετράγωνο εμβαδού 1: το A πιάνει πλάτος pa, το B ύψος pb σε όλο το πλάτος
+  const pa = 0.5 + 0.15 * Math.sin(Math.max(0, t - 19) * 1.1), pb = 0.4;
+  const L = 140, T = 20, S = 600, wA = S * pa, hB = S * pb;
+  sq.innerHTML = `<rect x="${L}" y="${T}" width="${S}" height="${S}" fill="#fff" stroke="#8796a8" stroke-width="4"/>
+    <rect x="${L}" y="${T}" width="${wA}" height="${S}" fill="#4e79a7" opacity="0.25"/>
+    <rect x="${L}" y="${T + S - hB}" width="${S}" height="${hB}" fill="#f28e2b" opacity="0.35"/>
+    <rect x="${L}" y="${T + S - hB}" width="${wA}" height="${hB}" fill="none" stroke="#1f2d3d" stroke-width="5"/>
+    <text x="${L + wA / 2}" y="${T + 70}" text-anchor="middle" font-size="56" font-weight="800" fill="#4e79a7">A</text>
+    <text x="${L + S + 30}" y="${T + S - hB / 2 + 20}" font-size="56" font-weight="800" fill="#f28e2b">B</text>
+    <text x="${L + wA / 2}" y="${T + S - hB / 2 + 16}" text-anchor="middle" font-size="40" font-weight="700" fill="#1f2d3d">A ∩ B</text>
+    <text x="${L}" y="${T + S + 0}" dy="-0" font-size="1"></text>`;
+  document.getElementById("f3").style.opacity = fadeIn(t, 17.5);
+};
+render(0);
+</script>
+</body></html>

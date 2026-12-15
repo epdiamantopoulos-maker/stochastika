@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .door { position: absolute; top: 560px; width: 230px; height: 380px; border-radius: 16px 16px 0 0; background: #8c5a3c; color: #fff; font-size: 90px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 10px #6e4329; }
+  .door.open { background: #f1e6d8; color: #1f2d3d; font-size: 120px; box-shadow: inset 0 0 0 10px #c9b59c; }
+  .door.pick { outline: 10px solid #f28e2b; outline-offset: 6px; }
+  .bar { position: absolute; left: 80px; height: 100px; border-radius: 14px; }
+  .bl { position: absolute; left: 80px; font-size: 46px; font-weight: 700; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Πίσω από μία πόρτα υπάρχει αυτοκίνητο. Διαλέγεις την <span class="hl" style="font-weight:800">1</span>.</div>
+  <div class="door" id="d1" style="left:80px">1</div>
+  <div class="door" id="d2" style="left:385px">2</div>
+  <div class="door" id="d3" style="left:690px">3</div>
+  <div class="mid" id="s1b" style="top:1000px">Ο παρουσιαστής, που ξέρει, ανοίγει την 3: κατσίκα.</div>
+  <div class="big" id="s1c" style="top:1180px">Αλλάζεις;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">1.000 παιχνίδια</div>
+  <div class="bl" style="top:420px">Μένω στην πόρτα μου</div>
+  <div class="bar" id="b1" style="top:490px;background:#4e79a7"></div>
+  <div class="bl" id="v1" style="top:610px;color:#4e79a7"></div>
+  <div class="bl" style="top:760px">Αλλάζω πόρτα</div>
+  <div class="bar" id="b2" style="top:830px;background:#f28e2b"></div>
+  <div class="bl" id="v2" style="top:950px;color:#f28e2b"></div>
+  <div class="mid" id="nn" style="top:1120px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Η αλλαγή κερδίζει με πιθανότητα <span class="hl">2/3</span>.</div>
+  <div class="mid" id="s3b" style="top:700px">Η πρώτη σου επιλογή είναι σωστή μόνο 1 στις 3 φορές. Ο παρουσιαστής <b>δεν αλλάζει</b> αυτό.</div>
+  <div class="small" id="s3c" style="top:1040px">Φαντάσου 100 πόρτες: διαλέγεις μία και ανοίγει τις 98 κατσίκες. Θα έμενες;</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Παίξε το παιχνίδι με τις πόρτες:");
+// 1.000 προβλέψιμα παιχνίδια
+const r = rng(2027), car = Array.from({length: 1000}, () => Math.floor(3 * r()));
+const scenes = [["s1", 0, 8.5], ["s2", 8.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]];
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("d1").className = "door" + (t > 2 ? " pick" : "");
+  const o = t > 3.5;
+  document.getElementById("d3").className = "door" + (o ? " open" : "");
+  document.getElementById("d3").textContent = o ? "🐐" : "3";
+  document.getElementById("s1b").style.opacity = fadeIn(t, 3.5);
+  document.getElementById("s1c").style.opacity = fadeIn(t, 5.5);
+  const n = Math.round(1000 * ease((t - 9.5) / 8));
+  let stay = 0; for (let i = 0; i < n; i++) if (car[i] === 0) stay++;
+  const sw = n - stay, w = 840 / 1000 * 1.4;
+  document.getElementById("b1").style.width = Math.min(840, stay * w) + "px";
+  document.getElementById("b2").style.width = Math.min(840, sw * w) + "px";
+  document.getElementById("v1").textContent = `${stay} νίκες` + (n ? ` (${Math.round(100 * stay / n)}%)` : "");
+  document.getElementById("v2").textContent = `${sw} νίκες` + (n ? ` (${Math.round(100 * sw / n)}%)` : "");
+  document.getElementById("nn").innerHTML = `παιχνίδια: <span class="blue" style="font-weight:800">${n}</span>`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

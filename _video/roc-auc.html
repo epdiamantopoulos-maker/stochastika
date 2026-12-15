@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .m { position: absolute; left: 80px; font-size: 48px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένα μοντέλο δίνει σε κάθε ασθενή ένα <span class="blue" style="font-weight:800">σκορ κινδύνου</span>.</div>
+  <div class="big" id="q1" style="top:560px">Από ποιο σκορ και πάνω λέμε «θετικός»;</div>
+  <div class="mid" id="q2" style="top:950px">Κάθε όριο κάνει <span class="hl" style="font-weight:800">άλλα λάθη</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μετακινούμε το όριο</div>
+  <svg id="dist" width="1080" height="420" style="position:absolute;left:0;top:280px"></svg>
+  <svg id="roc" width="1080" height="560" style="position:absolute;left:0;top:720px"></svg>
+  <div class="m" id="vals" style="top:1300px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">AUC = <span class="hl">0,86</span></div>
+  <div class="mid" id="s3b" style="top:520px">Το εμβαδόν κάτω από την καμπύλη ROC.</div>
+  <div class="mid" id="s3c" style="top:720px">Η πιθανότητα ένας τυχαίος άρρωστος να έχει μεγαλύτερο σκορ από έναν τυχαίο υγιή.</div>
+  <div class="small" id="s3d" style="top:1060px">0,5 = κορόνα-γράμματα · 1 = τέλεια διάκριση</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Σύρε το όριο απόφασης και δες την καμπύλη ROC:");
+// υγιείς ~ N(0, 1), άρρωστοι ~ N(1,5, 1)· AUC = Φ(1,5/√2) ≈ 0,856
+const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), dn = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+const mu = 1.5, xs = [], X = v => 80 + (v + 3) / 7.5 * 840, Yd = v => 380 - v * 820;
+for (let v = -3; v <= 4.5; v += 0.05) xs.push(v);
+const L = 160, S = 460, T = 30, Rx = f => L + f * S, Ry = s => T + S - s * S;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.8);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.8);
+  const c = 3.5 - 6 * ease((t - 7.5) / 10);       // το όριο κινείται από δεξιά προς τα αριστερά
+  const sens = 1 - Phi(c - mu), fpr = 1 - Phi(c);
+  const area = (m, col, sh) => `<path d="M${X(Math.max(c, -3))},380 ${xs.filter(v => v >= c).map(v => `L${X(v)},${Yd(dn(v - m))}`).join(" ")} L${X(4.5)},380 Z" fill="${col}" opacity="${sh}"/>`;
+  const line = (m, col) => `<path d="M${xs.map(v => `${X(v)},${Yd(dn(v - m))}`).join(" L")}" fill="none" stroke="${col}" stroke-width="6"/>`;
+  document.getElementById("dist").innerHTML = area(0, "#4e79a7", 0.25) + area(mu, "#f28e2b", 0.35) + line(0, "#4e79a7") + line(mu, "#f28e2b") +
+    `<line x1="${X(c)}" x2="${X(c)}" y1="20" y2="390" stroke="#1f2d3d" stroke-width="6" stroke-dasharray="14 8"/>
+     <text x="${X(-1.2)}" y="60" font-size="40" font-weight="800" fill="#4e79a7" text-anchor="middle">υγιείς</text>
+     <text x="${X(2.9)}" y="60" font-size="40" font-weight="800" fill="#f28e2b" text-anchor="middle">άρρωστοι</text>`;
+  // καμπύλη ROC μέχρι το τρέχον όριο
+  const cs = []; for (let k = 3.5; k >= c; k -= 0.05) cs.push(k); cs.push(c);
+  document.getElementById("roc").innerHTML = `<rect x="${L}" y="${T}" width="${S}" height="${S}" fill="#fff" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${Rx(0)}" y1="${Ry(0)}" x2="${Rx(1)}" y2="${Ry(1)}" stroke="#c9d3df" stroke-width="4" stroke-dasharray="10 8"/>
+    <path d="M${cs.map(k => `${Rx(1 - Phi(k))},${Ry(1 - Phi(k - mu))}`).join(" L")}" fill="none" stroke="#3b8f3b" stroke-width="8"/>
+    <circle cx="${Rx(fpr)}" cy="${Ry(sens)}" r="16" fill="#3b8f3b"/>
+    <text x="${L - 20}" y="${T + S / 2}" font-size="34" fill="#4a5a6b" text-anchor="middle" transform="rotate(-90 ${L - 20} ${T + S / 2})">ευαισθησία</text>
+    <text x="${L + S / 2}" y="${T + S + 46}" font-size="34" fill="#4a5a6b" text-anchor="middle">1 − ειδικότητα</text>`;
+  const pc = v => Math.round(100 * v) + "%";
+  document.getElementById("vals").innerHTML = `ευαισθησία <span class="hl">${pc(sens)}</span> · ειδικότητα <span class="blue">${pc(1 - fpr)}</span>`;
+  ["s3b", "s3c", "s3d"].forEach((id, j) => document.getElementById(id).style.opacity = fadeIn(t, 20.5 + j * 1.5));
+};
+render(0);
+</script>
+</body></html>
