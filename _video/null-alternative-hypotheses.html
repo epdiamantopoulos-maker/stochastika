@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 50px; font-weight: 700; white-space: nowrap; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+  .no { background: #fdecea; color: #c62828; box-shadow: 0 0 0 3px #c62828; text-decoration: line-through; }
+  .why { position: absolute; left: 80px; right: 160px; font-size: 40px; color: #4a5a6b; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μια εταιρεία ισχυρίζεται: «η μπαταρία μας κρατά <span class="blue" style="font-weight:800">πάνω από 10 ώρες</span> κατά μέσο όρο».</div>
+  <div class="big" id="q1" style="top:640px">Ποιες είναι η H₀ και η H₁;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τρεις συνηθισμένες απαντήσεις</div>
+  <div class="opt" id="o0" style="top:300px">H₀: x̄ ≤ 10, H₁: x̄ &gt; 10</div>
+  <div class="why" id="w0" style="top:420px">Οι υποθέσεις αφορούν την παράμετρο μ, όχι το δείγμα.</div>
+  <div class="opt" id="o1" style="top:560px">H₀: μ &gt; 10, H₁: μ ≤ 10</div>
+  <div class="why" id="w1" style="top:680px">Η ισότητα μπαίνει πάντα στην H₀, ο ισχυρισμός στην H₁.</div>
+  <div class="opt" id="o2" style="top:820px">H₀: μ ≤ 10, H₁: μ &gt; 10</div>
+  <div class="why" id="w2" style="top:940px">Σωστά: θέλουμε ενδείξεις <b>υπέρ</b> του ισχυρισμού.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Οι τρεις κανόνες:</div>
+  <div class="mid" id="s3a" style="top:430px">1. Παράμετροι (μ, p, σ), όχι x̄ ή p̂.</div>
+  <div class="mid" id="s3b" style="top:580px">2. Η ισότητα πάντα στην H₀.</div>
+  <div class="mid" id="s3c" style="top:730px">3. Αυτό που θέλουμε να <b>δείξουμε</b> πάει στην H₁.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μηδενική και εναλλακτική υπόθεση, με ασκήσεις:");
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.2);
+  [0, 1, 2].forEach(k => { const a = 6.5 + k * 3.8;
+    document.getElementById("o" + k).style.opacity = fadeIn(t, a);
+    document.getElementById("o" + k).className = "opt" + (t > a + 1.5 ? (k === 2 ? " ok" : " no") : "");
+    document.getElementById("w" + k).style.opacity = fadeIn(t, a + 1.7); });
+  ["s3a", "s3b", "s3c"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 20 + k * 1.5));
+};
+render(0);
+</script>
+</body></html>

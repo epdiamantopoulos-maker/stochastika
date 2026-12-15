@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 48px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σχεδόν κάθε έλεγχος υποθέσεων είναι η ίδια συνταγή:</div>
+  <div class="big" id="q1" style="top:580px;font-size:78px"><span class="nw">(εκτίμηση − H₀)</span><br><span class="nw">/ τυπικό σφάλμα</span></div>
+  <div class="mid" id="q2" style="top:900px">Πόσα τυπικά σφάλματα απέχουν τα δεδομένα από την H₀;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Λαμπτήρες: «διαρκούν πάνω από 1.000 ώρες»</div>
+  <div class="st" id="t1" style="top:290px">n = 25, x̄ = 1.030, s = 80</div>
+  <div class="st" id="t2" style="top:380px">t₀ = (1.030 − 1.000) / (80/√25) = <span class="hl">1,875</span></div>
+  <svg id="g" width="1080" height="560" style="position:absolute;left:0;top:480px"></svg>
+  <div class="st" id="t3" style="top:1090px">p = P(T ≥ 1,875) = <span class="hl">0,037</span> &lt; 0,05</div>
+  <div class="st" id="t4" style="top:1180px"><span class="red">Απορρίπτουμε</span> την H₀: μ ≤ 1.000</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Η συνταγή σε έξι βήματα:</div>
+  <div class="mid" id="s3b" style="top:420px;font-size:50px;line-height:1.5">1. H₀, H₁ και α<br>2. Εκτίμηση και τυπικό σφάλμα<br>3. Στατιστικό t₀<br>4. Κατανομή υπό την H₀<br>5. Τιμή p<br>6. Απόφαση και διατύπωση</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η μηχανή της τιμής p και η συνταγή βήμα βήμα:");
+const lg = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; z -= 1; let a = c[0]; const tt = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(tt) - tt + Math.log(a); };
+const dt = x => Math.exp(lg(12.5) - lg(12) - 0.5 * Math.log(24 * Math.PI) - 12.5 * Math.log(1 + x * x / 24));
+const X = v => 100 + (v + 4) / 8 * 800, Y = v => 460 - v / 0.42 * 420, t0 = 1.875;
+const path = (a, b) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.02) p.push(`${X(x)},${Y(dt(x))}`); return p; };
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 20], ["s3", 20, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.5);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.5);
+  ["t1", "t2"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 7.5 + k * 1.5));
+  const s = fadeIn(t, 12.5);
+  document.getElementById("g").innerHTML = `<path d="M${X(t0)},460 L${path(t0, 4).join(" L")} L${X(4)},460 Z" fill="#f28e2b" opacity="${0.75 * s}"/>
+    <path d="M${path(-4, 4).join(" L")}" fill="none" stroke="#4e79a7" stroke-width="7" opacity="${fadeIn(t, 11)}"/>
+    <line x1="80" x2="920" y1="460" y2="460" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${X(t0)}" x2="${X(t0)}" y1="60" y2="460" stroke="#1f2d3d" stroke-width="5" stroke-dasharray="12 8" opacity="${fadeIn(t, 11.5)}"/>
+    <text x="${X(t0) + 10}" y="70" font-size="36" font-weight="800" fill="#1f2d3d" opacity="${fadeIn(t, 11.5)}">t₀</text>
+    <text x="${X(-2.5)}" y="120" font-size="36" font-weight="700" fill="#4e79a7" opacity="${fadeIn(t, 11)}">t(24)</text>
+    ${[-4, -2, 0, 2, 4].map(v => `<text x="${X(v)}" y="510" text-anchor="middle" font-size="32" fill="#8796a8">${v < 0 ? "−" + -v : v}</text>`).join("")}`;
+  document.getElementById("t3").style.opacity = fadeIn(t, 14);
+  document.getElementById("t4").style.opacity = fadeIn(t, 16);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+};
+render(0);
+</script>
+</body></html>
