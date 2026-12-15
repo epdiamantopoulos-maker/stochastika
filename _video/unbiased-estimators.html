@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .lb { position: absolute; font-size: 46px; font-weight: 800; text-align: center; width: 400px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Δύο ζυγαριές. Ζυγίζεις το ίδιο αντικείμενο 25 φορές με την καθεμία.</div>
+  <div class="big" id="q1" style="top:560px">Ποια είναι <span class="hl">αμερόληπτη</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αμεροληψία: E(θ̂) = θ</div>
+  <svg id="g" width="1080" height="560" style="position:absolute;left:0;top:300px"></svg>
+  <div class="lb" style="left:80px;top:880px;color:#3b8f3b">Α: αμερόληπτη</div>
+  <div class="lb" style="left:520px;top:880px;color:#c62828">Β: μεροληπτική</div>
+  <div class="mid" id="m" style="top:1020px">Η Β δείχνει <b>συστηματικά</b> περισσότερο. Περισσότερες μετρήσεις δεν το διορθώνουν.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Αμερόληπτοι εκτιμητές:</div>
+  <div class="mid" id="s3a" style="top:420px"><span class="nw">X̄ για το μ</span> · <span class="nw">p̂ για το p</span></div>
+  <div class="mid" id="s3b" style="top:560px"><span class="nw">S² = Σ(Xᵢ − X̄)²/(n − 1)</span> για το σ²</div>
+  <div class="mid red" id="s3c" style="top:760px">Με διαίρεση διά n, η διακύμανση <b>υποεκτιμάται</b> κατά τον παράγοντα (n − 1)/n.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Αμερόληπτοι εκτιμητές, με προσομοίωση:");
+const r = rng(80), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const A = Array.from({length: 25}, () => [nrm(), nrm()]), Bs = Array.from({length: 25}, () => [nrm() + 1.6, nrm() + 1.2]);
+const tgt = cx => [4, 3, 2, 1].map(k => `<circle cx="${cx}" cy="270" r="${k * 50}" fill="${k % 2 ? "#fff" : "#eef2f7"}" stroke="#c9d3df" stroke-width="3"/>`).join("") + `<circle cx="${cx}" cy="270" r="10" fill="#1f2d3d"/>`;
+window.render = t => {
+  showScenes(t, [["s1", 0, 5], ["s2", 5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const n = Math.min(25, Math.floor((t - 6) * 4));
+  let h = tgt(280) + tgt(720);
+  [A, Bs].forEach((S, k) => { const cx = k ? 720 : 280; S.slice(0, Math.max(0, n)).forEach(([x, y]) => { if (Math.hypot(x, y) * 50 < 200) h += `<circle cx="${cx + x * 50}" cy="${270 + y * 50}" r="11" fill="${k ? "#c62828" : "#3b8f3b"}" stroke="#fff" stroke-width="3"/>`; });
+    if (n >= 25) { const mx = S.reduce((a, p) => a + p[0], 0) / 25, my = S.reduce((a, p) => a + p[1], 0) / 25; h += `<path d="M${cx + mx * 50 - 22},${270 + my * 50} h44 M${cx + mx * 50},${270 + my * 50 - 22} v44" stroke="#f28e2b" stroke-width="8"/>`; } });
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m").style.opacity = fadeIn(t, 14);
+  ["s3a", "s3b", "s3c"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 20.5 + k * 1.4));
+};
+render(0);
+</script>
+</body></html>

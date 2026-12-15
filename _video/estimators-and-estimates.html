@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ζυγίζεις 10 πορτοκάλια και βρίσκεις μέσο βάρος <span class="hl" style="font-weight:800">203 g</span>.</div>
+  <div class="big" id="q1" style="top:560px">Αν ζύγιζες 10 <span class="blue">άλλα</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Επαναλαμβάνουμε το πείραμα</div>
+  <svg id="h" width="1080" height="800" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m" style="top:1140px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><span class="blue" style="font-weight:800">Εκτιμητής</span> X̄: ένας κανόνας, άρα <b>τυχαία μεταβλητή</b> με δική της κατανομή.</div>
+  <div class="mid" id="s3b" style="top:600px"><span class="hl" style="font-weight:800">Εκτίμηση</span> x̄ = 203 g: <b>ένας αριθμός</b>, μία τιμή του εκτιμητή.</div>
+  <div class="small" id="s3c" style="top:900px">Ένας εκτιμητής κρίνεται από την κατανομή του: πού κεντράρεται και πόσο απλώνεται.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Εκτιμητές και εκτιμήσεις:");
+// πορτοκάλια ~ N(200, 15²): μέσοι 10 πορτοκαλιών
+const r = rng(79), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const M = [203, ...Array.from({length: 399}, () => 200 + 15 / Math.sqrt(10) * nrm())];
+const X = v => 100 + (v - 186) / 28 * 800, B = 700;
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const n = Math.max(1, Math.round(400 * Math.pow(ease((t - 6.5) / 8), 2))), cnt = {};
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/><line x1="${X(200)}" x2="${X(200)}" y1="30" y2="${B}" stroke="#3b8f3b" stroke-width="4" stroke-dasharray="12 8" opacity="${fadeIn(t, 14)}"/>
+    <text x="${X(200) + 10}" y="60" font-size="34" font-weight="800" fill="#3b8f3b" opacity="${fadeIn(t, 14)}">μ = 200 (άγνωστο)</text>`;
+  M.slice(0, n).forEach((v, i) => { const b = Math.round((v - 186) / 0.7), k = (cnt[b] = (cnt[b] || 0) + 1); h += `<circle cx="${X(186 + b * 0.7)}" cy="${B - 12 - (k - 1) * 18}" r="9" fill="${i === 0 ? "#f28e2b" : "#4e79a7"}"/>`; });
+  for (const v of [190, 195, 200, 205, 210]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m").innerHTML = `δείγματα: <b>${n}</b> · κάθε κουκκίδα ένα x̄`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

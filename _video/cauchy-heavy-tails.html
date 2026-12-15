@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .lg { position: absolute; left: 80px; font-size: 48px; font-weight: 800; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ο μέσος όρος πολλών μετρήσεων σταθεροποιείται πάντα. <b>Σωστά;</b></div>
+  <div class="big hl" id="q1" style="top:560px">Όχι πάντα.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τρέχων μέσος όρος, 10.000 τιμές</div>
+  <svg id="g" width="1080" height="760" style="position:absolute;left:0;top:290px"></svg>
+  <div class="lg" id="l1" style="top:1100px"><span class="blue">━</span> κανονική: σταθεροποιείται</div>
+  <div class="lg" id="l2" style="top:1190px"><span class="hl">━</span> Cauchy: πηδάει για πάντα</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Η Cauchy δεν έχει <span class="hl">μέση τιμή</span>.</div>
+  <div class="mid" id="s3b" style="top:600px">Ο μέσος n τιμών Cauchy έχει <b>την ίδια κατανομή</b> με μία τιμή. Ούτε νόμος των μεγάλων αριθμών, ούτε ΚΟΘ.</div>
+  <div class="small" id="s3c" style="top:1030px">Οι βαριές ουρές εμφανίζονται στα χρηματιστήρια, στις ασφαλίσεις, στους σεισμούς.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Cauchy και βαριές ουρές, με προσομοίωση:");
+const N = 10000, r = rng(74), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+let s1 = 0, s2 = 0; const A = [], C = [];
+for (let n = 1; n <= N; n++) { s1 += nrm(); s2 += Math.tan(Math.PI * (r() - 0.5)); A.push(s1 / n); C.push(s2 / n); }
+const L = 120, R = 900, T = 20, B = 700, X = n => L + Math.log10(n) / 4 * (R - L), Y = v => (T + B) / 2 - Math.max(-4, Math.min(4, v)) / 4 * (B - T) / 2;
+const grid = []; for (let n = 1; n <= N; n = Math.max(n + 1, Math.ceil(n * 1.02))) grid.push(n); grid.push(N);
+window.render = t => {
+  showScenes(t, [["s1", 0, 5], ["s2", 5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const nM = Math.max(1, Math.round(Math.pow(N, ease((t - 6) / 11)))), pts = grid.filter(n => n <= nM).concat(nM);
+  let h = `<line x1="${L}" x2="${R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#3b8f3b" stroke-width="4"/><line x1="${L}" x2="${L}" y1="${T}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (const v of [-4, -2, 0, 2, 4]) h += `<text x="${L - 14}" y="${Y(v) + 12}" text-anchor="end" font-size="32" fill="#8796a8">${v < 0 ? "−" + -v : v}</text>`;
+  for (const [v, l] of [[1, "1"], [10, "10"], [100, "100"], [1000, "1.000"], [10000, "10.000"]]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="32" fill="#8796a8">${l}</text>`;
+  h += `<path d="M${pts.map(n => `${X(n).toFixed(1)},${Y(C[n - 1]).toFixed(1)}`).join("L")}" fill="none" stroke="#f28e2b" stroke-width="6"/>
+    <path d="M${pts.map(n => `${X(n).toFixed(1)},${Y(A[n - 1]).toFixed(1)}`).join("L")}" fill="none" stroke="#4e79a7" stroke-width="6"/>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("l1").style.opacity = fadeIn(t, 6);
+  document.getElementById("l2").style.opacity = fadeIn(t, 6);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

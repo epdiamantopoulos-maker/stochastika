@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μετράς πόσα γκολ μπαίνουν σε 100 αγώνες. Πιστεύεις ότι ακολουθούν <span class="blue" style="font-weight:800">Poisson</span>.</div>
+  <div class="big" id="q1" style="top:640px">Ποια Poisson όμως; <span class="hl">Με ποιο λ;</span></div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ξέρουμε την οικογένεια, όχι το μέλος</div>
+  <svg id="h" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="lam" style="top:1120px;font-size:80px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Παραμετρικό μοντέλο</div>
+  <div class="mid" id="s3b" style="top:580px">Μια οικογένεια κατανομών <span class="nw">{ f(x; θ) }</span> και μια άγνωστη παράμετρος θ.</div>
+  <div class="mid" id="s3c" style="top:860px">Η στατιστική συμπερασματολογία είναι η τέχνη να μαντεύεις το θ από τα δεδομένα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Στατιστικά μοντέλα και παράμετροι:");
+// «δεδομένα»: 100 αγώνες με μέσο όρο 2,6 γκολ
+const obs = [7, 19, 26, 22, 14, 8, 3, 1], xbar = obs.reduce((s, c, k) => s + c * k, 0) / 100;
+const pois = (k, l) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
+const B = 620, X = k => 130 + k * 100;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  // το λ σαρώνει 1 → 5 → και καταλήγει στο x̄
+  const u = (t - 7.5) / 9, lam = u < 0 ? 1 : u < 0.6 ? 1 + 4 * ease(u / 0.6) : 5 - (5 - xbar) * ease((u - 0.6) / 0.4);
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  obs.forEach((c, k) => { const H = c / 100 * 1700; h += `<rect x="${X(k) - 35}" y="${B - H}" width="70" height="${H}" rx="8" fill="#c9d3df"/><text x="${X(k)}" y="${B + 50}" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${k}</text>`; });
+  const pts = obs.map((_, k) => `${X(k)},${B - pois(k, lam) * 1700}`);
+  h += `<path d="M${pts.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="5"/>` + obs.map((_, k) => `<circle cx="${X(k)}" cy="${B - pois(k, lam) * 1700}" r="14" fill="#f28e2b"/>`).join("");
+  h += `<text x="80" y="40" font-size="36" font-weight="700" fill="#8796a8">γκρι: τα δεδομένα · πορτοκαλί: Poisson(λ)</text>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("lam").innerHTML = `λ = <span class="hl">${lam.toFixed(2).replace(".", ",")}</span>` + (u > 0.98 ? ` <span class="small" style="position:static">= x̄</span>` : "");
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

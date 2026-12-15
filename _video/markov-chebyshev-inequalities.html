@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .bl { position: absolute; left: 80px; font-size: 44px; font-weight: 700; }
+  .bar { position: absolute; left: 80px; height: 90px; border-radius: 12px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ο μέσος μισθός σε μια χώρα είναι <span class="blue" style="font-weight:800">1.000 €</span>. Δεν ξέρεις τίποτε άλλο.</div>
+  <div class="big" id="q1" style="top:560px">Πόσοι μπορεί να παίρνουν πάνω από 5.000 €;</div>
+  <div class="mid" id="q2" style="top:960px">Markov: <span class="nw">P(X ≥ a) ≤ E(X)/a</span> = 1.000/5.000 = <span class="hl" style="font-weight:800">το πολύ 20%</span></div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Chebyshev: για κάθε κατανομή</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">P(|X − μ| &lt; kσ) ≥ 1 − 1/k²</span></div>
+  <div class="bl" style="top:450px">k = 2: εγγύηση Chebyshev</div>
+  <div class="bar" id="b1" style="top:510px;background:#4e79a7"></div>
+  <div class="bl" style="top:630px">k = 2: αν η κατανομή είναι κανονική</div>
+  <div class="bar" id="b2" style="top:690px;background:#f28e2b"></div>
+  <div class="bl" style="top:860px">k = 3: εγγύηση Chebyshev</div>
+  <div class="bar" id="b3" style="top:920px;background:#4e79a7"></div>
+  <div class="bl" style="top:1040px">k = 3: αν η κατανομή είναι κανονική</div>
+  <div class="bar" id="b4" style="top:1100px;background:#f28e2b"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Χαλαρές, αλλά <span class="hl">πάντα σωστές</span>.</div>
+  <div class="mid" id="s3b" style="top:600px">Χρειάζονται μόνο τη μέση τιμή ή τη διακύμανση. Με την Chebyshev αποδεικνύεται ο νόμος των μεγάλων αριθμών.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Οι ανισότητες Markov και Chebyshev, με αποδείξεις:");
+const V = [0.75, 0.9545, 0.8889, 0.9973], L = ["≥ 75%", "95,4%", "≥ 88,9%", "99,7%"];
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 20], ["s3", 20, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 4.5);
+  V.forEach((v, k) => { const e = document.getElementById("b" + (k + 1)), f = ease((t - 9.5 - k * 1.6) / 1);
+    e.style.width = 640 * v * f + "px"; e.innerHTML = f > 0.9 ? `<span style="position:absolute;left:${640 * v + 20}px;top:18px;font-size:46px;font-weight:800;color:#1f2d3d;white-space:nowrap">${L[k]}</span>` : ""; });
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>
