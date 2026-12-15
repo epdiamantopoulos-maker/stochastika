@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μια δημοσκόπηση ρωτά <span class="blue" style="font-weight:800">1.000</span> άτομα και γράφει: «52%, με περιθώριο σφάλματος ±3%».</div>
+  <div class="big" id="q1" style="top:640px">Από πού βγαίνει αυτό το <span class="hl">±3%</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">2.000 φανταστικές δημοσκοπήσεις, πραγματικό p = 52%</div>
+  <svg id="h" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m" style="top:1120px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><span class="blue" style="font-weight:800">Νόμος μεγάλων αριθμών:</span> το p̂ πλησιάζει το p.</div>
+  <div class="mid" id="s3b" style="top:500px"><span class="hl" style="font-weight:800">ΚΟΘ:</span> πόσο μακριά πέφτει, <span class="nw">±1,96 · √(p(1 − p)/n)</span></div>
+  <div class="big" id="s3c" style="top:760px;font-size:64px"><span class="nw">1,96 · √(0,25/1.000) ≈ 3%</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πώς οι νόμοι ορίων στηρίζουν τη στατιστική:");
+// 2.000 δημοσκοπήσεις: p̂ ~ N(0,52, 0,52·0,48/1.000) (πολύ καλή προσέγγιση για n = 1.000)
+const r = rng(75), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), se = Math.sqrt(0.52 * 0.48 / 1000);
+const P = Array.from({length: 2000}, () => Math.round(1000 * (0.52 + se * nrm())) / 1000);
+const X = v => 100 + (v - 0.46) / 0.12 * 800, B = 640, w = 0.005;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  const n = Math.round(2000 * ease((t - 7) / 6)), sh = fadeIn(t, 13.5);
+  let h = `<rect x="${X(0.49)}" y="20" width="${X(0.55) - X(0.49)}" height="${B - 20}" fill="#3b8f3b" opacity="${0.12 * sh}"/>
+    <line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/><line x1="${X(0.52)}" x2="${X(0.52)}" y1="20" y2="${B}" stroke="#3b8f3b" stroke-width="5"/>`;
+  for (let a = 0.46; a < 0.58; a += w) { const c = P.slice(0, n).filter(v => v >= a - 1e-9 && v < a + w - 1e-9).length, H = n ? c / n * 2600 : 0; h += `<rect x="${X(a)}" y="${B - H}" width="${X(a + w) - X(a) - 3}" height="${H}" fill="#4e79a7" opacity="0.85"/>`; }
+  for (const v of [0.46, 0.49, 0.52, 0.55, 0.58]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" font-weight="700" fill="#4a5a6b">${Math.round(v * 100)}%</text>`;
+  document.getElementById("h").innerHTML = h;
+  const inside = P.slice(0, n).filter(v => Math.abs(v - 0.52) <= 0.031).length;
+  document.getElementById("m").innerHTML = t > 13.5 ? `Μέσα στο ±3%: <span class="green" style="font-weight:800">${Math.round(100 * inside / Math.max(1, n))}%</span> των δημοσκοπήσεων` : `δημοσκοπήσεις: <b>${n}</b>`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

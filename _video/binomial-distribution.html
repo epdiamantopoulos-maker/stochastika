@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .coin { display: inline-block; width: 74px; height: 74px; border-radius: 50%; margin-right: 10px; font-weight: 800; font-size: 36px; text-align: center; line-height: 74px; }
+  .K { background: #f2c14e; color: #7a5a00; } .G { background: #c9d3df; color: #4a5a6b; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις <span class="blue" style="font-weight:800">10 κέρματα</span>.</div>
+  <div id="coins" style="position:absolute;left:80px;top:440px;width:860px"></div>
+  <div class="big" id="q1" style="top:700px">Πόσο πιθανό είναι να φέρεις <span class="hl">7 ή περισσότερες</span> κορώνες;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">2.000 επαναλήψεις</div>
+  <svg id="h" width="1080" height="820" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m2" style="top:1180px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:290px">Διωνυμική κατανομή <span class="nw">B(n, p)</span>:</div>
+  <div class="mid" id="s3a" style="top:420px;font-size:56px"><span class="nw">P(X = k) = C(n, k) · p<sup>k</sup> · q<sup>n−k</sup></span></div>
+  <div class="mid" id="s3b" style="top:580px"><span class="nw">P(X ≥ 7) = 176/1024 ≈ <span class="hl" style="font-weight:800">17,2%</span></span></div>
+  <div class="mid" id="s3c" style="top:760px"><span class="nw">E(X) = np = 5</span>, <span class="nw">Var X = npq = 2,5</span></div>
+  <div class="small" id="s3d" style="top:950px">Προϋποθέσεις: n ανεξάρτητες δοκιμές, δύο αποτελέσματα, ίδια πιθανότητα επιτυχίας p.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Άλλαξε n και p και δες το σχήμα της διωνυμικής:");
+const r = rng(40), N = 2000, sims = Array.from({length: N}, () => { let k = 0; for (let i = 0; i < 10; i++) if (r() < 0.5) k++; return k; });
+const C = [1, 10, 45, 120, 210, 252, 210, 120, 45, 10, 1];
+document.getElementById("coins").innerHTML = "ΚΓΚΚΓΚΓΚΚΓ".split("").map(c => `<span class="coin ${c === "Κ" ? "K" : "G"}">${c}</span>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 18], ["s3", 18, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.querySelectorAll(".coin").forEach((c, i) => c.style.opacity = fadeIn(t, 0.8 + i * 0.12, 0.2));
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.6);
+  const n = Math.round(N * ease((t - 7) / 7.5)), cnt = Array(11).fill(0);
+  for (let i = 0; i < n; i++) cnt[sims[i]]++;
+  const B = 700, S = 2600;
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 0; k <= 10; k++) {
+    const cx = 100 + k * 74, H = n ? cnt[k] / n * S : 0, th = C[k] / 1024 * S;
+    h += `<rect x="${cx}" y="${B - H}" width="60" height="${H}" rx="6" fill="${k >= 7 ? "#f28e2b" : "#4e79a7"}"/>
+      <line x1="${cx - 4}" x2="${cx + 64}" y1="${B - th}" y2="${B - th}" stroke="#1f2d3d" stroke-width="5" opacity="${fadeIn(t, 14.5)}"/>
+      <text x="${cx + 30}" y="${B + 48}" text-anchor="middle" font-size="34" font-weight="700" fill="#4a5a6b">${k}</text>`;
+  }
+  document.getElementById("h").innerHTML = h;
+  const s7 = cnt.slice(7).reduce((a, b) => a + b, 0);
+  document.getElementById("m2").innerHTML = `επαναλήψεις: <b>${n}</b> · 7+ κορώνες: <span class="hl" style="font-weight:800">${n ? (100 * s7 / n).toFixed(1).replace(".", ",") : "0"}%</span>`;
+  ["s3a", "s3b", "s3c", "s3d"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 19 + k * 1.3));
+};
+render(0);
+</script>
+</body></html>

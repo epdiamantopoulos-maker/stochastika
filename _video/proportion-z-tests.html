@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 48px; font-weight: 700; white-space: nowrap; }
+  .bl { position: absolute; left: 80px; font-size: 44px; font-weight: 700; }
+  .bar { position: absolute; left: 80px; height: 100px; border-radius: 12px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σε 25.468 γεννήσεις, τα αγόρια ήταν <span class="blue" style="font-weight:800">51,7%</span>.</div>
+  <div class="big" id="q1" style="top:520px">Μια διαφορά 1,7 μονάδων από το 50%. Τυχαία;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">z-test για μία αναλογία</div>
+  <div class="st" id="t1" style="top:300px">z₀ = (p̂ − p₀) / √(p₀ q₀ / n)</div>
+  <div class="st" id="t2" style="top:400px">= (0,5172 − 0,5) / 0,0031 ≈ <span class="hl">5,5</span></div>
+  <div class="mid" id="t3" style="top:540px">Η διαφορά απέχει <b>5,5 τυπικά σφάλματα</b> από την H₀: <span class="nw">p &lt; 0,001</span>.</div>
+  <div class="small" id="t4" style="top:800px">Με τεράστιο δείγμα, ακόμα και μικρές διαφορές είναι στατιστικά σημαντικές.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">z-test για δύο αναλογίες</div>
+  <div class="mid" style="top:290px">Καπνιστές: 358 από 958 άνδρες, 267 από 869 γυναίκες.</div>
+  <div class="bl" style="top:560px">Άνδρες</div><div class="bar" id="b1" style="top:630px;background:#4e79a7"></div>
+  <div class="bl" style="top:780px">Γυναίκες</div><div class="bar" id="b2" style="top:850px;background:#f28e2b"></div>
+  <div class="mid" id="m3" style="top:1020px">Με τη συγκεντρωτική αναλογία: <span class="nw">z₀ = 2,99</span>, <span class="nw">p ≈ 0,0014</span> (μονόπλευρος).</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Υπολογιστής z-test για μία και δύο αναλογίες:");
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 16.5], ["s3", 16.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  ["t1", "t2", "t3", "t4"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 6.5 + k * 1.8));
+  [["b1", 0.3737], ["b2", 0.3072]].forEach(([id, v], k) => { const e = document.getElementById(id), f = ease((t - 18 - k * 1) / 1.2); e.style.width = 1800 * v * f + "px";
+    e.innerHTML = f > 0.9 ? `<span style="position:absolute;left:24px;top:22px;font-size:48px;font-weight:800;color:#fff">${(100 * v).toFixed(1).replace(".", ",")}%</span>` : ""; });
+  document.getElementById("m3").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>

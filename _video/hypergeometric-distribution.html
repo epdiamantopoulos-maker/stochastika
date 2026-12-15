@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .grid { position: absolute; left: 90px; top: 450px; display: grid; grid-template-columns: repeat(7, 104px); gap: 14px; }
+  .b { width: 104px; height: 104px; border-radius: 50%; background: #e3e8ef; color: #8796a8; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .w { background: #3b8f3b; color: #fff; } .p { box-shadow: 0 0 0 8px #f28e2b inset; color: #1f2d3d; } .w.p { box-shadow: 0 0 0 8px #f28e2b inset; color: #fff; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Λόττο: κληρώνονται 6 από τους 49. Εσύ έχεις παίξει 6.</div>
+  <div class="grid" id="g"></div>
+  <div class="mid" id="m1" style="top:1300px;font-size:46px;white-space:nowrap"><span class="green" style="font-weight:800">●</span> κληρωθέντες · <span class="hl" style="font-weight:800">◯</span> οι δικοί σου</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πόσους πετυχαίνεις;</div>
+  <svg id="h" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m2" style="top:1120px;font-size:46px"><span class="nw">P(X = 3) = C(6, 3) · C(43, 3) / C(49, 6)</span></div>
+  <div class="big hl" id="m3" style="top:1220px;font-size:80px">≈ 1,8% (1 στις 57)</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Υπεργεωμετρική κατανομή</div>
+  <div class="mid" id="s3b" style="top:560px">Δείγμα <b>χωρίς επανάθεση</b> από πληθυσμό με δύο είδη: «καλά» και «κακά».</div>
+  <div class="mid" id="s3c" style="top:880px">Αν ο πληθυσμός είναι πολύ μεγάλος σε σχέση με το δείγμα, πλησιάζει τη διωνυμική.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η υπεργεωμετρική με διαδραστικά και R:");
+const win = [4, 11, 19, 27, 35, 46], mine = [4, 8, 19, 23, 35, 41];
+document.getElementById("g").innerHTML = Array.from({length: 49}, (_, i) => `<div class="b" id="b${i + 1}">${i + 1}</div>`).join("");
+const P = [0.4360, 0.4130, 0.1324, 0.01765, 0.000969, 0.0000185, 0.0000000715];
+const lab = ["43,6%", "41,3%", "13,2%", "1,8%", "0,1%", "0,002%", "1 στα 14 εκ."];
+window.render = t => {
+  showScenes(t, [["s1", 0, 7.5], ["s2", 7.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  for (let i = 1; i <= 49; i++) {
+    const w = win.includes(i) && t > 1.5 + win.indexOf(i) * 0.35, m = mine.includes(i) && t > 4;
+    document.getElementById("b" + i).className = "b" + (w ? " w" : "") + (m ? " p" : "");
+  }
+  document.getElementById("m1").style.opacity = fadeIn(t, 4.3);
+  const B = 640; let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  P.forEach((p, k) => { const f = ease((t - 8.3 - k * 0.3) / 0.5), H = p / 0.45 * 560 * f, cx = 100 + k * 118;
+    h += `<rect x="${cx}" y="${B - Math.max(H, f > 0 ? 3 : 0)}" width="90" height="${Math.max(H, f > 0 ? 3 : 0)}" rx="8" fill="${k === 3 ? "#f28e2b" : "#4e79a7"}"/>
+      <text x="${cx + 45}" y="${B + 50}" text-anchor="middle" font-size="40" font-weight="800" fill="#4a5a6b">${k}</text>
+      <text x="${cx + 45}" y="${B - H - 18}" text-anchor="middle" font-size="${k === 6 ? 22 : 28}" font-weight="700" fill="${k === 3 ? "#f28e2b" : "#4a5a6b"}" opacity="${f}">${lab[k]}</text>`; });
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 12.5);
+  document.getElementById("m3").style.opacity = fadeIn(t, 14);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

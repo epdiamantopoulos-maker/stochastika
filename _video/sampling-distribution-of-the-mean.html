@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Παίρνεις ένα δείγμα και υπολογίζεις τον μέσο x̄. Μετά άλλο δείγμα, και άλλο…</div>
+  <div class="big" id="q1" style="top:620px">Πόσο «χορεύει» ο x̄ γύρω από το μ;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">3.000 μέσοι δειγμάτων</div>
+  <svg id="h" width="1080" height="800" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="nn" style="top:1140px;font-size:80px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><span class="nw">E(X̄) = μ</span> και <span class="nw">Var(X̄) = σ²/n</span></div>
+  <div class="big" id="s3b" style="top:470px">Τυπικό σφάλμα <span class="hl nw">σ/√n</span></div>
+  <div class="mid" id="s3c" style="top:780px">Νόμος της τετραγωνικής ρίζας: για <b>μισό</b> σφάλμα χρειάζεσαι <span class="blue" style="font-weight:800">τετραπλάσιο</span> δείγμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η κατανομή του δειγματικού μέσου, με προσομοίωση:");
+// πληθυσμός: εκθετική με μ = σ = 1 (ασύμμετρη)
+const r = rng(70), ex = () => -Math.log(1 - r());
+const NS = [1, 4, 16, 64], M = NS.map(n => Array.from({length: 3000}, () => { let s = 0; for (let i = 0; i < n; i++) s += ex(); return s / n; }));
+const X = v => 100 + v / 4 * 800, B = 700, w = 0.08;
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const i = Math.max(0, Math.min(3, Math.floor((t - 6.5) / 3))), m = M[i];
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/><line x1="${X(1)}" x2="${X(1)}" y1="20" y2="${B}" stroke="#3b8f3b" stroke-width="5" stroke-dasharray="12 8"/><text x="${X(1) + 12}" y="50" font-size="36" font-weight="800" fill="#3b8f3b">μ</text>`;
+  for (let a = 0; a < 4; a += w) { const d = m.filter(v => v >= a && v < a + w).length / 3000 / w, H = Math.min(660, d * 190); h += `<rect x="${X(a)}" y="${B - H}" width="${X(a + w) - X(a) - 2}" height="${H}" fill="#4e79a7" opacity="0.8"/>`; }
+  for (const v of [0, 1, 2, 3, 4]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("nn").innerHTML = `n = <span class="blue">${NS[i]}</span> · σ/√n = <span class="hl">${(1 / Math.sqrt(NS[i])).toFixed(3).replace(".", ",").replace(/0+$/, "").replace(/,$/, "")}</span>`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

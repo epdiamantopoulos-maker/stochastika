@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .bl { position: absolute; left: 80px; font-size: 46px; font-weight: 700; }
+  .bar { position: absolute; left: 260px; height: 90px; border-radius: 12px; background: #4e79a7; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Θέλεις μια δημοσκόπηση με περιθώριο σφάλματος <span class="blue" style="font-weight:800">±3%</span>, με 95% βεβαιότητα.</div>
+  <div class="big" id="q1" style="top:620px">Πόσους ανθρώπους πρέπει να ρωτήσεις;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μέγεθος δείγματος για ποσοστό</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">n ≥ z² · p(1 − p) / E²</span></div>
+  <div class="small" style="top:390px">με το χειρότερο σενάριο p = 0,5 και z = 1,96</div>
+  <div class="bl" style="top:540px">±5%</div><div class="bar" id="b0" style="top:520px"></div>
+  <div class="bl" style="top:690px">±3%</div><div class="bar" id="b1" style="top:670px"></div>
+  <div class="bl" style="top:840px">±2%</div><div class="bar" id="b2" style="top:820px"></div>
+  <div class="bl" style="top:990px">±1%</div><div class="bar" id="b3" style="top:970px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Μισό σφάλμα, <span class="hl">τετραπλάσιο</span> δείγμα.</div>
+  <div class="mid" id="s3b" style="top:680px">Γιατί το σφάλμα μικραίνει με το <span class="nw">√n</span>, όχι με το n.</div>
+  <div class="mid" id="s3c" style="top:900px">Για μέση τιμή: <span class="nw">n ≥ (z · σ / E)²</span>, με το σ από πιλοτική μελέτη ή παλαιότερα δεδομένα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πόσο μεγάλο δείγμα χρειάζομαι;");
+const N = [385, 1068, 2401, 9604];
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  N.forEach((n, k) => { const e = document.getElementById("b" + k), f = ease((t - 7.5 - k * 2) / 1.2), w = Math.max(10, 420 * n / 9604 * f);
+    e.style.width = w + "px"; e.innerHTML = f > 0.9 ? `<span style="position:absolute;left:${w + 20}px;top:16px;font-size:50px;font-weight:800;color:${k === 1 ? "#f28e2b" : "#1f2d3d"};white-space:nowrap">${n.toLocaleString("el-GR")}</span>` : ""; });
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

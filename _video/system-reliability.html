@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .res { position: absolute; left: 80px; font-size: 58px; font-weight: 800; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Έχεις 3 εξαρτήματα. Το καθένα λειτουργεί με πιθανότητα <span class="blue" style="font-weight:800">90%</span>, ανεξάρτητα από τα άλλα.</div>
+  <div class="big" id="q1" style="top:680px">Πόσο αξιόπιστο είναι το σύστημα;</div>
+  <div class="mid" id="q2" style="top:1000px">Εξαρτάται από το πώς τα <span class="hl" style="font-weight:800">συνδέεις</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τρεις συνδεσμολογίες</div>
+  <svg id="sys" width="1080" height="1120" style="position:absolute;left:0;top:280px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px;font-size:78px">Σε σειρά, οι πιθανότητες <span class="red">πολλαπλασιάζονται</span>.</div>
+  <div class="big" id="s3b" style="top:700px;font-size:78px">Παράλληλα, πολλαπλασιάζονται οι πιθανότητες <span class="green">αποτυχίας</span>.</div>
+  <div class="small" id="s3c" style="top:1180px">Γι' αυτό τα κρίσιμα συστήματα (αεροπλάνα, διακομιστές) έχουν εφεδρείες.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Φτιάξε το δικό σου σύστημα και δοκίμασε την προσομοίωση:");
+const box = (x, y, on) => `<rect x="${x}" y="${y}" width="120" height="80" rx="14" fill="${on ? "#4e79a7" : "#dfe8f2"}" stroke="#4e79a7" stroke-width="4"/><text x="${x + 60}" y="${y + 54}" text-anchor="middle" font-size="38" font-weight="800" fill="${on ? "#fff" : "#4e79a7"}">0,9</text>`;
+const ln = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8796a8" stroke-width="5"/>`;
+const tx = (y, s, op) => `<text x="80" y="${y}" font-size="44" font-weight="700" fill="#4a5a6b" opacity="${op}">${s}</text>`;
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.8);
+  const o1 = fadeIn(t, 7), o2 = fadeIn(t, 11), o3 = fadeIn(t, 15);
+  const r1 = fadeIn(t, 8.5), r2 = fadeIn(t, 12.5), r3 = fadeIn(t, 16.5);
+  let h = "";
+  // 1. σε σειρά
+  h += `<g opacity="${o1}">${tx(40, "Σε σειρά", 1)}${ln(80, 120, 900, 120)}${box(180, 80, true)}${box(440, 80, true)}${box(700, 80, true)}
+        <text x="80" y="250" font-size="50" font-weight="800" fill="#c62828" opacity="${r1}">0,9 · 0,9 · 0,9 = 72,9%</text></g>`;
+  // 2. παράλληλα
+  h += `<g opacity="${o2}">${tx(370, "Παράλληλα", 1)}${ln(80, 520, 240, 520)}${ln(760, 520, 900, 520)}${ln(240, 420, 240, 620)}${ln(760, 420, 760, 620)}
+        ${[420, 520, 620].map(y => ln(240, y, 760, y) + box(440, y - 40, true)).join("")}
+        <text x="80" y="730" font-size="50" font-weight="800" fill="#3b8f3b" opacity="${r2}">1 − 0,1 · 0,1 · 0,1 = 99,9%</text></g>`;
+  // 3. «2 από 3»
+  h += `<g opacity="${o3}">${tx(850, "Τουλάχιστον 2 από τα 3", 1)}${box(180, 890, true)}${box(440, 890, true)}${box(700, 890, true)}
+        <text x="80" y="1060" font-size="50" font-weight="800" fill="#f28e2b" opacity="${r3}">0,9³ + 3 · 0,9² · 0,1 = 97,2%</text></g>`;
+  document.getElementById("sys").innerHTML = h;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23.5);
+};
+render(0);
+</script>
+</body></html>

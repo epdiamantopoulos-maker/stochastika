@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .cap { position: absolute; font-size: 40px; font-weight: 800; text-align: center; width: 280px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Μέση τιμή και διακύμανση λένε <b>πού</b> είναι μια κατανομή και <b>πόσο απλώνεται</b>.</div>
+  <div class="big" id="q1" style="top:620px">Τι λέει όμως για το <span class="hl">σχήμα</span> της;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ασυμμετρία (3η τυποποιημένη ροπή)</div>
+  <svg id="sk" width="1080" height="560" style="position:absolute;left:0;top:300px"></svg>
+  <div class="cap" style="left:80px;top:880px;color:#4e79a7">αρνητική<br>ουρά αριστερά</div>
+  <div class="cap" style="left:370px;top:880px;color:#3b8f3b">μηδέν<br>συμμετρική</div>
+  <div class="cap" style="left:660px;top:880px;color:#f28e2b">θετική<br>ουρά δεξιά</div>
+  <div class="mid" id="f2" style="top:1120px;font-size:56px"><span class="nw">γ₁ = E[(X − μ)³] / σ³</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Κύρτωση (4η τυποποιημένη ροπή)</div>
+  <svg id="ku" width="1080" height="620" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="k2" style="top:980px;font-size:54px"><span class="blue">━</span> κανονική: κύρτωση 3</div>
+  <div class="mid" id="k3" style="top:1070px;font-size:54px"><span class="hl">━</span> Laplace: κύρτωση 6</div>
+  <div class="small" id="k4" style="top:1190px">Μεγαλύτερη κύρτωση = βαρύτερες ουρές: πιο συχνές ακραίες τιμές.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Άλλαξε το σχήμα και δες τους δύο συντελεστές:");
+// τρεις καμπύλες βήτα: Β(5,2), Β(4,4), Β(2,5)
+const beta = (a, b) => x => Math.pow(x, a - 1) * Math.pow(1 - x, b - 1);
+const panel = (fn, x0, col, prog) => { const mx = Math.max(...Array.from({length: 101}, (_, i) => fn(i / 100))); const pts = []; for (let i = 0; i <= 100 * prog; i++) { const x = i / 100; pts.push(`${x0 + x * 260},${500 - fn(x) / mx * 380}`); } return `<line x1="${x0}" x2="${x0 + 260}" y1="500" y2="500" stroke="#8796a8" stroke-width="4"/><path d="M${pts.join(" L")}" fill="none" stroke="${col}" stroke-width="8"/>`; };
+const nd = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), la = x => Math.exp(-Math.abs(x) * Math.SQRT2) / Math.SQRT2;
+const KX = v => 100 + (v + 4) / 8 * 820, KY = v => 560 - v * 700;
+const kpath = fn => { const p = []; for (let x = -4; x <= 4.001; x += 0.04) p.push(`${KX(x)},${KY(fn(x))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 16], ["s3", 16, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const g = k => ease((t - 6.5 - k * 1.2) / 1.2);
+  document.getElementById("sk").innerHTML = panel(beta(5, 2), 90, "#4e79a7", g(0)) + panel(beta(4, 4), 380, "#3b8f3b", g(1)) + panel(beta(2, 5), 670, "#f28e2b", g(2));
+  document.getElementById("f2").style.opacity = fadeIn(t, 11);
+  // ίδια μέση τιμή και διακύμανση (0 και 1), διαφορετικές ουρές
+  const kg = ease((t - 17) / 2);
+  document.getElementById("ku").innerHTML = `<line x1="100" x2="920" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${kpath(nd)}" fill="none" stroke="#4e79a7" stroke-width="8"/>
+    <path d="M${kpath(la)}" fill="none" stroke="#f28e2b" stroke-width="8" opacity="${kg}"/>`;
+  document.getElementById("k2").style.opacity = fadeIn(t, 17);
+  document.getElementById("k3").style.opacity = fadeIn(t, 18.5);
+  document.getElementById("k4").style.opacity = fadeIn(t, 21);
+};
+render(0);
+</script>
+</body></html>

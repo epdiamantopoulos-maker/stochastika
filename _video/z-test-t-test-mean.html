@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 48px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μια μηχανή γεμίζει συσκευασίες γάλακτος των <span class="blue" style="font-weight:800">500 g</span>. Ζυγίζεις 10:</div>
+  <svg id="d" width="1080" height="380" style="position:absolute;left:0;top:520px"></svg>
+  <div class="big" id="q1" style="top:960px">Είναι ρυθμισμένη σωστά;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">t-test ενός δείγματος</div>
+  <div class="st" id="t1" style="top:300px">x̄ = 495,8 · s = 8,64</div>
+  <div class="st" id="t2" style="top:400px">t₀ = (495,8 − 500) / (8,64/√10) = <span class="hl">−1,54</span></div>
+  <div class="st" id="t3" style="top:500px">p = P(|T| ≥ 1,54) = <span class="hl">0,159</span></div>
+  <div class="mid" id="t4" style="top:640px">Δεν απορρίπτουμε την H₀: <span class="nw">t(9) = −1,54</span>, <span class="nw">p = 0,159</span>.</div>
+  <div class="small" id="t5" style="top:900px">Αυτό <b>δεν</b> αποδεικνύει ότι η μηχανή είναι σωστή. Με 10 συσκευασίες ο έλεγχος έχει μικρή ισχύ.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Γνωστό σ → <span class="blue" style="font-weight:800">z-test</span>. Άγνωστο σ → <span class="hl" style="font-weight:800">t-test</span>.</div>
+  <div class="mid" id="s3b" style="top:480px">Αν βάλεις 1,96 αντί για την t με n = 5, απορρίπτεις μια αληθή H₀ στο <span class="red" style="font-weight:800">12%</span> των περιπτώσεων, όχι στο 5%.</div>
+  <div class="small" id="s3c" style="top:860px">Στην R: <span class="nw">t.test(x, mu = 500)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Υπολογιστής t-test για τα δικά σου δεδομένα:");
+const x = [490, 503, 499, 492, 500, 501, 489, 478, 498, 508], X = v => 100 + (v - 474) / 38 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  const cnt = {}; let h = `<line x1="80" x2="920" y1="280" y2="280" stroke="#8796a8" stroke-width="4"/><line x1="${X(500)}" x2="${X(500)}" y1="40" y2="280" stroke="#c62828" stroke-width="5" stroke-dasharray="12 8"/><text x="${X(500) + 10}" y="50" font-size="34" font-weight="800" fill="#c62828">500</text>`;
+  x.forEach((v, i) => { const b = Math.round(v / 2.5), k = (cnt[b] = (cnt[b] || 0) + 1); h += `<circle cx="${X(v)}" cy="${280 - 22 - (k - 1) * 40}" r="18" fill="#4e79a7" opacity="${fadeIn(t, 1 + i * 0.2, 0.2)}"/>`; });
+  h += `<line x1="${X(495.8)}" x2="${X(495.8)}" y1="120" y2="280" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 3.5)}"/><text x="${X(495.8) - 10}" y="110" text-anchor="end" font-size="34" font-weight="800" fill="#f28e2b" opacity="${fadeIn(t, 3.5)}">x̄ = 495,8</text>`;
+  for (const v of [480, 490, 500, 510]) h += `<text x="${X(v)}" y="330" text-anchor="middle" font-size="32" fill="#8796a8">${v}</text>`;
+  document.getElementById("d").innerHTML = h;
+  document.getElementById("q1").style.opacity = fadeIn(t, 4.5);
+  ["t1", "t2", "t3", "t4", "t5"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 8 + k * 1.8));
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

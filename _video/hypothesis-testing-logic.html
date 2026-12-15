@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .row { position: absolute; left: 80px; width: 840px; height: 150px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; display: flex; align-items: center; font-size: 38px; font-weight: 700; box-sizing: border-box; padding: 0 26px; }
+  .row .a { width: 400px; flex-shrink: 0; padding-right: 16px; color: #4a5a6b; } .row .b { color: #4e79a7; font-weight: 800; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένας κατηγορούμενος είναι <b>αθώος</b> μέχρι να αποδειχθεί ένοχος.</div>
+  <div class="big" id="q1" style="top:560px">Ο έλεγχος υποθέσεων δουλεύει <span class="hl">ακριβώς έτσι</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Δικαστήριο και στατιστική</div>
+  <div id="rows"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:290px">Ένα κέρμα φέρνει <span class="blue" style="font-weight:800">9 κορώνες στις 10</span>. H₀: είναι τίμιο.</div>
+  <div class="mid" id="s3a" style="top:520px">Αν ήταν τίμιο, 9 ή περισσότερες κορώνες θα έβγαιναν με πιθανότητα</div>
+  <div class="big hl" id="s3b" style="top:740px">11/1.024 ≈ 1,1%</div>
+  <div class="mid" id="s3c" style="top:950px">Πολύ απίθανο: <b>απορρίπτουμε</b> την H₀ σε επίπεδο 5%.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Παίξε τον δικαστή στο διαδραστικό:");
+const R = [["τεκμήριο αθωότητας", "H₀: «τίποτα δεν άλλαξε»"], ["η κατηγορία", "H₁: ο ισχυρισμός"], ["αποδεικτικά στοιχεία", "τα δεδομένα"], ["«πέρα από εύλογη αμφιβολία»", "τιμή p ≤ α"], ["«αθώος» ≠ αποδεδειγμένα αθώος", "δεν απορρίπτω ≠ η H₀ ισχύει"]];
+document.getElementById("rows").innerHTML = R.map(([a, b], i) => `<div class="row" id="r${i}" style="top:${300 + i * 165}px"><span class="a">${a}</span><span class="b">${b}</span></div>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 5], ["s2", 5, 17], ["s3", 17, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  R.forEach((_, i) => document.getElementById("r" + i).style.opacity = fadeIn(t, 6 + i * 1.8));
+  ["s3a", "s3b", "s3c"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 18.5 + k * 1.8));
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 52px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+  .nw { white-space: nowrap; }
+  .timer { position: absolute; left: 80px; top: 1330px; height: 14px; border-radius: 7px; background: #f28e2b; }
+</style></head>
+<body>
+<div class="scene" id="s0">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="big" style="top:320px">3 επαναληπτικές ερωτήσεις: συνεχείς κατανομές.</div>
+  <div class="big hl" style="top:640px">Πόσες βρίσκεις;</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+const Q = [
+  {q: "<span class=nw>Z ~ N(0, 1)</span>. Ποια κατανομή έχει η <span class=nw>Z²</span>;", opts: ["N(0, 1)", "χ²(1)", "t(1)"], ok: 1, why: "Το τετράγωνο μιας τυπικής κανονικής είναι χ² με 1 β.ε."},
+  {q: "<span class=nw>X ~ N(10, 4)</span>, δηλαδή σ = 2. Πόση είναι η <span class=nw>P(X &gt; 12)</span>;", opts: ["περίπου 2,3%", "περίπου 15,9%", "περίπου 34%"], ok: 1, why: "z = (12 − 10)/2 = 1, και 1 − Φ(1) ≈ 0,159"},
+  {q: "Ρίχνεις 100 ζάρια. Η κατανομή του αθροίσματος είναι κατά προσέγγιση:", opts: ["Ομοιόμορφη, 100 έως 600", "Κανονική με μέση τιμή 350", "Κανονική με μέση τιμή 3,5"], ok: 1, why: "ΚΟΘ: N(100 · 3,5, 100 · 35/12)"}
+];
+const starts = [2.5, 10.5, 18.5];
+Q.forEach((x, i) => {
+  const d = document.createElement("div"); d.className = "scene"; d.id = "q" + i;
+  d.innerHTML = `<div class="tag">Ερώτηση ${i + 1} από 3</div>
+    <div class="mid" style="top:290px">${x.q}</div>
+    ${x.opts.map((o, j) => `<div class="opt" id="o${i}${j}" style="top:${720 + j * 150}px">${"ΑΒΓ"[j]}. ${o}</div>`).join("")}
+    <div class="mid green" id="w${i}" style="top:1190px;font-size:50px">${x.why}</div>
+    <div class="timer" id="tm${i}"></div>`;
+  document.body.appendChild(d);
+});
+endCard("s5", "Και οι 8 επαναληπτικές ασκήσεις, με λύσεις:");
+const scenes = [["s0", 0, 2.5], ...Q.map((_, i) => ["q" + i, starts[i], starts[i] + 8]), ["s5", 26.5, 30.5]];
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  Q.forEach((x, i) => {
+    const a = starts[i], reveal = t >= a + 5;
+    document.getElementById("tm" + i).style.width = (840 * (1 - Math.min(1, Math.max(0, (t - a - 0.5) / 4.5)))) + "px";
+    x.opts.forEach((_, j) => document.getElementById(`o${i}${j}`).className = "opt" + (reveal && j === x.ok ? " ok" : ""));
+    document.getElementById("w" + i).style.opacity = fadeIn(t, a + 5.3);
+  });
+};
+render(0);
+</script>
+</body></html>

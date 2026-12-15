@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .cm { position: absolute; left: 80px; top: 520px; display: grid; grid-template-columns: 220px 300px 300px; gap: 10px; font-size: 42px; font-weight: 700; }
+  .cm div { height: 150px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; }
+  .hd { background: none; color: #4a5a6b; font-size: 38px; }
+  .tp { background: #3b8f3b; color: #fff; } .tn { background: #3b8f3b; color: #fff; }
+  .fp { background: #c62828; color: #fff; } .fn { background: #c62828; color: #fff; }
+  .n { font-size: 64px; font-weight: 800; }
+  .k { font-size: 30px; opacity: .85; }
+  .m { position: absolute; left: 80px; right: 160px; font-size: 52px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένα διαγνωστικό τεστ σε <span class="blue" style="font-weight:800">1.000 άτομα</span>: 100 άρρωστοι, 900 υγιείς.</div>
+  <div class="big" id="q1" style="top:620px">Πόσο «καλό» είναι;</div>
+  <div class="mid" id="q2" style="top:900px">Η απάντηση χρειάζεται <span class="hl" style="font-weight:800">τέσσερις</span> αριθμούς.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πίνακας συμπτώσεων</div>
+  <div class="cm">
+    <div class="hd"></div><div class="hd">Άρρωστος</div><div class="hd">Υγιής</div>
+    <div class="hd">Τεστ +</div><div class="tp" id="c1"><span class="n">90</span><span class="k">αληθώς θετικά</span></div><div class="fp" id="c2"><span class="n">45</span><span class="k">ψευδώς θετικά</span></div>
+    <div class="hd">Τεστ −</div><div class="fn" id="c3"><span class="n">10</span><span class="k">ψευδώς αρνητικά</span></div><div class="tn" id="c4"><span class="n">855</span><span class="k">αληθώς αρνητικά</span></div>
+  </div>
+  <div class="m" id="m1" style="top:1060px">Ευαισθησία = 90/100 = <span class="green">90%</span></div>
+  <div class="m" id="m2" style="top:1140px">Ειδικότητα = 855/900 = <span class="green">95%</span></div>
+  <div class="m" id="m3" style="top:1220px">PPV = 90/135 = <span class="hl">67%</span></div>
+  <div class="m" id="m4" style="top:1300px">NPV = 855/865 = <span class="green">98,8%</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Όλα είναι <span class="blue">δεσμευμένες</span> πιθανότητες.</div>
+  <div class="mid" id="s3b" style="top:720px;font-size:54px;white-space:nowrap">Ευαισθησία = P(+ | άρρωστος)</div>
+  <div class="mid" id="s3c" style="top:830px;font-size:54px;white-space:nowrap">PPV = P(άρρωστος | +)</div>
+  <div class="small" id="s3d" style="top:1000px">Ο ασθενής ρωτά το δεύτερο: «είμαι θετικός, πόσο πιθανό είναι να είμαι άρρωστος;»</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Υπολόγισε τα μέτρα για τα δικά σου δεδομένα:");
+const scenes = [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]];
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.5);
+  ["c1", "c2", "c3", "c4"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 7.3 + k * 0.5));
+  ["m1", "m2", "m3", "m4"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 10.5 + k * 1.8));
+  // στη μέτρηση κάθε μέτρου, φωτίζουμε τα κελιά που χρησιμοποιεί
+  const k = Math.floor((t - 10.5) / 1.8), use = [["c1", "c3"], ["c2", "c4"], ["c1", "c2"], ["c3", "c4"]][k] || null;
+  ["c1", "c2", "c3", "c4"].forEach(id => document.getElementById(id).style.transform = use && use.includes(id) && t < 18 ? "scale(1.06)" : "none");
+  ["s3b", "s3c", "s3d"].forEach((id, j) => document.getElementById(id).style.opacity = fadeIn(t, 20.5 + j * 1.5));
+};
+render(0);
+</script>
+</body></html>

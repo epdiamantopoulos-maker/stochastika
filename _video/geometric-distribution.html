@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .d { display: inline-block; width: 78px; height: 78px; border-radius: 14px; background: #c9d3df; color: #4a5a6b; font-weight: 800; font-size: 44px; text-align: center; line-height: 78px; margin: 0 8px 10px 0; }
+  .d6 { background: #f28e2b; color: #fff; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα ζάρι μέχρι να φέρεις <span class="hl" style="font-weight:800">6</span>.</div>
+  <div id="seq" style="position:absolute;left:80px;top:440px;width:860px"></div>
+  <div class="big" id="q1" style="top:800px">Πόσες ρίψεις χρειάζεσαι κατά μέσο όρο;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Γεωμετρική κατανομή, p = 1/6</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">P(X = k) = (5/6)<sup>k−1</sup> · 1/6</span></div>
+  <svg id="h" width="1080" height="700" style="position:absolute;left:0;top:420px"></svg>
+  <div class="big" id="m2" style="top:1180px"><span class="nw">E(X) = 1/p = <span class="hl">6</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Έχεις ήδη ρίξει 10 φορές χωρίς 6. Πόσες ακόμα περιμένεις;</div>
+  <div class="big hl" id="s3b" style="top:560px">Πάλι 6.</div>
+  <div class="mid" id="s3c" style="top:780px">Το ζάρι δεν «θυμάται». Η γεωμετρική είναι η μόνη διακριτή κατανομή <b>χωρίς μνήμη</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η γεωμετρική και οι δύο εκδοχές της:");
+const seq = [3, 1, 5, 2, 2, 4, 1, 6];
+document.getElementById("seq").innerHTML = seq.map(v => `<span class="d${v === 6 ? " d6" : ""}">${v}</span>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 18], ["s3", 18, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.querySelectorAll("#seq .d").forEach((d, i) => d.style.opacity = fadeIn(t, 0.8 + i * 0.35, 0.2));
+  document.getElementById("q1").style.opacity = fadeIn(t, 4);
+  const B = 620; let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 1; k <= 20; k++) { const p = Math.pow(5 / 6, k - 1) / 6, f = ease((t - 7.5 - k * 0.12) / 0.4), H = p / (1 / 6) * 520 * f, cx = 90 + (k - 1) * 41;
+    h += `<rect x="${cx}" y="${B - H}" width="34" height="${H}" rx="5" fill="#4e79a7"/>${k % 5 === 0 || k === 1 ? `<text x="${cx + 17}" y="${B + 46}" text-anchor="middle" font-size="34" font-weight="700" fill="#4a5a6b">${k}</text>` : ""}`; }
+  const o = fadeIn(t, 12.5); h += `<line x1="${90 + 5 * 41 + 17}" x2="${90 + 5 * 41 + 17}" y1="60" y2="${B}" stroke="#f28e2b" stroke-width="6" stroke-dasharray="12 8" opacity="${o}"/>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 12.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

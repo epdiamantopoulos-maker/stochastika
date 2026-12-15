@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένα ζάρι: κάθε έδρα έχει πιθανότητα 1/6. Η κατανομή είναι <b>επίπεδη</b>.</div>
+  <div class="big" id="q1" style="top:560px">Τι σχήμα έχει ο <span class="hl">μέσος όρος</span> πολλών ζαριών;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Κατανομή του μέσου n ζαριών</div>
+  <svg id="h" width="1080" height="780" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="nn" style="top:1140px;font-size:80px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Κεντρικό οριακό θεώρημα</div>
+  <div class="mid" id="s3b" style="top:580px">Ο μέσος n ανεξάρτητων τ.μ. με μέση τιμή μ και διακύμανση σ² είναι κατά προσέγγιση <span class="nw">N(μ, σ²/n)</span>,</div>
+  <div class="mid hl" id="s3c" style="top:900px;font-weight:800">όποια κι αν είναι η αρχική κατανομή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Το ΚΟΘ με διαδραστικά και η απόδειξή του:");
+// ακριβής κατανομή του αθροίσματος n ζαριών με συνέλιξη
+const conv = n => { let p = [1]; for (let k = 0; k < n; k++) { const q = Array(p.length + 6).fill(0); p.forEach((v, i) => { for (let f = 1; f <= 6; f++) q[i + f] += v / 6; }); p = q; } return p; };
+const NS = [1, 2, 3, 5, 10, 30], D = NS.map(conv);
+const X = v => 120 + (v - 1) / 5 * 760, B = 660;
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const i = Math.max(0, Math.min(5, Math.floor((t - 6.3) / 2.2))), n = NS[i], p = D[i];
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  // ύψος ανάλογο της πυκνότητας του μέσου (πιθανότητα × n), κλιμακωμένο ώστε η κορυφή να είναι πάντα στο ίδιο ύψος
+  const w = 760 / 5 / n, sc = 560 / Math.max(...p.map(v => v * n));
+  p.forEach((v, s) => { if (s < n) return; const m = s / n, H = v * n * sc; h += `<rect x="${X(m) - w / 2 + 1}" y="${B - H}" width="${Math.max(2, w - 2)}" height="${H}" fill="#4e79a7"/>`; });
+  if (n >= 5) { const sd = Math.sqrt(35 / 12 / n), q = []; for (let m = 1; m <= 6; m += 0.01) q.push(`${X(m)},${B - sc * Math.exp(-((m - 3.5) ** 2) / (2 * sd * sd)) / (sd * Math.sqrt(2 * Math.PI))}`); h += `<path d="M${q.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="6"/>`; }
+  for (let v = 1; v <= 6; v++) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${v}</text>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("nn").innerHTML = `n = <span class="blue">${n}</span> ${n === 1 ? "ζάρι" : "ζάρια"}`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

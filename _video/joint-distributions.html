@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .tb { position: absolute; left: 80px; top: 520px; display: grid; grid-template-columns: 150px repeat(3, 150px) 170px; gap: 8px; }
+  .tb div { height: 130px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: 800; }
+  .h { color: #4a5a6b; font-size: 42px !important; }
+  .c { background: #fff; box-shadow: 0 0 0 3px #c9d3df; color: #1f2d3d; }
+  .mg { background: #fdebd8; color: #c05f00; }
+  .on { background: #f28e2b !important; color: #fff !important; box-shadow: none !important; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Σε ένα κατάστημα: X = προϊόντα που αγοράζει ένας πελάτης, Y = 1 αν πληρώνει με κάρτα.</div>
+  <div class="big" id="q1" style="top:700px">Πώς περιγράφουμε <span class="hl">δύο</span> τυχαίες μεταβλητές μαζί;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Κοινή και περιθώριες κατανομές</div>
+  <div class="mid" style="top:290px;font-size:54px"><span class="nw">P(X = x, Y = y)</span> για κάθε ζεύγος τιμών:</div>
+  <div class="tb" id="tb"></div>
+  <div class="mid" id="n2" style="top:1120px">Αθροίζοντας γραμμές και στήλες παίρνουμε τις <span class="hl" style="font-weight:800">περιθώριες</span> κατανομές.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Από την κοινή βρίσκεις τις περιθώριες.</div>
+  <div class="big red" id="s3b" style="top:640px">Το αντίστροφο όχι.</div>
+  <div class="mid" id="s3c" style="top:880px">Οι ίδιες περιθώριες ταιριάζουν σε πολλές κοινές κατανομές: λείπει η πληροφορία για το πώς «κινούνται μαζί».</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Κοινή, περιθώρια κατανομή και λυμένες ασκήσεις:");
+const P = [[0.10, 0.20, 0.10], [0.20, 0.30, 0.10]], fm = v => v.toFixed(2).replace(".", ",");
+const cells = [["", "h"], ["X = 1", "h"], ["X = 2", "h"], ["X = 3", "h"], ["P(Y)", "h"]];
+P.forEach((row, i) => { cells.push([`Y = ${i}`, "h"]); row.forEach((v, j) => cells.push([fm(v), "c", `c${i}${j}`])); cells.push([fm(row.reduce((a, b) => a + b)), "mg", `r${i}`]); });
+cells.push(["P(X)", "h"]); [0, 1, 2].forEach(j => cells.push([fm(P[0][j] + P[1][j]), "mg", `k${j}`])); cells.push(["1", "mg", "tot"]);
+document.getElementById("tb").innerHTML = cells.map(([v, c, id]) => `<div class="${c}" ${id ? `id="${id}"` : ""}>${v}</div>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  // περιθώρια: πρώτα οι γραμμές, μετά οι στήλες· φωτίζονται τα κελιά που αθροίζονται
+  const ids = [["r0", ["c00", "c01", "c02"], 10], ["r1", ["c10", "c11", "c12"], 11.3], ["k0", ["c00", "c10"], 12.6], ["k1", ["c01", "c11"], 13.6], ["k2", ["c02", "c12"], 14.6], ["tot", [], 15.6]];
+  document.querySelectorAll(".c").forEach(e => e.classList.remove("on"));
+  ids.forEach(([id, src, a]) => { document.getElementById(id).style.opacity = fadeIn(t, a); if (t > a - 0.6 && t < a + 0.6) src.forEach(s => document.getElementById(s).classList.add("on")); });
+  document.getElementById("n2").style.opacity = fadeIn(t, 10);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

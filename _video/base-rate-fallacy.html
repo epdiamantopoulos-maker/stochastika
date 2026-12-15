@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 56px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Μια νόσος προσβάλλει <span class="blue" style="font-weight:800">1 στους 1.000</span>. Το τεστ βρίσκει το 95% των αρρώστων και κάνει λάθος μόνο στο 1% των υγιών.</div>
+  <div class="mid" id="q" style="top:700px">Βγήκες <span class="red" style="font-weight:800">θετικός</span>. Πιθανότητα να είσαι άρρωστος;</div>
+  <div class="opt" id="o0" style="top:930px">Α. 95%</div>
+  <div class="opt" id="o1" style="top:1080px">Β. 50%</div>
+  <div class="opt" id="o2" style="top:1230px">Γ. περίπου 9%</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">1.000 άτομα</div>
+  <svg id="dots" width="1080" height="800" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="l1" style="top:1110px"><span class="red" style="font-weight:800">●</span> 1 άρρωστος, θετικός</div>
+  <div class="mid" id="l2" style="top:1200px"><span class="hl" style="font-weight:800">●</span> 10 υγιείς, θετικοί κατά λάθος</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Από τους 11 θετικούς, άρρωστος είναι <span class="hl">μόνο ο 1</span>.</div>
+  <div class="mid" id="s3b" style="top:820px;font-size:42px"><span class="nw">PPV = 0,95 · 0,001 / (0,95 · 0,001 + 0,01 · 0,999)</span><br><span class="hl" style="font-size:60px;font-weight:800">≈ 9%</span></div>
+  <div class="small" id="s3c" style="top:1040px">Η πλάνη του ποσοστού βάσης: ξεχνάμε πόσο σπάνια είναι η νόσος. Γι' αυτό ένα θετικό τεστ επιβεβαιώνεται με δεύτερο.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Άλλαξε τα ποσοστά στο διάγραμμα των 1.000 ατόμων:");
+// πλέγμα 40 × 25· ο άρρωστος και οι 10 ψευδώς θετικοί σε σταθερές «τυχαίες» θέσεις
+const r = rng(18), idx = []; while (idx.length < 11) { const k = Math.floor(1000 * r()); if (!idx.includes(k)) idx.push(k); }
+const sick = idx[0], fp = idx.slice(1);
+const dots = document.getElementById("dots");
+let h = ""; for (let k = 0; k < 1000; k++) { const x = 100 + (k % 40) * 21, y = 30 + Math.floor(k / 40) * 30; h += `<circle id="p${k}" cx="${x}" cy="${y}" r="9" fill="#c9d3df"/>`; }
+dots.innerHTML = h;
+const scenes = [["s1", 0, 9.5], ["s2", 9.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]];
+window.render = t => {
+  showScenes(t, scenes);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q").style.opacity = fadeIn(t, 3);
+  ["o0", "o1", "o2"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 4 + k * 0.3));
+  document.getElementById("o2").className = "opt" + (t > 8.2 ? " ok" : "");
+  const big = t > 11, fpOn = t > 13.5;
+  document.getElementById("p" + sick).setAttribute("fill", big ? "#c62828" : "#c9d3df");
+  document.getElementById("p" + sick).setAttribute("r", big ? 15 : 9);
+  fp.forEach(k => { document.getElementById("p" + k).setAttribute("fill", fpOn ? "#f28e2b" : "#c9d3df"); document.getElementById("p" + k).setAttribute("r", fpOn ? 15 : 9); });
+  document.getElementById("l1").style.opacity = fadeIn(t, 11);
+  document.getElementById("l2").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

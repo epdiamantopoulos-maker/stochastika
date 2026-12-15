@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα ζάρι και φέρνει X. Μετά ρίχνεις <span class="blue" style="font-weight:800">X κέρματα</span>.</div>
+  <div class="big" id="q1" style="top:620px">Πόσες κορώνες περιμένεις;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Δεσμευμένη μέση τιμή</div>
+  <div class="mid" style="top:290px">Αν ξέρεις ότι X = x, τότε <span class="nw">E(Y | X = x) = x/2</span>:</div>
+  <svg id="b" width="1080" height="700" style="position:absolute;left:0;top:460px"></svg>
+  <div class="mid" id="m2" style="top:1220px"><span class="nw">E(Y) = μέσος όρος των x/2 = <span class="hl" style="font-weight:800">1,75</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">E(Y) = E[ E(Y | X) ]</div>
+  <div class="mid" id="s3b" style="top:560px">Λύνεις το πρόβλημα για κάθε δυνατή τιμή της X, και μετά παίρνεις τον μέσο όρο.</div>
+  <div class="small" id="s3c" style="top:900px">Αν η E(Y | X = x) δεν εξαρτάται από το x, η πληροφορία για τη X δεν αλλάζει την πρόβλεψη για την Y.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Δεσμευμένη κατανομή και μέση τιμή, με διαδραστικά:");
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const B = 560, S = 160;
+  let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let x = 1; x <= 6; x++) {
+    const f = ease((t - 7 - (x - 1) * 0.6) / 0.5), H = x / 2 * S * f, cx = 110 + (x - 1) * 135;
+    h += `<rect x="${cx}" y="${B - H}" width="100" height="${H}" rx="10" fill="#4e79a7"/>
+      <text x="${cx + 50}" y="${B + 50}" text-anchor="middle" font-size="38" font-weight="700" fill="#4a5a6b">x = ${x}</text>
+      <text x="${cx + 50}" y="${B - H - 16}" text-anchor="middle" font-size="36" font-weight="800" fill="#4e79a7" opacity="${f}">${String(x / 2).replace(".", ",")}</text>`;
+  }
+  const o = fadeIn(t, 12.5);
+  h += `<line x1="80" x2="920" y1="${B - 1.75 * S}" y2="${B - 1.75 * S}" stroke="#f28e2b" stroke-width="7" stroke-dasharray="16 10" opacity="${o}"/>`;
+  document.getElementById("b").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 13);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

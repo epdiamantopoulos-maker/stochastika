@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .lb { position: absolute; left: 80px; font-size: 50px; font-weight: 800; }
+  .ds { position: absolute; left: 80px; right: 160px; font-size: 42px; color: #4a5a6b; line-height: 1.3; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Πάρε δείγματα από κανονικό πληθυσμό. Τρεις κατανομές εμφανίζονται <b>ξανά και ξανά</b>:</div>
+  <div class="big blue" id="a1" style="top:600px">χ²</div>
+  <div class="big hl" id="a2" style="top:740px">t του Student</div>
+  <div class="big green" id="a3" style="top:880px">F</div>
+</div>
+<div class="scene" id="s2">
+  <div class="lb blue" style="top:230px;font-size:46px">χ²(k): άθροισμα k τετραγώνων N(0, 1)</div>
+  <div class="ds" style="top:300px">→ για τη δειγματική διακύμανση: <span class="nw">(n − 1)S²/σ² ~ χ²(n − 1)</span></div>
+  <svg id="c" width="1080" height="380" style="position:absolute;left:0;top:400px"></svg>
+  <div class="lb" style="top:800px;color:#f28e2b;font-size:46px">t(ν): σαν N(0, 1), με βαρύτερες ουρές</div>
+  <div class="ds" style="top:870px">→ για τον μέσο, όταν το σ είναι άγνωστο</div>
+  <svg id="tt" width="1080" height="420" style="position:absolute;left:0;top:930px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="lb green" style="top:230px">F(d₁, d₂): λόγος δύο χ²</div>
+  <div class="ds" style="top:300px">→ για τη σύγκριση δύο διακυμάνσεων: <span class="nw">S₁²/S₂²</span></div>
+  <svg id="ff" width="1080" height="480" style="position:absolute;left:0;top:400px"></svg>
+  <div class="mid" id="s3b" style="top:960px">Χωρίς αυτές τις τρεις δεν θα είχαμε διαστήματα εμπιστοσύνης ούτε ελέγχους υποθέσεων.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Οι κατανομές χ², t και F, με διαδραστικά:");
+const lg = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lg(1 - z); z -= 1; let a = c[0]; const tt = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(tt) - tt + Math.log(a); };
+const chi = (x, k) => x <= 0 ? 0 : Math.exp((k / 2 - 1) * Math.log(x) - x / 2 - (k / 2) * Math.LN2 - lg(k / 2));
+const st = (x, v) => Math.exp(lg((v + 1) / 2) - lg(v / 2) - 0.5 * Math.log(v * Math.PI) - (v + 1) / 2 * Math.log(1 + x * x / v));
+const fd = (x, a, b) => x <= 0 ? 0 : Math.exp(lg((a + b) / 2) - lg(a / 2) - lg(b / 2) + (a / 2) * Math.log(a / b) + (a / 2 - 1) * Math.log(x) - (a + b) / 2 * Math.log(1 + a * x / b));
+const path = (fn, a, b, X, Y) => { const p = []; for (let x = a; x <= b + 1e-9; x += (b - a) / 300) p.push(`${X(x)},${Math.max(4, Y(fn(x)))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 17.5], ["s3", 17.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  ["a1", "a2", "a3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 2 + k * 0.8));
+  // χ² για k = 2, 4, 8
+  let X = v => 100 + v / 20 * 800, Y = v => 340 - v / 0.5 * 320, h = `<line x1="80" x2="920" y1="340" y2="340" stroke="#8796a8" stroke-width="4"/>`;
+  [[2, 0.35], [4, 0.6], [8, 1]].forEach(([k, op], j) => h += `<path d="M${path(x => chi(x, k), 0.05, 20, X, Y)}" fill="none" stroke="#4e79a7" stroke-width="6" opacity="${op * fadeIn(t, 7 + j * 0.8)}"/><text x="${X(k) + 20}" y="${Y(chi(Math.max(k - 2, 0.6), k)) - 10}" font-size="32" font-weight="700" fill="#4e79a7" opacity="${fadeIn(t, 7 + j * 0.8)}">k=${k}</text>`);
+  document.getElementById("c").innerHTML = h;
+  // t(2) και N(0, 1)
+  X = v => 100 + (v + 4.5) / 9 * 800; Y = v => 380 - v / 0.42 * 340;
+  const nd = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI);
+  document.getElementById("tt").innerHTML = `<line x1="80" x2="920" y1="380" y2="380" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${path(nd, -4.5, 4.5, X, Y)}" fill="none" stroke="#8796a8" stroke-width="5" stroke-dasharray="12 8" opacity="${fadeIn(t, 11)}"/>
+    <path d="M${path(x => st(x, 2), -4.5, 4.5, X, Y)}" fill="none" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 11.8)}"/>
+    <text x="${X(2.6)}" y="${Y(0.2)}" font-size="32" font-weight="700" fill="#8796a8" opacity="${fadeIn(t, 11)}">N(0, 1)</text><text x="${X(-4.3)}" y="${Y(0.12)}" font-size="32" font-weight="700" fill="#f28e2b" opacity="${fadeIn(t, 11.8)}">t(2)</text>`;
+  // F(5, 10) και F(10, 20)
+  X = v => 100 + v / 4 * 800; Y = v => 420 - v / 1.1 * 380;
+  document.getElementById("ff").innerHTML = `<line x1="80" x2="920" y1="420" y2="420" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${path(x => fd(x, 5, 10), 0.01, 4, X, Y)}" fill="none" stroke="#3b8f3b" stroke-width="7" opacity="${fadeIn(t, 18.5)}"/>
+    <path d="M${path(x => fd(x, 20, 30), 0.01, 4, X, Y)}" fill="none" stroke="#3b8f3b" stroke-width="5" opacity="${0.5 * fadeIn(t, 19.5)}"/>
+    <text x="${X(1.6)}" y="${Y(0.6)}" font-size="32" font-weight="700" fill="#3b8f3b" opacity="${fadeIn(t, 18.5)}">F(5, 10)</text><text x="${X(1.25)}" y="${Y(1.05)}" font-size="32" font-weight="700" fill="#3b8f3b" opacity="${0.6 * fadeIn(t, 19.5)}">F(20, 30)</text>
+    ${[0, 1, 2, 3, 4].map(v => `<text x="${X(v)}" y="465" text-anchor="middle" font-size="32" fill="#8796a8">${v}</text>`).join("")}`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>

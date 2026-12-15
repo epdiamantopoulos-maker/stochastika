@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .om { position: absolute; left: 120px; width: 220px; height: 110px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 4px #c9d3df; font-size: 54px; font-weight: 800; display: flex; align-items: center; justify-content: center; letter-spacing: 6px; }
+  .num { position: absolute; left: 760px; width: 110px; height: 110px; border-radius: 50%; background: #f28e2b; color: #fff; font-size: 64px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα κέρμα 2 φορές. Τα αποτελέσματα είναι <b>γράμματα</b>, όχι αριθμοί:</div>
+  <div class="big" id="q1" style="top:560px">ΚΚ, ΚΓ, ΓΚ, ΓΓ</div>
+  <div class="mid" id="q2" style="top:800px">Πώς κάνουμε υπολογισμούς με αυτά;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τυχαία μεταβλητή = συνάρτηση</div>
+  <div class="mid" style="top:290px">X = πλήθος κορωνών</div>
+  <svg id="arr" width="1080" height="760" style="position:absolute;left:0;top:420px"></svg>
+  <div class="om" style="top:440px">ΚΚ</div><div class="om" style="top:620px">ΚΓ</div><div class="om" style="top:800px">ΓΚ</div><div class="om" style="top:980px">ΓΓ</div>
+  <div class="num" style="top:440px">2</div><div class="num" style="top:710px">1</div><div class="num" style="top:980px">0</div>
+  <div class="mid" id="d2" style="top:1200px"><span class="nw">P(X = 1) = 2/4 = <span class="hl" style="font-weight:800">1/2</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Y = πλήθος <b>γραμμάτων</b>. Έχει <span class="blue" style="font-weight:800">την ίδια κατανομή</span> με τη X:</div>
+  <div class="mid" style="top:560px"><span class="nw">P = 1/4, 1/2, 1/4 για 0, 1, 2</span></div>
+  <div class="big" id="s3b" style="top:760px">Όμως <span class="hl">X + Y = 2</span> πάντα.</div>
+  <div class="small" id="s3c" style="top:1060px">Ίδια κατανομή δεν σημαίνει ίδια τυχαία μεταβλητή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Όλο το άρθρο για τις τυχαίες μεταβλητές:");
+// βέλη από τα αποτελέσματα (y κέντρου) στις τιμές
+const map = [[495, 495], [675, 765], [855, 765], [1035, 1035]];
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 17], ["s3", 17, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.5);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3);
+  document.getElementById("arr").innerHTML = map.map(([a, b], k) => {
+    const f = ease((t - 7.5 - k * 0.9) / 0.8), y1 = a - 420, y2 = b - 420, x2 = 360 + (740 - 360) * f, yy = y1 + (y2 - y1) * f;
+    return `<line x1="360" y1="${y1}" x2="${x2}" y2="${yy}" stroke="#4e79a7" stroke-width="7" opacity="${f > 0 ? 1 : 0}"/>
+      <circle cx="${x2}" cy="${yy}" r="12" fill="#4e79a7" opacity="${f > 0 ? 1 : 0}"/>`;
+  }).join("");
+  document.getElementById("d2").style.opacity = fadeIn(t, 12);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

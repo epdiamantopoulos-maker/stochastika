@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .poly { position: absolute; left: 80px; right: 120px; font-size: 46px; font-weight: 700; line-height: 1.45; }
+  .poly b { color: #f28e2b; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Πώς βρίσκεις την κατανομή του αθροίσματος δύο ζαριών <span class="blue" style="font-weight:800">χωρίς να μετρήσεις</span>;</div>
+  <div class="big hl" id="q1" style="top:640px">Με ένα πολυώνυμο.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πιθανογεννήτρια συνάρτηση G(z) = E(z^X)</div>
+  <div class="poly" style="top:290px">Ένα ζάρι: <span class="nw">G(z) = (z + z² + z³ + z⁴ + z⁵ + z⁶) / 6</span></div>
+  <div class="poly" id="p2" style="top:460px">Δύο ζάρια: <span class="nw">G(z)² = (<b>1</b>z² + <b>2</b>z³ + <b>3</b>z⁴ + <b>4</b>z⁵ + <b>5</b>z⁶ +</span> <span class="nw"><b>6</b>z⁷ + <b>5</b>z⁸ + <b>4</b>z⁹ + <b>3</b>z¹⁰ + <b>2</b>z¹¹ + <b>1</b>z¹²) / 36</span></div>
+  <svg id="bars" width="1080" height="560" style="position:absolute;left:0;top:740px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Οι <span class="hl">συντελεστές</span> είναι οι πιθανότητες.</div>
+  <div class="mid" id="s3b" style="top:640px">Άθροισμα ανεξάρτητων = <b>γινόμενο</b> πιθανογεννητριών.</div>
+  <div class="mid" id="s3c" style="top:900px"><span class="nw">G′(1) = E(X) = 3,5</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η πιθανογεννήτρια με διαδραστικά:");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.2);
+  document.getElementById("p2").style.opacity = fadeIn(t, 9);
+  let h = `<line x1="80" x2="920" y1="440" y2="440" stroke="#8796a8" stroke-width="4"/>`;
+  for (let x = 2; x <= 12; x++) {
+    const c = 6 - Math.abs(x - 7), f = ease((t - 12 - (x - 2) * 0.2) / 0.5), H = c * 65 * f, cx = 100 + (x - 2) * 74;
+    h += `<rect x="${cx}" y="${440 - H}" width="60" height="${H}" rx="8" fill="#4e79a7"/>
+      <text x="${cx + 30}" y="488" text-anchor="middle" font-size="34" font-weight="700" fill="#4a5a6b">${x}</text>
+      <text x="${cx + 30}" y="${425 - H}" text-anchor="middle" font-size="32" font-weight="800" fill="#f28e2b" opacity="${f}">${c}</text>`;
+  }
+  document.getElementById("bars").innerHTML = h;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

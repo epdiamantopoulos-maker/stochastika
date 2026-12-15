@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Θέλεις να μάθεις τι ποσοστό μιας πόλης προτιμά το <span class="blue" style="font-weight:800">μπλε</span> κόμμα. Δεν μπορείς να ρωτήσεις όλους.</div>
+  <svg id="p" width="1080" height="760" style="position:absolute;left:0;top:600px"></svg>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Δύο δείγματα των 50</div>
+  <svg id="q" width="1080" height="760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1080px;font-size:50px;white-space:nowrap"></div>
+  <div class="mid" id="m2" style="top:1170px;font-size:50px;white-space:nowrap"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px;font-size:76px">Ένα μεγάλο δείγμα δεν διορθώνει το συστηματικό σφάλμα.</div>
+  <div class="mid" id="s3b" style="top:800px">Μόνο η <span class="hl" style="font-weight:800">τυχαία</span> επιλογή δίνει σε κάθε μέλος του πληθυσμού την ίδια ευκαιρία να μπει στο δείγμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πληθυσμός, δείγμα και μέθοδοι δειγματοληψίας:");
+// 600 κάτοικοι σε πλέγμα 30 × 20· στο κέντρο (αριστερά) περισσότεροι «μπλε»
+const r = rng(68), P = [];
+for (let i = 0; i < 30; i++) for (let j = 0; j < 20; j++) { const pb = 0.85 - 0.6 * i / 29; P.push({x: 110 + i * 27, y: 40 + j * 27, b: r() < pb}); }
+const share = P.filter(p => p.b).length / P.length;
+const near = P.map((p, k) => [k, p.x]).sort((a, b) => a[1] - b[1]).slice(0, 50).map(a => a[0]).filter((_, i) => i % 1 === 0);
+const rnd = []; while (rnd.length < 50) { const k = Math.floor(r() * 600); if (!rnd.includes(k)) rnd.push(k); }
+const pc = s => Math.round(100 * s.filter(k => P[k].b).length / s.length);
+const draw = (hl, col) => P.map((p, k) => `<circle cx="${p.x}" cy="${p.y}" r="${hl && hl.includes(k) ? 12 : 9}" fill="${p.b ? "#4e79a7" : "#f28e2b"}" opacity="${hl ? (hl.includes(k) ? 1 : 0.15) : 1}" ${hl && hl.includes(k) ? `stroke="${col}" stroke-width="4"` : ""}/>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("p").innerHTML = draw(null) + `<text x="110" y="620" font-size="40" font-weight="800" fill="#1f2d3d" opacity="${fadeIn(t, 3)}">Πραγματικό ποσοστό: ${Math.round(100 * share)}%</text>`;
+  const first = t < 12.5;
+  document.getElementById("q").innerHTML = draw(first ? near : rnd, "#1f2d3d");
+  document.getElementById("m1").innerHTML = `Δείγμα από μία μόνο γειτονιά: <span class="red" style="font-weight:800">${pc(near)}%</span>`;
+  document.getElementById("m1").style.opacity = fadeIn(t, 8);
+  document.getElementById("m2").innerHTML = `Τυχαίο δείγμα: <span class="green" style="font-weight:800">${pc(rnd)}%</span>`;
+  document.getElementById("m2").style.opacity = fadeIn(t, 13);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21.5);
+};
+render(0);
+</script>
+</body></html>

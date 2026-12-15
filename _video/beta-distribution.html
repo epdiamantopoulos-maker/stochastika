@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένας νέος παίκτης ευστοχεί σε <span class="blue" style="font-weight:800">7 από 10</span> βολές.</div>
+  <div class="big" id="q1" style="top:500px">Το ποσοστό του είναι σίγουρα 70%;</div>
+  <div class="mid" id="q2" style="top:900px">Χρειαζόμαστε μια κατανομή <b>για την ίδια την πιθανότητα</b>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Κατανομή βήτα στο [0, 1]</div>
+  <svg id="g" width="1080" height="700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m" style="top:1060px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">«Πιθανότητες για πιθανότητες»</div>
+  <div class="mid" id="s3b" style="top:640px">Με α − 1 επιτυχίες και β − 1 αποτυχίες, η <span class="nw">Beta(α, β)</span> έχει μέση τιμή <span class="nw">α/(α + β)</span>.</div>
+  <div class="small" id="s3c" style="top:960px">Περισσότερα δεδομένα: πιο στενή καμπύλη, λιγότερη αβεβαιότητα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Παίξε με τα σχήματα της κατανομής βήτα:");
+const lg = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; z -= 1; let a = c[0]; const tt = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(tt) - tt + Math.log(a); };
+const db = (x, a, b) => Math.exp(lg(a + b) - lg(a) - lg(b) + (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x));
+const X = v => 100 + v * 800, Y = v => 600 - v / 10 * 560;
+const st = [[1, 1, "Πριν από κάθε βολή: όλα ισοπίθανα, Beta(1, 1)", "#8796a8"], [8, 4, "Μετά από 7 στις 10: Beta(8, 4)", "#4e79a7"], [71, 31, "Μετά από 70 στις 100: Beta(71, 31)", "#f28e2b"]];
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.8);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.8);
+  const k = t < 10.5 ? 0 : t < 14.5 ? 1 : 2;
+  let h = `<line x1="${X(0)}" x2="${X(1)}" y1="600" y2="600" stroke="#8796a8" stroke-width="4"/>`;
+  st.slice(0, k + 1).forEach(([a, b, , c], j) => { const p = []; for (let x = 0.005; x < 1; x += 0.005) p.push(`${X(x)},${Math.max(10, Y(db(x, a, b)))}`);
+    h += `<path d="M${p.join(" L")}" fill="none" stroke="${c}" stroke-width="${j === k ? 9 : 5}" opacity="${j === k ? fadeIn(t, [7, 10.5, 14.5][j]) : 0.35}"/>`; });
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) h += `<text x="${X(v)}" y="650" text-anchor="middle" font-size="34" fill="#8796a8">${String(v).replace(".", ",")}</text>`;
+  if (k === 2) h += `<rect x="${X(0.604)}" y="600" width="${X(0.781) - X(0.604)}" height="14" fill="#f28e2b" opacity="${fadeIn(t, 16)}"/>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m").innerHTML = st[k][2] + (k === 2 && t > 16 ? `<br><span class="small" style="position:static">95% της πιθανότητας ανάμεσα σε 60% και 78%</span>` : "");
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

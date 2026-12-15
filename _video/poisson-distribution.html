@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ένα τηλεφωνικό κέντρο δέχεται κατά μέσο όρο <span class="blue" style="font-weight:800">3 κλήσεις το λεπτό</span>, σε τυχαίες στιγμές.</div>
+  <svg id="tl" width="1080" height="300" style="position:absolute;left:0;top:520px"></svg>
+  <div class="big" id="q1" style="top:860px;font-size:84px">Πιθανότητα να περάσει ένα λεπτό <span class="hl">χωρίς καμία</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Poisson(λ = 3)</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">P(X = k) = e<sup>−λ</sup> λ<sup>k</sup> / k!</span></div>
+  <svg id="h" width="1080" height="700" style="position:absolute;left:0;top:420px"></svg>
+  <div class="mid" id="m2" style="top:1180px"><span class="nw">P(X = 0) = e<sup>−3</sup> ≈ <span class="hl" style="font-weight:800">5%</span></span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><span class="nw">E(X) = Var X = λ</span></div>
+  <div class="mid" id="s3b" style="top:460px">Σε 2 λεπτά; Ο ρυθμός διπλασιάζεται: <span class="nw">Poisson(6)</span>.</div>
+  <div class="small" id="s3c" style="top:720px">Λάθη ανά σελίδα, τροχαία ανά εβδομάδα, διασπάσεις ανά δευτερόλεπτο: σπάνια γεγονότα με σταθερό ρυθμό.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η κατανομή Poisson με διαδραστικά και λυμένες ασκήσεις:");
+const P = [0.0498, 0.1494, 0.2240, 0.2240, 0.1680, 0.1008, 0.0504, 0.0216, 0.0081, 0.0027, 0.0008];
+// χρονογραμμή 5 λεπτών με «τυχαίες» κλήσεις
+const r = rng(5), calls = []; let s = 0; while (true) { s += -Math.log(1 - r()) / 3; if (s > 5) break; calls.push(s); }
+window.render = t => {
+  showScenes(t, [["s1", 0, 7.5], ["s2", 7.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  const now = 5 * ease((t - 1) / 4);
+  let g = `<line x1="100" x2="900" y1="150" y2="150" stroke="#8796a8" stroke-width="5"/>`;
+  for (let m = 0; m <= 5; m++) g += `<line x1="${100 + m * 160}" x2="${100 + m * 160}" y1="130" y2="170" stroke="#8796a8" stroke-width="4"/><text x="${100 + m * 160}" y="220" text-anchor="middle" font-size="34" fill="#8796a8">${m}′</text>`;
+  calls.filter(c => c <= now).forEach(c => g += `<circle cx="${100 + c * 160}" cy="150" r="16" fill="#f28e2b"/>`);
+  document.getElementById("tl").innerHTML = g;
+  document.getElementById("q1").style.opacity = fadeIn(t, 4.5);
+  const B = 620; let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  P.forEach((p, k) => { const f = ease((t - 9 - k * 0.2) / 0.5), H = p / 0.23 * 520 * f, cx = 100 + k * 74;
+    h += `<rect x="${cx}" y="${B - H}" width="60" height="${H}" rx="8" fill="${k === 0 && t > 13 ? "#f28e2b" : "#4e79a7"}"/>
+      <text x="${cx + 30}" y="${B + 48}" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${k}</text>`; });
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 13);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ο νόμος των μεγάλων αριθμών λέει ότι ο μέσος όρος «πάει» στη μέση τιμή.</div>
+  <div class="big" id="q1" style="top:560px">Υπάρχουν όμως <span class="hl">δύο</span> νόμοι: ο ασθενής και ο ισχυρός.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">30 ακολουθίες ρίψεων νομίσματος</div>
+  <svg id="g" width="1080" height="760" style="position:absolute;left:0;top:290px"></svg>
+  <div class="mid" id="m" style="top:1100px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><span class="blue" style="font-weight:800">Ασθενής:</span> για κάθε μεγάλο n, <b>σχεδόν καμία</b> ακολουθία δεν είναι έξω από τη ζώνη ±ε <i>εκείνη τη στιγμή</i>.</div>
+  <div class="mid" id="s3b" style="top:620px"><span class="hl" style="font-weight:800">Ισχυρός:</span> με πιθανότητα 1, <b>κάθε</b> ακολουθία μπαίνει κάποτε στη ζώνη και <i>δεν ξαναβγαίνει</i>.</div>
+  <div class="small" id="s3c" style="top:960px">Σύγκλιση κατά πιθανότητα έναντι σχεδόν βέβαιης σύγκλισης.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Οι δύο νόμοι, με αποδείξεις και προσομοίωση:");
+const N = 5000, r = rng(72), runs = Array.from({length: 30}, () => { let s = 0; const o = []; for (let n = 1; n <= N; n++) { s += r() < 0.5 ? 1 : 0; o.push(s / n); } return o; });
+const L = 120, R = 900, T = 20, B = 640, X = n => L + Math.log10(n) / Math.log10(N) * (R - L), Y = v => B - v * (B - T), eps = 0.05;
+const grid = []; for (let n = 1; n <= N; n = Math.max(n + 1, Math.ceil(n * 1.04))) grid.push(n); grid.push(N);
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const nM = Math.max(1, Math.round(Math.pow(N, ease((t - 6.5) / 10)))), pts = grid.filter(n => n <= nM).concat(nM);
+  let h = `<rect x="${L}" y="${Y(0.5 + eps)}" width="${R - L}" height="${Y(0.5 - eps) - Y(0.5 + eps)}" fill="#3b8f3b" opacity="0.12"/>
+    <line x1="${L}" x2="${R}" y1="${Y(0.5)}" y2="${Y(0.5)}" stroke="#3b8f3b" stroke-width="4"/>
+    <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <text x="${L - 14}" y="${Y(0.5) + 12}" text-anchor="end" font-size="34" fill="#3b8f3b" font-weight="800">½</text>
+    <text x="${R + 10}" y="${Y(0.5 + eps) + 10}" font-size="30" fill="#3b8f3b">+ε</text>`;
+  for (const [v, l] of [[1, "1"], [10, "10"], [100, "100"], [1000, "1.000"]]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="32" fill="#8796a8">${l}</text>`;
+  let out = 0;
+  runs.forEach(run => { const o = Math.abs(run[nM - 1] - 0.5) > eps; if (o) out++;
+    h += `<path d="M${pts.map(n => `${X(n).toFixed(1)},${Y(run[n - 1]).toFixed(1)}`).join("L")}" fill="none" stroke="${o ? "#c62828" : "#4e79a7"}" stroke-width="3" opacity="0.7"/>`; });
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m").innerHTML = `n = <b>${nM.toLocaleString("el-GR")}</b> · έξω από τη ζώνη ±0,05: <span class="red" style="font-weight:800">${out}</span> από 30`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

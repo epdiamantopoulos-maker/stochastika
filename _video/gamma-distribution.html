@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 50px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Πόσο είναι το <span class="blue" style="font-weight:800">3,5!</span>;</div>
+  <div class="big" id="q1" style="top:480px">Το παραγοντικό ορίζεται μόνο για ακεραίους…</div>
+  <div class="mid" id="q2" style="top:900px">…εκτός αν το γράψεις ως <span class="hl" style="font-weight:800">ολοκλήρωμα</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Η συνάρτηση γάμμα</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">Γ(k) = ∫₀<sup>∞</sup> x<sup>k−1</sup> e<sup>−x</sup> dx</span></div>
+  <div class="st" id="t1" style="top:460px">Γ(n) = (n − 1)! για ακέραιους</div>
+  <div class="st" id="t2" style="top:550px">Γ(1/2) = √π</div>
+  <div class="st" id="t3" style="top:640px">3,5! = Γ(4,5) ≈ <span class="hl">11,63</span></div>
+  <div class="mid" id="t4" style="top:860px">Και από αυτή, μια ολόκληρη οικογένεια κατανομών:</div>
+  <div class="big blue" id="t5" style="top:1060px">Γ(k, λ)</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Γ(k, λ = 1) για διάφορα k</div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="kk" style="top:980px;font-size:80px"></div>
+  <div class="mid" id="sp" style="top:1120px"></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η κατανομή γάμμα και οι ειδικές περιπτώσεις της:");
+const lg = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]; z -= 1; let a = c[0]; const tt = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(tt) - tt + Math.log(a); };
+const f = (x, k) => x <= 0 ? (k === 1 ? 1 : 0) : Math.exp((k - 1) * Math.log(x) - x - lg(k));
+const X = v => 100 + v / 12 * 800, Y = v => 560 - v * 500;
+const txt = k => k < 1.2 ? "k = 1: εκθετική" : Math.abs(k - Math.round(k)) < 0.15 ? `k = ${Math.round(k)}: Erlang, χρόνος μέχρι το ${Math.round(k)}ο γεγονός` : "";
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 15.5], ["s3", 15.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.6);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.6);
+  ["t1", "t2", "t3", "t4", "t5"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 7 + k * 1.4));
+  const k = 1 + 5 * ease((t - 16.5) / 7.5), p = [];
+  for (let x = 0.02; x <= 12; x += 0.04) p.push(`${X(x)},${Math.max(10, Y(f(x, k)))}`);
+  let h = `<line x1="80" x2="920" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/><path d="M${p.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="8"/>
+    <line x1="${X(k)}" x2="${X(k)}" y1="${Y(f(k, k)) - 10}" y2="560" stroke="#4e79a7" stroke-width="4" stroke-dasharray="10 8"/>
+    <text x="${X(k) + 10}" y="${Math.max(40, Y(f(k, k)) - 20)}" font-size="34" font-weight="700" fill="#4e79a7">E = k/λ</text>`;
+  for (const v of [0, 3, 6, 9, 12]) h += `<text x="${X(v)}" y="610" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("kk").innerHTML = `k = <span class="hl">${k.toFixed(1).replace(".", ",")}</span>`;
+  document.getElementById("sp").textContent = txt(k);
+};
+render(0);
+</script>
+</body></html>

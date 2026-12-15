@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ποια είναι η πιθανότητα κάποιος να έχει ύψος <span class="blue" style="font-weight:800">ακριβώς</span> 175 cm;</div>
+  <div class="mid" id="q2" style="top:560px;font-size:54px">Όχι 175,1. Όχι 174,99. Ακριβώς 175,000…</div>
+  <div class="big hl" id="q3" style="top:820px">Μηδέν.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">10.000 ύψη · στενότερες κλάσεις</div>
+  <svg id="hist" width="1080" height="820" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="bn" style="top:1180px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Η πιθανότητα είναι <span class="hl">εμβαδόν</span>.</div>
+  <svg id="area" width="1080" height="820" style="position:absolute;left:0;top:440px"></svg>
+  <div class="mid" id="s3c" style="top:1310px;font-size:54px"><span class="nw">P(170 &lt; X &lt; 180) = ∫ f(x) dx ≈ 0,44</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Σύρε τα όρια και δες το εμβαδόν να γίνεται πιθανότητα:");
+// ύψη ~ N(172, 8²)
+const r = rng(25), H = Array.from({length: 10000}, () => 172 + 8 * Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()));
+const lo = 140, hi = 204, L = 100, R = 920, B = 760, X = v => L + (v - lo) / (hi - lo) * (R - L);
+const f = x => Math.exp(-((x - 172) ** 2) / 128) / (8 * Math.sqrt(2 * Math.PI)), S = 680 / f(172) * 0.85;
+const curve = (a = lo, b = hi) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.25) p.push(`${X(x)},${B - S * f(x)}`); return p; };
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 18.5], ["s3", 18.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q2").style.opacity = fadeIn(t, 1.8);
+  document.getElementById("q3").style.opacity = fadeIn(t, 3.8);
+  // πλάτος κλάσης: 8, 4, 2, 1, 0,5 cm· ύψος = σχετική συχνότητα / πλάτος (πυκνότητα)
+  const k = Math.max(0, Math.min(4, Math.floor((t - 7) / 2))), w = 8 / 2 ** k;
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let a = lo; a < hi; a += w) {
+    const c = H.filter(v => v >= a && v < a + w).length, d = c / 10000 / w;
+    h += `<rect x="${X(a)}" y="${B - S * d}" width="${Math.max(1, X(a + w) - X(a) - (w > 1 ? 3 : 0))}" height="${S * d}" fill="#4e79a7" opacity="0.75"/>`;
+  }
+  h += `<path d="M${curve().join(" L")}" fill="none" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 14.5)}"/>`;
+  for (const v of [150, 160, 170, 180, 190, 200]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("hist").innerHTML = h;
+  document.getElementById("bn").innerHTML = t < 14.5 ? `πλάτος κλάσης: <span class="blue" style="font-weight:800">${String(w).replace(".", ",")} cm</span>` : `Στο όριο: η <span class="hl" style="font-weight:800">πυκνότητα f(x)</span>`;
+  const g = ease((t - 20) / 2);
+  document.getElementById("area").innerHTML = `<g>
+      <path d="M${X(170)},${B} L${curve(170, 170 + 10 * g).join(" L")} L${X(170 + 10 * g)},${B} Z" fill="#f28e2b" opacity="0.6"/>
+      <path d="M${curve().join(" L")}" fill="none" stroke="#f28e2b" stroke-width="7"/>
+      <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+      ${[170, 180].map(v => `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${v}</text>`).join("")}</g>`;
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

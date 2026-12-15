@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Πελάτες φτάνουν σε ένα κατάστημα σαν διαδικασία Poisson, <span class="blue" style="font-weight:800">2 την ώρα</span>.</div>
+  <div class="big" id="q1" style="top:620px">Πότε θα έρθει ο <span class="hl">3ος</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ο χρόνος μέχρι το 3ο γεγονός</div>
+  <svg id="tl" width="1080" height="480" style="position:absolute;left:0;top:290px"></svg>
+  <div class="mid" id="m1" style="top:780px;font-size:52px">Άθροισμα 3 ανεξάρτητων εκθετικών χρόνων αναμονής:</div>
+  <svg id="h" width="1080" height="420" style="position:absolute;left:0;top:1000px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Κατανομή Erlang</div>
+  <div class="mid" id="s3b" style="top:520px"><span class="nw">E(T<sub>n</sub>) = n/λ = 3/2 = <span class="hl" style="font-weight:800">1,5 ώρες</span></span></div>
+  <div class="mid" id="s3c" style="top:720px">Και ένα «παράδοξο»: αν ξέρεις ότι ήρθε <b>ακριβώς ένας</b> πελάτης σε μια ώρα, η στιγμή της άφιξής του είναι <span class="green" style="font-weight:800">ομοιόμορφη</span> μέσα στην ώρα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Erlang και χρόνοι άφιξης, με προσομοίωση:");
+const r = rng(51), ex = () => -Math.log(1 - r()) / 2;
+const rows = Array.from({length: 6}, () => { let s = 0; return [1, 2, 3].map(() => (s += ex())); });
+const T3 = Array.from({length: 4000}, () => ex() + ex() + ex());
+const X = v => 100 + v / 4 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const now = 4 * ease((t - 6.3) / 4);
+  let g = "";
+  rows.forEach((a, i) => { const y = 40 + i * 70; g += `<line x1="${X(0)}" x2="${X(4)}" y1="${y}" y2="${y}" stroke="#c9d3df" stroke-width="4"/>`;
+    a.forEach((v, k) => { if (v <= now && v <= 4) g += `<circle cx="${X(v)}" cy="${y}" r="${k === 2 ? 17 : 11}" fill="${k === 2 ? "#f28e2b" : "#4e79a7"}"/>`; }); });
+  for (let h = 0; h <= 4; h++) g += `<text x="${X(h)}" y="460" text-anchor="middle" font-size="34" fill="#8796a8">${h} ώρ.</text>`;
+  document.getElementById("tl").innerHTML = g;
+  document.getElementById("m1").style.opacity = fadeIn(t, 10.5);
+  // ιστόγραμμα του T3 και η πυκνότητα Erlang(3, 2) = λ³ t² e^{−λt} / 2
+  const o = fadeIn(t, 11.5), B = 360, w = 0.2;
+  let h = `<line x1="${X(0)}" x2="${X(4)}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let a = 0; a < 4; a += w) { const d = T3.filter(v => v >= a && v < a + w).length / 4000 / w; h += `<rect x="${X(a)}" y="${B - d * 600}" width="${X(a + w) - X(a) - 3}" height="${d * 600}" fill="#4e79a7" opacity="${0.7 * o}"/>`; }
+  const p = []; for (let s = 0; s <= 4; s += 0.04) p.push(`${X(s)},${B - 4 * s * s * Math.exp(-2 * s) * 600}`);
+  h += `<path d="M${p.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 13.5)}"/>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>

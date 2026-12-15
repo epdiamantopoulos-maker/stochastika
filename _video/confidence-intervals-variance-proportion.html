@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .bl { position: absolute; left: 80px; font-size: 46px; font-weight: 700; }
+  .bar { position: absolute; left: 80px; height: 100px; border-radius: 12px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σε 20 προϊόντα βρίσκεις <span class="blue" style="font-weight:800">0 ελαττωματικά</span>. Το κλασικό διάστημα Wald:</div>
+  <div class="big" id="q1" style="top:600px;font-size:58px"><span class="nw">p̂ ± 1,96 √(p̂(1 − p̂)/n) = 0 ± 0</span></div>
+  <div class="mid hl" id="q2" style="top:900px;font-weight:800">«Σίγουρα 0%»; Μάλλον όχι.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πραγματικό ποσοστό 5%, n = 20</div>
+  <div class="mid" style="top:290px">Πόσο συχνά το «95%» διάστημα περιέχει το αληθινό p;</div>
+  <div class="bl" style="top:540px">Wald</div>
+  <div class="bar" id="b1" style="top:610px;background:#c62828"></div>
+  <div class="bl" style="top:770px">Wilson</div>
+  <div class="bar" id="b2" style="top:840px;background:#3b8f3b"></div>
+  <div class="mid" id="m" style="top:1040px">Το Wald αποτυγχάνει όταν το p είναι κοντά στο 0 ή στο 1, ή το n μικρό.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Για τη <b>διακύμανση</b>, η κατανομή χ²:</div>
+  <div class="mid" id="s3b" style="top:440px;font-size:52px"><span class="nw">( (n−1)s²/χ²<sub>α/2</sub> , (n−1)s²/χ²<sub>1−α/2</sub> )</span></div>
+  <div class="small" id="s3c" style="top:620px">Δεν είναι συμμετρικό γύρω από το s², γιατί η χ² δεν είναι συμμετρική.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Διαστήματα για διακύμανση και ποσοστό: Wald ή Wilson;");
+// ακριβής κάλυψη για n = 20, p = 0,05: Wald ≈ 63,9%, Wilson ≈ 92,5%
+const V = [0.639, 0.925];
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 4);
+  V.forEach((v, k) => { const e = document.getElementById("b" + (k + 1)), f = ease((t - 9.5 - k * 1.5) / 1.2); e.style.width = 840 * v * f + "px";
+    e.innerHTML = f > 0.95 ? `<span style="position:absolute;left:24px;top:22px;font-size:48px;font-weight:800;color:#fff">${(100 * v).toFixed(1).replace(".", ",")}%</span>` : ""; });
+  document.getElementById("m").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

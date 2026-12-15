@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .bl { position: absolute; left: 80px; font-size: 46px; font-weight: 700; }
+  .bar { position: absolute; left: 80px; height: 100px; border-radius: 12px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Δείγμα 5 τιμών, άγνωστο σ. Φτιάχνεις 95% διάστημα με <span class="nw">x̄ ± 1,96 · s/√n</span>.</div>
+  <div class="big" id="q1" style="top:640px">Είναι πράγματι 95%;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">1.000 δείγματα των 5 τιμών</div>
+  <div class="bl" style="top:400px">Με 1,96 (κανονική)</div>
+  <div class="bar" id="b1" style="top:470px;background:#c62828"></div>
+  <div class="bl" style="top:640px">Με t<sub>4; 0,025</sub> = 2,776 (Student)</div>
+  <div class="bar" id="b2" style="top:710px;background:#3b8f3b"></div>
+  <svg width="1080" height="560" style="position:absolute;left:0;top:380px"><line id="ln" x1="878" x2="878" y1="40" y2="500" stroke="#1f2d3d" stroke-width="5" stroke-dasharray="12 8"/><text x="878" y="30" text-anchor="middle" font-size="34" font-weight="800" fill="#1f2d3d">95%</text></svg>
+  <div class="mid" id="m" style="top:960px">Με μικρό δείγμα, το s κάνει λάθη. Η t το λαμβάνει υπόψη με <b>φαρδύτερα</b> διαστήματα.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">σ γνωστό → <span class="nw">x̄ ± z<sub>α/2</sub> · σ/√n</span></div>
+  <div class="mid" id="s3b" style="top:460px">σ άγνωστο → <span class="nw hl" style="font-weight:800">x̄ ± t<sub>n−1; α/2</sub> · s/√n</span></div>
+  <div class="small" id="s3c" style="top:700px">Για μεγάλα n οι δύο σχεδόν συμπίπτουν, αλλά η t είναι πάντα η σωστή όταν το σ είναι άγνωστο.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Διάστημα για τη μέση τιμή: z ή t;");
+const r = rng(87), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+let cz = 0, ct = 0; const res = [];
+for (let i = 0; i < 1000; i++) { const x = Array.from({length: 5}, nrm), m = x.reduce((a, b) => a + b) / 5, s = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / 4); res.push([Math.abs(m) <= 1.96 * s / Math.sqrt(5), Math.abs(m) <= 2.776 * s / Math.sqrt(5)]); }
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  const n = Math.max(1, Math.round(1000 * ease((t - 7) / 6))), a = res.slice(0, n).filter(v => v[0]).length / n, b = res.slice(0, n).filter(v => v[1]).length / n;
+  const W = 840 / 1.0;
+  [["b1", a], ["b2", b]].forEach(([id, v]) => { const e = document.getElementById(id); e.style.width = W * v + "px"; e.innerHTML = `<span style="position:absolute;left:24px;top:22px;font-size:46px;font-weight:800;color:#fff">${(100 * v).toFixed(1).replace(".", ",")}%</span>`; });
+  document.getElementById("ln").setAttribute("x1", 80 + W * 0.95); document.getElementById("ln").setAttribute("x2", 80 + W * 0.95);
+  document.getElementById("m").style.opacity = fadeIn(t, 13.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 21);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 23);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .tb { position: absolute; left: 80px; top: 540px; display: grid; grid-template-columns: 240px 300px 300px; gap: 10px; font-size: 34px; font-weight: 700; }
+  .tb div { height: 150px; border-radius: 14px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; }
+  .h { color: #4a5a6b; } .g { background: #e8f3e8; color: #3b8f3b; } .e { background: #fdecea; color: #c62828; }
+  .lg { position: absolute; left: 80px; font-size: 46px; font-weight: 800; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένας έλεγχος υποθέσεων μπορεί να κάνει <span class="hl" style="font-weight:800">δύο</span> διαφορετικά λάθη.</div>
+  <div class="tb" id="tb">
+    <div class="h"></div><div class="h">H₀ αληθής</div><div class="h">H₀ ψευδής</div>
+    <div class="h">Απορρίπτω</div><div class="e">Σφάλμα τύπου I<br>(πιθ. α)</div><div class="g">Σωστό<br>(ισχύς 1 − β)</div>
+    <div class="h">Δεν απορρίπτω</div><div class="g">Σωστό<br>(1 − α)</div><div class="e">Σφάλμα τύπου II<br>(πιθ. β)</div>
+  </div>
+  <div class="small" id="n1" style="top:1080px">Τύπου I: καταδικάζεις αθώο. Τύπου II: αθωώνεις ένοχο.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Όσο μεγαλώνει το n</div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:300px"></svg>
+  <div class="lg" id="l1" style="top:980px"></div>
+  <div class="lg" id="l2" style="top:1070px"></div>
+  <div class="lg" id="l3" style="top:1160px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Το α το διαλέγεις. Το β το μειώνεις με <span class="hl">μεγαλύτερο δείγμα</span>.</div>
+  <div class="mid" id="s3b" style="top:800px">Ισχύς = η πιθανότητα να εντοπίσεις μια διαφορά που πράγματι υπάρχει.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Σφάλματα, ισχύς και διαδραστικές καμπύλες:");
+// H₀: μ = 0 έναντι H₁: μ > 0, πραγματικό μ = 0,5, σ = 1, α = 0,05· κατανομές του x̄
+const erf = x => { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x); return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); };
+const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), X = v => 100 + (v + 1) / 2.6 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 20], ["s3", 20, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("tb").style.opacity = fadeIn(t, 1.5);
+  document.getElementById("n1").style.opacity = fadeIn(t, 4.5);
+  const n = Math.round(4 + 36 * ease((t - 9.5) / 8)), se = 1 / Math.sqrt(n), c = 1.645 * se, beta = Phi((c - 0.5) / se);
+  const d = (x, m) => Math.exp(-((x - m) ** 2) / (2 * se * se)) / (se * Math.sqrt(2 * Math.PI)), Y = v => 540 - v / 2.6 * 500;
+  const path = (m, a, b) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.01) p.push(`${X(x)},${Y(d(x, m))}`); return p; };
+  let h = `<path d="M${X(c)},540 L${path(0, c, 1.6).join(" L")} L${X(1.6)},540 Z" fill="#c62828" opacity="0.5"/>
+    <path d="M${X(-1)},540 L${path(0.5, -1, c).join(" L")} L${X(c)},540 Z" fill="#f28e2b" opacity="0.45"/>
+    <path d="M${path(0, -1, 1.6).join(" L")}" fill="none" stroke="#4e79a7" stroke-width="6"/><path d="M${path(0.5, -1, 1.6).join(" L")}" fill="none" stroke="#3b8f3b" stroke-width="6"/>
+    <line x1="${X(c)}" x2="${X(c)}" y1="40" y2="540" stroke="#1f2d3d" stroke-width="5" stroke-dasharray="12 8"/><line x1="80" x2="920" y1="540" y2="540" stroke="#8796a8" stroke-width="4"/>
+    <text x="${X(0)}" y="590" text-anchor="middle" font-size="34" font-weight="700" fill="#4e79a7">μ₀ = 0</text><text x="${X(0.5)}" y="590" text-anchor="middle" font-size="34" font-weight="700" fill="#3b8f3b">μ = 0,5</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("l1").innerHTML = `n = <span class="blue">${n}</span>`;
+  document.getElementById("l2").innerHTML = `<span class="red">■</span> α = 0,05 (σταθερό)`;
+  document.getElementById("l3").innerHTML = `<span class="hl">■</span> β = ${beta.toFixed(2).replace(".", ",")} · ισχύς = <span class="green">${(1 - beta).toFixed(2).replace(".", ",")}</span>`;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 22);
+};
+render(0);
+</script>
+</body></html>
