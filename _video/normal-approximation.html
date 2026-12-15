@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 50px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις ένα κέρμα <span class="blue" style="font-weight:800">100 φορές</span>.</div>
+  <div class="big" id="q1" style="top:480px">Πιθανότητα για <span class="hl">60 ή περισσότερες</span> κορώνες;</div>
+  <div class="mid" id="q2" style="top:900px">Ο ακριβής υπολογισμός θέλει 41 όρους της διωνυμικής…</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">B(100; 0,5) ≈ N(50, 5²)</div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:300px"></svg>
+  <div class="st" id="t1" style="top:960px">Ακριβής διωνυμική: <span class="blue">2,84%</span></div>
+  <div class="st" id="t2" style="top:1050px">Κανονική, z = (59,5 − 50)/5: <span class="hl">2,87%</span></div>
+  <div class="st" id="t3" style="top:1140px">Χωρίς τη διόρθωση, z = 2: <span class="red">2,28%</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Διόρθωση συνέχειας</div>
+  <div class="mid" id="s3b" style="top:600px">Κάθε ακέραιος k «πιάνει» το διάστημα από k − 0,5 έως k + 0,5. Γι' αυτό <span class="nw">P(X ≥ 60)</span> γίνεται <span class="nw">P(Y &gt; 59,5)</span>.</div>
+  <div class="small" id="s3c" style="top:1000px">Ισχύει όταν np και n(1 − p) είναι αρκετά μεγάλα, συνήθως πάνω από 5.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Σύγκρινε διωνυμική και κανονική με το διαδραστικό:");
+// διωνυμικές πιθανότητες για k = 35…65
+const lf = n => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+const pb = k => Math.exp(lf(100) - lf(k) - lf(100 - k) - 100 * Math.LN2);
+const X = v => 80 + (v - 34.5) / 31 * 840, Y = v => 560 - v / 0.085 * 500;
+const nd = x => Math.exp(-((x - 50) ** 2) / 50) / (5 * Math.sqrt(2 * Math.PI));
+window.render = t => {
+  showScenes(t, [["s1", 0, 6.5], ["s2", 6.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 1.8);
+  document.getElementById("q2").style.opacity = fadeIn(t, 3.8);
+  const hl = t > 9.5, z = Math.max(1, Math.min(8, (t - 12) * 3));
+  let h = `<line x1="80" x2="920" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 35; k <= 65; k++) h += `<rect x="${X(k - 0.5) + 1}" y="${Y(pb(k))}" width="${X(k + 0.5) - X(k - 0.5) - 2}" height="${560 - Y(pb(k))}" fill="${hl && k >= 60 ? "#f28e2b" : "#4e79a7"}" opacity="0.8"/>`;
+  const p = []; for (let x = 34.5; x <= 65.5; x += 0.1) p.push(`${X(x)},${Y(nd(x))}`);
+  h += `<path d="M${p.join(" L")}" fill="none" stroke="#1f2d3d" stroke-width="6" opacity="${fadeIn(t, 8.5)}"/>
+    <line x1="${X(59.5)}" x2="${X(59.5)}" y1="120" y2="560" stroke="#c62828" stroke-width="5" stroke-dasharray="10 8" opacity="${fadeIn(t, 12)}"/>
+    <text x="${X(59.5) + 10}" y="140" font-size="36" font-weight="800" fill="#c62828" opacity="${fadeIn(t, 12)}">59,5</text>`;
+  for (const v of [40, 50, 60]) h += `<text x="${X(v)}" y="610" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b">${v}</text>`;
+  document.getElementById("g").innerHTML = h;
+  ["t1", "t2", "t3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 11 + k * 2));
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

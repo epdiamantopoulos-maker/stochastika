@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .lg { position: absolute; left: 80px; font-size: 50px; font-weight: 800; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Μια μπίλια πέφτει μέσα από 12 σειρές καρφιά. Σε κάθε καρφί πάει <b>αριστερά ή δεξιά</b>, στην τύχη.</div>
+  <svg id="gb" width="1080" height="760" style="position:absolute;left:0;top:560px"></svg>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">2.000 μπίλιες</div>
+  <svg id="h" width="1080" height="780" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m2" style="top:1000px;font-size:54px">Το άθροισμα πολλών μικρών τυχαίων επιδράσεων δίνει την <span class="hl" style="font-weight:800">κανονική</span> κατανομή.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ο κανόνας 68–95–99,7</div>
+  <svg id="r" width="1080" height="560" style="position:absolute;left:0;top:300px"></svg>
+  <div class="lg" id="l1" style="top:900px"><span class="nw">μ ± σ: <span class="blue">68%</span></span></div>
+  <div class="lg" id="l2" style="top:990px"><span class="nw">μ ± 2σ: <span class="hl">95%</span></span></div>
+  <div class="lg" id="l3" style="top:1080px"><span class="nw">μ ± 3σ: <span class="green">99,7%</span></span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η κανονική κατανομή με διαδραστικά:");
+const r = rng(53), N = 2000, paths = Array.from({length: N}, () => Array.from({length: 12}, () => r() < 0.5 ? 1 : 0));
+const bins = paths.map(p => p.reduce((a, b) => a + b, 0));
+const C = [1, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1];
+const nd = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), XR = v => 100 + (v + 3.6) / 7.2 * 800, YR = v => 480 - v / 0.4 * 420;
+const curve = (a, b) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.03) p.push(`${XR(x)},${YR(nd(x))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 17], ["s3", 17, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  // σανίδα Galton: μία μπίλια κατεβαίνει
+  let g = ""; for (let i = 0; i < 12; i++) for (let j = 0; j <= i; j++) g += `<circle cx="${500 + (j - i / 2) * 56}" cy="${40 + i * 52}" r="7" fill="#8796a8"/>`;
+  const pr = Math.max(0, Math.min(12, (t - 1.5) * 2.6)), k = Math.floor(pr), fr = pr - k, p = paths[0];
+  let x = 0; for (let i = 0; i < k; i++) x += p[i] ? 0.5 : -0.5; const xn = x + (k < 12 ? (p[k] ? 0.5 : -0.5) * fr : 0);
+  g += `<circle cx="${500 + xn * 56}" cy="${40 + (k + fr) * 52 - 24}" r="20" fill="#f28e2b"/>`;
+  document.getElementById("gb").innerHTML = g;
+  // ιστόγραμμα
+  const n = Math.round(N * ease((t - 7.5) / 6)), cnt = Array(13).fill(0); for (let i = 0; i < n; i++) cnt[bins[i]]++;
+  const B = 640; let h = `<line x1="80" x2="920" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let j = 0; j <= 12; j++) { const H = n ? cnt[j] / n * 2400 : 0, cx = 92 + j * 64; h += `<rect x="${cx}" y="${B - H}" width="54" height="${H}" rx="5" fill="#4e79a7"/>`; }
+  const pp = []; for (let v = 0; v <= 12; v += 0.05) pp.push(`${119 + v * 64},${B - 2400 * Math.exp(-((v - 6) ** 2) / 6) / Math.sqrt(6 * Math.PI)}`);
+  h += `<path d="M${pp.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 13)}"/>`;
+  document.getElementById("h").innerHTML = h;
+  document.getElementById("m2").style.opacity = fadeIn(t, 13.5);
+  // κανόνας
+  const s = t < 19.5 ? 1 : t < 21.5 ? 2 : 3, col = ["#4e79a7", "#f28e2b", "#3b8f3b"][s - 1];
+  document.getElementById("r").innerHTML = `<path d="M${XR(-s)},480 L${curve(-s, s)} L${XR(s)},480 Z" fill="${col}" opacity="0.55"/>
+    <path d="M${curve(-3.6, 3.6)}" fill="none" stroke="#1f2d3d" stroke-width="7"/><line x1="80" x2="920" y1="480" y2="480" stroke="#8796a8" stroke-width="4"/>
+    ${[-3, -2, -1, 0, 1, 2, 3].map(v => `<text x="${XR(v)}" y="530" text-anchor="middle" font-size="34" fill="#4a5a6b">${v === 0 ? "μ" : (v > 0 ? "+" : "−") + Math.abs(v) + "σ"}</text>`).join("")}`;
+  ["l1", "l2", "l3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 17.5 + k * 2));
+};
+render(0);
+</script>
+</body></html>

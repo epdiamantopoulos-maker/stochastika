@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ο υπολογιστής ξέρει να βγάζει μόνο <span class="blue" style="font-weight:800">ομοιόμορφους</span> τυχαίους αριθμούς από το 0 ως το 1.</div>
+  <div class="big" id="q1" style="top:640px">Πώς παίρνει χρόνους αναμονής, ύψη, βαθμούς;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μέθοδος αντίστροφου μετασχηματισμού</div>
+  <div class="mid" style="top:290px;font-size:54px"><span class="nw">U ~ U(0, 1) ⇒ X = F<sup>−1</sup>(U)</span></div>
+  <svg id="g" width="1080" height="980" style="position:absolute;left:0;top:400px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px">Για την εκθετική:</div>
+  <div class="big hl" id="s3b" style="top:480px;font-size:80px"><span class="nw">X = −ln(1 − U) / λ</span></div>
+  <div class="mid" id="s3c" style="top:760px">Ένας τύπος, και κάθε ομοιόμορφος αριθμός γίνεται χρόνος αναμονής. Η R το κάνει για σένα με <span class="nw">rexp()</span>, <span class="nw">rnorm()</span>, …</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Δοκίμασε τη μέθοδο για όποια κατανομή θέλεις:");
+// F(x) = 1 − e^{−x}: ο άξονας y είναι το U, ο άξονας x το X
+const r = rng(59), U = Array.from({length: 1500}, () => r());
+const L = 140, R = 900, T = 20, B = 520, X = v => L + v / 4 * (R - L), Y = u => B - u * (B - T);
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19.5], ["s3", 19.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const p = []; for (let x = 0; x <= 4; x += 0.04) p.push(`${X(x)},${Y(1 - Math.exp(-x))}`);
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/><line x1="${L}" x2="${L}" y1="${T}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <path d="M${p.join(" L")}" fill="none" stroke="#4e79a7" stroke-width="8"/>
+    <text x="${L - 20}" y="${T + 30}" text-anchor="end" font-size="36" font-weight="800" fill="#f28e2b">U</text><text x="${R}" y="${B + 50}" text-anchor="end" font-size="36" font-weight="800" fill="#3b8f3b">X</text>`;
+  // τα πρώτα 5 U «ταξιδεύουν»: οριζόντια ως την καμπύλη, μετά κάτω
+  for (let i = 0; i < 5; i++) { const a = 7.2 + i * 1.1, f = ease((t - a) / 0.9), u = U[i], x = -Math.log(1 - u);
+    if (f <= 0) continue; const xm = Math.min(x, 4), f1 = Math.min(1, f * 2), f2 = Math.max(0, f * 2 - 1);
+    h += `<circle cx="${L}" cy="${Y(u)}" r="12" fill="#f28e2b"/><line x1="${L}" x2="${L + (X(xm) - L) * f1}" y1="${Y(u)}" y2="${Y(u)}" stroke="#f28e2b" stroke-width="4"/>
+      <line x1="${X(xm)}" x2="${X(xm)}" y1="${Y(u)}" y2="${Y(u) + (B - Y(u)) * f2}" stroke="#3b8f3b" stroke-width="4" opacity="${f2 > 0 ? 1 : 0}"/>${f2 >= 1 ? `<circle cx="${X(xm)}" cy="${B}" r="12" fill="#3b8f3b"/>` : ""}`; }
+  // ιστόγραμμα των X κάτω
+  const n = Math.round(1500 * ease((t - 13) / 4)), HB = 920, w = 0.25;
+  h += `<line x1="${L}" x2="${R}" y1="${HB}" y2="${HB}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let a = 0; a < 4; a += w) { const c = U.slice(0, n).filter(u => { const x = -Math.log(1 - u); return x >= a && x < a + w; }).length, d = n ? c / n / w : 0;
+    h += `<rect x="${X(a)}" y="${HB - d * 300}" width="${X(a + w) - X(a) - 3}" height="${d * 300}" fill="#3b8f3b" opacity="0.7"/>`; }
+  const q = []; for (let x = 0; x <= 4; x += 0.04) q.push(`${X(x)},${HB - Math.exp(-x) * 300}`);
+  h += `<path d="M${q.join(" L")}" fill="none" stroke="#1f2d3d" stroke-width="6" opacity="${fadeIn(t, 16.5)}"/><text x="${L}" y="${HB - 330}" font-size="36" font-weight="700" fill="#3b8f3b" opacity="${fadeIn(t, 13)}">1.500 τιμές X: εκθετική κατανομή</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .st { position: absolute; left: 80px; font-size: 52px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Ο δείκτης IQ ακολουθεί κανονική κατανομή με <span class="nw">μ = 100</span> και <span class="nw">σ = 15</span>.</div>
+  <div class="big" id="q1" style="top:600px">Τι ποσοστό έχει IQ πάνω από <span class="hl">130</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τυποποίηση</div>
+  <svg id="g" width="1080" height="560" style="position:absolute;left:0;top:290px"></svg>
+  <div class="st" id="t1" style="top:900px">z = (130 − 100) / 15 = <span class="blue">2</span></div>
+  <div class="st" id="t2" style="top:990px">P(Z &gt; 2) = 1 − Φ(2) = <span class="hl">2,28%</span></div>
+  <div class="small" id="t3" style="top:1100px">Φ(2) = 0,9772 από τον πίνακα της N(0, 1), ή <span class="nw">1 - pnorm(2)</span> στην R.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Το αντίστροφο πρόβλημα</div>
+  <div class="mid" style="top:290px">Από ποιο IQ και πάνω είναι το κορυφαίο <span class="hl" style="font-weight:800">5%</span>;</div>
+  <div class="st" id="u1" style="top:520px">z = 1,645 (ποσοστημόριο 95%)</div>
+  <div class="st" id="u2" style="top:620px">x = μ + z · σ = 100 + 1,645 · 15</div>
+  <div class="big hl" id="u3" style="top:760px">≈ 124,7</div>
+  <div class="small" id="u4" style="top:960px">Στην R: <span class="nw">qnorm(0.95, 100, 15)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ο διαδραστικός πίνακας της N(0, 1) και λυμένες ασκήσεις:");
+const nd = x => Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI), X = v => 100 + (v + 3.6) / 7.2 * 800, Y = v => 460 - v / 0.4 * 400;
+const curve = (a, b) => { const p = []; for (let x = a; x <= b + 1e-9; x += 0.03) p.push(`${X(x)},${Y(nd(x))}`); return p.join(" L"); };
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 17.5], ["s3", 17.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const m = ease((t - 8) / 2), sh = fadeIn(t, 10.5);
+  // οι ετικέτες του άξονα «μεταμορφώνονται» από IQ σε z
+  document.getElementById("g").innerHTML = `<path d="M${X(2)},460 L${curve(2, 3.6)} L${X(3.6)},460 Z" fill="#f28e2b" opacity="${0.75 * sh}"/>
+    <path d="M${curve(-3.6, 3.6)}" fill="none" stroke="#4e79a7" stroke-width="8"/><line x1="80" x2="920" y1="460" y2="460" stroke="#8796a8" stroke-width="4"/>
+    ${[-3, -2, -1, 0, 1, 2, 3].map(v => `<text x="${X(v)}" y="512" text-anchor="middle" font-size="36" font-weight="700" fill="#4a5a6b" opacity="${1 - m}">${100 + 15 * v}</text>
+      <text x="${X(v)}" y="512" text-anchor="middle" font-size="36" font-weight="700" fill="#4e79a7" opacity="${m}">${v}</text>`).join("")}`;
+  ["t1", "t2", "t3"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 9 + k * 2));
+  ["u1", "u2", "u3", "u4"].forEach((id, k) => document.getElementById(id).style.opacity = fadeIn(t, 19 + k * 1.4));
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .opt { position: absolute; left: 80px; width: 840px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px #c9d3df; padding: 18px 28px; box-sizing: border-box; font-size: 56px; font-weight: 700; }
+  .ok { background: #3b8f3b; color: #fff; box-shadow: none; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Κόβεις ένα τετράγωνο με πλευρά X, τυχαία ανάμεσα σε 0 και 2 μέτρα. Η μέση πλευρά είναι 1 μ.</div>
+  <div class="mid" id="q1" style="top:640px">Πόσο είναι το <b>μέσο εμβαδόν</b>;</div>
+  <div class="opt" id="o0" style="top:800px">Α. 1 τ.μ.</div>
+  <div class="opt" id="o1" style="top:950px">Β. 4/3 τ.μ.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">E[g(X)] ≠ g(E[X])</div>
+  <div class="mid" style="top:290px;font-size:56px"><span class="nw">E(X²) = ∫₀² x² · ½ dx = 4/3</span></div>
+  <div class="mid" id="m1" style="top:400px;font-size:56px"><span class="nw">(E X)² = 1</span></div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:520px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Η κατανομή της Y = X²</div>
+  <div class="mid" style="top:290px;font-size:54px">Μέθοδος της συνάρτησης κατανομής:</div>
+  <div class="mid" id="u1" style="top:470px;font-size:54px"><span class="nw">P(Y ≤ y) = P(X ≤ √y) = √y / 2</span></div>
+  <svg id="h" width="1080" height="600" style="position:absolute;left:0;top:600px"></svg>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Συναρτήσεις τυχαίων μεταβλητών, με διαδραστικά:");
+const r = rng(58), xs = Array.from({length: 4000}, () => 2 * r());
+const X = v => 100 + v / 4 * 800;
+window.render = t => {
+  showScenes(t, [["s1", 0, 8], ["s2", 8, 17.5], ["s3", 17.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2.5);
+  document.getElementById("o0").style.opacity = fadeIn(t, 3.2);
+  document.getElementById("o1").style.opacity = fadeIn(t, 3.5);
+  document.getElementById("o1").className = "opt" + (t > 7 ? " ok" : "");
+  document.getElementById("m1").style.opacity = fadeIn(t, 9.5);
+  // τετράγωνα: οι μεγάλες πλευρές «φουσκώνουν» το εμβαδόν
+  let g = ""; [0.3, 1, 1.7].forEach((s, k) => { const o = fadeIn(t, 10.5 + k * 0.8), S = s * 170, x0 = 90 + k * 250;
+    g += `<rect x="${x0}" y="${420 - S}" width="${S}" height="${S}" fill="#4e79a7" opacity="${0.6 * o}"/><text x="${x0}" y="480" font-size="38" font-weight="700" fill="#4a5a6b" opacity="${o}">X = ${String(s).replace(".", ",")}</text><text x="${x0}" y="530" font-size="38" font-weight="800" fill="#f28e2b" opacity="${o}">X² = ${String(+(s * s).toFixed(2)).replace(".", ",")}</text>`; });
+  document.getElementById("g").innerHTML = g;
+  document.getElementById("u1").style.opacity = fadeIn(t, 19);
+  const n = Math.round(4000 * ease((t - 19.5) / 3.5)), B = 480, w = 0.2;
+  let h = `<line x1="${X(0)}" x2="${X(4)}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>`;
+  for (let a = 0; a < 4; a += w) { const c = xs.slice(0, n).filter(v => v * v >= a && v * v < a + w).length, d = n ? c / n / w : 0; h += `<rect x="${X(a)}" y="${B - Math.min(440, d * 300)}" width="${X(a + w) - X(a) - 3}" height="${Math.min(440, d * 300)}" fill="#4e79a7" opacity="0.75"/>`; }
+  const p = []; for (let y = 0.06; y <= 4; y += 0.02) p.push(`${X(y)},${B - Math.min(440, 300 / (4 * Math.sqrt(y)))}`);
+  h += `<path d="M${p.join(" L")}" fill="none" stroke="#f28e2b" stroke-width="7" opacity="${fadeIn(t, 23)}"/>`;
+  for (const v of [0, 1, 2, 3, 4]) h += `<text x="${X(v)}" y="${B + 50}" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`;
+  document.getElementById("h").innerHTML = h;
+};
+render(0);
+</script>
+</body></html>
