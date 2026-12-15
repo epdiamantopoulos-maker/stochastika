@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  .m { position: absolute; left: 80px; font-size: 54px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">E(X), E(X²), E(X³), … Οι <span class="blue" style="font-weight:800">ροπές</span> περιγράφουν μια κατανομή.</div>
+  <div class="big" id="q1" style="top:600px">Μία συνάρτηση τις κρύβει <span class="hl">όλες</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ροπογεννήτρια συνάρτηση</div>
+  <div class="mid" style="top:290px"><span class="nw">M(t) = E(e<sup>tX</sup>)</span></div>
+  <div class="small" style="top:390px">Παράδειγμα: εκθετική με λ = 1, <span class="nw">M(t) = 1/(1 − t)</span> για t &lt; 1</div>
+  <svg id="g" width="1080" height="640" style="position:absolute;left:0;top:500px"></svg>
+  <div class="m" id="m1" style="top:1170px">M′(0) = 1 = <span class="hl">E(X)</span></div>
+  <div class="m" id="m2" style="top:1260px">M″(0) = 2 = <span class="hl">E(X²)</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:330px"><span class="nw">M<sup>(k)</sup>(0) = E(X<sup>k</sup>)</span></div>
+  <div class="mid" id="s3b" style="top:560px">Παραγωγίζεις k φορές στο 0 και παίρνεις την k-οστή ροπή.</div>
+  <div class="small" id="s3c" style="top:860px">Δεν υπάρχει πάντα: η κατανομή Cauchy δεν έχει ούτε μέση τιμή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ροπές, ροπογεννήτρια και λυμένες ασκήσεις:");
+const L = 120, R = 900, T = 20, B = 600, X = v => L + (v + 1) / 1.8 * (R - L), Y = v => B - v / 5 * (B - T);
+const M = t => 1 / (1 - t);
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  const g = ease((t - 7) / 2.5), p = [];
+  for (let s = -1; s <= -1 + 1.8 * g; s += 0.01) if (M(s) <= 5) p.push(`${X(s)},${Y(M(s))}`);
+  const tg = fadeIn(t, 11);
+  let h = `<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${X(0)}" x2="${X(0)}" y1="${T}" y2="${B}" stroke="#8796a8" stroke-width="4"/>
+    <line x1="${X(1)}" x2="${X(1)}" y1="${T}" y2="${B}" stroke="#c62828" stroke-width="3" stroke-dasharray="10 8"/>
+    <text x="${X(1) - 12}" y="${B + 50}" text-anchor="middle" font-size="36" fill="#c62828">1</text>
+    <text x="${X(0)}" y="${B + 50}" text-anchor="middle" font-size="36" fill="#8796a8">0</text>
+    <path d="M${p.join(" L")}" fill="none" stroke="#4e79a7" stroke-width="8"/>
+    <line x1="${X(-0.9)}" y1="${Y(1 - 0.9)}" x2="${X(0.9)}" y2="${Y(1 + 0.9)}" stroke="#f28e2b" stroke-width="6" opacity="${tg}"/>
+    <circle cx="${X(0)}" cy="${Y(1)}" r="14" fill="#f28e2b" opacity="${tg}"/>
+    <text x="${X(0.35)}" y="${Y(1.35) + 60}" font-size="38" font-weight="800" fill="#f28e2b" opacity="${tg}">κλίση 1</text>`;
+  document.getElementById("g").innerHTML = h;
+  document.getElementById("m1").style.opacity = fadeIn(t, 12.5);
+  document.getElementById("m2").style.opacity = fadeIn(t, 14.5);
+  document.getElementById("s3b").style.opacity = fadeIn(t, 20.5);
+  document.getElementById("s3c").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

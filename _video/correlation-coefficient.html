@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">Η συνδιακύμανση αλλάζει αν μετρήσεις σε εκατοστά αντί για μέτρα.</div>
+  <div class="big" id="q1" style="top:560px">Χρειαζόμαστε ένα μέτρο <span class="hl">χωρίς μονάδες</span>.</div>
+  <div class="mid" id="q2" style="top:950px"><span class="nw">ρ = Cov(X, Y) / (σ<sub>X</sub> σ<sub>Y</sub>)</span>, από −1 έως 1</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Συντελεστής συσχέτισης</div>
+  <svg id="sc" width="1080" height="820" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="rv" style="top:1160px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:290px">Εδώ <span class="nw">Y = X²</span>: η Y καθορίζεται πλήρως από τη X.</div>
+  <svg id="pa" width="1080" height="620" style="position:absolute;left:0;top:470px"></svg>
+  <div class="mid" id="s3b" style="top:1130px">Κι όμως <span class="hl" style="font-weight:800">ρ = 0</span>. Ο ρ μετρά μόνο <b>γραμμική</b> σχέση.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Άλλαξε τον ρ και δες το νέφος σημείων:");
+const r = rng(38), nrm = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const Z = Array.from({length: 120}, () => [nrm(), nrm()]);
+const X = v => 500 + v * 140, Y = v => 400 - v * 140;
+window.render = t => {
+  showScenes(t, [["s1", 0, 7], ["s2", 7, 18.5], ["s3", 18.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  document.getElementById("q1").style.opacity = fadeIn(t, 2);
+  document.getElementById("q2").style.opacity = fadeIn(t, 4);
+  // ο ρ πάει από −0,95 στο 0,95: y = ρx + √(1 − ρ²) z
+  const rho = -0.95 + 1.9 * ease((t - 8) / 9), c = Math.sqrt(1 - rho * rho);
+  let h = `<line x1="${X(-2.8)}" x2="${X(2.8)}" y1="${Y(0)}" y2="${Y(0)}" stroke="#e3e8ef" stroke-width="3"/><line x1="${X(0)}" x2="${X(0)}" y1="${Y(2.8)}" y2="${Y(-2.8)}" stroke="#e3e8ef" stroke-width="3"/>`;
+  Z.forEach(([a, b]) => { const y = rho * a + c * b; if (Math.abs(a) < 2.9 && Math.abs(y) < 2.8) h += `<circle cx="${X(a)}" cy="${Y(y)}" r="11" fill="#4e79a7" opacity="0.8"/>`; });
+  document.getElementById("sc").innerHTML = h;
+  document.getElementById("rv").innerHTML = `ρ = <span class="hl">${(rho < 0 ? "−" : "") + Math.abs(rho).toFixed(2).replace(".", ",")}</span>`;
+  // παραβολή
+  let g = `<line x1="${X(-2.5)}" x2="${X(2.5)}" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/>`;
+  for (let k = 0; k < 41; k++) { const a = -2 + k * 0.1, o = ease((t - 19.5 - k * 0.05) / 0.3); g += `<circle cx="${X(a)}" cy="${560 - a * a * 120}" r="12" fill="#f28e2b" opacity="${o}"/>`; }
+  document.getElementById("pa").innerHTML = g;
+  document.getElementById("s3b").style.opacity = fadeIn(t, 22.5);
+};
+render(0);
+</script>
+</body></html>

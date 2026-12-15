@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .tb { position: absolute; left: 80px; top: 560px; display: grid; grid-template-columns: 150px repeat(3, 150px) 170px; gap: 8px; }
+  .tb div { height: 120px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; }
+  .h { color: #4a5a6b; font-size: 40px !important; }
+  .c { background: #fff; box-shadow: 0 0 0 3px #c9d3df; color: #1f2d3d; }
+  .mg { background: #fdebd8; color: #c05f00; }
+  .ok { background: #3b8f3b !important; color: #fff !important; box-shadow: none !important; }
+  .no { background: #c62828 !important; color: #fff !important; box-shadow: none !important; }
+  .nw { white-space: nowrap; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Πιθανότητες σε 30″</div>
+  <div class="mid" style="top:290px">X και Y είναι <span class="blue" style="font-weight:800">ανεξάρτητες</span> όταν για <b>κάθε</b> ζεύγος τιμών</div>
+  <div class="big" style="top:560px;font-size:76px"><span class="nw">P(X = x, Y = y)</span><br><span class="nw">= P(X = x) · P(Y = y)</span></div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Έλεγχος κελί προς κελί</div>
+  <div class="mid" style="top:290px;font-size:54px">Είναι κάθε κελί ίσο με το γινόμενο των περιθωρίων του;</div>
+  <div class="tb" id="tb"></div>
+  <div class="mid" id="r2" style="top:1100px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px">Παγίδα: δύο τ.μ. με <span class="blue" style="font-weight:800">την ίδια κατανομή</span> δεν είναι γι' αυτό ανεξάρτητες.</div>
+  <div class="mid" id="s3b" style="top:620px">Αν Y = X, έχουν ίδια κατανομή, αλλά η μία καθορίζει πλήρως την άλλη.</div>
+  <div class="mid" id="s3c" style="top:950px">Για ανεξάρτητες: <span class="nw hl" style="font-weight:800">E(XY) = E(X) · E(Y)</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Έλεγξε την ανεξαρτησία στο διαδραστικό:");
+// ανεξάρτητος πίνακας: γινόμενα περιθωρίων 0,3 0,5 0,2 και 0,4 0,6
+const px = [0.3, 0.5, 0.2], py = [0.4, 0.6], fm = v => (+v.toFixed(2)).toString().replace(".", ",");
+const cells = [["", "h"], ["X = 1", "h"], ["X = 2", "h"], ["X = 3", "h"], ["P(Y)", "h"]];
+py.forEach((q, i) => { cells.push([`Y = ${i}`, "h"]); px.forEach((p, j) => cells.push([fm(p * q), "c", `c${i}${j}`])); cells.push([fm(q), "mg"]); });
+cells.push(["P(X)", "h"]); px.forEach(p => cells.push([fm(p), "mg"])); cells.push(["1", "mg"]);
+document.getElementById("tb").innerHTML = cells.map(([v, c, id]) => `<div class="${c}" ${id ? `id="${id}"` : ""}>${v}</div>`).join("");
+window.render = t => {
+  showScenes(t, [["s1", 0, 6], ["s2", 6, 18.5], ["s3", 18.5, 26.5], ["s4", 26.5, 30.5]]);
+  document.getElementById("brand").style.opacity = t < 26.5 ? 1 : 0;
+  // πρώτα ο ανεξάρτητος πίνακας (όλα ✓), μετά αλλάζουμε τέσσερα κελιά κατά ±0,02, με τα ίδια περιθώρια
+  const changed = t > 13.5, list = ["c00", "c01", "c02", "c10", "c11", "c12"];
+  list.forEach((id, k) => { const e = document.getElementById(id);
+    const alt = {c00: 0.10, c01: 0.22, c10: 0.20, c11: 0.28};
+    const v = changed && id in alt ? fm(alt[id]) : fm(px[k % 3] * py[Math.floor(k / 3)]);
+    e.textContent = v; e.className = "c" + (!changed && t > 7.5 + k * 0.6 ? " ok" : changed && t > 14.3 && id in alt ? " no" : ""); });
+  const r = document.getElementById("r2");
+  r.innerHTML = !changed ? (t > 11.5 ? `Όλα ✓: <span class="green" style="font-weight:800">ανεξάρτητες</span>` : "") : (t > 14.8 ? `0,10 ≠ 0,3 · 0,4 = 0,12: <span class="red" style="font-weight:800">εξαρτημένες</span>. Αρκεί ένα κελί.` : "Αλλάζουμε τέσσερα κελιά, με τα ίδια περιθώρια…");
+};
+render(0);
+</script>
+</body></html>
