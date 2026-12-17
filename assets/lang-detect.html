@@ -20,6 +20,6 @@
   // υπάρχει 404.html, σερβίρει την αρχική: χωρίς αυτόν τον έλεγχο η μεταφορά θα
   // επαναλαμβανόταν (/x → /xel/ → /xel/el/ …).
   if (!/^\/(index\.html)?$/.test(location.pathname)) return;
-  location.replace("/" + lang + "/index.html");
+  location.replace("/" + lang + "/");
 })();
 </script>
