@@ -1,0 +1,261 @@
+---
+title: "Tests for variances: chi-square and F"
+description: "How to test whether a variance equals a given value (chi-square test) or whether two populations have equal variances (F test), with an interactive calculator, R, and an important warning about normality."
+date: 2027-04-10
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [test for variance, F test, chi-square test for variance, equality of variances, var.test, homogeneity]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+chi0 <- 9 * var(x) / 25; p1 <- pchisq(chi0, 9, lower.tail = FALSE)
+F0 <- 6.8^2 / 9.5^2; pF <- 2 * min(pf(F0, 15, 15), 1 - pf(F0, 15, 15))
+```
+
+A packaging machine can fill correctly "on average" and still be faulty if the weights scatter too much. So far we have tested [means](../z-test-t-test-mean/index.qmd) and [proportions](../proportion-z-tests/index.qmd). Today we test **spread**.
+
+## One variance: the chi-square test
+
+Take a random sample of size $n$ from a **normal** population and test $H_0: \sigma^2 = \sigma_0^2$. If $H_0$ is true,
+
+$$\chi^2_0 = \frac{(n-1)S^2}{\sigma_0^2} \sim \chi^2(n-1),$$
+
+the same [distribution](../chi-square-t-f-distributions/index.qmd) behind the [confidence interval](../confidence-intervals-variance-proportion/index.qmd) for a variance. Values far above $n-1$ point to $\sigma > \sigma_0$, values far below it to $\sigma < \sigma_0$. For a two-sided alternative, double the smaller tail.
+
+**Example: packages.** Ten packages weigh 490, 503, 499, 492, 500, 501, 489, 478, 498 and 508 grams. The producer wants a standard deviation of at most 5 g, so we test $H_0: \sigma \le 5$ against $H_1: \sigma > 5$. The sample variance is $s^2 = `r fmm(var(x))`$ and
+
+$$\chi^2_0 = \frac{9 \cdot `r fmm(var(x))`}{25} = `r fmm(chi0)`,$$
+
+$$p = P(\chi^2(9) \ge `r fmm(chi0)`) = `r fmm(p1, 4)`.$$
+
+We reject $H_0$: the spread is significantly larger than allowed.
+
+## Two variances: the F test
+
+For two independent samples of sizes $n$ and $m$ from normal populations we test $H_0: \sigma_1^2/\sigma_2^2 = 1$. We know that $(n-1)S_1^2/\sigma_1^2 \sim \chi^2(n-1)$ and $(m-1)S_2^2/\sigma_2^2 \sim \chi^2(m-1)$. Under $H_0$ the ratio
+
+$$F_0 = \frac{S_1^2}{S_2^2} \sim F(n-1,\ m-1).$$
+
+A value near 1 agrees with $H_0$; a very large or very small one does not.
+
+**Example: language scores.** 16 boys have $s_1 = 6.8$ and 16 girls $s_2 = 9.5$. Then $F_0 = 6.8^2/9.5^2 = `r fmm(F0, 3)`$ and the two-sided p-value is $2\,P(F(15,15) \le `r fmm(F0, 3)`) = `r fmm(pF, 3)`$. We do not reject equal variances. The gap between 6.8 and 9.5 looks large, but with 16 observations per group it can easily be chance.
+
+## Calculator
+
+Change the values and watch where the statistic falls and how wide the confidence interval is.
+
+::: {.ix-panel}
+::: {.ix-title}
+Tests for variances
+:::
+
+```{ojs}
+//| echo: false
+viewof mode100 = Inputs.radio(new Map([["One variance (χ²)", 1], ["Two variances (F)", 2]]), {value: 1, label: "Test"})
+viewof s1100 = Inputs.number({value: 8.638, step: 0.001, label: "s₁ (standard deviation)"})
+viewof n1100 = Inputs.number({value: 10, label: "n₁"})
+viewof s0100 = Inputs.number({value: 5, step: 0.01, label: "σ₀ (one variance)"})
+viewof s2100 = Inputs.number({value: 9.5, step: 0.01, label: "s₂ (two variances)"})
+viewof n2100 = Inputs.number({value: 16, label: "n₂ (two variances)"})
+viewof h100 = Inputs.radio(new Map([["≠ (two-sided)", "two"], ["> (right)", "greater"], ["< (left)", "less"]]), {value: "greater", label: "H₁"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const two = mode100 === 2, okn = n => Number.isInteger(n) && n >= 2 && n <= 2000;
+  if (!(s1100 > 0) || !okn(n1100) || (!two && !(s0100 > 0)) || (two && (!(s2100 > 0) || !okn(n2100)))) return html`<div class="ix-note">Standard deviations must be positive and sample sizes whole numbers from 2 to 2000.</div>`;
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString();
+  const d1 = n1100 - 1, d2 = two ? n2100 - 1 : 0;
+  const stat = two ? (s1100 / s2100) ** 2 : d1 * s1100 ** 2 / s0100 ** 2;
+  const cdf = two ? x => x <= 0 ? 0 : ibeta(d1 * x / (d1 * x + d2), d1 / 2, d2 / 2)
+    // χ²(k) με αριθμητική ολοκλήρωση της πυκνότητας στη ρίζα του x
+    : x => { if (x <= 0) return 0; const u = Math.sqrt(x), m = 2000, h = u / m, lc = (d1 / 2 - 1) * Math.log(2) + lgam(d1 / 2);
+        const g = t => t === 0 ? (d1 === 1 ? Math.exp(-lc) : 0) : Math.exp((d1 - 1) * Math.log(t) - t * t / 2 - lc);
+        let s = g(0) + g(u); for (let i = 1; i < m; i++) s += (i % 2 ? 4 : 2) * g(i * h); return Math.min(1, s * h / 3); };
+  const pdf = two ? x => Math.exp(lgam((d1 + d2) / 2) - lgam(d1 / 2) - lgam(d2 / 2) + d1 / 2 * Math.log(d1 / d2) + (d1 / 2 - 1) * Math.log(x) - (d1 + d2) / 2 * Math.log(1 + d1 * x / d2))
+    : x => Math.exp((d1 / 2 - 1) * Math.log(x) - x / 2 - d1 / 2 * Math.log(2) - lgam(d1 / 2));
+  const quant = q => { let a = 0, b = 1; while (cdf(b) < q) b *= 2; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (cdf(m) < q) a = m; else b = m; } return (a + b) / 2; };
+  const F = cdf(stat), p = h100 === "greater" ? 1 - F : h100 === "less" ? F : Math.min(1, 2 * Math.min(F, 1 - F));
+  const tail = h100 === "two" ? Math.min(F, 1 - F) : null;
+  const lo = h100 === "two" ? quant(tail) : stat, hi = h100 === "two" ? quant(1 - tail) : stat;
+  const inP = x => h100 === "greater" ? x >= stat : h100 === "less" ? x <= stat : x <= lo || x >= hi;
+  const xmax = Math.max(quant(0.995), Math.min(stat * 1.15, quant(0.995) * 2));
+  const W = 460, H = 170, B = H - 24, xx = d3.range(1, 601).map(i => i * xmax / 600);
+  const ym = Math.min(1.5, d3.max(xx.slice(12), pdf) * 1.15);
+  const xs = d3.scaleLinear([0, xmax], [10, W - 10]), ys = d3.scaleLinear([0, ym], [B, 18]).clamp(true), sc = Math.min(stat, xmax);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("path").attr("d", d3.area().defined(inP).x(x => xs(x)).y0(B).y1(x => ys(pdf(x)))(xx)).attr("fill", "#f28e2b").attr("opacity", 0.75);
+  svg.append("path").attr("d", d3.line().x(x => xs(x)).y(x => ys(pdf(x)))(xx)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", xs(sc)).attr("x2", xs(sc)).attr("y1", 16).attr("y2", B).attr("stroke", "#333").attr("stroke-dasharray", "5 3");
+  svg.append("text").attr("x", Math.max(40, Math.min(W - 40, xs(sc)))).attr("y", 12).attr("text-anchor", "middle").style("font", "15px sans-serif").text(fm(stat, 2) + (stat > xmax ? " →" : ""));
+  svg.append("line").attr("x1", 10).attr("x2", W - 10).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  xs.ticks(6).forEach(v => svg.append("text").attr("x", xs(v)).attr("y", H - 4).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(v)));
+  const crit = h100 === "greater" ? [quant(0.95)] : h100 === "less" ? [quant(0.05)] : [quant(0.025), quant(0.975)];
+  const ci = two ? [stat / quant(0.975), stat / quant(0.025)] : [d1 * s1100 ** 2 / quant(0.975), d1 * s1100 ** 2 / quant(0.025)];
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> distribution under H₀ &nbsp; <span style="color:#f28e2b">■</span> p-value</div>
+    <table class="ix-tbl">
+      <tr><td>Statistic</td><td>${two ? "F₀" : "χ²₀"} = ${fm(stat)}</td></tr>
+      <tr><td>Degrees of freedom</td><td>${two ? d1 + ", " + d2 : d1}</td></tr>
+      <tr><td>p-value</td><td><b>${p < 0.0001 ? "< " + "0.0001" : fm(p, 4)}</b></td></tr>
+      <tr><td>Critical values (α = 0.05)</td><td>${crit.map(v => fm(v)).join(", ")}</td></tr>
+      <tr><td>95% CI for ${two ? "σ₁²/σ₂²" : "σ²"}</td><td>(${fm(ci[0], 2)}${", "}${fm(ci[1], 2)})</td></tr>
+      <tr><td>Decision</td><td>${p <= 0.05 ? html`<span class="ix-no">reject H₀</span>` : html`<span class="ix-ok">do not reject H₀</span>`}</td></tr>
+    </table></div>`;
+}
+```
+:::
+
+Try this: in the two-group example ($s_1 = 6.8$, $n_1 = 16$, two-sided) select "Two variances" with $s_2 = 9.5$ and then set $n_1 = n_2 = 60$. The same difference is now significant.
+
+## Mind the normality
+
+Tests for means tolerate departures from normality fairly well, thanks to the [central limit theorem](../central-limit-theorem/index.qmd). Tests for variances **do not**. In the simulation below both samples come from the same population, so at the 5% level we should reject about 5 times in 100.
+
+```{r}
+#| label: robust
+# two samples from the SAME population: H0 is true
+rate <- function(r) mean(replicate(4000, var.test(r(30), r(30))$p.value <= 0.05))
+res <- c(normal = rate(rnorm), exponential = rate(rexp))
+res
+```
+
+With normal data the rate is about `r fmt(100 * res[1], 0)`%; with exponential data it becomes `r fmt(100 * res[2], 0)`%. So look at a histogram or a Q-Q plot before trusting an F test. This is also why, when comparing two means (our next topic), a method that does not assume equal variances is often preferred.
+
+## In R
+
+```{r}
+#| label: var-r
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+# one variance, H0: σ = 5 against H1: σ > 5
+chi0 <- (length(x) - 1) * var(x) / 5^2
+c(chi0 = chi0, p = pchisq(chi0, length(x) - 1, lower.tail = FALSE))
+# two variances from summary statistics
+F0 <- 6.8^2 / 9.5^2
+c(F0 = F0, p = 2 * min(pf(F0, 15, 15), 1 - pf(F0, 15, 15)))
+# with the raw data: var.test(a, b)
+```
+
+## Summary
+
+- One variance: $\chi^2_0 = (n-1)S^2/\sigma_0^2$ with $n-1$ degrees of freedom.
+- Two variances: $F_0 = S_1^2/S_2^2$ with $(n-1, m-1)$ degrees of freedom.
+- Two-sided p-value: twice the smaller tail.
+- Both tests assume normality and are sensitive to departures from it.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz100 = [
+  {q: 'To test H₀: σ² = σ₀² in a normal population, the statistic follows:', opts: ['χ²(n − 1)', 't(n − 1)', 'F(1, n − 1)'], ans: 0, why: '(n − 1)S²/σ₀² follows χ² with n − 1 degrees of freedom.'},
+  {q: 'If the two variances are equal, we expect the F statistic to be close to:', opts: ['1', '0', 'n − m'], ans: 0, why: 'It is the ratio of two estimates of the same quantity.'},
+  {q: 'When is the F test unreliable?', opts: ['When the populations are far from normal', 'When the two samples differ in size', 'When the means differ'], ans: 0, why: 'Tests for variances are very sensitive to non-normality.'},
+  {q: 'With F(15, 15) and a two-sided H₁ we found F₀ = 0.51 < 1. The p-value is:', opts: ['2 · P(F ≤ 0.51)', 'P(F ≤ 0.51)', '2 · P(F ≥ 0.51)'], ans: 0, why: 'Double the smaller tail.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz100.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz100.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check100 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A sample of 21 parts has $s = 0.3$ mm. Compute $\chi^2_0$ for $H_0: \sigma = 0.2$.
+
+```{ojs}
+//| echo: false
+check100(45)
+```
+
+**3.** Two machines give $s_1 = 12$ ($n = 11$) and $s_2 = 8$ ($m = 16$). Compute $F_0$.
+
+```{ojs}
+//| echo: false
+check100(2.25)
+```
+
+**4.** In question 3, how many degrees of freedom does the numerator have?
+
+```{ojs}
+//| echo: false
+check100(10)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\chi^2_0 = 20 \cdot 0.09/0.04 = 45$. With $\chi^2(20)$ the right tail is about 0.001: the spread exceeds the specification.
+3. $F_0 = 144/64 = 2.25$. The two-sided p-value in $F(10, 15)$ is about 0.15: do not reject.
+4. $n - 1 = 10$.
+:::
+
+---
+
+**Next article:** *Comparing two means: independent and paired samples.*

@@ -1001,6 +1001,29 @@ thumbs[["proportion-z-tests"]] <- function() {
   segments(0.3, 0, 3.7, 0, lwd = 4, col = ink)
 }
 
+thumbs[["variance-tests-chi-square-f"]] <- function() {
+  blank(c(0, 4), c(0, 0.75))
+  x <- seq(0.01, 4, 0.01); y <- df(x, 9, 15)
+  lines(x, y, lwd = 7, col = col["blue"])
+  k <- x >= qf(0.95, 9, 15)
+  polygon(c(x[k][1], x[k], 4), c(0, y[k], 0), col = col["orange"], border = NA)
+  segments(0, 0, 4, 0, lwd = 4, col = ink)
+}
+thumbs[["two-sample-t-tests"]] <- function() {
+  blank(c(-4, 6), c(0, 0.45))
+  x <- seq(-4, 6, 0.02)
+  polygon(x, dnorm(x), col = a(col["blue"], 0.55), border = col["blue"], lwd = 4)
+  polygon(x, dnorm(x, 2), col = a(col["orange"], 0.55), border = col["orange"], lwd = 4)
+  segments(c(0, 2), 0, c(0, 2), dnorm(0), lwd = 5, lty = 2, col = ink)
+}
+thumbs[["p-value"]] <- function() {
+  blank(c(-4, 4), c(0, 0.45))
+  x <- seq(-4, 4, 0.02); lines(x, dnorm(x), lwd = 7, col = col["blue"])
+  for (s in c(-1, 1)) { k <- s * x >= 1.9; polygon(c(x[k][1], x[k], x[k][sum(k)]), c(0, dnorm(x[k]), 0), col = col["orange"], border = NA) }
+  text(0, 0.15, "p", cex = 9, font = 3, col = ink)
+  segments(-4, 0, 4, 0, lwd = 4, col = ink)
+}
+
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
 if (length(missing)) message("Χωρίς μικρογραφία: ", paste(missing, collapse = ", "))

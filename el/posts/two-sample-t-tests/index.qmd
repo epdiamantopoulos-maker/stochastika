@@ -1,0 +1,289 @@
+---
+title: "Σύγκριση δύο μέσων: ανεξάρτητα δείγματα (Welch) και ζευγαρωτά"
+description: "t-test για δύο ανεξάρτητα δείγματα με κοινή διακύμανση ή κατά Welch, και t-test για ζεύγη παρατηρήσεων, με παραδείγματα, διαδραστικούς υπολογισμούς και R."
+date: 2027-04-12
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [t-test δύο δειγμάτων, Welch, paired t-test, ζεύγη παρατηρήσεων, pooled variance, σύγκριση μέσων]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+w1 <- c(89.8, 107.5, 105.7, 81.2, 99.3, 76.7, 100.7, 75.7, 90.3, 105.7, 81.2, 71.7, 71.2, 98, 116.6, 68.5)
+w2 <- c(87.1, 102.1, 102.5, 78, 97.1, 73, 95.3, 73, 87.5, 102.5, 78.5, 69.9, 64.9, 93.4, 112.9, 63.5)
+d <- w2 - w1; pt_ <- t.test(w2, w1, paired = TRUE); pu <- t.test(w2, w1, var.equal = TRUE)$p.value
+```
+
+Ένα σούπερ μάρκετ δοκιμάζει δύο προσφορές σε δύο ομάδες πελατών. Ένας διαιτολόγος ζυγίζει τους ίδιους ανθρώπους πριν και μετά από μια δίαιτα. Και στις δύο περιπτώσεις συγκρίνουμε δύο μέσες τιμές, αλλά με **διαφορετικό έλεγχο**. Η διαφορά βρίσκεται στον τρόπο που μαζεύτηκαν τα δεδομένα.
+
+## Δύο ανεξάρτητα δείγματα
+
+Έχουμε δύο ομάδες με μεγέθη $n_1, n_2$, μέσες τιμές $\bar x_1, \bar x_2$ και τυπικές αποκλίσεις $s_1, s_2$, και ελέγχουμε $H_0: \mu_1 = \mu_2$. Προϋποθέσεις: κανονικότητα σε κάθε ομάδα (ή μεγάλα δείγματα) και ανεξαρτησία των παρατηρήσεων.
+
+**Με κοινή διακύμανση.** Αν μπορούμε να υποθέσουμε $\sigma_1 = \sigma_2$, ενώνουμε την πληροφορία για τη διασπορά:
+
+$$s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2},$$
+
+$$t_0 = \frac{\bar x_1 - \bar x_2}{s_p\sqrt{1/n_1 + 1/n_2}} .$$
+
+Το στατιστικό ακολουθεί $t(n_1+n_2-2)$.
+
+**Κατά Welch.** Αν οι διακυμάνσεις μπορεί να διαφέρουν, κάθε ομάδα κρατά τη δική της:
+
+$$t_0 = \frac{\bar x_1 - \bar x_2}{\sqrt{s_1^2/n_1 + s_2^2/n_2}},$$
+
+$$\nu = \frac{\left(s_1^2/n_1 + s_2^2/n_2\right)^2}{\frac{(s_1^2/n_1)^2}{n_1-1} + \frac{(s_2^2/n_2)^2}{n_2-1}}.$$
+
+Το στατιστικό ακολουθεί κατά προσέγγιση $t(\nu)$. Οι βαθμοί ελευθερίας $\nu$ συνήθως δεν είναι ακέραιοι.
+
+**Ποιο να διαλέξω;** Η R χρησιμοποιεί από προεπιλογή το Welch. Όταν οι διακυμάνσεις είναι ίσες, χάνει ελάχιστα. Όταν δεν είναι, ιδίως με άνισα μεγέθη, ο έλεγχος με κοινή διακύμανση μπορεί να παραπλανήσει. Ο [έλεγχος F](../variance-tests-chi-square-f/index.qmd) εξετάζει την ισότητα των διακυμάνσεων, αλλά είναι ευαίσθητος στην κανονικότητα, οπότε μια λογική πρακτική είναι να προτιμάμε το Welch.
+
+## Υπολογιστής: κοινή διακύμανση ή Welch;
+
+Ξεκινήστε από τις «Δύο εξεταστικές»: 130 φοιτητές στην κανονική περίοδο και 35 στην επαναληπτική.
+
+::: {.ix-panel}
+::: {.ix-title}
+Δύο ανεξάρτητα δείγματα
+:::
+
+```{ojs}
+//| echo: false
+viewof n1101 = Inputs.number({value: 130, label: "Ομάδα 1: μέγεθος n₁"})
+viewof m1101 = Inputs.number({value: 52.1, step: 0.1, label: "Μέση τιμή x̄₁"})
+viewof d1101 = Inputs.number({value: 11.1, step: 0.1, label: "Τυπική απόκλιση s₁"})
+viewof n2101 = Inputs.number({value: 35, label: "Ομάδα 2: μέγεθος n₂"})
+viewof m2101 = Inputs.number({value: 46.2, step: 0.1, label: "Μέση τιμή x̄₂"})
+viewof d2101 = Inputs.number({value: 16.7, step: 0.1, label: "Τυπική απόκλιση s₂"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const set = (v, x) => { v.value = x; v.dispatchEvent(new Event("input", {bubbles: true})); };
+  const ex = [["Σούπερ μάρκετ", 11, 1704.1, 341.3, 10, 1578.4, 441.8], ["Γλώσσα: αγόρια, κορίτσια", 16, 74.8, 6.8, 16, 81.4, 9.5], ["Δύο εξεταστικές", 130, 52.1, 11.1, 35, 46.2, 16.7]];
+  return html`<div class="ix-note">Παραδείγματα: ${ex.map(([lab, a, b, c, d, e, f]) => {
+    const btn = html`<button>${lab}</button>`;
+    btn.onclick = () => { set(viewof n1101, a); set(viewof m1101, b); set(viewof d1101, c); set(viewof n2101, d); set(viewof m2101, e); set(viewof d2101, f); };
+    return btn; })}</div>`;
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const okn = n => Number.isInteger(n) && n >= 2;
+  if (!okn(n1101) || !okn(n2101) || !(d1101 > 0) || !(d2101 > 0) || !Number.isFinite(m1101 - m2101)) return html`<div class="ix-note">Χρειάζονται n ≥ 2 (ακέραιοι) και θετικές τυπικές αποκλίσεις.</div>`;
+  const fm = (v, d = 3) => (+v.toFixed(d)).toString().replace(".", ",");
+  const p2 = (t, df) => ibeta(df / (df + t * t), df / 2, 0.5);
+  const tq = df => { let a = 0, b = 100; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (p2(m, df) > 0.05) a = m; else b = m; } return (a + b) / 2; };
+  const v1 = d1101 ** 2 / n1101, v2 = d2101 ** 2 / n2101, diff = m1101 - m2101;
+  const sp2 = ((n1101 - 1) * d1101 ** 2 + (n2101 - 1) * d2101 ** 2) / (n1101 + n2101 - 2);
+  const res = [[Math.sqrt(sp2 * (1 / n1101 + 1 / n2101)), n1101 + n2101 - 2], [Math.sqrt(v1 + v2), (v1 + v2) ** 2 / (v1 ** 2 / (n1101 - 1) + v2 ** 2 / (n2101 - 1))]]
+    .map(([se, df]) => ({se, df, t: diff / se, p: p2(diff / se, df), lo: diff - tq(df) * se, hi: diff + tq(df) * se}));
+  const [a, b] = res, lo = Math.min(0, a.lo, b.lo), hi = Math.max(0, a.hi, b.hi), pad = (hi - lo) * 0.08;
+  const x = d3.scaleLinear([lo - pad, hi + pad], [10, 450]);
+  const svg = d3.create("svg").attr("viewBox", "0 0 460 96").style("width", "100%").style("max-width", "580px");
+  svg.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 8).attr("y2", 72).attr("stroke", "#c62828").attr("stroke-width", 2).attr("stroke-dasharray", "5 3");
+  res.forEach((r, i) => { const y = 24 + 28 * i, col = i ? "#f28e2b" : "#4e79a7";
+    svg.append("line").attr("x1", x(r.lo)).attr("x2", x(r.hi)).attr("y1", y).attr("y2", y).attr("stroke", col).attr("stroke-width", 7);
+    svg.append("circle").attr("cx", x(diff)).attr("cy", y).attr("r", 6).attr("fill", "#333"); });
+  x.ticks(6).forEach(v => svg.append("text").attr("x", x(v)).attr("y", 90).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(v).replace(".", ",")));
+  const row = (lab, f) => html`<tr><td>${lab}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+  return html`<div>${svg.node()}<div class="ix-note">Η μπλε γραμμή είναι το διάστημα με κοινή διακύμανση, η πορτοκαλί του Welch. Αν ένα διάστημα περιέχει το 0, η διαφορά δεν είναι σημαντική στο 5%.</div>
+    <table class="ix-tbl">
+      <tr><td></td><td><b style="color:#4e79a7">Κοινή διακύμανση</b></td><td><b style="color:#f28e2b">Welch</b></td></tr>
+      ${row("Τυπικό σφάλμα", r => fm(r.se))}
+      ${row("β.ε.", r => fm(r.df, 1))}
+      ${row("t₀", r => fm(r.t))}
+      ${row("Τιμή p (δίπλευρη)", r => r.p < 0.0001 ? "< " + "0.0001".replace(".", ",") : fm(r.p, 4))}
+      ${row("95% δ.ε. για μ₁ − μ₂", r => `(${fm(r.lo, 1)} · ${fm(r.hi, 1)})`)}
+    </table></div>`;
+}
+```
+:::
+
+Στις εξεταστικές οι δύο μέθοδοι **διαφωνούν**: με κοινή διακύμανση $p = 0{,}014$, κατά Welch $p = 0{,}055$. Η μικρή ομάδα έχει τη μεγάλη διασπορά, και η κοινή διακύμανση, που καθορίζεται κυρίως από τη μεγάλη ομάδα, υποτιμά το τυπικό σφάλμα. Εδώ εμπιστευόμαστε το Welch.
+
+Στα άλλα δύο παραδείγματα οι μέθοδοι σχεδόν συμπίπτουν. Στο σούπερ μάρκετ η διαφορά των 126 € δεν είναι σημαντική. Στη γλώσσα τα κορίτσια διαφέρουν σημαντικά από τα αγόρια ($p \approx 0{,}03$).
+
+## Ζεύγη παρατηρήσεων
+
+Όταν κάθε μέτρηση της μιας ομάδας αντιστοιχεί σε μία της άλλης (ίδιο άτομο πριν και μετά, δίδυμα, δύο όργανα στο ίδιο δείγμα), τα δείγματα **δεν** είναι ανεξάρτητα. Παίρνουμε τις διαφορές $d_i = x_{i2} - x_{i1}$ και κάνουμε [t-test ενός δείγματος](../z-test-t-test-mean/index.qmd) για $H_0: \mu_d = 0$:
+
+$$t_0 = \frac{\bar d}{s_d/\sqrt n} \sim t(n-1).$$
+
+Η κανονικότητα αφορά τώρα τις **διαφορές**, όχι τις αρχικές μετρήσεις.
+
+**Παράδειγμα: η δίαιτα.** 16 εθελοντές ζυγίστηκαν πριν και έπειτα από έξι μήνες. Βρίσκουμε $\bar d = `r fmm(mean(d))`$ kg, $s_d = `r fmm(sd(d))`$ kg και $t_0 = `r fmm(unname(pt_$statistic))`$, με $p < 0{,}001$. Αν αγνοούσαμε τα ζεύγη, θα βρίσκαμε $p = `r fmm(pu)`$. Δείτε γιατί:
+
+::: {.ix-panel}
+::: {.ix-title}
+Η ίδια δίαιτα, με δύο αναλύσεις
+:::
+
+```{ojs}
+//| echo: false
+viewof how101 = Inputs.radio(new Map([["Ζευγαρωτά (σωστό)", 1], ["Σαν ανεξάρτητα (λάθος)", 0]]), {value: 1, label: "Ανάλυση"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const a = [89.8, 107.5, 105.7, 81.2, 99.3, 76.7, 100.7, 75.7, 90.3, 105.7, 81.2, 71.7, 71.2, 98, 116.6, 68.5];
+  const b = [87.1, 102.1, 102.5, 78, 97.1, 73, 95.3, 73, 87.5, 102.5, 78.5, 69.9, 64.9, 93.4, 112.9, 63.5];
+  const y = d3.scaleLinear([60, 120], [200, 12]), x0 = how101 ? 130 : 80, x1 = how101 ? 330 : 380;
+  const svg = d3.create("svg").attr("viewBox", "0 0 460 228").style("width", "100%").style("max-width", "520px");
+  y.ticks(6).forEach(v => { svg.append("line").attr("x1", 40).attr("x2", 450).attr("y1", y(v)).attr("y2", y(v)).attr("stroke", "#eee");
+    svg.append("text").attr("x", 32).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(v); });
+  a.forEach((v, i) => {
+    if (how101) svg.append("line").attr("x1", x0).attr("x2", x1).attr("y1", y(v)).attr("y2", y(b[i])).attr("stroke", "#9ecae1").attr("stroke-width", 2);
+    svg.append("circle").attr("cx", x0).attr("cy", y(v)).attr("r", 4).attr("fill", "#4e79a7");
+    svg.append("circle").attr("cx", x1).attr("cy", y(b[i])).attr("r", 4).attr("fill", "#f28e2b"); });
+  [[x0, "πριν"], [x1, "μετά"]].forEach(([x, s]) => svg.append("text").attr("x", x).attr("y", 222).attr("text-anchor", "middle").style("font", "15px sans-serif").text(s));
+  const out = how101 ? ["-3.66", "-11.25", "15", "< 0.0001"] : ["-3.66", "-0.68", "30", "0.50"];
+  return html`<div>${svg.node()}<table class="ix-tbl">
+    <tr><td>Μέση διαφορά (kg)</td><td>${out[0].replace(".", ",")}</td></tr><tr><td>t₀</td><td>${out[1].replace(".", ",")}</td></tr><tr><td>β.ε.</td><td>${out[2]}</td></tr><tr><td>Τιμή p (δίπλευρη)</td><td><b>${out[3].replace(".", ",")}</b></td></tr></table></div>`;
+}
+```
+:::
+
+Τα βάρη διαφέρουν πολύ από άτομο σε άτομο, από 68 ως 117 kg. Σε σύγκριση με αυτή τη διασπορά, 3,7 kg φαίνονται ασήμαντα. Οι γραμμές όμως δείχνουν ότι **όλοι** έχασαν βάρος. Με τις διαφορές, η μεταβλητότητα μεταξύ των ατόμων απαλείφεται. Χωρίς ομάδα ελέγχου, πάντως, δεν μπορούμε να αποδώσουμε με βεβαιότητα τη μείωση στη δίαιτα.
+
+## Σε R
+
+```{r}
+#| label: means-r
+# σούπερ μάρκετ: δύο ανεξάρτητες ομάδες
+a <- c(2233, 2327, 1280, 1477, 1461, 1495, 1950, 1857, 1471, 1567, 1627)
+b <- c(1404, 1514, 1730, 1610, 1854, 1107, 2145, 784, 1410, 2226)
+t.test(a, b, var.equal = TRUE)$p.value   # pooled
+t.test(a, b)$p.value                     # Welch
+# δίαιτα: ζεύγη παρατηρήσεων
+w1 <- c(89.8, 107.5, 105.7, 81.2, 99.3, 76.7, 100.7, 75.7,
+        90.3, 105.7, 81.2, 71.7, 71.2, 98, 116.6, 68.5)
+w2 <- c(87.1, 102.1, 102.5, 78, 97.1, 73, 95.3, 73,
+        87.5, 102.5, 78.5, 69.9, 64.9, 93.4, 112.9, 63.5)
+t.test(w2, w1, paired = TRUE)
+```
+
+## Σύνοψη
+
+- Ανεξάρτητες ομάδες: t-test δύο δειγμάτων. Ζεύγη: t-test ενός δείγματος στις διαφορές.
+- Κοινή διακύμανση: $n_1+n_2-2$ β.ε. Welch: χωριστές διακυμάνσεις, και συνήθως η ασφαλέστερη επιλογή.
+- Η λάθος μέθοδος μπορεί να αλλάξει εντελώς το συμπέρασμα.
+- Ο σχεδιασμός της μελέτης, όχι τα δεδομένα, καθορίζει αν έχουμε ζεύγη.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz101 = [
+  {q: '20 άτομα μετρήθηκαν πριν και μετά από μια θεραπεία. Ποιος έλεγχος ταιριάζει;', opts: ['t-test για ζεύγη', 't-test για δύο ανεξάρτητα δείγματα', 'z-test για δύο αναλογίες'], ans: 0, why: 'Οι δύο μετρήσεις προέρχονται από τα ίδια άτομα.'},
+  {q: 'Οι δύο ομάδες έχουν πολύ διαφορετικές διακυμάνσεις και μεγέθη. Τι προτιμάτε;', opts: ['Welch t-test', 't-test με κοινή διακύμανση', 'Έλεγχο χ² ανεξαρτησίας'], ans: 0, why: 'Το Welch δεν προϋποθέτει ίσες διακυμάνσεις.'},
+  {q: 'Το t-test για ζεύγη ισοδυναμεί με:', opts: ['t-test ενός δείγματος στις διαφορές', 't-test δύο ανεξάρτητων δειγμάτων', 'έλεγχο F'], ans: 0, why: 'Ελέγχουμε αν η μέση διαφορά είναι 0.'},
+  {q: 'Στο t-test με κοινή διακύμανση και n₁ = 12, n₂ = 15, οι βαθμοί ελευθερίας είναι:', opts: ['25', '27', '11'], ans: 0, why: 'n₁ + n₂ − 2 = 25.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz101.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz101.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check101 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε γηροκομείο, 30 ηλικιωμένοι που φρόντιζαν ένα φυτό έκαναν κατά μέσο όρο 16,6 παράπονα ($s = 5{,}8$) και 30 χωρίς φυτό 27,1 ($s = 5{,}6$). Υπολογίστε το $t_0$ (πρώτη ομάδα μείον δεύτερη).
+
+```{ojs}
+//| echo: false
+check101(-7.133)
+```
+
+**3.** Πόσους βαθμούς ελευθερίας έχει ο έλεγχος της άσκησης 2 με κοινή διακύμανση;
+
+```{ojs}
+//| echo: false
+check101(58)
+```
+
+**4.** Σε 9 ζεύγη η μέση διαφορά είναι 2 και $s_d = 3$. Υπολογίστε το $t_0$.
+
+```{ojs}
+//| echo: false
+check101(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $s_p = 5{,}70$, το τυπικό σφάλμα είναι $1{,}47$ και $t_0 = -10{,}5/1{,}47 = -7{,}13$, με $p < 0{,}001$.
+3. $30 + 30 - 2 = 58$.
+4. $t_0 = 2/(3/\sqrt 9) = 2$. Με 8 β.ε. η δίπλευρη τιμή p είναι περίπου 0,08.
+:::
+
+---
+
+**Επόμενο άρθρο:** *p-value: τι είναι και τι δεν είναι.*
