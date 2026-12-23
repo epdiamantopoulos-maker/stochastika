@@ -1,0 +1,15 @@
+---
+title: "Probability Theory and Statistics"
+subtitle: "Stochastika articles, lecture by lecture"
+toc: true
+toc-depth: 2
+---
+
+Optional material for students of the course: interactive examples, R code and worked problems. Articles not yet published are listed with their date.
+
+```{r}
+#| echo: false
+#| results: asis
+source("../assets/course.R", encoding = "UTF-8")
+course_list("en")
+```
