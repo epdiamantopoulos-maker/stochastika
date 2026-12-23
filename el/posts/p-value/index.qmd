@@ -1,0 +1,219 @@
+---
+title: "p-value: τι είναι και τι δεν είναι"
+description: "Ο ορισμός της τιμής p, οι συχνότερες παρερμηνείες της και μια διαδραστική προσομοίωση που δείχνει πώς συμπεριφέρεται όταν η μηδενική υπόθεση ισχύει ή όχι."
+date: 2027-04-13
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, Διαδραστικό]
+keywords: [p-value, τιμή p, στατιστική σημαντικότητα, παρερμηνείες, ισχύς, μέγεθος επίδρασης]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+B <- 10000
+sim <- function(mu) replicate(B, t.test(rnorm(20, mu, 1))$p.value)
+p0 <- sim(0); p1 <- sim(0.5)
+```
+
+«p < 0,05, άρα το αποτέλεσμα είναι αληθινό.» Η φράση ακούγεται συχνά και είναι λανθασμένη. Η τιμή p είναι ίσως ο πιο πολυχρησιμοποιημένος και ο πιο παρεξηγημένος αριθμός της στατιστικής.
+
+## Ο ορισμός
+
+Έχουμε μια μηδενική υπόθεση $H_0$ και ένα στατιστικό του ελέγχου. **Η τιμή p είναι η πιθανότητα, υπολογισμένη με την υπόθεση ότι η $H_0$ ισχύει, να πάρουμε τιμή του στατιστικού τόσο ακραία όσο αυτή που παρατηρήσαμε, ή ακραιότερη.** Το «ακραία» καθορίζεται από την εναλλακτική: δεξιά ουρά, αριστερή ουρά ή και οι δύο.
+
+Η [απόφαση](../hypothesis-testing-logic/index.qmd) σε επίπεδο σημαντικότητας $\alpha$ είναι τότε απλή: απορρίπτουμε την $H_0$ αν $p \le \alpha$. Η τιμή p λέει όμως κάτι περισσότερο από το «ναι ή όχι»: είναι το μικρότερο $\alpha$ στο οποίο θα απορρίπταμε.
+
+## Τι δεν είναι
+
+Η American Statistical Association εξέδωσε το 2016 [επίσημη δήλωση](https://doi.org/10.1080/00031305.2016.1154108) για τη σωστή χρήση της. Στα βασικά σημεία:
+
+- **Δεν είναι η πιθανότητα να ισχύει η $H_0$.** Η τιμή p υπολογίζεται *υποθέτοντας* την $H_0$. Το $P(\text{δεδομένα} \mid H_0)$ δεν είναι το $P(H_0 \mid \text{δεδομένα})$, όπως είδαμε στο [θεώρημα Bayes](../bayes-theorem/index.qmd).
+- **Δεν είναι η πιθανότητα το αποτέλεσμα να οφείλεται στην τύχη.**
+- **Δεν μετρά το μέγεθος ή τη σημασία της διαφοράς.** Με τεράστιο δείγμα, μια αμελητέα διαφορά δίνει πολύ μικρό p.
+- **Ένα μεγάλο p δεν αποδεικνύει την $H_0$.** Μπορεί απλώς το δείγμα να είναι μικρό.
+- **Το 0,05 δεν είναι φυσική σταθερά.** Τα $p = 0{,}049$ και $p = 0{,}051$ λένε πρακτικά το ίδιο πράγμα.
+
+## Η τιμή p είναι τυχαία μεταβλητή
+
+Η τιμή p υπολογίζεται από το δείγμα, άρα αλλάζει από δείγμα σε δείγμα. Τι κατανομή έχει; Στην προσομοίωση κάνουμε 1000 πειράματα. Σε καθένα παίρνουμε $n$ παρατηρήσεις από κανονικό πληθυσμό και ελέγχουμε $H_0: \mu = 0$ με [t-test](../z-test-t-test-mean/index.qmd).
+
+::: {.ix-panel}
+::: {.ix-title}
+1000 πειράματα
+:::
+
+```{ojs}
+//| echo: false
+viewof eff102 = Inputs.radio([0, 0.2, 0.5, 0.8], {value: 0, label: "Πραγματική διαφορά (σε τυπικές αποκλίσεις)", format: v => String(v).replace(".", ",")})
+viewof n102 = Inputs.radio([10, 20, 50, 100], {value: 20, label: "Μέγεθος δείγματος"})
+viewof again102 = Inputs.button("Νέα 1000 πειράματα")
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  again102;
+  const n = n102, df = n - 1;
+  const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const bins = Array(20).fill(0);
+  let sig = 0;
+  for (let r = 0; r < 1000; r++) {
+    let s = 0, q = 0;
+    for (let i = 0; i < n; i++) { const x = eff102 + normal(); s += x; q += x * x; }
+    const m = s / n, sd = Math.sqrt((q - n * m * m) / df), t = m / (sd / Math.sqrt(n));
+    const p = ibeta(df / (df + t * t), df / 2, 0.5);
+    bins[Math.min(19, Math.floor(p * 20))]++; if (p <= 0.05) sig++;
+  }
+  const W = 460, H = 190, B = H - 38, top = d3.max(bins) * 1.1;
+  const x = d3.scaleLinear([0, 1], [10, W - 10]), y = d3.scaleLinear([0, top], [B, 16]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach((c, i) => svg.append("rect").attr("x", x(i / 20) + 1).attr("y", y(c)).attr("width", x(0.05) - x(0) - 2).attr("height", B - y(c)).attr("fill", i ? "#4e79a7" : "#c62828"));
+  svg.append("text").attr("x", x(0)).attr("y", y(bins[0]) - 4).style("font", "14px sans-serif").text(bins[0]);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => svg.append("text").attr("x", x(v)).attr("y", B + 16).attr("text-anchor", v === 0 ? "start" : v === 1 ? "end" : "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(v).replace(".", ",")));
+  svg.append("text").attr("x", W / 2).attr("y", H - 4).attr("text-anchor", "middle").style("font", "14px sans-serif").text("τιμή p (κόκκινο: p ≤ 0,05)");
+  return html`<div>${svg.node()}<div class="ix-note">Ποσοστό πειραμάτων με p ≤ 0,05: <b>${(sig / 10).toFixed(1).replace(".", ",")}%</b>. ${eff102 === 0 ? "Η H₀ είναι αληθής: όλες αυτές οι «ανακαλύψεις» είναι ψευδείς." : "Η H₀ είναι ψευδής: το ποσοστό αυτό είναι η ισχύς του ελέγχου."}</div></div>`;
+}
+```
+:::
+
+**Με διαφορά 0** το ιστόγραμμα είναι περίπου επίπεδο: η τιμή p κατανέμεται [ομοιόμορφα](../uniform-distribution/index.qmd) στο $(0,1)$. Περίπου 5 στα 100 πειράματα θα βγουν «σημαντικά» χωρίς να υπάρχει τίποτα.
+
+**Με πραγματική διαφορά** οι τιμές συγκεντρώνονται κοντά στο 0. Δοκιμάστε διαφορά 0,5 και $n = 20$: ακόμη και τότε πολλά πειράματα **δεν** φτάνουν στο 0,05. Στην R, με $10\,000$ επαναλήψεις:
+
+```{r}
+#| label: sim
+#| eval: false
+sim <- function(mu) replicate(10000, t.test(rnorm(20, mu, 1))$p.value)
+p0 <- sim(0)      # H0
+p1 <- sim(0.5)
+```
+
+```{r}
+#| label: sim-out
+c(under_H0 = mean(p0 <= 0.05), effect_0.5 = mean(p1 <= 0.05))
+```
+
+Το πρώτο ποσοστό είναι το σφάλμα τύπου Ι και το δεύτερο η [ισχύς](../type-i-ii-errors-power/index.qmd) του ελέγχου.
+
+## Πώς τη γράφουμε σωστά
+
+Αντί για «το φάρμακο λειτουργεί (p < 0,05)», γράψτε τι βρήκατε, πόσο μεγάλο είναι και με πόση αβεβαιότητα: «η μέση μείωση ήταν 3,7 kg, 95% διάστημα εμπιστοσύνης από 3,0 έως 4,4, p < 0,001». Η εκτίμηση και το [διάστημα εμπιστοσύνης](../confidence-intervals-meaning/index.qmd) δίνουν το μέγεθος, η τιμή p την ένδειξη κατά της $H_0$. Αναφέρετε επίσης πόσους ελέγχους κάνατε.
+
+## Σύνοψη
+
+- Η τιμή p είναι η πιθανότητα ενός τόσο ακραίου ή ακραιότερου αποτελέσματος, αν ισχύει η $H_0$.
+- Δεν είναι η πιθανότητα της $H_0$ και δεν μετρά το μέγεθος της διαφοράς.
+- Υπό την $H_0$ είναι ομοιόμορφη στο $(0,1)$.
+- Πάντα μαζί με εκτίμηση και διάστημα εμπιστοσύνης.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz102 = [
+  {q: 'Η τιμή p = 0,03 σημαίνει ότι:', opts: ['αν η H₀ ισχύει, τόσο ακραία δεδομένα εμφανίζονται με πιθανότητα 0,03', 'η H₀ είναι αληθής με πιθανότητα 0,03', 'το αποτέλεσμα οφείλεται στην τύχη με πιθανότητα 0,03'], ans: 0, why: 'Η τιμή p υπολογίζεται υποθέτοντας ότι η H₀ ισχύει.'},
+  {q: 'Βρήκαμε p = 0,40. Τι συμπεραίνουμε;', opts: ['Τα δεδομένα δεν δίνουν επαρκείς ενδείξεις κατά της H₀', 'Αποδείχθηκε ότι η H₀ είναι αληθής', 'Η πραγματική διαφορά είναι 40%'], ans: 0, why: 'Η απουσία ένδειξης δεν είναι ένδειξη απουσίας.'},
+  {q: 'Μια πολύ μικρή τιμή p δείχνει οπωσδήποτε μεγάλη διαφορά;', opts: ['Όχι, με μεγάλο δείγμα και μια ασήμαντη διαφορά δίνει μικρό p', 'Ναι, όσο μικρότερο το p τόσο μεγαλύτερη η διαφορά', 'Ναι, αλλά μόνο αν p < 0,001'], ans: 0, why: 'Η τιμή p εξαρτάται και από το μέγεθος του δείγματος.'},
+  {q: 'Αν η H₀ είναι αληθής, πόσο συχνά θα βρούμε p ≤ 0,05 (συνεχές στατιστικό);', opts: ['Στο 5% των περιπτώσεων', 'Ποτέ', 'Στο 50% των περιπτώσεων'], ans: 0, why: 'Υπό την H₀ η τιμή p είναι ομοιόμορφη στο (0, 1).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz102.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz102.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check102 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε δίπλευρο z-test βρήκαμε $z = 1{,}96$. Πόση είναι περίπου η τιμή p;
+
+```{ojs}
+//| echo: false
+check102(0.05)
+```
+
+**3.** Ένα νόμισμα ρίχνεται 5 φορές και φέρνει 5 κεφαλές. Για $H_0: p = 0{,}5$ έναντι $H_1: p > 0{,}5$, ποια είναι η τιμή p;
+
+```{ojs}
+//| echo: false
+check102(1/32)
+```
+
+**4.** Στο ίδιο πείραμα, ποια είναι η δίπλευρη τιμή p;
+
+```{ojs}
+//| echo: false
+check102(1/16)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2 \cdot (1 - \Phi(1{,}96)) = 0{,}05$.
+3. $(1/2)^5 = 1/32 \approx 0{,}031$.
+4. Ακραία είναι και τα 0 κεφαλές, άρα $2/32 = 0{,}0625$. Σε επίπεδο 5% δεν απορρίπτουμε, ενώ μονόπλευρα θα απορρίπταμε: η εναλλακτική πρέπει να έχει οριστεί **πριν** δούμε τα δεδομένα.
+:::
+
+---
+
+**Επόμενο άρθρο:** *p-hacking και πολλαπλοί έλεγχοι.*

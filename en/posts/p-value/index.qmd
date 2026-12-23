@@ -1,0 +1,219 @@
+---
+title: "The p-value: what it is and what it is not"
+description: "The definition of the p-value, its most common misreadings and an interactive simulation showing how it behaves when the null hypothesis is true or false."
+date: 2027-04-13
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, Interactive]
+keywords: [p-value, statistical significance, misconceptions, power, effect size]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+B <- 10000
+sim <- function(mu) replicate(B, t.test(rnorm(20, mu, 1))$p.value)
+p0 <- sim(0); p1 <- sim(0.5)
+```
+
+"p < 0.05, so the result is real." You hear it often, and it is wrong. The p-value is perhaps the most used and the most misunderstood number in statistics.
+
+## The definition
+
+We have a null hypothesis $H_0$ and a test statistic. **The p-value is the probability, computed assuming that $H_0$ is true, of getting a value of the statistic as extreme as the one we observed, or more extreme.** The alternative decides what "extreme" means: the right tail, the left tail or both.
+
+The [decision](../hypothesis-testing-logic/index.qmd) at significance level $\alpha$ is then simple: reject $H_0$ if $p \le \alpha$. But the p-value says more than yes or no: it is the smallest $\alpha$ at which we would reject.
+
+## What it is not
+
+In 2016 the American Statistical Association issued a [formal statement](https://doi.org/10.1080/00031305.2016.1154108) on its proper use. The main points:
+
+- **It is not the probability that $H_0$ is true.** The p-value is computed *assuming* $H_0$. $P(\text{data} \mid H_0)$ is not $P(H_0 \mid \text{data})$, as we saw with [Bayes' theorem](../bayes-theorem/index.qmd).
+- **It is not the probability that the result is due to chance.**
+- **It does not measure the size or importance of a difference.** With a huge sample a negligible difference gives a tiny p.
+- **A large p does not prove $H_0$.** The sample may simply be small.
+- **0.05 is not a constant of nature.** $p = 0.049$ and $p = 0.051$ say practically the same thing.
+
+## The p-value is a random variable
+
+It is computed from the sample, so it changes from sample to sample. What is its distribution? The simulation runs 1000 experiments. Each takes $n$ observations from a normal population and tests $H_0: \mu = 0$ with a [t-test](../z-test-t-test-mean/index.qmd).
+
+::: {.ix-panel}
+::: {.ix-title}
+1000 experiments
+:::
+
+```{ojs}
+//| echo: false
+viewof eff102 = Inputs.radio([0, 0.2, 0.5, 0.8], {value: 0, label: "True effect (in standard deviations)", format: v => String(v)})
+viewof n102 = Inputs.radio([10, 20, 50, 100], {value: 20, label: "Sample size"})
+viewof again102 = Inputs.button("1000 new experiments")
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  again102;
+  const n = n102, df = n - 1;
+  const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const bins = Array(20).fill(0);
+  let sig = 0;
+  for (let r = 0; r < 1000; r++) {
+    let s = 0, q = 0;
+    for (let i = 0; i < n; i++) { const x = eff102 + normal(); s += x; q += x * x; }
+    const m = s / n, sd = Math.sqrt((q - n * m * m) / df), t = m / (sd / Math.sqrt(n));
+    const p = ibeta(df / (df + t * t), df / 2, 0.5);
+    bins[Math.min(19, Math.floor(p * 20))]++; if (p <= 0.05) sig++;
+  }
+  const W = 460, H = 190, B = H - 38, top = d3.max(bins) * 1.1;
+  const x = d3.scaleLinear([0, 1], [10, W - 10]), y = d3.scaleLinear([0, top], [B, 16]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  bins.forEach((c, i) => svg.append("rect").attr("x", x(i / 20) + 1).attr("y", y(c)).attr("width", x(0.05) - x(0) - 2).attr("height", B - y(c)).attr("fill", i ? "#4e79a7" : "#c62828"));
+  svg.append("text").attr("x", x(0)).attr("y", y(bins[0]) - 4).style("font", "14px sans-serif").text(bins[0]);
+  [0, 0.25, 0.5, 0.75, 1].forEach(v => svg.append("text").attr("x", x(v)).attr("y", B + 16).attr("text-anchor", v === 0 ? "start" : v === 1 ? "end" : "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(v)));
+  svg.append("text").attr("x", W / 2).attr("y", H - 4).attr("text-anchor", "middle").style("font", "14px sans-serif").text("p-value (red: p ≤ 0.05)");
+  return html`<div>${svg.node()}<div class="ix-note">Share of experiments with p ≤ 0.05: <b>${(sig / 10).toFixed(1)}%</b>. ${eff102 === 0 ? "H₀ is true: all of these “discoveries” are false." : "H₀ is false: this share is the power of the test."}</div></div>`;
+}
+```
+:::
+
+**With no difference** the histogram is roughly flat: the p-value is [uniformly](../uniform-distribution/index.qmd) distributed on $(0,1)$. About 5 experiments in 100 come out "significant" with nothing there.
+
+**With a real difference** the values pile up near 0. Try a difference of 0.5 with $n = 20$: even then many experiments do **not** reach 0.05. In R, with 10,000 repetitions:
+
+```{r}
+#| label: sim
+#| eval: false
+sim <- function(mu) replicate(10000, t.test(rnorm(20, mu, 1))$p.value)
+p0 <- sim(0)      # H0
+p1 <- sim(0.5)
+```
+
+```{r}
+#| label: sim-out
+c(under_H0 = mean(p0 <= 0.05), effect_0.5 = mean(p1 <= 0.05))
+```
+
+The first share is the type I error rate and the second is the [power](../type-i-ii-errors-power/index.qmd) of the test.
+
+## How to report it
+
+Instead of "the drug works (p < 0.05)", say what you found, how large it is and how uncertain: "the mean reduction was 3.7 kg, 95% confidence interval 3.0 to 4.4, p < 0.001". The estimate and the [confidence interval](../confidence-intervals-meaning/index.qmd) give the size; the p-value gives the evidence against $H_0$. Also report how many tests you ran.
+
+## Summary
+
+- The p-value is the probability of a result this extreme or more, if $H_0$ holds.
+- It is not the probability of $H_0$ and does not measure the size of a difference.
+- Under $H_0$ it is uniform on $(0,1)$.
+- Always report it with an estimate and a confidence interval.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz102 = [
+  {q: 'A p-value of 0.03 means that:', opts: ['if H₀ holds, data this extreme occur with probability 0.03', 'H₀ is true with probability 0.03', 'the result is due to chance with probability 0.03'], ans: 0, why: 'The p-value is computed assuming H₀ holds.'},
+  {q: 'We found p = 0.40. What do we conclude?', opts: ['The data give insufficient evidence against H₀', 'H₀ has been proved true', 'The true difference is 40%'], ans: 0, why: 'Absence of evidence is not evidence of absence.'},
+  {q: 'Does a very small p-value necessarily show a large difference?', opts: ['No, with a large sample even a trivial difference gives a small p', 'Yes, the smaller the p the larger the difference', 'Yes, but only if p < 0.001'], ans: 0, why: 'The p-value also depends on the sample size.'},
+  {q: 'If H₀ is true, how often will we find p ≤ 0.05 (continuous statistic)?', opts: ['In 5% of cases', 'Never', 'In 50% of cases'], ans: 0, why: 'Under H₀ the p-value is uniform on (0, 1).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz102.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz102.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check102 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A two-sided z-test gives $z = 1.96$. What is the p-value, approximately?
+
+```{ojs}
+//| echo: false
+check102(0.05)
+```
+
+**3.** A coin is tossed 5 times and shows 5 heads. For $H_0: p = 0.5$ against $H_1: p > 0.5$, what is the p-value?
+
+```{ojs}
+//| echo: false
+check102(1/32)
+```
+
+**4.** In the same experiment, what is the two-sided p-value?
+
+```{ojs}
+//| echo: false
+check102(1/16)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2 \cdot (1 - \Phi(1.96)) = 0.05$.
+3. $(1/2)^5 = 1/32 \approx 0.031$.
+4. Zero heads is just as extreme, so $2/32 = 0.0625$. At 5% we do not reject, although one-sided we would: the alternative must be fixed **before** seeing the data.
+:::
+
+---
+
+**Next article:** *p-hacking and multiple testing.*
