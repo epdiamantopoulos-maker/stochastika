@@ -1,7 +1,7 @@
 ---
 title: "Poisson as a limit of the binomial, and sums of independent Poissons"
 description: "Why the binomial B(n, p) with large n and small p approaches Poisson(np), with a proof; the PGF and MGF of the Poisson; sums of independent Poissons; splitting a Poisson stream; and worked problems, with interactive plots and R."
-date: 2027-03-17
+date: 2027-02-08
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [Poisson approximation to binomial, Poisson limit theorem, law of rare events, sum of Poisson random variables, Poisson PGF, Poisson MGF, Poisson thinning, splitting a Poisson process, Poisson exercises]

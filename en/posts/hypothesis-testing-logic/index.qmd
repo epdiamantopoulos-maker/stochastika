@@ -1,7 +1,7 @@
 ---
 title: "The logic of hypothesis testing: statistics as a courtroom"
 description: "The idea of hypothesis testing through the analogy of a trial: the null hypothesis as the presumption of innocence, the data as evidence and the significance level as \"beyond reasonable doubt\". A coin on trial, the steps of every test, the history of 0.05 and why \"not rejecting\" does not mean \"proving\", with interactives and R."
-date: 2027-07-05
+date: 2027-04-03
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, R, Interactive]
 keywords: [hypothesis testing, null hypothesis, alternative hypothesis, significance level, p-value, rejection region, statistical significance, Fisher 0.05, binom.test]

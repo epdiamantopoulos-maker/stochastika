@@ -1,7 +1,7 @@
 ---
 title: "Estimators vs estimates: the distinction that matters"
 description: "The distinction between an estimator, a random variable, and an estimate, a number. The sampling distribution of an estimator, the two questions that decide whether we trust it, and several estimators of the same parameter: mean, median, midrange and trimmed mean, with simulation and R."
-date: 2027-06-07
+date: 2027-03-20
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [estimator, estimate, sampling distribution of an estimator, standard error, point estimate, median, midrange, trimmed mean, efficiency, statistic]

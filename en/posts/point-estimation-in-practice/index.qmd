@@ -1,7 +1,7 @@
 ---
 title: "Point estimation of parameters"
 description: "The basic point estimators in practice: mean, variance, standard deviation, proportion, the Poisson and exponential parameters, with their standard errors. How to report an estimate, the plug-in principle for functions of parameters and the delta method, with an estimate calculator for your own data and R."
-date: 2027-06-14
+date: 2027-03-24
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [point estimation, standard error, estimating the mean, estimating a proportion, estimating the variance, Poisson estimator, exponential estimator, plug-in principle, delta method]

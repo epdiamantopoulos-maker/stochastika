@@ -1,7 +1,7 @@
 ---
 title: "The law of large numbers and E(X) as a sum of tail probabilities"
 description: "The difference between the average of observations and the expected value, the law of large numbers with an interactive simulation, and the tail-sum formula E(X) = Σ P(X ≥ n) for non-negative random variables, with proof and R."
-date: 2027-02-05
+date: 2027-01-19
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [law of large numbers, sample mean, expected value, tail sum formula, E(X) = sum P(X >= n), indicator variable, gambler's fallacy, running mean simulation]

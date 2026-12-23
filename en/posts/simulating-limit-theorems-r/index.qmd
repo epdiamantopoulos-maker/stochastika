@@ -1,7 +1,7 @@
 ---
 title: "Simulating the limit theorems in R"
 description: "A practical guide to simulating the law of large numbers and the central limit theorem in R: set.seed, replicate, matrices with rowMeans, running means with cumsum, histograms and QQ-plots of standardized means, and how many repetitions you need for a given precision."
-date: 2027-05-31
+date: 2027-03-17
 image: thumbnail.png
 categories: [Statistics, Simulation, R, Interactive]
 keywords: [simulation in R, Monte Carlo, replicate, rowMeans, set.seed, cumsum, QQ-plot, qqnorm, law of large numbers, central limit theorem, number of repetitions]

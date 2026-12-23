@@ -1,7 +1,7 @@
 ---
 title: "Independent random variables: why \"identically distributed\" does not mean \"independent\""
 description: "When two random variables are independent, how to check it from the joint distribution, why two identically distributed random variables can still be dependent, and why E(XY) = E(X)E(Y) for independent ones, with interactive tables and R."
-date: 2027-02-24
+date: 2027-01-28
 image: thumbnail.png
 categories: [Probability, Joint distributions, R, Interactive]
 keywords: [independent random variables, independence of random variables, identically distributed, joint distribution, product of marginals, E(XY) = E(X)E(Y), sampling with replacement, sampling without replacement, how to check independence]

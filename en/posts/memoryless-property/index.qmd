@@ -1,7 +1,7 @@
 ---
 title: "The memoryless property of the exponential distribution, and why it is unique"
 description: "The memoryless property P(X > t + a | X > a) = P(X > t) of the exponential distribution: proof, interpretation, a geometric picture, examples where it holds and where it fails, and a proof that the exponential is the only continuous distribution with it, with interactive plots and R."
-date: 2027-03-31
+date: 2027-02-15
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [memoryless property, exponential distribution, Cauchy functional equation, f(x + y) = f(x)f(y), Poisson process, waiting time, lack of memory, exponential distribution exercises, wear-out]

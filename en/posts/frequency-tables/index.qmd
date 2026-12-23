@@ -1,7 +1,7 @@
 ---
 title: "Frequency tables, bar charts and histograms"
 description: "How to organise sample data in a frequency table (absolute, relative and cumulative frequency), when to use a bar chart or a pie chart and when a histogram with class intervals, with interactive examples and R."
-date: 2027-04-30
+date: 2027-03-02
 image: thumbnail.png
 categories: [Statistics, Descriptive statistics, R, Interactive]
 keywords: [frequency table, relative frequency, cumulative frequency, bar chart, pie chart, histogram, frequency polygon, class intervals, bins, descriptive statistics]

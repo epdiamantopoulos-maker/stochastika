@@ -1,7 +1,7 @@
 ---
 title: "Sampling distributions: chi-square, t and F"
 description: "The three distributions that arise from samples of a normal population: chi-square for the sample variance, Student's t for the mean when σ is unknown, and F for the ratio of two variances. Degrees of freedom, definitions, critical values, a simulation and R."
-date: 2027-05-14
+date: 2027-03-09
 image: thumbnail.png
 categories: [Statistics, Sampling, Distributions, R, Interactive]
 keywords: [chi-square distribution, Student t distribution, F distribution, degrees of freedom, sampling distribution, sample variance, critical values, pchisq, pt, pf, qt]

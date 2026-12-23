@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: two random variables"
 description: "Seven worked problems covering the whole section on two random variables: joint and marginal distributions, independence, conditional expectation, covariance, the variance of a sum and the correlation coefficient, with answer checking and verification in R."
-date: 2027-03-05
+date: 2027-02-02
 image: thumbnail.png
 categories: [Probability, Exercises, R, Interactive]
 keywords: [worked problems, joint distribution, marginal distribution, independent random variables, conditional expectation, covariance, correlation coefficient, variance of a sum, probability exercises]

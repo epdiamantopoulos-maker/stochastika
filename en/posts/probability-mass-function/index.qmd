@@ -1,7 +1,7 @@
 ---
 title: "The probability mass function: the distribution of a discrete random variable"
 description: "The definition and the two properties of the probability mass function (pmf), how to check whether a function is a pmf, how to find an unknown normalising constant and how to compute probabilities of events, with an interactive calculator and R."
-date: 2027-01-27
+date: 2027-01-14
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [probability mass function, pmf, discrete random variable, probability distribution, normalizing constant, geometric series, dgeom, sample in R]

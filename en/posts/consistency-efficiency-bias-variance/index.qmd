@@ -1,7 +1,7 @@
 ---
 title: "Consistency, efficiency and the bias–variance trade-off"
 description: "The criteria for a good estimator beyond unbiasedness: consistency and the consistency criterion, efficiency, the mean squared error MSE = variance + bias², and why a biased estimator can beat an unbiased one, with simulations and R."
-date: 2027-06-11
+date: 2027-03-23
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [consistent estimator, consistency, consistency criterion, efficiency, relative efficiency, mean squared error, MSE, bias variance trade-off, uniform distribution maximum]

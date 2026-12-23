@@ -1,7 +1,7 @@
 ---
 title: "Sample variance, skewness and kurtosis in practice"
 description: "The mean absolute deviation, variance and standard deviation of a sample, skewness and kurtosis coefficients from data, why R divides by n − 1, and how to read the shape of a histogram from the numbers, with worked problems, a simulation and R."
-date: 2027-05-07
+date: 2027-03-05
 image: thumbnail.png
 categories: [Statistics, Descriptive statistics, R, Interactive]
 keywords: [sample variance, standard deviation, mean absolute deviation, MAD, skewness coefficient, kurtosis coefficient, central moments, leptokurtic, platykurtic, n minus 1]

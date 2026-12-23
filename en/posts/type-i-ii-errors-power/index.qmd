@@ -1,7 +1,7 @@
 ---
 title: "Type I and Type II errors and statistical power"
 description: "The two mistakes a hypothesis test can make: the Type I error, with probability α, and the Type II error, with probability β. Power 1 − β and the power function, the trade-off between α and β, how sample size increases power, and which mistake is worse in each case, with interactives and R."
-date: 2027-07-09
+date: 2027-04-06
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, R, Interactive]
 keywords: [type I error, type II error, statistical power, power function, beta, significance level, sample size for power, power.t.test, false positive, false negative]

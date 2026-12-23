@@ -1,7 +1,7 @@
 ---
 title: "Review problems III: continuous distributions and the normal approximation"
 description: "Eight worked review problems on continuous distributions: densities, the exponential, normal and gamma distributions, transformations leading to the chi-square, and applications of the central limit theorem, with answer checks, a simulation and R."
-date: 2027-04-28
+date: 2027-03-01
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [review problems, continuous distribution problems, normal distribution problems, gamma distribution problems, central limit theorem problems, chi-square with two degrees of freedom, transformation of random variables, worked exam problems]

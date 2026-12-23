@@ -1,7 +1,7 @@
 ---
 title: "The beta distribution: probabilities for probabilities"
 description: "The beta distribution Beta(α, β) on [0, 1]: density, the beta function, mean, variance and shapes. How it describes an unknown probability of success and the k-th smallest of n uniform values, with interactive plots, simulation and R."
-date: 2027-04-16
+date: 2027-02-23
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [beta distribution, beta function, order statistics, unknown probability of success, Bayesian updating, uniform prior, pbeta, dbeta, beta distribution mean and variance]

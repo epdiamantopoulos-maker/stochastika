@@ -1,7 +1,7 @@
 ---
 title: "Review problems I: probability, Bayes and counting"
 description: "Five worked review problems in basic probability: conditional probability and independence, total probability and Bayes' theorem, lattice paths, a dice game and a model of production faults, with answer checks, a simulation and R."
-date: 2027-04-23
+date: 2027-02-26
 image: thumbnail.png
 categories: [Probability, Exercises, R, Interactive]
 keywords: [probability review problems, worked problems, Bayes theorem, total probability, conditional probability, independence, combinations, lattice paths, geometric series, exam problems]

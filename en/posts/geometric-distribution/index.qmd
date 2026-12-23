@@ -1,7 +1,7 @@
 ---
 title: "The geometric distribution: two versions and the memoryless property"
 description: "The geometric distribution for the wait until the first success: its two versions (number of trials or number of failures), mean and variance, the PGF, the memoryless property and worked problems, with a simulation and R."
-date: 2027-03-19
+date: 2027-02-09
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [geometric distribution, first success, waiting time, memoryless property, geometric mean, geometric variance, geometric PGF, dgeom, number of trials until success, geometric distribution exercises]

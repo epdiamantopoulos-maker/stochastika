@@ -1,7 +1,7 @@
 ---
 title: "Moments and the moment-generating function"
 description: "Moments and central moments of a random variable, the moment-generating function M(t) = E(e^{tX}), why its derivatives at 0 give the moments, when it fails to exist, and three worked problems, with an interactive widget and R."
-date: 2027-02-15
+date: 2027-01-23
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [moments, central moments, moment-generating function, MGF, "M(t) = E(exp(tX))", Taylor expansion, uniqueness of the MGF, Cauchy distribution, lognormal]

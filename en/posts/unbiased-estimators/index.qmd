@@ -1,7 +1,7 @@
 ---
 title: "Unbiasedness: why we divide by n − 1"
 description: "The bias of an estimator and unbiased estimators: the sample mean and the relative frequency, why the variance divided by n underestimates σ² and how n − 1 fixes it, the estimator of θ in U(0, θ) and why unbiasedness alone is not enough, with proofs, simulations and R."
-date: 2027-06-09
+date: 2027-03-22
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [unbiased estimator, bias, sample variance, n − 1, Bessel's correction, unbiasedness of the sample mean, uniform distribution maximum, estimation]

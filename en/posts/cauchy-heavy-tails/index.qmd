@@ -1,7 +1,7 @@
 ---
 title: "When the CLT fails: Cauchy and heavy tails"
 description: "The Cauchy distribution has no mean, and the mean of n observations has the same distribution as a single one: neither the law of large numbers nor the CLT. Pareto-type heavy tails, when the law holds but the CLT does not, and why the median saves the day, with simulations and R."
-date: 2027-05-26
+date: 2027-03-15
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [Cauchy distribution, heavy tails, Pareto distribution, CLT failure, infinite variance, no mean, median, robust statistics, stable distributions]

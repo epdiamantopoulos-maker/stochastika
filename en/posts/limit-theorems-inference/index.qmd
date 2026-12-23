@@ -1,7 +1,7 @@
 ---
 title: "Why limit theorems underpin all of statistical inference"
 description: "How the law of large numbers makes estimators approach the parameters and the central limit theorem tells us how far off they land: consistency, approximate intervals, Slutsky's theorem and the error of Monte Carlo simulations, with interactive examples and R."
-date: 2027-05-28
+date: 2027-03-16
 image: thumbnail.png
 categories: [Statistics, Sampling, R, Interactive]
 keywords: [limit theorems, statistical inference, law of large numbers, central limit theorem, consistent estimator, confidence interval, Slutsky theorem, Monte Carlo, empirical distribution function]

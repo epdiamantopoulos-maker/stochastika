@@ -1,7 +1,7 @@
 ---
 title: "The binomial in practice: worked problems, PGF and MGF"
 description: "The probability generating function and the moment generating function of the binomial distribution, its moments from them, and six worked problems: students, roulette, fertiliser, children, a multiple-choice test, with a probability calculator, answer checking and R."
-date: 2027-03-10
+date: 2027-02-04
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [binomial distribution, binomial distribution exercises, binomial PGF, binomial MGF, binomial probability calculator, pbinom, at least probability, binomial worked examples]

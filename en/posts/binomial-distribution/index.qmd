@@ -1,7 +1,7 @@
 ---
 title: "The Bernoulli and binomial distributions"
 description: "The Bernoulli distribution for an experiment with two outcomes and the binomial distribution for the number of successes in n independent trials: where the formula comes from, mean, variance, shape and when an experiment is binomial, with interactive plots, a Galton board and R."
-date: 2027-03-08
+date: 2027-02-03
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [Bernoulli distribution, binomial distribution, B(n, p), number of successes, binomial mean, binomial variance, binomial experiment, Galton board, dbinom, binomial formula]

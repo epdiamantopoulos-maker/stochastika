@@ -1,7 +1,7 @@
 ---
 title: "Test statistics: a general recipe"
 description: "Almost every hypothesis test follows the same recipe: estimate minus the value under H₀, divided by the standard error. The distribution of the statistic under H₀, the p-value for two-sided and one-sided tests, the rejection region and the link with confidence intervals, with interactives and R."
-date: 2027-07-12
+date: 2027-04-07
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, R, Interactive]
 keywords: [test statistic, p-value, two-sided test, one-sided test, critical value, rejection region, standard error, t distribution, degrees of freedom, how to compute a p-value]

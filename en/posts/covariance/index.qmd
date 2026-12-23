@@ -1,7 +1,7 @@
 ---
 title: "Covariance: how two random variables move together"
 description: "The definition of the covariance Cov(X, Y), the shortcut E(XY) − E(X)E(Y), its properties, the variance of a sum Var(X + Y) and a worked example, with an interactive picture and R."
-date: 2027-03-01
+date: 2027-01-30
 image: thumbnail.png
 categories: [Probability, Joint distributions, R, Interactive]
 keywords: [covariance, Cov(X, Y), E(XY) − E(X)E(Y), variance of a sum, Var(X + Y), properties of covariance, independent random variables, covariance formula, covariance examples]

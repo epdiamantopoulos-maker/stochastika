@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: random variables and distributions"
 description: "Seven worked problems covering the whole third section: pmf and pdf, CDF, mean, median, variance, Jensen's inequality, the MGF, the PGF and the tail-sum formula, with answer checking and verification in R."
-date: 2027-02-19
+date: 2027-01-26
 image: thumbnail.png
 categories: [Probability, Exercises, R, Interactive]
 keywords: [worked problems, random variables, probability density function, cumulative distribution function, expected value, variance, median, moment generating function, probability generating function, probability exercises]

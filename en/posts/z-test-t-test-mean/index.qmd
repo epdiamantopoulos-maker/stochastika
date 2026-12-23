@@ -1,7 +1,7 @@
 ---
 title: "Tests for a mean: the z-test and the t-test"
 description: "Testing the mean of a population from one sample: when to use a z-test and when a t-test, the assumptions, two-sided and one-sided tests with R's t.test(), how to report the result, and why the \"rule of 30\" is about the normal approximation, with an interactive calculator for your own data."
-date: 2027-07-14
+date: 2027-04-08
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, R, Interactive]
 keywords: [one sample t-test, z-test, test for a mean, t.test in R, one-sided test, two-sided test, t-test assumptions, degrees of freedom, how to report a t-test, z-test vs t-test]

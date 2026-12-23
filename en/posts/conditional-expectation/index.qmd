@@ -1,7 +1,7 @@
 ---
 title: "Conditional distribution and conditional expectation"
 description: "The conditional probability mass function of one random variable given the value of another, the conditional expectation E(X | Y = y), their link with independence and worked problems, with interactive tables and R."
-date: 2027-02-26
+date: 2027-01-29
 image: thumbnail.png
 categories: [Probability, Joint distributions, R, Interactive]
 keywords: [conditional distribution, conditional probability mass function, conditional pmf, conditional expectation, conditional expected value, E(X | Y = y), law of total expectation, independent random variables, conditional expectation examples]

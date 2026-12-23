@@ -1,7 +1,7 @@
 ---
 title: "The normal distribution: why it is everywhere"
 description: "The normal distribution N(μ, σ²): density, mean, variance, symmetry, standardization to N(0, 1), the 68–95–99.7 rule, and why it appears whenever many small effects add up. With interactive plots and R."
-date: 2027-04-07
+date: 2027-02-18
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [normal distribution, Gaussian distribution, N(μ, σ²), standard normal distribution, standardization, z-score, Φ(z), 68-95-99.7 rule, bell curve, pnorm, dnorm]

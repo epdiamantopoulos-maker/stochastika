@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: the uniform and exponential distributions"
 description: "Six worked problems on the exponential distribution: plane tickets, computer parts, running shoes, car batteries and motorway traffic. Probabilities, percentiles and the time to the n-th event, with answer checks and R."
-date: 2027-04-05
+date: 2027-02-17
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [exponential distribution exercises, worked problems, exponential distribution, percentiles, exponential median, qexp, pexp, lifetime, Erlang distribution, memoryless]

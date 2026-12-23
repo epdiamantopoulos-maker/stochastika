@@ -1,7 +1,7 @@
 ---
 title: "The law of large numbers: weak and strong"
 description: "Convergence in probability and almost sure convergence, properties of plim, a proof of the weak law of large numbers via Chebyshev's inequality, the law for relative frequencies and the strong law, with simulations and R."
-date: 2027-05-21
+date: 2027-03-12
 image: thumbnail.png
 categories: [Probability, Sampling, R, Interactive]
 keywords: [law of large numbers, weak law, strong law, convergence in probability, almost sure convergence, plim, Chebyshev inequality, relative frequency, Borel-Cantelli]

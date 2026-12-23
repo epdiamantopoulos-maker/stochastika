@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: descriptive statistics"
 description: "Five worked problems in descriptive statistics: grouped data, a linear change of units, combining two groups, standardised z-scores and choosing summaries in the presence of outliers, plus a calculator that gives every descriptive measure for your own data."
-date: 2027-05-10
+date: 2027-03-06
 image: thumbnail.png
 categories: [Statistics, Descriptive statistics, Exercises, R, Interactive]
 keywords: [descriptive statistics exercises, grouped data, linear transformation, pooled variance, combined mean, z-score, standardised value, median, interquartile range, statistics calculator]

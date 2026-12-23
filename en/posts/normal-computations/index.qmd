@@ -1,7 +1,7 @@
 ---
 title: "Working with the normal: the table, percentiles and worked problems"
 description: "How to find normal probabilities with the N(0, 1) table and with R: standardization, symmetry, the inverse problem and percentiles, with an interactive z-table and worked problems with answer checks."
-date: 2027-04-09
+date: 2027-02-19
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [standard normal table, z-table, z-score, standardization, normal percentiles, normal distribution exercises, pnorm, qnorm, NORM.DIST, inverse normal]

@@ -1,7 +1,7 @@
 ---
 title: "Confidence intervals for the mean: z or t?"
 description: "When the population standard deviation is unknown: the confidence interval with Student's t distribution, why 1.96 with s gives intervals that are too narrow in small samples, the \"n > 30\" rule, sensitivity to non-normal populations and R's t.test(), with simulations and a calculator."
-date: 2027-06-25
+date: 2027-03-30
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [confidence interval for the mean, t distribution, Student, unknown standard deviation, z or t, degrees of freedom, t.test, coverage, t quantiles]

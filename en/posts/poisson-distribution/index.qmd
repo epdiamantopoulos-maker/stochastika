@@ -1,7 +1,7 @@
 ---
 title: "The Poisson distribution: modelling rare events"
 description: "The Poisson distribution for the number of events that happen at random at a constant rate: definition, where it appears, mean and variance λ, changing the interval and worked problems, with a simulation of random arrivals and R."
-date: 2027-03-15
+date: 2027-02-06
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [Poisson distribution, rate λ, Poisson process, random arrivals, rare events, Poisson mean, Poisson variance, Poisson exercises, dpois, counting events]

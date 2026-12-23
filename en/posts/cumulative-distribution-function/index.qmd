@@ -1,7 +1,7 @@
 ---
 title: "The cumulative distribution function (CDF): probability \"up to x\""
 description: "The cumulative distribution function F(x) = P(X ≤ x) of a random variable: definition, properties, its staircase shape for discrete random variables, and how to get interval probabilities right with < and ≤, with an interactive chart and R."
-date: 2027-01-29
+date: 2027-01-15
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [cumulative distribution function, CDF, distribution function, F(x) = P(X ≤ x), step function, right-continuous, discrete random variable, empirical CDF, ecdf in R]

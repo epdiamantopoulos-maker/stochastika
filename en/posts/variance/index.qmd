@@ -1,7 +1,7 @@
 ---
 title: "Variance and standard deviation: how spread out a distribution is"
 description: "The definition of the variance and the standard deviation of a random variable, the shortcut Var X = E(X²) − μ², the rules for linear transformations and standardization, with worked problems, interactive widgets and R."
-date: 2027-02-10
+date: 2027-01-21
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [variance, standard deviation, Var(X), E(X^2) - mu^2, variance of a random variable, linear transformation, standardization, z-score, variance problems]

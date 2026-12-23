@@ -1,7 +1,7 @@
 ---
 title: "The probability-generating function: a whole distribution in one power series"
 description: "The probability-generating function G(z) = E(z^X) of a discrete random variable: how its coefficients are the probabilities, how it gives the mean and variance, and how roots of unity filter multiples, with worked problems, interactive widgets and R."
-date: 2027-02-17
+date: 2027-01-25
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [probability generating function, PGF, "G(z) = E(z^X)", power series, factorial moments, roots of unity filter, sum of two dice, generating functions]
