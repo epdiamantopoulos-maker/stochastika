@@ -1,7 +1,7 @@
 ---
 title: "The sampling distribution of the mean and the standard error"
 description: "How close to μ does a sample mean land? E(X̄) = μ, Var(X̄) = σ²/n, the standard error σ/√n and the square-root law, normality of X̄ for a normal population or large n, and the normal critical values z_α, with a simulation, worked examples and R."
-date: 2027-05-17
+date: 2027-03-10
 image: thumbnail.png
 categories: [Statistics, Sampling, R, Interactive]
 keywords: [sample mean, sampling distribution of the mean, standard error, standard error of the mean, sigma over root n, normal critical values, z alpha, finite population correction, sample size]

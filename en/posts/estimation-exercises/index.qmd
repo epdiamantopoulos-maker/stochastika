@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: estimation"
 description: "Eight worked problems that review estimation: unbiasedness and efficiency, maximum likelihood and moment estimators, invariance, confidence intervals for a mean, a proportion and a standard deviation, and sample size, with a guide to choosing an interval and R."
-date: 2027-07-02
+date: 2027-04-02
 image: thumbnail.png
 categories: [Statistics, Estimation, Exercises, R, Interactive]
 keywords: [estimation worked problems, maximum likelihood estimator exercises, method of moments exercises, confidence interval exercises, unbiased estimator exercise, sample size exercise, Wilson, chi-square]

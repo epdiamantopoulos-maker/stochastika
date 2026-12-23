@@ -1,7 +1,7 @@
 ---
 title: "Arithmetic, harmonic and geometric means: which one to use?"
 description: "Measures of location for a sample: the mode, the median, and the arithmetic, harmonic and geometric means, when each one is appropriate, the trimmed mean for outliers, and comparing the mean with the median, with interactive examples and R."
-date: 2027-05-03
+date: 2027-03-03
 image: thumbnail.png
 categories: [Statistics, Descriptive statistics, R, Interactive]
 keywords: [arithmetic mean, harmonic mean, geometric mean, trimmed mean, sample median, mode, measures of central tendency, average speed, average growth rate, AM-GM-HM inequality]

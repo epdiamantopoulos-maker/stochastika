@@ -1,7 +1,7 @@
 ---
 title: "Continuous random variables and the probability density function: why P(X = x) = 0"
 description: "Why a continuous random variable needs a probability density function (pdf) instead of a pmf, how probability becomes area, how the pdf and the CDF are linked and why P(X = x) = 0, with interactive widgets and R."
-date: 2027-02-01
+date: 2027-01-16
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [probability density function, pdf, continuous random variable, cumulative distribution function, area under the curve, integral, P(X = x) = 0, density greater than 1, integrate in R]

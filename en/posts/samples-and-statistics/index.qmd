@@ -1,7 +1,7 @@
 ---
 title: "Samples and statistics"
 description: "Population and sample, census and sampling, random and systematic error, the main probability and non-probability sampling methods, and the idea of a statistic, with a simulation that compares the methods."
-date: 2027-05-12
+date: 2027-03-08
 image: thumbnail.png
 categories: [Statistics, Sampling, R, Interactive]
 keywords: [population, sample, census, sampling, simple random sampling, systematic sampling, stratified sampling, convenience sampling, sampling bias, systematic error, statistic, parameter, sampling distribution]

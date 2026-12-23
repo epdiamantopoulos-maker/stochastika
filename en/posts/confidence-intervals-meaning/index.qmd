@@ -1,7 +1,7 @@
 ---
 title: "Confidence intervals: what \"95%\" does and does not mean"
 description: "From the point estimate to the confidence interval: normal quantiles, the interval for the mean with known σ, the correct interpretation of the confidence level as a property of the method, the common misconceptions, and how the width depends on n and the level, with simulations and R."
-date: 2027-06-23
+date: 2027-03-29
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [confidence interval, confidence level, 95% confidence interval, interpreting a confidence interval, normal quantile, z 1.96, margin of error, coverage]

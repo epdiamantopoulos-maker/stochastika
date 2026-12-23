@@ -1,7 +1,7 @@
 ---
 title: "Review problems II: discrete distributions"
 description: "Eight worked review problems on discrete distributions: binomial, geometric, hypergeometric and Poisson, the Poisson approximation, thinning a Poisson process and moments, with answer checks, an interactive probability calculator and R."
-date: 2027-04-26
+date: 2027-02-27
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [review problems, binomial distribution problems, Poisson distribution problems, hypergeometric distribution, geometric distribution, Poisson approximation, Poisson thinning, acceptance sampling, worked exam problems]

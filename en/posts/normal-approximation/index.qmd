@@ -1,7 +1,7 @@
 ---
 title: "Approximating the binomial and Poisson by the normal: the continuity correction"
 description: "When and why the binomial and Poisson distributions can be approximated by the normal, the continuity correction, and five worked problems, with an interactive that compares the exact and the approximate probability."
-date: 2027-04-12
+date: 2027-02-20
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [normal approximation, normal approximation to the binomial, normal approximation to the Poisson, continuity correction, N(np, npq), central limit theorem, de Moivre-Laplace, normal approximation exercises]

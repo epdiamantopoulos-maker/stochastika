@@ -1,7 +1,7 @@
 ---
 title: "Maximum likelihood in practice: numerical optimisation with optim()"
 description: "When the likelihood equation has no closed-form solution: fitting a gamma distribution with optim() in R, starting values from the method of moments, constraints and log reparametrisation, scaling and stopping rules, local maxima, profile likelihood and standard errors from the Hessian."
-date: 2027-06-21
+date: 2027-03-27
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [optim, maximum likelihood R, numerical optimisation, Newton-Raphson, Nelder-Mead, L-BFGS-B, Hessian, Fisher information, standard error, profile likelihood, gamma distribution fit, fitdistr, Cauchy]

@@ -1,7 +1,7 @@
 ---
 title: "The gamma distribution and the gamma function"
 description: "The gamma distribution Gamma(k, λ): from the time to the k-th event to the general form with the gamma function. Density, mean, variance, special cases (exponential, Erlang, chi-square), the normal approximation, worked examples, an interactive plot and R."
-date: 2027-04-14
+date: 2027-02-22
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [gamma distribution, gamma function, Erlang distribution, chi-square distribution, χ², shape parameter, scale parameter, rate parameter, pgamma, dgamma]

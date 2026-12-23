@@ -1,7 +1,7 @@
 ---
 title: "The hypergeometric distribution: sampling without replacement"
 description: "The hypergeometric distribution for the number of successes in a sample drawn without replacement: the formula from the lottery, mean, variance and the finite population correction, the comparison with the binomial and worked examples, with interactive plots and R."
-date: 2027-03-12
+date: 2027-02-05
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [hypergeometric distribution, sampling without replacement, lottery probability, hypergeometric mean, hypergeometric variance, finite population correction, binomial approximation, dhyper, lotto odds]

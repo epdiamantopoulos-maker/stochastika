@@ -1,7 +1,7 @@
 ---
 title: "The method of moments"
 description: "The oldest general method for constructing estimators: equate the population moments with the sample moments and solve. Examples for the Poisson, exponential, normal, uniform and gamma, why the estimators are consistent, and when they give impossible estimates, with interactives and R."
-date: 2027-06-16
+date: 2027-03-25
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [method of moments, sample moments, population moments, moment estimator, gamma distribution estimation, uniform distribution estimation, Pearson, consistency, estimation]

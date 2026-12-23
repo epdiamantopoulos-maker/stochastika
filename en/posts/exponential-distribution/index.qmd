@@ -1,7 +1,7 @@
 ---
 title: "The exponential distribution: waiting times in a Poisson process"
 description: "The exponential distribution Exp(λ): CDF and density, mean 1/λ, median, and why it describes the time to the first event and the time between events of a Poisson process, with a simulation of arrivals and R."
-date: 2027-03-29
+date: 2027-02-13
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [exponential distribution, Exp(λ), waiting time, Poisson process, interarrival times, exponential mean, rate λ, rexp, exponential distribution exercises, survival function]

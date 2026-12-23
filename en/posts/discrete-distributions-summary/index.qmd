@@ -1,7 +1,7 @@
 ---
 title: "Which distribution fits? A summary of discrete distributions, with exercises"
 description: "A summary of the five common discrete distributions (binomial, hypergeometric, Poisson, geometric, negative binomial), questions that help you recognise which one fits a problem, a matching activity and worked problems with R."
-date: 2027-03-24
+date: 2027-02-11
 image: thumbnail.png
 categories: [Probability, Distributions, Exercises, R, Interactive]
 keywords: [discrete distributions, which distribution to use, distribution summary table, binomial, hypergeometric, Poisson, geometric, negative binomial, distribution exercises, choosing a probability distribution]

@@ -1,7 +1,7 @@
 ---
 title: "Functions of random variables: E[g(X)] and the CDF method"
 description: "How to find the mean and the distribution of Y = g(X): the formula for E[g(X)], why E[g(X)] ≠ g(E[X]), the pmf of a discrete g(X), the CDF method and the change-of-variables formula for monotone g, with worked examples, simulation and R."
-date: 2027-04-19
+date: 2027-02-24
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [functions of random variables, transformation of random variables, CDF method, change of variables, LOTUS, law of the unconscious statistician, Jensen inequality, distribution of X squared, chi-square with one degree of freedom, inverse exponential distribution]

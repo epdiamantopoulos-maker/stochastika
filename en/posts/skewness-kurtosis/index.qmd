@@ -1,7 +1,7 @@
 ---
 title: "Skewness and kurtosis: the shape of a distribution"
 description: "The skewness and kurtosis coefficients of a random variable: definitions as standardized moments, interpretation, the worked table for a die, excess kurtosis, with an interactive widget and R."
-date: 2027-02-12
+date: 2027-01-22
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [skewness, kurtosis, excess kurtosis, standardized moments, coefficient of skewness, shape of a distribution, heavy tails, kurtosis is not peakedness]

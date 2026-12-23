@@ -1,7 +1,7 @@
 ---
 title: "The central limit theorem: why the bell curve keeps appearing"
 description: "The central limit theorem for sums and means, a sketch of the proof with moment generating functions, how fast it works (Berry–Esseen) and why skewness slows it down, with exact distributions in an interactive, worked examples and R."
-date: 2027-05-24
+date: 2027-03-13
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [central limit theorem, CLT, sum of random variables, normal approximation, Berry-Esseen, de Moivre-Laplace, moment generating function, standardized sum]

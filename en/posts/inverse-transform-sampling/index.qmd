@@ -1,7 +1,7 @@
 ---
 title: "From uniform to anything: inverse transform sampling"
 description: "How a computer generates values from any distribution starting from U(0, 1) random numbers: the inverse transform method, its proof, applications to continuous and discrete distributions, and the reverse direction F(X) ~ U(0, 1), with an interactive simulation and R."
-date: 2027-04-21
+date: 2027-02-25
 image: thumbnail.png
 categories: [Probability, Simulation, R, Interactive]
 keywords: [inverse transform sampling, inverse transform method, random number generation, Monte Carlo simulation, quantile function, probability integral transform, generalized inverse, runif, simulating random variables]

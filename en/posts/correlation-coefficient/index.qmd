@@ -1,7 +1,7 @@
 ---
 title: "Pearson's correlation coefficient: zero correlation is not independence"
 description: "The correlation coefficient ρ = Cov(X, Y)/(σX σY), why it lies between −1 and 1, why it does not depend on units, what it measures and what it misses, and an example of dependent random variables with ρ = 0, with interactive scatter plots and R."
-date: 2027-03-03
+date: 2027-02-01
 image: thumbnail.png
 categories: [Probability, Joint distributions, R, Interactive]
 keywords: [correlation coefficient, Pearson correlation, corr(X, Y), rho, linear correlation, uncorrelated random variables, correlation vs independence, correlation does not imply causation, guess the correlation]

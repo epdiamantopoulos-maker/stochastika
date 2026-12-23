@@ -1,7 +1,7 @@
 ---
 title: "Random variables: from experiments to numbers"
 description: "What a random variable is: a function from the sample space to the real numbers. Types of random variables, the event {X = x}, and why two different random variables can have the same distribution, with an interactive diagram for three coin tosses."
-date: 2027-01-25
+date: 2027-01-13
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [random variable, sample space, discrete random variable, continuous random variable, probability distribution, identically distributed, preimage, coin tosses]

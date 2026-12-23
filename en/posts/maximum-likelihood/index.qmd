@@ -1,7 +1,7 @@
 ---
 title: "Maximum likelihood: the idea behind the workhorse method"
 description: "The method of maximum likelihood: choose the parameter value that makes the observed data most probable. The likelihood function and its logarithm, examples for the Bernoulli, exponential, normal, uniform, Laplace and Pareto, the properties of the estimators and their exceptions, with interactives and R."
-date: 2027-06-18
+date: 2027-03-26
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [maximum likelihood, maximum likelihood estimator, MLE, likelihood function, log-likelihood, Fisher, invariance, asymptotic normality, estimation]

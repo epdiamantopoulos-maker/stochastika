@@ -1,7 +1,7 @@
 ---
 title: "The uniform distribution: when all intervals of equal length are equally likely"
 description: "The continuous uniform distribution U(a, b): density and CDF, probability as a ratio of lengths, mean, variance, shape and five worked problems, with an interactive plot and R."
-date: 2027-03-26
+date: 2027-02-12
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [uniform distribution, continuous uniform distribution, U(a, b), uniform mean, uniform variance, random numbers, runif, uniform distribution exercises, rectangular distribution]

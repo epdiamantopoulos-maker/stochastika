@@ -1,7 +1,7 @@
 ---
 title: "How large a sample do I need?"
 description: "Sample size for a desired margin of error: for a mean, n ≥ (zσ/E)², and for a proportion, n ≥ z²p(1 − p)/E². Where to get σ, why polls have about 1000 people, the finite population correction, non-response and subgroups, with a calculator and R."
-date: 2027-06-30
+date: 2027-04-01
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [sample size, sample size calculation, margin of error, poll 1000 people, finite population correction, pilot study, non-response, precision of an estimate]

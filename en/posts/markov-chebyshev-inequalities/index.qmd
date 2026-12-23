@@ -1,7 +1,7 @@
 ---
 title: "Markov's and Chebyshev's inequalities"
 description: "Two inequalities that bound tail probabilities knowing only the mean or the variance: Markov's inequality and Chebyshev's inequality, with proofs, worked problems for the exponential, the geometric and a customer count, a comparison with exact probabilities in an interactive, and R."
-date: 2027-05-19
+date: 2027-03-11
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [Markov inequality, Chebyshev inequality, tail bound, tail probability, k standard deviations, law of large numbers, probability bound, Chebyshev's theorem]

@@ -1,7 +1,7 @@
 ---
 title: "Mode and median: other centres of a distribution"
 description: "The definitions of the mode and the median of a random variable, how to find them from the pmf, the pdf and the CDF, and how they compare with the expected value, with an interactive widget and R."
-date: 2027-02-08
+date: 2027-01-20
 image: thumbnail.png
 categories: [Probability, Random variables, R, Interactive]
 keywords: [mode, median, measures of location, median of a discrete random variable, median from the CDF, mean median mode, skewed distribution, expected value]

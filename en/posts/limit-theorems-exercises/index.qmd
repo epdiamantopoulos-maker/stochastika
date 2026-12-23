@@ -1,7 +1,7 @@
 ---
 title: "Worked problems: limit theorems and sampling"
 description: "Seven worked problems for the limit theorems section: Chebyshev's inequality, sample size from the law of large numbers and from the CLT, sums and proportions with the CLT, the t and chi-square distributions, and a Cauchy example. With a probability calculator for sums and R."
-date: 2027-06-02
+date: 2027-03-18
 image: thumbnail.png
 categories: [Statistics, Sampling, Exercises, R, Interactive]
 keywords: [central limit theorem exercises, law of large numbers exercises, Chebyshev inequality problems, sample size, normal approximation, t distribution, chi-square distribution, sample mean]

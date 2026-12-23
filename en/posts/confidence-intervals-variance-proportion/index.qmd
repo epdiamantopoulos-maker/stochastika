@@ -1,7 +1,7 @@
 ---
 title: "Confidence intervals for a variance and a proportion (Wald vs Wilson)"
 description: "A confidence interval for the variance and the standard deviation with the χ² distribution, and for a proportion: the classic Wald interval, why it fails for small samples and extreme proportions, and the Wilson interval that fixes it, with exact coverage calculations, calculators and R."
-date: 2027-06-28
+date: 2027-03-31
 image: thumbnail.png
 categories: [Statistics, Estimation, R, Interactive]
 keywords: [confidence interval for the variance, chi-square, confidence interval for a proportion, Wald interval, Wilson interval, Clopper-Pearson, Agresti-Coull, coverage, prop.test, binom.test]

@@ -1,7 +1,7 @@
 ---
 title: "The negative binomial distribution"
 description: "The negative binomial distribution for the number of trials until the r-th success: where the formula comes from, why it is a sum of geometrics, mean and variance, the failures version and worked problems, with a simulation and R."
-date: 2027-03-22
+date: 2027-02-10
 image: thumbnail.png
 categories: [Probability, Distributions, R, Interactive]
 keywords: [negative binomial distribution, r-th success, Pascal distribution, sum of geometric random variables, negative binomial mean, negative binomial variance, dnbinom, overdispersion, negative binomial exercises]

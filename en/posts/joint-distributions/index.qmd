@@ -1,7 +1,7 @@
 ---
 title: "Joint and marginal distributions of two random variables"
 description: "The joint probability mass function, the joint density and the joint CDF of two random variables, how to get the marginal distributions, and three worked problems, with interactive tables and R."
-date: 2027-02-22
+date: 2027-01-27
 image: thumbnail.png
 categories: [Probability, Joint distributions, R, Interactive]
 keywords: [joint distribution, joint probability mass function, joint pmf, joint probability density function, joint pdf, joint cdf, marginal distribution, marginal pmf, marginal density, joint distribution examples]
