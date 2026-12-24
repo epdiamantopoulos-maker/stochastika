@@ -1,0 +1,237 @@
+---
+title: "What regression is and what it is for"
+description: "From a scatterplot to a prediction line: variables, residuals, what the coefficients mean and the three uses of regression, with an interactive line-fitting tool."
+date: 2027-04-19
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [regression, scatterplot, linear model, residuals, prediction, regression to the mean, Galton]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(4, 3, 7, 8, 10); y <- c(7, 6, 8, 7, 9)
+b <- 3 / 7; a <- 6 - 3 * b; e <- y - a - b * x
+fit <- lm(y ~ x)
+```
+
+A student scored 6 in the midterm. What mark do we expect in the final exam? We cannot know for sure, but if we have the marks of other students we can do better than guessing. That is the job of **regression**.
+
+## First, the plot
+
+For five students we know the midterm mark $x$ and the exam mark $y$:
+
+| Midterm $x$ | 4 | 3 | 7 | 8 | 10 |
+|---|---|---|---|---|---|
+| Exam $y$ | 7 | 6 | 8 | 7 | 9 |
+
+The **scatterplot** is always the first step: each student is a point $(x_i, y_i)$. Here the points rise from left to right, roughly along a line.
+
+- $x$ is called the **independent** or explanatory variable.
+- $y$ is called the **dependent** variable or the response.
+
+## The model
+
+Regression describes how the **mean** of $Y$ changes as $x$ changes. In its simplest form the relationship is a line:
+
+$$Y = \alpha + \beta x + \varepsilon.$$
+
+Here $\varepsilon$ is the random error: everything that affects $Y$ and that we did not measure. From the data we estimate a line $\hat y = \hat\alpha + \hat\beta x$. For each observation, the difference
+
+$$e_i = y_i - \hat y_i$$
+
+is called the **residual**. A good line has small residuals.
+
+## A line by eye
+
+Let us draw the line through two of the points, $(3, 6)$ and $(10, 9)$. The slope is $\hat\beta = (9-6)/(10-3) \approx `r fmm(b)`$ and the intercept $\hat\alpha = 6 - 3\hat\beta \approx `r fmm(a)`$. The predictions and residuals are:
+
+| Student | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| $x$ | 4 | 3 | 7 | 8 | 10 |
+| $y$ | 7 | 6 | 8 | 7 | 9 |
+| $\hat y$ | `r fmt(a + 4 * b)` | `r fmt(6)` | `r fmt(a + 7 * b)` | `r fmt(a + 8 * b)` | `r fmt(9)` |
+| $e$ | `r fmt(e[1])` | 0 | `r fmt(e[3])` | `r sub("-", "−", fmt(e[4]))` | 0 |
+
+- **Slope:** one extra mark in the midterm goes, on average, with `r fmt(b)` extra marks in the exam.
+- **Intercept:** the prediction for $x = 0$. We have no students near 0, so we do not read it literally.
+- **Prediction** for a midterm mark of 6: $\hat y \approx `r fmm(a)` + `r fmm(b)` \cdot 6 \approx `r fmm(a + 6 * b, 1)`$.
+
+The sum of squared residuals is `r fmt(sum(e^2))`. Is there a better line?
+
+## Find the best line
+
+Change the intercept and the slope to make the sum of squared residuals as small as you can. Then reveal the solution.
+
+::: {.ix-panel}
+::: {.ix-title}
+Fitting by eye
+:::
+
+```{ojs}
+//| echo: false
+viewof a110 = Inputs.range([0, 10], {value: 7.4, step: 0.05, label: "Intercept"})
+viewof b110 = Inputs.range([-0.5, 1.2], {value: 0, step: 0.01, label: "Slope"})
+viewof best110 = Inputs.toggle({label: "Show the best line", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => v.toFixed(d).replace(".", dec);
+  const X = [4, 3, 7, 8, 10], Y = [7, 6, 8, 7, 9], n = 5, mx = d3.mean(X), my = d3.mean(Y);
+  const B = d3.sum(X, (v, i) => (v - mx) * (Y[i] - my)) / d3.sum(X, v => (v - mx) ** 2), A = my - B * mx;
+  const S = (a, b) => d3.sum(X, (v, i) => (Y[i] - a - b * v) ** 2), sse = S(a110, b110), min = S(A, B);
+  const W = 460, H = 280, x = d3.scaleLinear([0, 11], [40, W - 12]), y = d3.scaleLinear([3, 11], [H - 40, 12]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("clipPath").attr("id", "clip110").append("rect").attr("x", 40).attr("y", 12).attr("width", W - 52).attr("height", H - 52);
+  svg.append("rect").attr("x", 40).attr("y", 12).attr("width", W - 52).attr("height", H - 52).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  const g = svg.append("g").attr("clip-path", "url(#clip110)");
+  if (best110) g.append("line").attr("x1", x(0)).attr("x2", x(11)).attr("y1", y(A)).attr("y2", y(A + 11 * B)).attr("stroke", "#59a14f").attr("stroke-width", 2.4).attr("stroke-dasharray", "7 4");
+  X.forEach((v, i) => g.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y(Y[i])).attr("y2", y(a110 + b110 * v)).attr("stroke", "#c62828").attr("stroke-width", 2.2));
+  g.append("line").attr("x1", x(0)).attr("x2", x(11)).attr("y1", y(a110)).attr("y2", y(a110 + 11 * b110)).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  X.forEach((v, i) => svg.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 6).attr("fill", "#4e79a7"));
+  [0, 2, 4, 6, 8, 10].forEach(v => svg.append("text").attr("x", x(v)).attr("y", H - 24).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  [4, 6, 8, 10].forEach(v => svg.append("text").attr("x", 34).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  svg.append("text").attr("x", (W + 28) / 2).attr("y", H - 5).attr("text-anchor", "middle").style("font", "14px sans-serif").text("midterm mark");
+  svg.append("text").attr("transform", `translate(13,${(H - 28) / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font", "14px sans-serif").text("exam mark");
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#f28e2b">━</span> your line &nbsp; <span style="color:#c62828">┃</span> residuals ${best110 ? html`&nbsp; <span style="color:#59a14f">╍</span> least squares: ŷ = ${f(A)} + ${f(B)}x` : ""}</div>
+    <table class="ix-tbl"><tr><td>Your line</td><td>ŷ = ${f(a110)} ${b110 < 0 ? "−" : "+"} ${f(Math.abs(b110))}x</td></tr>
+    <tr><td>Sum of squared residuals</td><td><b>${f(sse)}</b></td></tr>
+    <tr><td>Prediction for x = 6</td><td>${f(a110 + 6 * b110)}</td></tr>
+    <tr><td>Smallest possible</td><td>${sse <= min * 1.02 ? html`<span class="ix-ok">you got it!</span>` : best110 ? f(min) : "keep going…"}</td></tr></table></div>`;
+}
+```
+:::
+
+The line with the smallest sum is called the **least squares line**. In a later article we will see a formula that gives it directly. In R:
+
+```{r}
+#| label: lm
+x <- c(4, 3, 7, 8, 10)
+y <- c(7, 6, 8, 7, 9)
+fit <- lm(y ~ x)
+coef(fit)
+predict(fit, data.frame(x = 6))
+```
+
+## What it is for
+
+1. **Prediction.** What value of $Y$ do we expect at a new $x$? (electricity demand from temperature)
+2. **Description and interpretation.** How much does $Y$ change per unit of $x$? (rent per square metre)
+3. **Testing.** Is there a relationship, or does it only look that way in the sample?
+
+## Where the name comes from
+
+In [1886](https://doi.org/10.2307/2841583) Francis Galton studied the heights of parents and children. The children of very tall parents were tall, but on average less extreme than their parents. He called this regression, a return towards the average.
+
+**Regression to the mean** appears whenever two measurements are not perfectly correlated. If we pick the weakest students in the midterm, they will on average do relatively better in the exam, even if nobody helps them. Forget this and you will credit the improvement to the tutoring.
+
+## Two warnings
+
+- **Extrapolation.** The line describes the range of our data, here from 3 to 10. Outside it, it may not hold.
+- **Causation.** The line says that those who did better in the midterm also did better in the exam. It does not say that the midterm mark *causes* the exam mark. Studying may affect both.
+
+## Summary
+
+- Regression describes how the mean of $Y$ changes with $x$.
+- Always start from the scatterplot.
+- Residual: observed value minus prediction.
+- It serves prediction, interpretation and testing, but on its own it does not prove causation.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz110 = [
+  {q: 'We want to predict fuel consumption from the weight of a car. Which is the dependent variable?', opts: ['Fuel consumption', 'Weight', 'The car'], ans: 0, why: 'The dependent variable is the one we predict.'},
+  {q: 'A residual is negative. Where is the point?', opts: ['Below the line', 'Above the line', 'On the line'], ans: 0, why: 'e = y − ŷ < 0 means the observation is smaller than the prediction.'},
+  {q: 'The 10 worst teams in a league did somewhat better the following year. What explains part of the improvement, with no other cause?', opts: ['Regression to the mean', 'Extrapolation', 'A small sum of squares'], ans: 0, why: 'Extreme results are partly due to chance, which does not repeat.'},
+  {q: 'We have data for ages 5–12 and predict height at 40. What is the problem?', opts: ['Extrapolation beyond the data', 'Negative residuals', 'A small slope'], ans: 0, why: 'The line for children does not hold for adults.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz110.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz110.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check110 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For the line $\hat y = 2 + 0.5x$, what is the prediction at $x = 8$?
+
+```{ojs}
+//| echo: false
+check110(6)
+```
+
+**3.** At the same $x = 8$ we observed $y = 5.2$. What is the residual?
+
+```{ojs}
+//| echo: false
+check110(-0.8)
+```
+
+**4.** What is the slope of the line through $(2, 5)$ and $(6, 11)$?
+
+```{ojs}
+//| echo: false
+check110(1.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2 + 0.5 \cdot 8 = 6$.
+3. $5.2 - 6 = -0.8$.
+4. $(11 - 5)/(6 - 2) = 1.5$.
+:::
+
+---
+
+**Next article:** *The sample correlation coefficient r: computing, testing and interpreting it.*

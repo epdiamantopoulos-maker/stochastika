@@ -1068,6 +1068,26 @@ thumbs[["one-way-anova"]] <- function() {
     segments(i - 0.33, m[i], i + 0.33, m[i], lwd = 10, col = col[c("blue", "orange", "green")][i])
   }
 }
+thumbs[["hypothesis-testing-exercises"]] <- function() {
+  x <- seq(-4, 4, 0.02)
+  blank(c(-4, 4), c(-0.05, 0.45))
+  for (s in c(-1, 1)) { k <- s * x >= 1.96; polygon(c(x[k][1], x[k], x[k][sum(k)]), c(0, dnorm(x[k]), 0), col = col["red"], border = NA) }
+  lines(x, dnorm(x), lwd = 7, col = col["blue"]); segments(-4, 0, 4, 0, lwd = 4, col = ink)
+  text(0, 0.16, "?", cex = 11, font = 2, col = col["orange"])
+}
+thumbs[["what-is-regression"]] <- function() {
+  x <- c(4, 3, 7, 8, 10); y <- c(7, 6, 8, 7, 9); f <- lm(y ~ x)
+  blank(c(2, 11), c(5, 10))
+  segments(x, y, x, fitted(f), lwd = 6, col = col["red"])
+  abline(f, lwd = 7, col = col["orange"])
+  points(x, y, pch = 19, cex = 4.4, col = col["blue"])
+}
+thumbs[["sample-correlation-coefficient"]] <- function() {
+  set.seed(4); x <- rnorm(60); y <- 0.8 * x + 0.6 * rnorm(60)
+  blank(c(-2.8, 2.8), c(-2.8, 2.8))
+  points(x, y, pch = 19, cex = 2.6, col = a(col["blue"], 0.7))
+  text(-1.7, 1.7, "r", cex = 9, font = 3, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

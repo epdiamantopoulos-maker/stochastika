@@ -1,0 +1,240 @@
+---
+title: "The sample correlation coefficient r: computing, testing and interpreting it"
+description: "How to compute Pearson's r from data, test whether it differs from zero, build a Fisher confidence interval, use Spearman and avoid the traps, with an interactive plot and R."
+date: 2027-04-20
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [correlation coefficient, Pearson's r, sample correlation, cor.test, Fisher z transformation, Spearman, correlation and causation]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(4, 3, 7, 8, 10); y <- c(7, 6, 8, 7, 9)
+r <- cor(x, y); ct <- cor.test(x, y)
+xo <- c(2, 2.6, 3.1, 3.4, 3.9, 4.2, 4.6, 5, 10.4)
+yo <- c(4.6, 3.9, 5.1, 4.2, 4.9, 3.8, 4.7, 4.1, 10.2)
+r8 <- cor(xo[-9], yo[-9]); r9 <- cor(xo, yo)
+```
+
+In the [previous article](../what-is-regression/index.qmd) we saw five students whose midterm and exam marks rise together. How **strong** is that relationship? In probability the answer is the [correlation coefficient $\rho$](../correlation-coefficient/index.qmd) of two random variables. In practice we do not know $\rho$. We estimate it from the sample.
+
+## Computing it
+
+For $n$ pairs $(x_i, y_i)$ the **sample covariance** is
+
+$$s_{xy} = \frac{1}{n-1}\sum_{i=1}^n (x_i - \bar x)(y_i - \bar y)$$
+
+and Pearson's **sample correlation coefficient** is
+
+$$r = \frac{s_{xy}}{s_x s_y} = \frac{S_{xy}}{\sqrt{S_{xx}\,S_{yy}}},$$
+
+where $S_{xy} = \sum x_i y_i - n\bar x\bar y$, $S_{xx} = \sum x_i^2 - n\bar x^2$ and $S_{yy} = \sum y_i^2 - n\bar y^2$. We always have $-1 \le r \le 1$, and $r$ does not change when we change units.
+
+**Example.** With $x$: 4, 3, 7, 8, 10 and $y$: 7, 6, 8, 7, 9 we have $\bar x = 6.4$, $\bar y = 7.4$ and
+
+$$S_{xy} = 248 - 5 \cdot 6.4 \cdot 7.4 = 11.2,$$
+
+$$S_{xx} = 33.2, \qquad S_{yy} = 5.2,$$
+
+$$r = \frac{11.2}{\sqrt{33.2 \cdot 5.2}} \approx `r fmm(r, 3)`.$$
+
+## How strong is "strong"?
+
+A common rule of thumb:
+
+| $\lvert r\rvert$ | Linear relationship |
+|---|---|
+| below 0.3 | very weak or none |
+| 0.3 to 0.7 | weak to moderate |
+| above 0.7 | strong |
+
+The cut-offs are conventions and vary by field: 0.5 is low for two instruments measuring the same quantity, and high in psychology.
+
+## Could it be chance?
+
+Even if $\rho = 0$, the $r$ of a sample is rarely exactly 0. If the pairs come from a bivariate normal distribution, we test $H_0: \rho = 0$ with
+
+$$t_0 = \frac{r\sqrt{n-2}}{\sqrt{1-r^2}} \sim t(n-2).$$
+
+In the example $t_0 \approx `r fmm(ct$statistic, 2)`$ with 3 degrees of freedom and $p \approx `r fmm(ct$p.value, 3)`$. Despite the impressive $r = `r fmm(r, 2)`$, with five students we do **not** reject $H_0$ at 5%.
+
+For a confidence interval we use **Fisher's** transformation, $z = \tfrac12\ln\frac{1+r}{1-r}$, which is approximately normal with standard error $1/\sqrt{n-3}$. Transforming back to the scale of $r$ gives, here, from `r sub("-", "−", fmt(ct$conf.int[1]))` to `r fmt(ct$conf.int[2])`: almost anything is possible.
+
+```{r}
+#| label: cor
+x <- c(4, 3, 7, 8, 10)
+y <- c(7, 6, 8, 7, 9)
+cor.test(x, y)
+cor(x, y, method = "spearman")
+```
+
+## Try it
+
+Click inside the plot to add points, and click on a point to remove it.
+
+::: {.ix-panel}
+::: {.ix-title}
+Draw your own data
+:::
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const sets = {"Students": [[4, 7], [3, 6], [7, 8], [8, 7], [10, 9]],
+    "Outlier": [[2, 4.6], [2.6, 3.9], [3.1, 5.1], [3.4, 4.2], [3.9, 4.9], [4.2, 3.8], [4.6, 4.7], [5, 4.1], [10.4, 10.2]],
+    "Curve": [[1, 9.4], [2, 6.6], [3, 4.3], [4, 2.8], [5, 1.9], [6, 1.9], [7, 2.8], [8, 4.3], [9, 6.6], [10, 9.4]], "Empty": []};
+  let P = sets["Students"].map(d => [...d]);
+  const W = 460, H = 280, x = d3.scaleLinear([0, 11], [34, W - 12]), y = d3.scaleLinear([0, 11], [H - 26, 10]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px").style("cursor", "crosshair").style("touch-action", "manipulation");
+  svg.append("rect").attr("x", 34).attr("y", 10).attr("width", W - 46).attr("height", H - 36).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 5, 10].forEach(v => { svg.append("text").attr("x", x(v)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v);
+    svg.append("text").attr("x", 28).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(v); });
+  const g = svg.append("g"), out = html`<div></div>`;
+  const cor = Q => { const mx = d3.mean(Q, d => d[0]), my = d3.mean(Q, d => d[1]), a = d3.sum(Q, d => (d[0] - mx) ** 2), b = d3.sum(Q, d => (d[1] - my) ** 2);
+    return a > 1e-9 && b > 1e-9 ? Math.max(-1, Math.min(1, d3.sum(Q, d => (d[0] - mx) * (d[1] - my)) / Math.sqrt(a * b))) : NaN; };
+  // μέσες τάξεις για τον συντελεστή Spearman
+  const rank = v => v.map(t => v.filter(u => u < t).length + (v.filter(u => u === t).length + 1) / 2);
+  const draw = () => {
+    g.selectAll("*").remove(); const n = P.length, r = cor(P);
+    P.forEach((d, i) => g.append("circle").attr("cx", x(d[0])).attr("cy", y(d[1])).attr("r", 7).attr("fill", "#4e79a7").attr("opacity", 0.85).style("cursor", "pointer").on("click", e => { e.stopPropagation(); P.splice(i, 1); draw(); }));
+    const rx = rank(P.map(d => d[0])), ry = rank(P.map(d => d[1])), rs = cor(P.map((_, i) => [rx[i], ry[i]]));
+    let p = NaN; if (n > 2 && Number.isFinite(r)) p = Math.abs(r) > 1 - 1e-12 ? 0 : (t => ibeta((n - 2) / (n - 2 + t * t), (n - 2) / 2, 0.5))(r * Math.sqrt((n - 2) / (1 - r * r)));
+    out.innerHTML = `<table class="ix-tbl"><tr><td>n</td><td>${n}</td></tr><tr><td>Pearson r</td><td><b>${Number.isFinite(r) ? f(r, 3) : "–"}</b></td></tr><tr><td>p-value (ρ = 0)</td><td>${Number.isFinite(p) ? (p < 0.0001 ? "&lt; " + f(0.0001, 4) : f(p, 4)) : "–"}</td></tr><tr><td>Spearman</td><td>${Number.isFinite(rs) ? f(rs, 3) : "–"}</td></tr></table>`;
+  };
+  svg.on("click", e => { const [a, b] = d3.pointer(e, svg.node()), u = x.invert(a), v = y.invert(b); if (u >= 0 && u <= 11 && v >= 0 && v <= 11 && P.length < 60) { P.push([u, v]); draw(); } });
+  const btns = Object.entries(sets).map(([k, v]) => { const b = html`<button>${k}</button>`; b.onclick = () => { P = v.map(d => [...d]); draw(); }; return b; });
+  draw();
+  return html`<div><div>${btns}</div>${svg.node()}<div class="ix-note">Click an empty spot to add a point, click a dot to remove it.</div>${out}</div>`;
+}
+```
+:::
+
+- **Outlier.** With all 9 points $r \approx `r fmm(r9, 2)`$. Remove the isolated point at the top right and it becomes $r \approx `r fmm(r8, 2)`$. The whole "correlation" was one observation.
+- **Curve.** Here $y$ is almost completely determined by $x$, yet $r = 0$. The coefficient sees only **straight lines**.
+
+## Spearman: correlation with ranks
+
+Replace each value by its rank and compute the $r$ of the ranks, and you get **Spearman's** coefficient. It measures whether the relationship is **monotonic**, not necessarily straight, and it is much less affected by extreme values. It is the counterpart of the [nonparametric tests](../nonparametric-tests-wilcoxon-mann-whitney/index.qmd).
+
+## Correlation is not causation
+
+If $X$ and $Y$ are correlated, it may be that
+
+- $X$ affects $Y$,
+- $Y$ affects $X$,
+- a third variable affects both. Ice-cream sales and drownings rise together because both rise in summer,
+- it is a coincidence, especially if we searched through [many pairs](../p-hacking-multiple-testing/index.qmd).
+
+## Summary
+
+- $r = S_{xy}/\sqrt{S_{xx}S_{yy}}$, always between −1 and 1.
+- It measures only the linear relationship. Always look at the plot too.
+- Testing $\rho = 0$: $t_0 = r\sqrt{n-2}/\sqrt{1-r^2}$ with $n-2$ degrees of freedom.
+- In small samples $r$ is very uncertain, and correlation does not mean causation.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz111 = [
+  {q: 'We convert height from centimetres to inches. What happens to its r with weight?', opts: ['It stays the same', 'It is divided by 2.54', 'It changes sign'], ans: 0, why: 'r does not depend on the units of measurement.'},
+  {q: 'We found r = 0. What do we conclude?', opts: ['There is no linear trend in the sample', 'The variables are independent', 'The points are random'], ans: 0, why: 'There may be a strong nonlinear relationship.'},
+  {q: 'In a sample of 5000 people r = 0.05 with p < 0.001. The relationship is:', opts: ['statistically significant but very weak', 'strong', 'not significant'], ans: 0, why: 'With a large n even a small r comes out significant.'},
+  {q: 'Which coefficient is less affected by a single extreme value?', opts: ['Spearman', 'Pearson', 'Both equally'], ans: 0, why: 'It uses ranks instead of the values themselves.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz111.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz111.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check111 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For 5 pairs we are given $\sum x_i = 25$, $\sum x_i^2 = 165$, $\sum y_i = 24$, $\sum y_i^2 = 134$ and $\sum x_i y_i = 144$. Compute $r$.
+
+```{ojs}
+//| echo: false
+check111(24 / Math.sqrt(40 * 18.8))
+```
+
+**3.** In a sample of $n = 18$ we found $r = 0.6$. What is $t_0$ for $H_0: \rho = 0$?
+
+```{ojs}
+//| echo: false
+check111(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $S_{xy} = 144 - 5 \cdot 5 \cdot 4.8 = 24$, $S_{xx} = 165 - 125 = 40$, $S_{yy} = 134 - 115.2 = 18.8$. So $r = 24/\sqrt{752} \approx 0.875$.
+3. $0.6 \cdot \sqrt{16}/\sqrt{1 - 0.36} = 2.4/0.8 = 3$. With 16 degrees of freedom $p \approx `r fmm(2 * pt(-3, 16), 3)`$, so we reject.
+:::
+
+---
+
+**Next article:** *Correlation and regression: lessons from Anscombe's quartet.*
