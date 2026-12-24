@@ -50,13 +50,14 @@ mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: aut
 }
 
 /* Μπάρα: οι σύνδεσμοι Πόροι/Σχετικά εμφανίζονται μόνο στη γλώσσα της σελίδας
-   (η <html lang> είναι el ή en). Μόνο η δεξιά λίστα· η αριστερή «Ελληνικά/English» μένει πάντα. */
-html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="en/resources.html"]),
-html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="en/about.html"]),
-html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="el/resources.html"]),
-html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="en/subscribe.html"]),
-html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="el/subscribe.html"]),
-html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href$="el/about.html"]) { display: none; }
+   (η <html lang> είναι el ή en). Ο έλεγχος γίνεται χωρίς
+   το .html, γιατί το _scripts/seo_canonical.py το αφαιρεί από τους συνδέσμους. Μόνο η δεξιά λίστα· η αριστερή «Ελληνικά/English» μένει πάντα. */
+html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/resources"]),
+html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/about"]),
+html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="el/resources"]),
+html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/subscribe"]),
+html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="el/subscribe"]),
+html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="el/about"]) { display: none; }
 
 /* Υποσέλιδο: κείμενο ανά γλώσσα (ορίζεται στο _quarto.yml, page-footer) */
 html[lang="el"] .st-en,

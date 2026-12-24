@@ -4,7 +4,7 @@ description: "How to get every new Stochastika post automatically, via RSS or Fa
 toc: false
 ---
 
-**RSS** is a simple, free way to hear about new posts, with no account and no email. Add Stochastika's address to a feed reader, and every new post shows up there as soon as it is published, every Monday, Wednesday and Friday.
+**RSS** is a simple, free way to hear about new posts, with no account and no email. Add Stochastika's address to a feed reader, and every new post shows up there as soon as it is published, every day from Monday to Saturday.
 
 ## In one click
 

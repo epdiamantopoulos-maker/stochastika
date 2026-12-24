@@ -1,5 +1,8 @@
 ---
 title: "Stochastika"
+# τίτλος και περιγραφή για τις μηχανές αναζήτησης
+pagetitle: "Probability and Statistics, step by step"
+description-meta: "Posts on Probability and Statistics, from sample spaces to hypothesis testing, with interactive examples and R code."
 subtitle: "Probability and Statistics with R, step by step, with interactive examples"
 listing:
   contents: posts
