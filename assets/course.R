@@ -44,9 +44,10 @@ lectures <- list(
        posts = c("hypothesis-testing-logic", "null-alternative-hypotheses", "type-i-ii-errors-power",
                  "test-statistic-recipe", "z-test-t-test-mean", "proportion-z-tests",
                  "variance-tests-chi-square-f", "two-sample-t-tests", "p-value")),
-  list(el = "Πολλαπλοί έλεγχοι, κανονικότητα και έλεγχος χ²", en = "Multiple testing, normality and the chi-square test",
+  list(el = "Πολλαπλοί έλεγχοι, κανονικότητα, χ², μη παραμετρικοί έλεγχοι", en = "Multiple testing, normality, chi-square, nonparametric tests",
        posts = c("p-hacking-multiple-testing", "normality-tests-qq-plot",
-                 "chi-square-goodness-of-fit-independence"))
+                 "chi-square-goodness-of-fit-independence", "nonparametric-tests-wilcoxon-mann-whitney",
+                 "tests-and-confidence-intervals", "one-way-anova"))
 )
 
 course_list <- function(lang) {

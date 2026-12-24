@@ -1,0 +1,260 @@
+---
+title: "Ανάλυση διακύμανσης (ANOVA): σύγκριση περισσότερων από δύο μέσων"
+description: "Πώς συγκρίνουμε τρεις ή περισσότερες μέσες τιμές με έναν έλεγχο: διάσπαση της μεταβλητότητας, στατιστικό F, έλεγχος Tukey, διαδραστικό παράδειγμα και R."
+date: 2027-04-16
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [ANOVA, ανάλυση διακύμανσης, έλεγχος F, Tukey HSD, σύγκριση μέσων, aov, Kruskal-Wallis]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+score <- c(6, 7, 8, 7, 8, 9, 9, 10, 5, 6, 6, 7)
+method <- factor(rep(c("A", "B", "C"), each = 4))
+fit <- aov(score ~ method); an <- summary(fit)[[1]]
+F0 <- an[1, 4]; p <- an[1, 5]
+tk <- TukeyHSD(fit)$method
+```
+
+Τρεις μέθοδοι διδασκαλίας, τρεις ομάδες φοιτητών. Διαφέρουν οι μέσες επιδόσεις; Θα μπορούσαμε να κάνουμε ένα [t-test](../two-sample-t-tests/index.qmd) για κάθε ζεύγος. Με 3 ομάδες είναι 3 έλεγχοι, με 6 ομάδες είναι 15, και η πιθανότητα ενός ψευδούς ευρήματος [μεγαλώνει γρήγορα](../p-hacking-multiple-testing/index.qmd). Η **ανάλυση διακύμανσης** απαντά με έναν μόνο έλεγχο.
+
+## Η ιδέα
+
+Έχουμε $k$ ανεξάρτητες ομάδες με μεγέθη $n_1, \dots, n_k$ και συνολικά $N$ παρατηρήσεις. Ελέγχουμε
+
+$$H_0: \mu_1 = \mu_2 = \dots = \mu_k$$
+
+έναντι της $H_1$: τουλάχιστον δύο μέσες τιμές διαφέρουν.
+
+Οι μέσες τιμές των δειγμάτων θα διαφέρουν πάντα λίγο, από τύχη. Το ερώτημα είναι αν διαφέρουν **περισσότερο από όσο δικαιολογεί η διασπορά μέσα στις ομάδες**. Γι' αυτό ένας έλεγχος για μέσες τιμές λέγεται ανάλυση *διακύμανσης*.
+
+## Η διάσπαση της μεταβλητότητας
+
+Αν $\bar x_i$ είναι η μέση τιμή της ομάδας $i$ και $\bar x$ ο γενικός μέσος, η συνολική μεταβλητότητα χωρίζεται σε δύο μέρη:
+
+$$SS_T = \sum_{i,j}(x_{ij} - \bar x)^2 = SS_B + SS_W,$$
+
+όπου
+
+$$SS_B = \sum_i n_i(\bar x_i - \bar x)^2, \quad SS_W = \sum_{i,j}(x_{ij} - \bar x_i)^2.$$
+
+Το $SS_B$ μετρά τη μεταβλητότητα **ανάμεσα** στις ομάδες και το $SS_W$ **μέσα** σε αυτές. Διαιρούμε με τους βαθμούς ελευθερίας και παίρνουμε τον λόγο
+
+$$F_0 = \frac{SS_B/(k-1)}{SS_W/(N-k)}.$$
+
+Αν ισχύει η $H_0$, το $F_0$ ακολουθεί την [κατανομή](../chi-square-t-f-distributions/index.qmd) $F(k-1,\ N-k)$ και βρίσκεται συνήθως κοντά στο 1. Μεγάλες τιμές είναι ένδειξη κατά της $H_0$, άρα κοιτάμε μόνο τη **δεξιά** ουρά.
+
+## Παράδειγμα με το χέρι
+
+| Μέθοδος | Βαθμοί | Μέση τιμή |
+|---|---|---|
+| A | 6, 7, 8, 7 | 7 |
+| B | 8, 9, 9, 10 | 9 |
+| C | 5, 6, 6, 7 | 6 |
+
+Ο γενικός μέσος είναι $22/3 \approx 7{,}33$. Τότε
+
+$$SS_B = 4\left(\tfrac{1}{9} + \tfrac{25}{9} + \tfrac{16}{9}\right) = \tfrac{56}{3},$$
+
+$$SS_W = 2 + 2 + 2 = 6,$$
+
+$$F_0 = \frac{(56/3)/2}{6/9} = `r fmm(F0, 0)`.$$
+
+Από την $F(2, 9)$ βρίσκουμε $p = `r fmm(p, 4)`$. Απορρίπτουμε την $H_0$: οι μέθοδοι δεν έχουν όλες την ίδια μέση επίδοση.
+
+## Δοκιμάστε το
+
+Αλλάξτε τις μέσες τιμές, τη διασπορά μέσα στις ομάδες και το μέγεθός τους. Η χρωματιστή μπάρα δείχνει πώς μοιράζεται η συνολική μεταβλητότητα.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ανάμεσα ή μέσα στις ομάδες;
+:::
+
+```{ojs}
+//| echo: false
+viewof ma108 = Inputs.range([0, 20], {value: 7, step: 0.5, label: "Μέση τιμή A"})
+viewof mb108 = Inputs.range([0, 20], {value: 9, step: 0.5, label: "Μέση τιμή B"})
+viewof mc108 = Inputs.range([0, 20], {value: 6, step: 0.5, label: "Μέση τιμή C"})
+viewof sd108 = Inputs.range([0.5, 6], {value: 2, step: 0.1, label: "Τυπική απόκλιση μέσα στις ομάδες"})
+viewof n108 = Inputs.radio([4, 10, 30], {value: 10, label: "Άτομα ανά ομάδα"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec), n = n108, k = 3, M = [ma108, mb108, mc108];
+  // σταθερές αποκλίσεις με μέση τιμή 0 και τυπική απόκλιση 1, ώστε να αλλάζουν μόνο οι ρυθμίσεις
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const G = M.map(m => { const e = d3.range(n).map(() => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd())), a = d3.mean(e), s = d3.deviation(e); return e.map(v => m + sd108 * (v - a) / s); });
+  const g = d3.mean(M), SSB = n * d3.sum(M, m => (m - g) ** 2), SSW = k * (n - 1) * sd108 ** 2, d1 = k - 1, d2 = k * (n - 1);
+  const F = (SSB / d1) / (SSW / d2), p = ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2), eta = SSB / (SSB + SSW);
+  const W = 460, H = 200, col = ["#4e79a7", "#f28e2b", "#59a14f"], lo = Math.min(0, d3.min(G.flat())), hi = Math.max(20, d3.max(G.flat()));
+  const x = d3.scaleLinear([lo, hi], [44, W - 12]), y = i => 34 + i * 48;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("line").attr("x1", x(g)).attr("x2", x(g)).attr("y1", 10).attr("y2", H - 34).attr("stroke", "#333").attr("stroke-dasharray", "5 3");
+  G.forEach((v, i) => { svg.append("text").attr("x", 14).attr("y", y(i) + 5).style("font", "600 15px sans-serif").attr("fill", col[i]).text("ABC"[i]);
+    svg.append("line").attr("x1", x(g)).attr("x2", x(M[i])).attr("y1", y(i)).attr("y2", y(i)).attr("stroke", col[i]).attr("stroke-width", 3);
+    v.forEach((t, j) => svg.append("circle").attr("cx", x(t)).attr("cy", y(i) + ((j % 5) - 2) * 4).attr("r", 4).attr("fill", col[i]).attr("opacity", 0.5));
+    svg.append("line").attr("x1", x(M[i])).attr("x2", x(M[i])).attr("y1", y(i) - 17).attr("y2", y(i) + 17).attr("stroke", col[i]).attr("stroke-width", 4); });
+  x.ticks(6).forEach(v => svg.append("text").attr("x", x(v)).attr("y", H - 14).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  const bar = html`<div style="display:flex;height:16px;max-width:580px;border-radius:4px;overflow:hidden;margin-top:6px"><div style="width:${100 * eta}%;background:#c62828"></div><div style="flex:1;background:#9ecae1"></div></div>`;
+  return html`<div>${svg.node()}${bar}
+    <div class="ix-note">┆ γενικός μέσος &nbsp; <span style="color:#c62828">■</span> ανάμεσα &nbsp; <span style="color:#9ecae1">■</span> μέσα</div>
+    <table class="ix-tbl"><tr><th></th><th>SS</th><th>β.ε.</th><th>MS</th></tr>
+    <tr><td>ανάμεσα</td><td>${f(SSB, 1)}</td><td>${d1}</td><td>${f(SSB / d1, 2)}</td></tr>
+    <tr><td>μέσα</td><td>${f(SSW, 1)}</td><td>${d2}</td><td>${f(SSW / d2, 2)}</td></tr></table>
+    <div class="ix-note">F = <b>${f(F, 2)}</b> &nbsp; p ${p < 0.0001 ? "< " + f(0.0001, 4) : "= " + f(p, 4)} &nbsp; η² = ${f(eta, 2)} &nbsp; ${p <= 0.05 ? html`<span class="ix-no">απορρίπτουμε την H₀</span>` : html`<span class="ix-ok">δεν απορρίπτουμε την H₀</span>`}</div></div>`;
+}
+```
+:::
+
+Κρατήστε τις μέσες τιμές σταθερές και αυξήστε την τυπική απόκλιση από 2 σε 4: οι ίδιες διαφορές χάνονται μέσα στον θόρυβο. Με 30 άτομα ανά ομάδα γίνονται ξανά ορατές.
+
+Το $\eta^2 = SS_B/SS_T$ είναι το ποσοστό της μεταβλητότητας που εξηγούν οι ομάδες, ένα **μέγεθος επίδρασης** που συνοδεύει την τιμή p.
+
+## Ποιες ομάδες διαφέρουν;
+
+Η ANOVA λέει ότι κάπου υπάρχει διαφορά, όχι πού. Μετά από σημαντικό αποτέλεσμα κάνουμε συγκρίσεις ανά ζεύγος με **διόρθωση**. Η συνηθισμένη επιλογή είναι ο έλεγχος **Tukey HSD**, που κρατά το οικογενειακό σφάλμα στο $\alpha$.
+
+```{r}
+#| label: aov
+score <- c(6, 7, 8, 7,  8, 9, 9, 10,  5, 6, 6, 7)
+method <- factor(rep(c("A", "B", "C"), each = 4))
+fit <- aov(score ~ method)
+summary(fit)
+TukeyHSD(fit)$method
+```
+
+Η B ξεπερνά την A ($p = `r fmm(tk["B-A", 4], 3)`$) και τη C ($p = `r fmm(tk["C-B", 4], 3)`$). Για τις A και C δεν βρέθηκε σημαντική διαφορά ($p = `r fmm(tk["C-A", 4], 2)`$).
+
+## Προϋποθέσεις
+
+- **Ανεξάρτητες** παρατηρήσεις. Για επαναλαμβανόμενες μετρήσεις στα ίδια άτομα χρειάζεται άλλο μοντέλο.
+- **Κανονικότητα** μέσα στις ομάδες. Την ελέγχουμε στα υπόλοιπα $x_{ij} - \bar x_i$ με ένα [διάγραμμα QQ](../normality-tests-qq-plot/index.qmd).
+- **Ίσες διακυμάνσεις.** Αν δεν ισχύει, η `oneway.test()` κάνει τη διόρθωση Welch.
+
+Αν η κανονικότητα είναι αβάσιμη, η μη παραμετρική εναλλακτική είναι ο έλεγχος **Kruskal–Wallis**, `kruskal.test()`, που γενικεύει τον [Mann–Whitney](../nonparametric-tests-wilcoxon-mann-whitney/index.qmd).
+
+Με δύο μόνο ομάδες, η ANOVA ταυτίζεται με το δίπλευρο t-test κοινής διακύμανσης: $F_0 = t_0^2$.
+
+## Σύνοψη
+
+- Ένας έλεγχος για $k$ μέσες τιμές, αντί για πολλά t-test.
+- $F_0$: μεταβλητότητα ανάμεσα στις ομάδες προς μεταβλητότητα μέσα σε αυτές.
+- Βαθμοί ελευθερίας $k-1$ και $N-k$, δεξιά ουρά.
+- Σημαντικό αποτέλεσμα: ακολουθούν συγκρίσεις με διόρθωση, π.χ. Tukey.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz108 = [
+  {q: 'Η ANOVA τεσσάρων ομάδων έδωσε p = 0,01. Τι συμπεραίνουμε;', opts: ['Τουλάχιστον δύο μέσες τιμές διαφέρουν', 'Όλες οι μέσες τιμές διαφέρουν μεταξύ τους', 'Οι διακυμάνσεις διαφέρουν'], ans: 0, why: 'Για να βρούμε ποιες διαφέρουν χρειάζονται συγκρίσεις ανά ζεύγος.'},
+  {q: 'Αν η H₀ ισχύει, πού περιμένουμε περίπου το F₀;', opts: ['Κοντά στο 1', 'Κοντά στο 0', 'Πάνω από το 4'], ans: 0, why: 'Αριθμητής και παρονομαστής εκτιμούν τότε την ίδια διακύμανση.'},
+  {q: 'Γιατί δεν κάνουμε απλώς όλα τα t-test ανά ζεύγος;', opts: ['Αυξάνεται η πιθανότητα ψευδούς ευρήματος', 'Το t-test δεν δέχεται μικρά δείγματα', 'Δεν υπολογίζεται η μέση τιμή'], ans: 0, why: 'Είναι το πρόβλημα των πολλαπλών ελέγχων.'},
+  {q: 'Η τυπική απόκλιση μέσα στις ομάδες διπλασιάζεται και οι μέσες τιμές μένουν ίδιες. Το F₀:', opts: ['υποτετραπλασιάζεται', 'διπλασιάζεται', 'μένει ίδιο'], ans: 0, why: 'Ο παρονομαστής είναι διακύμανση, άρα τετραπλασιάζεται.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz108.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz108.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check108 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Τέσσερις ομάδες έχουν από 10 άτομα. Πόσοι είναι οι βαθμοί ελευθερίας του παρονομαστή;
+
+```{ojs}
+//| echo: false
+check108(36)
+```
+
+**3.** Στις ίδιες ομάδες, $SS_B = 30$ και $SS_W = 72$. Πόσο είναι το $F_0$;
+
+```{ojs}
+//| echo: false
+check108(5)
+```
+
+**4.** Σε δύο ομάδες το t-test κοινής διακύμανσης έδωσε $t_0 = -3$. Πόσο θα ήταν το $F_0$ της ANOVA;
+
+```{ojs}
+//| echo: false
+check108(9)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $N - k = 40 - 4 = 36$.
+3. $F_0 = (30/3)/(72/36) = 10/2 = 5$.
+4. $F_0 = t_0^2 = 9$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: έλεγχος υποθέσεων.*

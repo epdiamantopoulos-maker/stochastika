@@ -1,0 +1,291 @@
+---
+title: "Nonparametric tests: Wilcoxon and Mann–Whitney"
+description: "What to do when a t-test does not fit: the sign test, Wilcoxon for one sample or pairs, and Mann–Whitney for two groups, with ranks, an interactive calculator and R."
+date: 2027-04-14
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [nonparametric tests, Wilcoxon signed-rank test, Mann-Whitney U, rank-sum test, sign test, ranks, wilcox.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+sg <- binom.test(3, 9)$p.value
+ws <- wilcox.test(x, mu = 500, exact = FALSE)
+A <- c(12, 15, 17, 21, 30); B <- c(8, 10, 11, 14, 16)
+mw <- wilcox.test(A, B)
+pw <- function(r, d) { p <- replicate(4000, { a <- r(20) + d; b <- r(20)
+  c(t.test(a, b)$p.value, wilcox.test(a, b)$p.value) }); rowMeans(p <= 0.05) }
+pn <- pw(rnorm, 0.8); ph <- pw(function(n) rt(n, 2), 1.2)
+```
+
+Five observations, one of them enormous. Or answers on a scale from 1 to 5. In such cases the [t-test](../z-test-t-test-mean/index.qmd) rests on assumptions we cannot defend. **Nonparametric** tests use only the signs or the **order** of the observations, and do not require a normal distribution.
+
+## The sign test
+
+We test $H_0: \delta = \delta_0$ for the **median** $\delta$ of a continuous population. If $H_0$ holds, each observation lies above $\delta_0$ with probability 1/2. The number $S$ of observations above $\delta_0$ then follows the [binomial](../binomial-distribution/index.qmd) $B(n, 1/2)$. Observations equal to $\delta_0$ are dropped.
+
+**Example: packages.** The weights are 490, 503, 499, 492, 500, 501, 489, 478, 498 and 508 grams, and $\delta_0 = 500$. One value equals 500. Of the other 9, 3 are larger, so
+
+$$p = 2\,P(B(9, 1/2) \le 3) = `r fmm(sg, 3)`.$$
+
+We do not reject $H_0$. The test is simple, but it ignores **how far** each value is from 500.
+
+## Wilcoxon for one sample or for pairs
+
+The Wilcoxon signed-rank test keeps more information:
+
+1. Compute the differences $d_i = x_i - \delta_0$ and drop the zeros.
+2. Order the absolute values $|d_i|$ and assign **ranks** 1, 2, 3, … Ties get the average rank.
+3. The statistic $W^+$ is the sum of the ranks of the positive differences.
+
+In the example the positive differences are 1, 3 and 8, with ranks 1.5, 4 and 5.5. So $W^+ = `r fmm(ws$statistic, 0)`$, while all the ranks add up to 45. The p-value is about `r fmt(ws$p.value, 2)`.
+
+For **paired** observations we apply the same procedure to the differences "after − before". The assumption is that the differences are roughly **symmetric**.
+
+## Mann–Whitney for two groups
+
+For two independent samples the question becomes: do the values of group A tend to be larger? We compare every value in A with every value in B:
+
+$$U = \text{number of pairs with } x_i > y_j,$$
+
+counting each tie as 1/2. Equivalently, $U = R_A - n_1(n_1+1)/2$, where $R_A$ is the sum of the ranks of A in the pooled sample. If the two distributions coincide, $U$ should be close to $n_1 n_2/2$. The ratio $U/(n_1 n_2)$ estimates the probability that a random value from A exceeds a random value from B.
+
+The test is also called the **Wilcoxon rank-sum test**.
+
+## Try it
+
+Five users tried version A of an app and five others tried version B. We recorded the minutes they needed. Type your own values, separated by spaces.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ranks and the Mann–Whitney test
+:::
+
+```{ojs}
+//| echo: false
+viewof a106 = Inputs.text({value: "12 15 17 21 30", label: "Group A", submit: false})
+viewof b106 = Inputs.text({value: "8 10 11 14 16", label: "Group B", submit: false})
+viewof out106 = Inputs.radio([1, 2, 10], {value: 1, format: v => "× " + v, label: "Largest value of A"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec), pf = p => p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4);
+  const read = s => s.trim().split(/[\s;]+/).filter(t => t).map(t => Number(t.replace(",", ".")));
+  const A = read(a106), Bv = read(b106);
+  if (A.length < 3 || Bv.length < 3 || A.length > 20 || Bv.length > 20 || [...A, ...Bv].some(v => !Number.isFinite(v))) return html`<div class="ix-note">Enter 3 to 20 numbers in each group, separated by spaces.</div>`;
+  A[A.indexOf(d3.max(A))] *= out106;
+  const n1 = A.length, n2 = Bv.length, n = n1 + n2;
+  // μέσες τάξεις για ίσες τιμές
+  const all = [...A.map(v => ({v, g: 0})), ...Bv.map(v => ({v, g: 1}))].sort((x, y) => x.v - y.v);
+  let ties = 0;
+  for (let i = 0; i < n;) { let j = i; while (j < n && all[j].v === all[i].v) j++; for (let k = i; k < j; k++) all[k].r = (i + 1 + j) / 2; ties += (j - i) ** 3 - (j - i); i = j; }
+  const R1 = d3.sum(all.filter(d => d.g === 0), d => d.r), U = R1 - n1 * (n1 + 1) / 2;
+  let p, exact = ties === 0;
+  if (exact) {
+    // πλήθος διατάξεων ανά τιμή του U (συντελεστές του διωνύμου του Gauss)
+    let c = Array.from({length: n1 + 1}, () => new Float64Array(n1 * n2 + 1)); c[0][0] = 1;
+    for (let r = 1; r <= n; r++) for (let k = Math.min(r, n1); k >= 1; k--) for (let u = n1 * n2; u >= r - k; u--) c[k][u] += c[k - 1][u - (r - k)];
+    const w = c[n1], tot = d3.sum(w); let lo = 0, hi = 0;
+    w.forEach((x, u) => { if (u <= U) lo += x; if (u >= U) hi += x; });
+    p = Math.min(1, 2 * Math.min(lo, hi) / tot);
+  } else {
+    const s = Math.sqrt(n1 * n2 / 12 * (n + 1 - ties / (n * (n - 1))));
+    p = s > 0 ? Math.min(1, 2 * upper(Math.max(0, Math.abs(U - n1 * n2 / 2) - 0.5) / s)) : 1;
+  }
+  const v1 = d3.variance(A) / n1, v2 = d3.variance(Bv) / n2;
+  let pt = NaN;
+  if (v1 + v2 > 0) { const t = (d3.mean(A) - d3.mean(Bv)) / Math.sqrt(v1 + v2), nu = (v1 + v2) ** 2 / (v1 ** 2 / (n1 - 1) + v2 ** 2 / (n2 - 1)); pt = ibeta(nu / (nu + t * t), nu / 2, 0.5); }
+  const W = 460, H = 96, col = ["#4e79a7", "#f28e2b"], x = d3.scaleLinear([1, n], [24, W - 24]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("line").attr("x1", 10).attr("x2", W - 10).attr("y1", 48).attr("y2", 48).attr("stroke", "#999");
+  const fs = n > 24 ? 9 : n > 14 ? 11 : 14;
+  all.forEach((d, i) => { svg.append("circle").attr("cx", x(i + 1)).attr("cy", 48).attr("r", n > 24 ? 5 : 8).attr("fill", col[d.g]);
+    svg.append("text").attr("x", x(i + 1)).attr("y", 26 - (n > 14 && i % 2 ? 12 : 0)).attr("text-anchor", "middle").style("font", `${fs}px sans-serif`).text(String(+d.v.toFixed(2)).replace(".", dec));
+    svg.append("text").attr("x", x(i + 1)).attr("y", 76 + (n > 14 && i % 2 ? 12 : 0)).attr("text-anchor", "middle").style("font", `600 ${fs}px sans-serif`).attr("fill", col[d.g]).text(String(d.r).replace(".", dec)); });
+  return html`<div>${svg.node()}
+    <div class="ix-note">Values above, ranks below. &nbsp; <span style="color:#4e79a7">●</span> A &nbsp; <span style="color:#f28e2b">●</span> B</div>
+    <table class="ix-tbl"><tr><td>U</td><td>${String(U).replace(".", dec)} of ${n1 * n2}</td></tr>
+    <tr><td>Estimate of P(A > B)</td><td>${f(U / (n1 * n2), 2)}</td></tr>
+    <tr><td>Mann–Whitney: p ${exact ? "(exact)" : "(approximation)"}</td><td><b>${pf(p)}</b></td></tr>
+    <tr><td>Welch t-test: p</td><td>${Number.isFinite(pt) ? pf(pt) : "–"}</td></tr></table></div>`;
+}
+```
+:::
+
+Multiply the largest value of A by 10. Its rank is still 10, so Mann–Whitney gives exactly the same result. In the t-test, by contrast, the difference in means grows, but the standard deviation grows even more, and the p-value **goes up**.
+
+## In R
+
+```{r}
+#| label: np-r
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+# sign test: 3 of the 9 values above 500
+binom.test(3, 9)$p.value
+# one-sample Wilcoxon
+wilcox.test(x, mu = 500, exact = FALSE)$p.value
+# Mann–Whitney (U is reported as W)
+A <- c(12, 15, 17, 21, 30)
+B <- c(8, 10, 11, 14, 16)
+wilcox.test(A, B)
+```
+
+For pairs, write `wilcox.test(after, before, paired = TRUE)`. With ties or zero differences R uses a normal approximation.
+
+## Do we lose power?
+
+Less than you might think. For normal populations the asymptotic relative efficiency of Mann–Whitney with respect to the t-test is $3/\pi \approx 0.955$. For heavy-tailed distributions it can be far more powerful. In a simulation with 20 observations per group:
+
+```{r}
+#| label: power
+#| eval: false
+pw <- function(r, d) {
+  p <- replicate(4000, {
+    a <- r(20) + d; b <- r(20)
+    c(t = t.test(a, b)$p.value,
+      wilcoxon = wilcox.test(a, b)$p.value)
+  })
+  rowMeans(p <= 0.05)
+}
+pw(rnorm, 0.8)
+pw(function(n) rt(n, 2), 1.2)
+```
+
+| Population | t-test | Mann–Whitney |
+|---|---|---|
+| Normal | `r fmt(100 * pn[1], 0)`% | `r fmt(100 * pn[2], 0)`% |
+| $t(2)$, heavy tails | `r fmt(100 * ph[1], 0)`% | `r fmt(100 * ph[2], 0)`% |
+
+## What to watch for
+
+- **Not "assumption-free".** Independent observations are always required.
+- **Mann–Whitney is not, in general, a test of medians.** It becomes one if the two distributions have the same shape and differ only in location.
+- **Very small samples** can never reach 5%. With 3 and 3 observations, the smallest two-sided p-value is $2/20 = 0.1$.
+- Do not run both tests and keep the "better" one: that is [p-hacking](../p-hacking-multiple-testing/index.qmd).
+
+## Summary
+
+- Sign test: signs only, binomial $B(n, 1/2)$.
+- Wilcoxon: ranks of the differences, for one sample or pairs.
+- Mann–Whitney: ranks in the pooled sample, for two independent groups.
+- They withstand extreme values and lose very little power when the population is normal.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz106 = [
+  {q: 'We measured the blood pressure of 12 patients before and after a treatment. Which nonparametric test fits?', opts: ['Wilcoxon signed-rank', 'Mann–Whitney', 'Chi-square test of independence'], ans: 0, why: 'The observations are paired.'},
+  {q: 'The largest observation was typed as 1000 instead of 100. What happens to U?', opts: ['Nothing, its rank does not change', 'It becomes ten times larger', 'It becomes zero'], ans: 0, why: 'U depends only on the order of the values.'},
+  {q: 'Two groups of 10 people give U = 50. What does it mean?', opts: ['No evidence of a difference, U = n₁n₂/2', 'A is always larger', 'The medians differ by 50'], ans: 0, why: 'The expected value under H₀ is 10 · 10/2 = 50.'},
+  {q: 'Which assumption do nonparametric tests still need?', opts: ['Independent observations', 'A normal population', 'A sample larger than 30'], ans: 0, why: 'Without independence the p-value is meaningless.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz106.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz106.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check106 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** All 8 non-zero differences in a sample are positive. What is the two-sided p-value of the sign test?
+
+```{ojs}
+//| echo: false
+check106(1/128)
+```
+
+**3.** The differences are 2, −1, 4 and 5. What is $W^+$?
+
+```{ojs}
+//| echo: false
+check106(9)
+```
+
+**4.** A: 3, 7, 9 and B: 2, 5. What is $U$ (pairs where A exceeds B)?
+
+```{ojs}
+//| echo: false
+check106(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2 \cdot (1/2)^8 = 1/128 \approx 0.008$.
+3. The ranks of $|d_i|$ are 2, 1, 3, 4. So $W^+ = 2 + 3 + 4 = 9$.
+4. The 3 exceeds one value of B, the 7 two and the 9 two: $U = 5$ out of 6 pairs.
+:::
+
+---
+
+**Next article:** *Tests and confidence intervals: two sides of the same coin.*
