@@ -47,7 +47,9 @@ lectures <- list(
   list(el = "Πολλαπλοί έλεγχοι, κανονικότητα, χ², μη παραμετρικοί έλεγχοι", en = "Multiple testing, normality, chi-square, nonparametric tests",
        posts = c("p-hacking-multiple-testing", "normality-tests-qq-plot",
                  "chi-square-goodness-of-fit-independence", "nonparametric-tests-wilcoxon-mann-whitney",
-                 "tests-and-confidence-intervals", "one-way-anova"))
+                 "tests-and-confidence-intervals", "one-way-anova", "hypothesis-testing-exercises")),
+  list(el = "Συσχέτιση και παλινδρόμηση", en = "Correlation and regression",
+       posts = c("what-is-regression", "sample-correlation-coefficient"))
 )
 
 course_list <- function(lang) {

@@ -1,0 +1,268 @@
+---
+title: "Worked problems: hypothesis testing"
+description: "Eight worked problems covering all the tests: power, t-test, proportions, Welch, pairs, chi-square, variance and multiple testing, with an interactive guide to choosing a test."
+date: 2027-04-17
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, Exercises, R, Interactive]
+keywords: [hypothesis testing exercises, which statistical test to use, t-test problem, chi-square problem, power of a test, Welch, Holm]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+pw <- pnorm(2 - qnorm(0.95))
+t2 <- (19.1 - 20) / (1.6 / 4); p2 <- pt(t2, 15)
+z3 <- (0.56 - 0.5) / sqrt(0.25 / 400); p3 <- 2 * pnorm(-z3)
+a <- 9 / 12; b <- 4.1^2 / 10; t4 <- (24.5 - 21.4) / sqrt(a + b)
+nu <- (a + b)^2 / (a^2 / 11 + b^2 / 9); p4 <- 2 * pt(-t4, nu)
+d <- c(-12, -5, 3, -8, -15, -2, -9, -4); r5 <- t.test(d)
+tab <- rbind(c(60, 20), c(45, 35), c(30, 10)); r6 <- chisq.test(tab)
+c7 <- 19 * 0.5^2 / 0.4^2; p7 <- pchisq(c7, 19, lower.tail = FALSE)
+p8 <- c(0.004, 0.011, 0.020, 0.030, 0.210)
+```
+
+This article closes the section on tests. The hardest step is usually not the calculation but choosing the right test. So we begin with a guide and continue with eight problems. Write your own answer first, then open the solution. Throughout, $\alpha = 0.05$ unless stated otherwise.
+
+## Which test fits?
+
+::: {.ix-panel}
+::: {.ix-title}
+Choosing a test
+:::
+
+```{ojs}
+//| echo: false
+viewof what109 = Inputs.radio(new Map([["Mean or location", "mean"], ["Proportion (yes/no)", "prop"], ["Variance", "var"], ["Categories (more than two)", "cat"]]), {value: "mean", label: "What are we comparing?"})
+viewof grp109 = Inputs.radio(new Map([["One sample", 1], ["Two independent groups", 2], ["Pairs (before/after)", 3], ["Three or more groups", 4]]), {value: 2, label: "Data"})
+viewof norm109 = Inputs.radio(new Map([["Yes", true], ["No", false]]), {value: true, label: "Normality or a large sample?"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const T = {
+    t1: ["One-sample t-test", "z-test-t-test-mean", "t.test(x, mu = μ₀)"], tw: ["Welch two-sample t-test", "two-sample-t-tests", "t.test(a, b)"],
+    tp: ["Paired t-test", "two-sample-t-tests", "t.test(a, b, paired = TRUE)"], an: ["ANOVA, then Tukey", "one-way-anova", "aov(y ~ group)"],
+    w1: ["One-sample Wilcoxon", "nonparametric-tests-wilcoxon-mann-whitney", "wilcox.test(x, mu = δ₀)"], mw: ["Mann–Whitney", "nonparametric-tests-wilcoxon-mann-whitney", "wilcox.test(a, b)"],
+    wp: ["Wilcoxon signed-rank for pairs", "nonparametric-tests-wilcoxon-mann-whitney", "wilcox.test(a, b, paired = TRUE)"], kw: ["Kruskal–Wallis", "one-way-anova", "kruskal.test(y ~ group)"],
+    p1: ["One-proportion z-test", "proportion-z-tests", "prop.test(x, n, p = p₀, correct = FALSE)"], p2: ["Two-proportion z-test", "proportion-z-tests", "prop.test(c(x₁, x₂), c(n₁, n₂), correct = FALSE)"],
+    mc: ["McNemar", null, "mcnemar.test(table)"], ci: ["Chi-square test of independence", "chi-square-goodness-of-fit-independence", "chisq.test(table)"], cg: ["Chi-square goodness of fit", "chi-square-goodness-of-fit-independence", "chisq.test(counts, p = p₀)"],
+    v1: ["Chi-square for one variance", "variance-tests-chi-square-f", "pchisq((n - 1) * s^2 / σ₀^2, n - 1)"], vf: ["F-test for two variances", "variance-tests-chi-square-f", "var.test(a, b)"], vb: ["Bartlett", null, "bartlett.test(y ~ group)"]
+  };
+  const w = what109, g = grp109, ok = norm109;
+  const key = w === "mean" ? (ok ? {1: "t1", 2: "tw", 3: "tp", 4: "an"} : {1: "w1", 2: "mw", 3: "wp", 4: "kw"})[g]
+    : w === "prop" ? {1: "p1", 2: "p2", 3: "mc", 4: "ci"}[g] : w === "cat" ? {1: "cg", 2: "ci", 3: null, 4: "ci"}[g] : ok ? {1: "v1", 2: "vf", 3: null, 4: "vb"}[g] : null;
+  if (!key) return html`<div class="ix-note">${w === "var" && !ok ? "The classical variance tests require normality. A more robust choice for two or more groups is the Fligner–Killeen test, fligner.test()." : "This combination needs a more specialised method that we have not covered."}</div>`;
+  const [name, slug, code] = T[key];
+  return html`<div style="margin-top:8px"><div>→ <b>${name}</b>${slug ? html` &nbsp; <a href="../${slug}/">see the article</a>` : ""}</div><div style="margin-top:4px"><code>${code}</code></div></div>`;
+}
+```
+:::
+
+Two questions settle most doubts: **what we measure** (a mean, a proportion, a variance, categories) and **how the data were collected** (one sample, independent groups, pairs).
+
+```{ojs}
+//| echo: false
+check109 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: power
+
+A test for the mean of a normal population has $H_0: \mu = 50$, $H_1: \mu > 50$, known $\sigma = 6$ and $n = 36$. What is its [power](../type-i-ii-errors-power/index.qmd) if in reality $\mu = 52$?
+
+```{ojs}
+//| echo: false
+check109(0.6388)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The standard error is $6/\sqrt{36} = 1$. We reject when $\bar x \ge 50 + 1.645 = 51.645$. If $\mu = 52$,
+
+$$P(\bar X \ge 51.645) = P(Z \ge -0.355) \approx `r fmm(pw, 3)`.$$
+
+In about 36 out of 100 such studies we would miss the difference.
+:::
+
+## Problem 2: battery life
+
+A manufacturer promises a mean life of 20 hours. For 16 batteries we found $\bar x = 19.1$ and $s = 1.6$ hours. We suspect that the life is shorter. Compute $t_0$ and decide.
+
+```{ojs}
+//| echo: false
+check109(-2.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We test $H_0: \mu \ge 20$ against $H_1: \mu < 20$ with a [t-test](../z-test-t-test-mean/index.qmd):
+
+$$t_0 = \frac{19.1 - 20}{1.6/\sqrt{16}} = \frac{-0.9}{0.4} = -2.25.$$
+
+$p = P(t(15) \le -2.25) \approx `r fmm(p2, 3)`$. We reject $H_0$: the mean life is significantly below 20 hours. With 16 observations we are assuming that battery lives are roughly normal.
+:::
+
+## Problem 3: an opinion poll
+
+In a random sample of 400 residents, 224 support turning a street into a pedestrian zone. Does the population share differ from 50%? Compute $z_0$.
+
+```{ojs}
+//| echo: false
+check109(2.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\hat p = 224/400 = 0.56$. With a [one-proportion z-test](../proportion-z-tests/index.qmd),
+
+$$z_0 = \frac{0.56 - 0.5}{\sqrt{0.5 \cdot 0.5/400}} = \frac{0.06}{0.025} = 2.4,$$
+
+and $p = 2P(Z \ge 2.4) \approx `r fmm(p3, 3)`$. We reject $H_0: p = 0.5$. Note that the denominator uses $p_0$, not $\hat p$.
+:::
+
+## Problem 4: two fertilisers
+
+Twelve plants with fertiliser A had a mean height of 24.5 cm ($s_1 = 3$) and ten others with B had 21.4 cm ($s_2 = 4.1$). Compute Welch's statistic.
+
+```{ojs}
+//| echo: false
+check109(1.988)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The groups are independent and we have no reason to assume equal variances, so [Welch](../two-sample-t-tests/index.qmd):
+
+$$t_0 = \frac{24.5 - 21.4}{\sqrt{3^2/12 + 4.1^2/10}} = \frac{3.1}{\sqrt{2.431}} \approx `r fmm(t4, 2)`,$$
+
+with $\nu \approx `r fmm(nu, 1)`$ degrees of freedom and $p \approx `r fmm(p4, 3)`$. We narrowly fail to reject. This does **not** show that the fertilisers are equivalent: the 95% interval for the difference runs from `r sub("-", "−", fmt(3.1 - qt(0.975, nu) * sqrt(a + b), 1))` to `r fmt(3.1 + qt(0.975, nu) * sqrt(a + b), 1)` cm, and the sample is small.
+:::
+
+## Problem 5: before and after
+
+Eight drivers took a reaction test before and after a break. The differences "after − before" in milliseconds were −12, −5, 3, −8, −15, −2, −9 and −4. Did the mean time change? Compute $t_0$.
+
+```{ojs}
+//| echo: false
+check109(-3.207)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The measurements are **paired**, so we run a one-sample t-test on the differences: $\bar d = -6.5$ and $s_d = `r fmm(sd(d), 2)`$.
+
+$$t_0 = \frac{-6.5}{`r fmm(sd(d), 2)`/\sqrt 8} \approx `r fmm(r5$statistic, 2)`,$$
+
+with 7 degrees of freedom and $p \approx `r fmm(r5$p.value, 3)`$. We reject $H_0$: the time dropped. Without a control group, though, we cannot tell whether the break did it or practice with the test.
+:::
+
+## Problem 6: class format and passing
+
+| | Pass | Fail |
+|---|---|---|
+| Morning class | 60 | 20 |
+| Afternoon class | 45 | 35 |
+| Online | 30 | 10 |
+
+Does passing depend on the class? Compute $\chi^2_0$.
+
+```{ojs}
+//| echo: false
+check109(7.692)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The column totals are 135 and 65, with $n = 200$. The [expected counts](../chi-square-goodness-of-fit-independence/index.qmd) are 54 and 26 in the first two rows, 27 and 13 in the third. So
+
+$$\chi^2_0 = \tfrac{36}{54} + \tfrac{36}{26} + \tfrac{81}{54} + \tfrac{81}{26} + \tfrac{9}{27} + \tfrac{9}{13} \approx `r fmm(r6$statistic, 2)`,$$
+
+with $(3-1)(2-1) = 2$ degrees of freedom and $p \approx `r fmm(r6$p.value, 3)`$. We reject independence. The largest contributions come from the afternoon class, which has more failures than expected.
+:::
+
+## Problem 7: machine stability
+
+A machine must have a standard deviation of at most 0.4 mm. In 20 parts we found $s = 0.5$ mm. Compute $\chi^2_0$.
+
+```{ojs}
+//| echo: false
+check109(29.6875)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We test $H_0: \sigma \le 0.4$ against $H_1: \sigma > 0.4$ with the [chi-square test for a variance](../variance-tests-chi-square-f/index.qmd):
+
+$$\chi^2_0 = \frac{19 \cdot 0.5^2}{0.4^2} \approx `r fmm(c7, 2)`, \qquad p \approx `r fmm(p7, 3)`.$$
+
+We do not reject at 5%, but the evidence is borderline. The sensible move is to measure more parts in a new, pre-planned sample, not to keep adding observations until $p < 0.05$.
+:::
+
+## Problem 8: five tests at once
+
+Five tests gave $p = 0.004$, $0.011$, $0.020$, $0.030$ and $0.210$. How many hypotheses does the [Holm](../p-hacking-multiple-testing/index.qmd) method reject?
+
+```{ojs}
+//| echo: false
+check109(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Compare in turn with $0.05/5 = 0.01$, $0.05/4 = 0.0125$ and $0.05/3 \approx 0.0167$. We have $0.004 \le 0.01$ and $0.011 \le 0.0125$, but $0.020 > 0.0167$, so we stop: **2** rejections. Bonferroni rejects `r sum(p.adjust(p8, "bonferroni") <= 0.05)`, Benjamini–Hochberg `r sum(p.adjust(p8, "BH") <= 0.05)`, and with no correction we would also reject `r sum(p8 <= 0.05)`.
+:::
+
+## Checking in R
+
+```{r}
+#| label: check-r
+d <- c(-12, -5, 3, -8, -15, -2, -9, -4)
+c(t = unname(t.test(d)$statistic), p = t.test(d)$p.value)
+tab <- rbind(c(60, 20), c(45, 35), c(30, 10))
+c(chi2 = unname(chisq.test(tab)$statistic),
+  p = chisq.test(tab)$p.value)
+p <- c(0.004, 0.011, 0.020, 0.030, 0.210)
+p.adjust(p, "holm")
+```
+
+## Summary
+
+- First the question and the type of data, then the test.
+- Paired data: work with the differences.
+- "We do not reject" does not mean "we proved $H_0$".
+- Report an estimate and a confidence interval with the p-value.
+
+---
+
+**Next article:** *What regression is and what it is for.*

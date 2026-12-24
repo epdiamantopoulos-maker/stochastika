@@ -1,0 +1,240 @@
+---
+title: "Ο δειγματικός συντελεστής συσχέτισης r: υπολογισμός, έλεγχος και ερμηνεία"
+description: "Πώς υπολογίζουμε τον συντελεστή Pearson από δεδομένα, πώς ελέγχουμε αν διαφέρει από το μηδέν, διάστημα εμπιστοσύνης Fisher, Spearman και παγίδες, με διαδραστικό διάγραμμα και R."
+date: 2027-04-20
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [συντελεστής συσχέτισης, Pearson r, δειγματική συσχέτιση, cor.test, Fisher z, Spearman, συσχέτιση και αιτιότητα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+x <- c(4, 3, 7, 8, 10); y <- c(7, 6, 8, 7, 9)
+r <- cor(x, y); ct <- cor.test(x, y)
+xo <- c(2, 2.6, 3.1, 3.4, 3.9, 4.2, 4.6, 5, 10.4)
+yo <- c(4.6, 3.9, 5.1, 4.2, 4.9, 3.8, 4.7, 4.1, 10.2)
+r8 <- cor(xo[-9], yo[-9]); r9 <- cor(xo, yo)
+```
+
+Στο [προηγούμενο άρθρο](../what-is-regression/index.qmd) είδαμε πέντε φοιτητές των οποίων οι βαθμοί προόδου και εξέτασης ανεβαίνουν μαζί. Πόσο **ισχυρή** είναι αυτή η σχέση; Στις πιθανότητες την απάντηση δίνει ο [συντελεστής συσχέτισης $\rho$](../correlation-coefficient/index.qmd) δύο τυχαίων μεταβλητών. Στην πράξη δεν γνωρίζουμε το $\rho$. Το εκτιμούμε από το δείγμα.
+
+## Υπολογισμός
+
+Για $n$ ζεύγη $(x_i, y_i)$ η **δειγματική συνδιακύμανση** είναι
+
+$$s_{xy} = \frac{1}{n-1}\sum_{i=1}^n (x_i - \bar x)(y_i - \bar y)$$
+
+και ο **δειγματικός συντελεστής συσχέτισης** του Pearson
+
+$$r = \frac{s_{xy}}{s_x s_y} = \frac{S_{xy}}{\sqrt{S_{xx}\,S_{yy}}},$$
+
+όπου $S_{xy} = \sum x_i y_i - n\bar x\bar y$, $S_{xx} = \sum x_i^2 - n\bar x^2$ και $S_{yy} = \sum y_i^2 - n\bar y^2$. Ισχύει πάντα $-1 \le r \le 1$, και το $r$ δεν αλλάζει αν αλλάξουμε μονάδες μέτρησης.
+
+**Παράδειγμα.** Με $x$: 4, 3, 7, 8, 10 και $y$: 7, 6, 8, 7, 9 έχουμε $\bar x = 6{,}4$, $\bar y = 7{,}4$ και
+
+$$S_{xy} = 248 - 5 \cdot 6{,}4 \cdot 7{,}4 = 11{,}2,$$
+
+$$S_{xx} = 33{,}2, \qquad S_{yy} = 5{,}2,$$
+
+$$r = \frac{11{,}2}{\sqrt{33{,}2 \cdot 5{,}2}} \approx `r fmm(r, 3)`.$$
+
+## Πόσο είναι «ισχυρό»;
+
+Συχνά χρησιμοποιείται ένας πρακτικός κανόνας:
+
+| $\lvert r\rvert$ | Γραμμική σχέση |
+|---|---|
+| κάτω από 0,3 | πολύ ασθενής ή καμία |
+| 0,3 έως 0,7 | ασθενής έως μέτρια |
+| πάνω από 0,7 | ισχυρή |
+
+Τα όρια είναι συμβατικά και αλλάζουν ανά επιστήμη: το 0,5 είναι χαμηλό για δύο όργανα που μετρούν το ίδιο μέγεθος, και υψηλό στην ψυχολογία.
+
+## Μήπως είναι τυχαίο;
+
+Ακόμη κι αν $\rho = 0$, το $r$ ενός δείγματος σπάνια βγαίνει ακριβώς 0. Αν τα ζεύγη προέρχονται από διμεταβλητή κανονική κατανομή, ελέγχουμε $H_0: \rho = 0$ με το
+
+$$t_0 = \frac{r\sqrt{n-2}}{\sqrt{1-r^2}} \sim t(n-2).$$
+
+Στο παράδειγμα $t_0 \approx `r fmm(ct$statistic, 2)`$ με 3 βαθμούς ελευθερίας και $p \approx `r fmm(ct$p.value, 3)`$. Παρά το εντυπωσιακό $r = `r fmm(r, 2)`$, με πέντε φοιτητές **δεν** απορρίπτουμε την $H_0$ στο 5%.
+
+Για διάστημα εμπιστοσύνης χρησιμοποιούμε τον μετασχηματισμό του **Fisher**, $z = \tfrac12\ln\frac{1+r}{1-r}$, που ακολουθεί περίπου κανονική κατανομή με τυπικό σφάλμα $1/\sqrt{n-3}$. Επιστρέφοντας στην κλίμακα του $r$ παίρνουμε εδώ από `r sub("-", "−", fmt(ct$conf.int[1]))` έως `r fmt(ct$conf.int[2])`: σχεδόν τα πάντα είναι πιθανά.
+
+```{r}
+#| label: cor
+x <- c(4, 3, 7, 8, 10)
+y <- c(7, 6, 8, 7, 9)
+cor.test(x, y)
+cor(x, y, method = "spearman")
+```
+
+## Δοκιμάστε το
+
+Πατήστε μέσα στο διάγραμμα για να προσθέσετε σημεία και πάνω σε ένα σημείο για να το αφαιρέσετε.
+
+::: {.ix-panel}
+::: {.ix-title}
+Σχεδιάστε τα δεδομένα σας
+:::
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const sets = {"Φοιτητές": [[4, 7], [3, 6], [7, 8], [8, 7], [10, 9]],
+    "Ακραίο σημείο": [[2, 4.6], [2.6, 3.9], [3.1, 5.1], [3.4, 4.2], [3.9, 4.9], [4.2, 3.8], [4.6, 4.7], [5, 4.1], [10.4, 10.2]],
+    "Καμπύλη": [[1, 9.4], [2, 6.6], [3, 4.3], [4, 2.8], [5, 1.9], [6, 1.9], [7, 2.8], [8, 4.3], [9, 6.6], [10, 9.4]], "Κενό": []};
+  let P = sets["Φοιτητές"].map(d => [...d]);
+  const W = 460, H = 280, x = d3.scaleLinear([0, 11], [34, W - 12]), y = d3.scaleLinear([0, 11], [H - 26, 10]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px").style("cursor", "crosshair").style("touch-action", "manipulation");
+  svg.append("rect").attr("x", 34).attr("y", 10).attr("width", W - 46).attr("height", H - 36).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 5, 10].forEach(v => { svg.append("text").attr("x", x(v)).attr("y", H - 8).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v);
+    svg.append("text").attr("x", 28).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(v); });
+  const g = svg.append("g"), out = html`<div></div>`;
+  const cor = Q => { const mx = d3.mean(Q, d => d[0]), my = d3.mean(Q, d => d[1]), a = d3.sum(Q, d => (d[0] - mx) ** 2), b = d3.sum(Q, d => (d[1] - my) ** 2);
+    return a > 1e-9 && b > 1e-9 ? Math.max(-1, Math.min(1, d3.sum(Q, d => (d[0] - mx) * (d[1] - my)) / Math.sqrt(a * b))) : NaN; };
+  // μέσες τάξεις για τον συντελεστή Spearman
+  const rank = v => v.map(t => v.filter(u => u < t).length + (v.filter(u => u === t).length + 1) / 2);
+  const draw = () => {
+    g.selectAll("*").remove(); const n = P.length, r = cor(P);
+    P.forEach((d, i) => g.append("circle").attr("cx", x(d[0])).attr("cy", y(d[1])).attr("r", 7).attr("fill", "#4e79a7").attr("opacity", 0.85).style("cursor", "pointer").on("click", e => { e.stopPropagation(); P.splice(i, 1); draw(); }));
+    const rx = rank(P.map(d => d[0])), ry = rank(P.map(d => d[1])), rs = cor(P.map((_, i) => [rx[i], ry[i]]));
+    let p = NaN; if (n > 2 && Number.isFinite(r)) p = Math.abs(r) > 1 - 1e-12 ? 0 : (t => ibeta((n - 2) / (n - 2 + t * t), (n - 2) / 2, 0.5))(r * Math.sqrt((n - 2) / (1 - r * r)));
+    out.innerHTML = `<table class="ix-tbl"><tr><td>n</td><td>${n}</td></tr><tr><td>Pearson r</td><td><b>${Number.isFinite(r) ? f(r, 3) : "–"}</b></td></tr><tr><td>Τιμή p (ρ = 0)</td><td>${Number.isFinite(p) ? (p < 0.0001 ? "&lt; " + f(0.0001, 4) : f(p, 4)) : "–"}</td></tr><tr><td>Spearman</td><td>${Number.isFinite(rs) ? f(rs, 3) : "–"}</td></tr></table>`;
+  };
+  svg.on("click", e => { const [a, b] = d3.pointer(e, svg.node()), u = x.invert(a), v = y.invert(b); if (u >= 0 && u <= 11 && v >= 0 && v <= 11 && P.length < 60) { P.push([u, v]); draw(); } });
+  const btns = Object.entries(sets).map(([k, v]) => { const b = html`<button>${k}</button>`; b.onclick = () => { P = v.map(d => [...d]); draw(); }; return b; });
+  draw();
+  return html`<div><div>${btns}</div>${svg.node()}<div class="ix-note">Κλικ σε κενό σημείο: προσθήκη. Κλικ σε κουκκίδα: αφαίρεση.</div>${out}</div>`;
+}
+```
+:::
+
+- **Ακραίο σημείο.** Με τα 9 σημεία $r \approx `r fmm(r9, 2)`$. Αφαιρέστε το απομονωμένο σημείο πάνω δεξιά και γίνεται $r \approx `r fmm(r8, 2)`$. Όλη η «συσχέτιση» ήταν μία παρατήρηση.
+- **Καμπύλη.** Η $y$ καθορίζεται σχεδόν πλήρως από τη $x$, αλλά $r = 0$. Το $r$ βλέπει μόνο **ευθείες**.
+
+## Spearman: συσχέτιση με τάξεις
+
+Αν αντικαταστήσουμε κάθε τιμή με την τάξη της και υπολογίσουμε το $r$ των τάξεων, παίρνουμε τον συντελεστή του **Spearman**. Μετρά αν η σχέση είναι **μονότονη**, όχι απαραίτητα ευθεία, και επηρεάζεται πολύ λιγότερο από ακραίες τιμές. Είναι το αντίστοιχο των [μη παραμετρικών ελέγχων](../nonparametric-tests-wilcoxon-mann-whitney/index.qmd).
+
+## Συσχέτιση δεν σημαίνει αιτιότητα
+
+Αν οι $X$ και $Y$ συσχετίζονται, μπορεί
+
+- η $X$ να επηρεάζει την $Y$,
+- η $Y$ να επηρεάζει την $X$,
+- μια τρίτη μεταβλητή να επηρεάζει και τις δύο. Οι πωλήσεις παγωτού και οι πνιγμοί αυξάνονται μαζί, επειδή και τα δύο αυξάνονται το καλοκαίρι,
+- να πρόκειται για σύμπτωση, ιδίως αν ψάξαμε [πολλά ζεύγη](../p-hacking-multiple-testing/index.qmd).
+
+## Σύνοψη
+
+- $r = S_{xy}/\sqrt{S_{xx}S_{yy}}$, πάντα από −1 έως 1.
+- Μετρά μόνο τη γραμμική σχέση. Κοιτάμε πάντα και το διάγραμμα.
+- Έλεγχος $\rho = 0$: $t_0 = r\sqrt{n-2}/\sqrt{1-r^2}$ με $n-2$ βαθμούς ελευθερίας.
+- Σε μικρά δείγματα το $r$ είναι πολύ αβέβαιο, και συσχέτιση δεν σημαίνει αιτιότητα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz111 = [
+  {q: 'Μετατρέπουμε το ύψος από εκατοστά σε ίντσες. Τι παθαίνει το r με το βάρος;', opts: ['Μένει ίδιο', 'Διαιρείται με το 2,54', 'Αλλάζει πρόσημο'], ans: 0, why: 'Το r δεν εξαρτάται από τις μονάδες μέτρησης.'},
+  {q: 'Βρήκαμε r = 0. Τι συμπεραίνουμε;', opts: ['Δεν υπάρχει γραμμική τάση στο δείγμα', 'Οι μεταβλητές είναι ανεξάρτητες', 'Τα σημεία είναι τυχαία'], ans: 0, why: 'Μπορεί να υπάρχει ισχυρή μη γραμμική σχέση.'},
+  {q: 'Σε δείγμα 5000 ατόμων r = 0,05 με p < 0,001. Η σχέση είναι:', opts: ['στατιστικά σημαντική αλλά πολύ ασθενής', 'ισχυρή', 'μη σημαντική'], ans: 0, why: 'Με μεγάλο n και ένα μικρό r βγαίνει σημαντικό.'},
+  {q: 'Ποιος συντελεστής επηρεάζεται λιγότερο από μία ακραία τιμή;', opts: ['Ο Spearman', 'Ο Pearson', 'Το ίδιο και οι δύο'], ans: 0, why: 'Χρησιμοποιεί τάξεις αντί για τις ίδιες τις τιμές.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz111.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz111.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check111 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Για 5 ζεύγη δίνονται $\sum x_i = 25$, $\sum x_i^2 = 165$, $\sum y_i = 24$, $\sum y_i^2 = 134$ και $\sum x_i y_i = 144$. Υπολογίστε το $r$.
+
+```{ojs}
+//| echo: false
+check111(24 / Math.sqrt(40 * 18.8))
+```
+
+**3.** Σε δείγμα $n = 18$ βρήκαμε $r = 0{,}6$. Πόσο είναι το $t_0$ για την $H_0: \rho = 0$;
+
+```{ojs}
+//| echo: false
+check111(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $S_{xy} = 144 - 5 \cdot 5 \cdot 4{,}8 = 24$, $S_{xx} = 165 - 125 = 40$, $S_{yy} = 134 - 115{,}2 = 18{,}8$. Άρα $r = 24/\sqrt{752} \approx 0{,}875$.
+3. $0{,}6 \cdot \sqrt{16}/\sqrt{1 - 0{,}36} = 2{,}4/0{,}8 = 3$. Με 16 βαθμούς ελευθερίας $p \approx `r fmm(2 * pt(-3, 16), 3)`$, άρα απορρίπτουμε.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Συσχέτιση και παλινδρόμηση: το κουαρτέτο του Anscombe.*
