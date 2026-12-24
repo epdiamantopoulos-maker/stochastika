@@ -1,6 +1,9 @@
 project:
   type: website
   output-dir: _site
+  # ανακατευθύνσεις του Cloudflare Pages: αντιγράφεται στο _site
+  resources:
+    - _redirects
   # σχετικοί σύνδεσμοι στις ροές RSS → απόλυτοι (για R-bloggers κ.λπ.)
   # sitemap με τελικές διευθύνσεις και <link rel="canonical"> (Search Console)
   post-render:
