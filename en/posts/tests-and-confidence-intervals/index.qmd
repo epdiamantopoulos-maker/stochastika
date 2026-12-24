@@ -1,0 +1,248 @@
+---
+title: "Tests and confidence intervals: two sides of the same coin"
+description: "A 95% confidence interval contains exactly the values that a two-sided test at 5% does not reject. A short proof, an interactive p-value curve and common traps."
+date: 2027-04-15
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [confidence interval, hypothesis test, duality, p-value function, statistical significance, overlapping confidence intervals]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+ci <- t.test(x)$conf.int
+p0 <- t.test(x, mu = 500)$p.value
+pe <- t.test(x, mu = ci[1])$p.value
+zov <- 3 / sqrt(2)
+```
+
+Two researchers have the same data. One reports "$p = `r fmm(p0, 2)`$, we do not reject". The other reports "95% confidence interval from `r fmt(ci[1], 1)` to `r fmt(ci[2], 1)` grams". Do they disagree? No, they are saying the same thing. But the second one is saying more.
+
+## The equivalence
+
+We test $H_0: \mu = \mu_0$ against $H_1: \mu \ne \mu_0$ with a [t-test](../z-test-t-test-mean/index.qmd) at level $\alpha$. We do **not** reject when
+
+$$\left|\frac{\bar x - \mu_0}{s/\sqrt n}\right| < t_{n-1;\,\alpha/2}.$$
+
+Solve for $\mu_0$:
+
+$$\bar x - E < \mu_0 < \bar x + E,$$
+
+where
+
+$$E = t_{n-1;\,\alpha/2}\frac{s}{\sqrt n}.$$
+
+This is exactly the [confidence interval](../confidence-interval-mean-z-or-t/index.qmd) at level $1-\alpha$. So:
+
+::: {.callout-note}
+## Duality
+The two-sided test at level $\alpha$ rejects $H_0: \mu = \mu_0$ **if and only if** $\mu_0$ lies outside the confidence interval at level $1-\alpha$.
+:::
+
+Take care: what we look for in the interval is $\mu_0$, not the statistic $t_0$.
+
+The confidence interval is therefore the list of **all** the values $\mu_0$ that the data do not reject. A test answers for one value, the interval answers for all of them at once.
+
+## The p-value curve
+
+Ten packages have $\bar x = 495.8$ g and $s = 8.64$ g. For each possible $\mu_0$ we compute the p-value. Move $\mu_0$ and watch when the decision changes.
+
+::: {.ix-panel}
+::: {.ix-title}
+The test and the interval together
+:::
+
+```{ojs}
+//| echo: false
+viewof mu107 = Inputs.range([480, 512], {value: 500, step: 0.1, label: "Hypothetical value μ₀ (g)"})
+viewof lev107 = Inputs.radio([0.9, 0.95, 0.99], {value: 0.95, format: v => 100 * v + "%", label: "Confidence level"})
+viewof n107 = Inputs.radio([10, 40, 160], {value: 10, label: "Sample size"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec);
+  const m = 495.8, s = 8.638, n = n107, nu = n - 1, se = s / Math.sqrt(n), al = 1 - lev107;
+  const pv = mu0 => { const t = (m - mu0) / se; return ibeta(nu / (nu + t * t), nu / 2, 0.5); };
+  // κρίσιμη τιμή t με διχοτόμηση
+  let a = 0, b = 50; for (let i = 0; i < 60; i++) { const c = (a + b) / 2; if (ibeta(nu / (nu + c * c), nu / 2, 0.5) > al) a = c; else b = c; }
+  const lo = m - a * se, hi = m + a * se, p = pv(mu107), rej = p <= al;
+  const W = 460, H = 220, B = H - 40, x = d3.scaleLinear([480, 512], [36, W - 10]), y = d3.scaleLinear([0, 1], [B, 14]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const L = Math.max(480, lo), U = Math.min(512, hi);
+  svg.append("rect").attr("x", x(L)).attr("width", x(U) - x(L)).attr("y", 14).attr("height", B - 14).attr("fill", "#9ecae1").attr("opacity", 0.35);
+  svg.append("path").attr("d", d3.line()(d3.range(480, 512.01, 0.1).map(v => [x(v), y(pv(v))]))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  svg.append("line").attr("x1", 36).attr("x2", W - 10).attr("y1", y(al)).attr("y2", y(al)).attr("stroke", "#c62828").attr("stroke-dasharray", "6 3").attr("stroke-width", 1.6);
+  svg.append("line").attr("x1", 36).attr("x2", W - 10).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", x(L)).attr("x2", x(U)).attr("y1", B).attr("y2", B).attr("stroke", "#4e79a7").attr("stroke-width", 6);
+  svg.append("line").attr("x1", x(mu107)).attr("x2", x(mu107)).attr("y1", y(p)).attr("y2", B).attr("stroke", "#f28e2b").attr("stroke-width", 2);
+  svg.append("circle").attr("cx", x(mu107)).attr("cy", y(p)).attr("r", 6).attr("fill", "#f28e2b");
+  [480, 490, 500, 510].forEach(v => svg.append("text").attr("x", x(v)).attr("y", B + 18).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  [0, 0.5, 1].forEach(v => svg.append("text").attr("x", 30).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(String(v).replace(".", dec)));
+  svg.append("text").attr("x", W / 2).attr("y", H - 5).attr("text-anchor", "middle").style("font", "14px sans-serif").text("μ₀");
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#4e79a7">━</span> p-value for each μ₀ &nbsp; <span style="color:#c62828">╍</span> α = ${f(al, 2)} &nbsp; <span style="color:#9ecae1">■</span> confidence interval</div>
+    <table class="ix-tbl"><tr><td>${100 * lev107}% interval</td><td>(${f(lo, 2)} · ${f(hi, 2)})</td></tr>
+    <tr><td>Is μ₀ in the interval?</td><td>${mu107 >= lo && mu107 <= hi ? "yes" : "no"}</td></tr>
+    <tr><td>p-value</td><td><b>${p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4)}</b></td></tr>
+    <tr><td>Decision</td><td>${rej ? html`<span class="ix-no">reject H₀</span>` : html`<span class="ix-ok">do not reject H₀</span>`}</td></tr></table></div>`;
+}
+```
+:::
+
+The curve crosses the $\alpha$ line exactly at the ends of the interval. At the centre, $\mu_0 = \bar x$, the p-value is 1. With a larger $n$ the curve narrows, and at the 99% level the interval widens, because it is harder to reject.
+
+## In R
+
+```{r}
+#| label: dual
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+ci <- t.test(x)$conf.int
+ci
+t.test(x, mu = 500)$p.value
+# at the end of the interval the p-value is exactly 0.05
+t.test(x, mu = ci[1])$p.value
+```
+
+## What the interval adds
+
+Suppose that a difference below 2 units has no practical importance, and we test whether the difference is 0.
+
+| 95% interval | p < 0.05? | What we learned |
+|---|---|---|
+| (0.1 · 0.5) | yes | there is a difference, but a trivial one |
+| (3 · 6) | yes | there is a difference and it matters |
+| (−0.4 · 0.6) | no | if there is a difference, it is trivial |
+| (−4 · 9) | no | we learned almost nothing |
+
+The last two rows share the same decision and mean completely different things. On its own, the [p-value](../p-value/index.qmd) cannot tell them apart.
+
+## Three traps
+
+**1. One-sided tests.** The duality links the two-sided test with the usual interval. A one-sided test corresponds to a one-sided interval, for example $(\bar x - t_{n-1;\,\alpha}\, s/\sqrt n,\ +\infty)$ for $H_1: \mu > \mu_0$.
+
+**2. Overlapping intervals.** Two groups have means 0 and 3, each with standard error 1. The 95% intervals are about (−1.96 · 1.96) and (1.04 · 4.96), and they **overlap**. Yet for the difference $z_0 = 3/\sqrt{1^2 + 1^2} = `r fmm(zov, 2)`$ and $p = `r fmm(2 * pnorm(-zov), 3)`$: the difference is significant. Always look at the interval **of the difference**.
+
+**3. Proportions.** The [one-proportion z-test](../proportion-z-tests/index.qmd) computes the standard error from $p_0$, while the Wald interval uses $\hat p$. In borderline cases they may disagree. The interval that matches the z-test exactly is the [Wilson interval](../confidence-intervals-variance-proportion/index.qmd).
+
+## Summary
+
+- We reject $H_0: \mu = \mu_0$ (two-sided, level $\alpha$) exactly when $\mu_0$ is outside the interval at level $1-\alpha$.
+- The interval collects all the values that are not rejected.
+- It also shows the size of the effect and the precision of the estimate.
+- To compare two groups you need the interval of the difference.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz107 = [
+  {q: 'The 95% interval for μ is (12 · 18). What about H₀: μ = 20 (two-sided, 5%)?', opts: ['It is rejected', 'It is not rejected', 'We cannot tell'], ans: 0, why: '20 lies outside the interval.'},
+  {q: 'For some other H₀ we found p = 0.03. Does the 99% interval contain μ₀?', opts: ['Yes, because p > 0.01', 'No, because p < 0.05', 'Only if n > 30'], ans: 0, why: 'At the 1% level we do not reject, so μ₀ is inside the 99% interval.'},
+  {q: 'The 95% intervals of two groups overlap slightly. The difference in means:', opts: ['may be significant', 'is certainly not significant', 'is certainly significant'], ans: 0, why: 'You need the interval of the difference.'},
+  {q: 'Which result shows that any difference is negligible (threshold 2 units)?', opts: ['95% interval (−0.4 · 0.6)', '95% interval (−4 · 9)', 'p = 0.40'], ans: 0, why: 'All compatible values are smaller than 2 units.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz107.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz107.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check107 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A sample of $n = 25$ with known $\sigma = 10$ gives $\bar x = 50$. What is the lower end of the 95% interval?
+
+```{ojs}
+//| echo: false
+check107(46.08)
+```
+
+**3.** In the same sample, what is the two-sided p-value for $\mu_0$ equal to that end?
+
+```{ojs}
+//| echo: false
+check107(0.05)
+```
+
+**4.** Two estimates differ by 5 and have standard errors 1.5 and 2. What is $z_0$ for the difference?
+
+```{ojs}
+//| echo: false
+check107(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $50 - 1.96 \cdot 10/\sqrt{25} = 46.08$.
+3. Exactly 0.05: at the ends of the 95% interval the p-value equals $\alpha$.
+4. $5/\sqrt{1.5^2 + 2^2} = 5/2.5 = 2$. Significant at 5%, although the two 95% intervals overlap.
+:::
+
+---
+
+**Next article:** *Analysis of variance (ANOVA): comparing more than two means.*

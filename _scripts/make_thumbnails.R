@@ -1043,6 +1043,31 @@ thumbs[["chi-square-goodness-of-fit-independence"]] <- function() {
   segments(0.4, 20, 6.6, 20, lwd = 6, lty = 2, col = ink)
   segments(0.4, 0, 6.6, 0, lwd = 4, col = ink)
 }
+thumbs[["nonparametric-tests-wilcoxon-mann-whitney"]] <- function() {
+  g <- c(2, 2, 2, 1, 2, 1, 2, 1, 1, 1)
+  blank(c(0.4, 10.6), c(0, 10.8))
+  rect(1:10 - 0.38, 0, 1:10 + 0.38, 1:10, col = col[c("blue", "orange")][g], border = NA)
+  segments(0.4, 0, 10.6, 0, lwd = 4, col = ink)
+}
+thumbs[["tests-and-confidence-intervals"]] <- function() {
+  x <- seq(-4, 4, 0.01); p <- 2 * pnorm(-abs(x))
+  blank(c(-4, 4), c(-0.08, 1.05))
+  k <- abs(x) <= 1.96
+  polygon(c(-1.96, x[k], 1.96), c(0, p[k], 0), col = a(col["blue"], 0.35), border = NA)
+  lines(x, p, lwd = 7, col = col["blue"])
+  segments(-4, 0.05, 4, 0.05, lwd = 4, lty = 2, col = col["red"])
+  segments(-1.96, 0, 1.96, 0, lwd = 16, col = col["blue"])
+  segments(2.8, 0, 2.8, 0.4, lwd = 6, col = col["orange"]); points(2.8, 0.4, pch = 19, cex = 4, col = col["orange"])
+}
+thumbs[["one-way-anova"]] <- function() {
+  set.seed(3); m <- c(7, 9, 6)
+  blank(c(0.4, 3.6), c(4, 11.5))
+  segments(0.5, mean(m), 3.5, mean(m), lwd = 5, lty = 2, col = ink)
+  for (i in 1:3) {
+    points(i + runif(12, -0.22, 0.22), m[i] + scale(rnorm(12)) * 0.8, pch = 19, cex = 2.6, col = a(col[c("blue", "orange", "green")][i], 0.6))
+    segments(i - 0.33, m[i], i + 0.33, m[i], lwd = 10, col = col[c("blue", "orange", "green")][i])
+  }
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

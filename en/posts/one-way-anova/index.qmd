@@ -1,0 +1,262 @@
+---
+title: "Analysis of variance (ANOVA): comparing more than two means"
+description: "How to compare three or more means with a single test: splitting the variability, the F statistic, Tukey's test, an interactive example and R."
+date: 2027-04-16
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [ANOVA, one-way analysis of variance, F-test, Tukey HSD, comparing means, aov, Kruskal-Wallis]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+score <- c(6, 7, 8, 7, 8, 9, 9, 10, 5, 6, 6, 7)
+method <- factor(rep(c("A", "B", "C"), each = 4))
+fit <- aov(score ~ method); an <- summary(fit)[[1]]
+F0 <- an[1, 4]; p <- an[1, 5]
+tk <- TukeyHSD(fit)$method
+```
+
+Three teaching methods, three groups of students. Do the mean scores differ? We could run a [t-test](../two-sample-t-tests/index.qmd) for each pair. With 3 groups that is 3 tests, with 6 groups it is 15, and the chance of a false finding [grows quickly](../p-hacking-multiple-testing/index.qmd). **Analysis of variance** answers with a single test.
+
+## The idea
+
+We have $k$ independent groups of sizes $n_1, \dots, n_k$ and $N$ observations in total. We test
+
+$$H_0: \mu_1 = \mu_2 = \dots = \mu_k$$
+
+against $H_1$: at least two means differ.
+
+Sample means will always differ a little, by chance. The question is whether they differ **more than the spread within the groups can explain**. That is why a test about means is called analysis of *variance*.
+
+## Splitting the variability
+
+If $\bar x_i$ is the mean of group $i$ and $\bar x$ the grand mean, the total variability splits into two parts:
+
+$$SS_T = \sum_{i,j}(x_{ij} - \bar x)^2 = SS_B + SS_W,$$
+
+where
+
+$$SS_B = \sum_i n_i(\bar x_i - \bar x)^2,$$
+
+$$SS_W = \sum_{i,j}(x_{ij} - \bar x_i)^2.$$
+
+$SS_B$ measures the variability **between** the groups and $SS_W$ the variability **within** them. We divide by the degrees of freedom and take the ratio
+
+$$F_0 = \frac{SS_B/(k-1)}{SS_W/(N-k)}.$$
+
+If $H_0$ holds, $F_0$ follows the [distribution](../chi-square-t-f-distributions/index.qmd) $F(k-1,\ N-k)$ and is usually close to 1. Large values are evidence against $H_0$, so we look only at the **right** tail.
+
+## An example by hand
+
+| Method | Scores | Mean |
+|---|---|---|
+| A | 6, 7, 8, 7 | 7 |
+| B | 8, 9, 9, 10 | 9 |
+| C | 5, 6, 6, 7 | 6 |
+
+The grand mean is $22/3 \approx 7.33$. Then
+
+$$SS_B = 4\left(\tfrac{1}{9} + \tfrac{25}{9} + \tfrac{16}{9}\right) = \tfrac{56}{3},$$
+
+$$SS_W = 2 + 2 + 2 = 6,$$
+
+$$F_0 = \frac{(56/3)/2}{6/9} = `r fmm(F0, 0)`.$$
+
+From $F(2, 9)$ we get $p = `r fmm(p, 4)`$. We reject $H_0$: the methods do not all have the same mean score.
+
+## Try it
+
+Change the means, the spread within the groups and the group size. The coloured bar shows how the total variability is shared.
+
+::: {.ix-panel}
+::: {.ix-title}
+Between or within the groups?
+:::
+
+```{ojs}
+//| echo: false
+viewof ma108 = Inputs.range([0, 20], {value: 7, step: 0.5, label: "Mean of A"})
+viewof mb108 = Inputs.range([0, 20], {value: 9, step: 0.5, label: "Mean of B"})
+viewof mc108 = Inputs.range([0, 20], {value: 6, step: 0.5, label: "Mean of C"})
+viewof sd108 = Inputs.range([0.5, 6], {value: 2, step: 0.1, label: "Standard deviation within groups"})
+viewof n108 = Inputs.radio([4, 10, 30], {value: 10, label: "People per group"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec), n = n108, k = 3, M = [ma108, mb108, mc108];
+  // σταθερές αποκλίσεις με μέση τιμή 0 και τυπική απόκλιση 1, ώστε να αλλάζουν μόνο οι ρυθμίσεις
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const G = M.map(m => { const e = d3.range(n).map(() => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd())), a = d3.mean(e), s = d3.deviation(e); return e.map(v => m + sd108 * (v - a) / s); });
+  const g = d3.mean(M), SSB = n * d3.sum(M, m => (m - g) ** 2), SSW = k * (n - 1) * sd108 ** 2, d1 = k - 1, d2 = k * (n - 1);
+  const F = (SSB / d1) / (SSW / d2), p = ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2), eta = SSB / (SSB + SSW);
+  const W = 460, H = 200, col = ["#4e79a7", "#f28e2b", "#59a14f"], lo = Math.min(0, d3.min(G.flat())), hi = Math.max(20, d3.max(G.flat()));
+  const x = d3.scaleLinear([lo, hi], [44, W - 12]), y = i => 34 + i * 48;
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("line").attr("x1", x(g)).attr("x2", x(g)).attr("y1", 10).attr("y2", H - 34).attr("stroke", "#333").attr("stroke-dasharray", "5 3");
+  G.forEach((v, i) => { svg.append("text").attr("x", 14).attr("y", y(i) + 5).style("font", "600 15px sans-serif").attr("fill", col[i]).text("ABC"[i]);
+    svg.append("line").attr("x1", x(g)).attr("x2", x(M[i])).attr("y1", y(i)).attr("y2", y(i)).attr("stroke", col[i]).attr("stroke-width", 3);
+    v.forEach((t, j) => svg.append("circle").attr("cx", x(t)).attr("cy", y(i) + ((j % 5) - 2) * 4).attr("r", 4).attr("fill", col[i]).attr("opacity", 0.5));
+    svg.append("line").attr("x1", x(M[i])).attr("x2", x(M[i])).attr("y1", y(i) - 17).attr("y2", y(i) + 17).attr("stroke", col[i]).attr("stroke-width", 4); });
+  x.ticks(6).forEach(v => svg.append("text").attr("x", x(v)).attr("y", H - 14).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(v));
+  const bar = html`<div style="display:flex;height:16px;max-width:580px;border-radius:4px;overflow:hidden;margin-top:6px"><div style="width:${100 * eta}%;background:#c62828"></div><div style="flex:1;background:#9ecae1"></div></div>`;
+  return html`<div>${svg.node()}${bar}
+    <div class="ix-note">┆ grand mean &nbsp; <span style="color:#c62828">■</span> between &nbsp; <span style="color:#9ecae1">■</span> within</div>
+    <table class="ix-tbl"><tr><th></th><th>SS</th><th>df</th><th>MS</th></tr>
+    <tr><td>between</td><td>${f(SSB, 1)}</td><td>${d1}</td><td>${f(SSB / d1, 2)}</td></tr>
+    <tr><td>within</td><td>${f(SSW, 1)}</td><td>${d2}</td><td>${f(SSW / d2, 2)}</td></tr></table>
+    <div class="ix-note">F = <b>${f(F, 2)}</b> &nbsp; p ${p < 0.0001 ? "< " + f(0.0001, 4) : "= " + f(p, 4)} &nbsp; η² = ${f(eta, 2)} &nbsp; ${p <= 0.05 ? html`<span class="ix-no">reject H₀</span>` : html`<span class="ix-ok">do not reject H₀</span>`}</div></div>`;
+}
+```
+:::
+
+Keep the means fixed and raise the standard deviation from 2 to 4: the same differences drown in the noise. With 30 people per group they become visible again.
+
+$\eta^2 = SS_B/SS_T$ is the share of the variability explained by the groups, an **effect size** to report with the p-value.
+
+## Which groups differ?
+
+ANOVA says there is a difference somewhere, not where. After a significant result we make pairwise comparisons with a **correction**. The usual choice is **Tukey's HSD** test, which keeps the family-wise error at $\alpha$.
+
+```{r}
+#| label: aov
+score <- c(6, 7, 8, 7,  8, 9, 9, 10,  5, 6, 6, 7)
+method <- factor(rep(c("A", "B", "C"), each = 4))
+fit <- aov(score ~ method)
+summary(fit)
+TukeyHSD(fit)$method
+```
+
+B beats A ($p = `r fmm(tk["B-A", 4], 3)`$) and C ($p = `r fmm(tk["C-B", 4], 3)`$). For A and C no significant difference was found ($p = `r fmm(tk["C-A", 4], 2)`$).
+
+## Assumptions
+
+- **Independent** observations. Repeated measurements on the same people need a different model.
+- **Normality** within the groups. Check it on the residuals $x_{ij} - \bar x_i$ with a [QQ-plot](../normality-tests-qq-plot/index.qmd).
+- **Equal variances.** If this fails, `oneway.test()` applies Welch's correction.
+
+If normality is untenable, the nonparametric alternative is the **Kruskal–Wallis** test, `kruskal.test()`, which generalises [Mann–Whitney](../nonparametric-tests-wilcoxon-mann-whitney/index.qmd).
+
+With only two groups, ANOVA coincides with the two-sided pooled t-test: $F_0 = t_0^2$.
+
+## Summary
+
+- One test for $k$ means, instead of many t-tests.
+- $F_0$: variability between the groups over variability within them.
+- Degrees of freedom $k-1$ and $N-k$, right tail.
+- A significant result is followed by corrected comparisons, such as Tukey's.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz108 = [
+  {q: 'An ANOVA with four groups gave p = 0.01. What do we conclude?', opts: ['At least two means differ', 'All the means differ from each other', 'The variances differ'], ans: 0, why: 'Finding which ones differ takes pairwise comparisons.'},
+  {q: 'If H₀ holds, roughly where do we expect F₀?', opts: ['Close to 1', 'Close to 0', 'Above 4'], ans: 0, why: 'Numerator and denominator then estimate the same variance.'},
+  {q: 'Why not simply run all the pairwise t-tests?', opts: ['The chance of a false finding grows', 'The t-test does not accept small samples', 'The mean cannot be computed'], ans: 0, why: 'It is the multiple testing problem.'},
+  {q: 'The standard deviation within the groups doubles and the means stay the same. F₀:', opts: ['is divided by four', 'doubles', 'stays the same'], ans: 0, why: 'The denominator is a variance, so it becomes four times larger.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz108.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz108.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check108 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Four groups have 10 people each. How many degrees of freedom does the denominator have?
+
+```{ojs}
+//| echo: false
+check108(36)
+```
+
+**3.** In the same groups, $SS_B = 30$ and $SS_W = 72$. What is $F_0$?
+
+```{ojs}
+//| echo: false
+check108(5)
+```
+
+**4.** With two groups the pooled t-test gave $t_0 = -3$. What would the ANOVA $F_0$ be?
+
+```{ojs}
+//| echo: false
+check108(9)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $N - k = 40 - 4 = 36$.
+3. $F_0 = (30/3)/(72/36) = 10/2 = 5$.
+4. $F_0 = t_0^2 = 9$.
+:::
+
+---
+
+**Next article:** *Worked problems: hypothesis testing.*

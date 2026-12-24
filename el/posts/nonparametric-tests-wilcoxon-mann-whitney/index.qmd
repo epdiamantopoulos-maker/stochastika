@@ -1,0 +1,291 @@
+---
+title: "Μη παραμετρικοί έλεγχοι: Wilcoxon και Mann–Whitney"
+description: "Τι κάνουμε όταν το t-test δεν ταιριάζει: προσημικός έλεγχος, Wilcoxon για ένα δείγμα ή ζεύγη και Mann–Whitney για δύο ομάδες, με τάξεις, διαδραστικό υπολογιστή και R."
+date: 2027-04-14
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [μη παραμετρικοί έλεγχοι, Wilcoxon, Mann-Whitney, προσημικός έλεγχος, sign test, τάξεις, wilcox.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+sg <- binom.test(3, 9)$p.value
+ws <- wilcox.test(x, mu = 500, exact = FALSE)
+A <- c(12, 15, 17, 21, 30); B <- c(8, 10, 11, 14, 16)
+mw <- wilcox.test(A, B)
+pw <- function(r, d) { p <- replicate(4000, { a <- r(20) + d; b <- r(20)
+  c(t.test(a, b)$p.value, wilcox.test(a, b)$p.value) }); rowMeans(p <= 0.05) }
+pn <- pw(rnorm, 0.8); ph <- pw(function(n) rt(n, 2), 1.2)
+```
+
+Πέντε παρατηρήσεις, μία από αυτές τεράστια. Ή απαντήσεις σε κλίμακα από 1 έως 5. Σε τέτοιες περιπτώσεις το [t-test](../z-test-t-test-mean/index.qmd) στηρίζεται σε προϋποθέσεις που δεν μπορούμε να υπερασπιστούμε. Οι **μη παραμετρικοί** έλεγχοι χρησιμοποιούν μόνο τα πρόσημα ή τη **σειρά** των παρατηρήσεων, και δεν απαιτούν κανονική κατανομή.
+
+## Ο προσημικός έλεγχος
+
+Ελέγχουμε $H_0: \delta = \delta_0$ για τη **διάμεσο** $\delta$ ενός συνεχούς πληθυσμού. Αν ισχύει η $H_0$, κάθε παρατήρηση είναι πάνω από το $\delta_0$ με πιθανότητα 1/2. Το πλήθος $S$ των παρατηρήσεων πάνω από το $\delta_0$ ακολουθεί τότε τη [διωνυμική](../binomial-distribution/index.qmd) $B(n, 1/2)$. Παρατηρήσεις ίσες με $\delta_0$ τις αφαιρούμε.
+
+**Παράδειγμα: συσκευασίες.** Τα βάρη είναι 490, 503, 499, 492, 500, 501, 489, 478, 498 και 508 γραμμάρια, και $\delta_0 = 500$. Μία τιμή είναι ίση με 500. Από τις υπόλοιπες 9, οι 3 είναι μεγαλύτερες, άρα
+
+$$p = 2\,P(B(9, 1/2) \le 3) = `r fmm(sg, 3)`.$$
+
+Δεν απορρίπτουμε την $H_0$. Ο έλεγχος είναι απλός, αλλά αγνοεί **πόσο** απέχει κάθε τιμή από το 500.
+
+## Wilcoxon για ένα δείγμα ή για ζεύγη
+
+Ο έλεγχος προσημασμένων τάξεων του Wilcoxon κρατά περισσότερη πληροφορία:
+
+1. Υπολογίζουμε τις διαφορές $d_i = x_i - \delta_0$ και αφαιρούμε τα μηδενικά.
+2. Διατάσσουμε τις απόλυτες τιμές $|d_i|$ και δίνουμε **τάξεις** 1, 2, 3, … Σε ισοβαθμίες παίρνουμε τη μέση τάξη.
+3. Το στατιστικό $W^+$ είναι το άθροισμα των τάξεων των θετικών διαφορών.
+
+Στο παράδειγμα οι θετικές διαφορές είναι 1, 3 και 8, με τάξεις 1,5, 4 και 5,5. Άρα $W^+ = `r fmm(ws$statistic, 0)`$, ενώ το άθροισμα όλων των τάξεων είναι 45. Η τιμή p είναι περίπου `r fmt(ws$p.value, 2)`.
+
+Για **ζευγαρωτές** παρατηρήσεις εφαρμόζουμε το ίδιο στις διαφορές «μετά − πριν». Προϋπόθεση είναι οι διαφορές να έχουν περίπου **συμμετρική** κατανομή.
+
+## Mann–Whitney για δύο ομάδες
+
+Για δύο ανεξάρτητα δείγματα η ερώτηση γίνεται: οι τιμές της ομάδας Α τείνουν να είναι μεγαλύτερες; Συγκρίνουμε κάθε τιμή της Α με κάθε τιμή της Β:
+
+$$U = \text{πλήθος ζευγών με } x_i > y_j,$$
+
+όπου κάθε ισοβαθμία μετρά 1/2. Ισοδύναμα, $U = R_A - n_1(n_1+1)/2$, με $R_A$ το άθροισμα των τάξεων της Α στο ενωμένο δείγμα. Αν οι δύο κατανομές ταυτίζονται, το $U$ αναμένεται κοντά στο $n_1 n_2/2$. Το $U/(n_1 n_2)$ εκτιμά την πιθανότητα μια τυχαία τιμή της Α να ξεπερνά μια τυχαία τιμή της Β.
+
+Ο έλεγχος λέγεται και **Wilcoxon για δύο δείγματα** (rank-sum).
+
+## Δοκιμάστε το
+
+Πέντε χρήστες δοκίμασαν την έκδοση Α μιας εφαρμογής και πέντε άλλοι τη Β. Μετρήσαμε τα λεπτά που χρειάστηκαν. Γράψτε τις δικές σας τιμές, χωρισμένες με κενά.
+
+::: {.ix-panel}
+::: {.ix-title}
+Τάξεις και έλεγχος Mann–Whitney
+:::
+
+```{ojs}
+//| echo: false
+viewof a106 = Inputs.text({value: "12 15 17 21 30", label: "Ομάδα Α", submit: false})
+viewof b106 = Inputs.text({value: "8 10 11 14 16", label: "Ομάδα Β", submit: false})
+viewof out106 = Inputs.radio([1, 2, 10], {value: 1, format: v => "× " + v, label: "Μεγαλύτερη τιμή της Α"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec), pf = p => p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4);
+  const read = s => s.trim().split(/[\s;]+/).filter(t => t).map(t => Number(t.replace(",", ".")));
+  const A = read(a106), Bv = read(b106);
+  if (A.length < 3 || Bv.length < 3 || A.length > 20 || Bv.length > 20 || [...A, ...Bv].some(v => !Number.isFinite(v))) return html`<div class="ix-note">Γράψτε από 3 έως 20 αριθμούς σε κάθε ομάδα, χωρισμένους με κενά.</div>`;
+  A[A.indexOf(d3.max(A))] *= out106;
+  const n1 = A.length, n2 = Bv.length, n = n1 + n2;
+  // μέσες τάξεις για ίσες τιμές
+  const all = [...A.map(v => ({v, g: 0})), ...Bv.map(v => ({v, g: 1}))].sort((x, y) => x.v - y.v);
+  let ties = 0;
+  for (let i = 0; i < n;) { let j = i; while (j < n && all[j].v === all[i].v) j++; for (let k = i; k < j; k++) all[k].r = (i + 1 + j) / 2; ties += (j - i) ** 3 - (j - i); i = j; }
+  const R1 = d3.sum(all.filter(d => d.g === 0), d => d.r), U = R1 - n1 * (n1 + 1) / 2;
+  let p, exact = ties === 0;
+  if (exact) {
+    // πλήθος διατάξεων ανά τιμή του U (συντελεστές του διωνύμου του Gauss)
+    let c = Array.from({length: n1 + 1}, () => new Float64Array(n1 * n2 + 1)); c[0][0] = 1;
+    for (let r = 1; r <= n; r++) for (let k = Math.min(r, n1); k >= 1; k--) for (let u = n1 * n2; u >= r - k; u--) c[k][u] += c[k - 1][u - (r - k)];
+    const w = c[n1], tot = d3.sum(w); let lo = 0, hi = 0;
+    w.forEach((x, u) => { if (u <= U) lo += x; if (u >= U) hi += x; });
+    p = Math.min(1, 2 * Math.min(lo, hi) / tot);
+  } else {
+    const s = Math.sqrt(n1 * n2 / 12 * (n + 1 - ties / (n * (n - 1))));
+    p = s > 0 ? Math.min(1, 2 * upper(Math.max(0, Math.abs(U - n1 * n2 / 2) - 0.5) / s)) : 1;
+  }
+  const v1 = d3.variance(A) / n1, v2 = d3.variance(Bv) / n2;
+  let pt = NaN;
+  if (v1 + v2 > 0) { const t = (d3.mean(A) - d3.mean(Bv)) / Math.sqrt(v1 + v2), nu = (v1 + v2) ** 2 / (v1 ** 2 / (n1 - 1) + v2 ** 2 / (n2 - 1)); pt = ibeta(nu / (nu + t * t), nu / 2, 0.5); }
+  const W = 460, H = 96, col = ["#4e79a7", "#f28e2b"], x = d3.scaleLinear([1, n], [24, W - 24]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("line").attr("x1", 10).attr("x2", W - 10).attr("y1", 48).attr("y2", 48).attr("stroke", "#999");
+  const fs = n > 24 ? 9 : n > 14 ? 11 : 14;
+  all.forEach((d, i) => { svg.append("circle").attr("cx", x(i + 1)).attr("cy", 48).attr("r", n > 24 ? 5 : 8).attr("fill", col[d.g]);
+    svg.append("text").attr("x", x(i + 1)).attr("y", 26 - (n > 14 && i % 2 ? 12 : 0)).attr("text-anchor", "middle").style("font", `${fs}px sans-serif`).text(String(+d.v.toFixed(2)).replace(".", dec));
+    svg.append("text").attr("x", x(i + 1)).attr("y", 76 + (n > 14 && i % 2 ? 12 : 0)).attr("text-anchor", "middle").style("font", `600 ${fs}px sans-serif`).attr("fill", col[d.g]).text(String(d.r).replace(".", dec)); });
+  return html`<div>${svg.node()}
+    <div class="ix-note">Πάνω οι τιμές, κάτω οι τάξεις. &nbsp; <span style="color:#4e79a7">●</span> A &nbsp; <span style="color:#f28e2b">●</span> B</div>
+    <table class="ix-tbl"><tr><td>U</td><td>${String(U).replace(".", dec)} από ${n1 * n2}</td></tr>
+    <tr><td>Εκτίμηση P(Α > Β)</td><td>${f(U / (n1 * n2), 2)}</td></tr>
+    <tr><td>Mann–Whitney: p ${exact ? "(ακριβής)" : "(προσέγγιση)"}</td><td><b>${pf(p)}</b></td></tr>
+    <tr><td>Welch t-test: p</td><td>${Number.isFinite(pt) ? pf(pt) : "–"}</td></tr></table></div>`;
+}
+```
+:::
+
+Πολλαπλασιάστε τη μεγαλύτερη τιμή της Α με το 10. Η τάξη της μένει 10, οπότε ο Mann–Whitney δίνει ακριβώς το ίδιο αποτέλεσμα. Στο t-test, αντίθετα, η διαφορά των μέσων μεγαλώνει, αλλά η τυπική απόκλιση μεγαλώνει ακόμη περισσότερο και η τιμή p **ανεβαίνει**.
+
+## Σε R
+
+```{r}
+#| label: np-r
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+# προσημικός: 3 από τις 9 τιμές πάνω από 500
+binom.test(3, 9)$p.value
+# Wilcoxon για ένα δείγμα
+wilcox.test(x, mu = 500, exact = FALSE)$p.value
+# Mann–Whitney (το U εμφανίζεται ως W)
+A <- c(12, 15, 17, 21, 30)
+B <- c(8, 10, 11, 14, 16)
+wilcox.test(A, B)
+```
+
+Για ζεύγη γράφουμε `wilcox.test(μετά, πριν, paired = TRUE)`. Με ισοβαθμίες ή μηδενικές διαφορές η R χρησιμοποιεί κανονική προσέγγιση.
+
+## Χάνουμε σε ισχύ;
+
+Λιγότερο από όσο νομίζουμε. Σε κανονικούς πληθυσμούς η ασυμπτωτική σχετική αποτελεσματικότητα του Mann–Whitney ως προς το t-test είναι $3/\pi \approx 0{,}955$. Σε κατανομές με βαριές ουρές μπορεί να είναι πολύ ισχυρότερος. Σε προσομοίωση με 20 παρατηρήσεις ανά ομάδα:
+
+```{r}
+#| label: power
+#| eval: false
+pw <- function(r, d) {
+  p <- replicate(4000, {
+    a <- r(20) + d; b <- r(20)
+    c(t = t.test(a, b)$p.value,
+      wilcoxon = wilcox.test(a, b)$p.value)
+  })
+  rowMeans(p <= 0.05)
+}
+pw(rnorm, 0.8)
+pw(function(n) rt(n, 2), 1.2)
+```
+
+| Πληθυσμός | t-test | Mann–Whitney |
+|---|---|---|
+| Κανονικός | `r fmt(100 * pn[1], 0)`% | `r fmt(100 * pn[2], 0)`% |
+| $t(2)$, βαριές ουρές | `r fmt(100 * ph[1], 0)`% | `r fmt(100 * ph[2], 0)`% |
+
+## Τι να προσέξουμε
+
+- **Όχι «χωρίς προϋποθέσεις».** Η ανεξαρτησία των παρατηρήσεων χρειάζεται πάντα.
+- **Ο Mann–Whitney δεν είναι γενικά έλεγχος διαμέσων.** Γίνεται, αν οι δύο κατανομές έχουν το ίδιο σχήμα και διαφέρουν μόνο στη θέση.
+- **Πολύ μικρά δείγματα** δεν φτάνουν ποτέ στο 5%. Με 3 και 3 παρατηρήσεις, η μικρότερη δίπλευρη τιμή p είναι $2/20 = 0{,}1$.
+- Δεν δοκιμάζουμε και τους δύο ελέγχους για να κρατήσουμε τον «καλύτερο»: αυτό είναι [p-hacking](../p-hacking-multiple-testing/index.qmd).
+
+## Σύνοψη
+
+- Προσημικός έλεγχος: μόνο πρόσημα, διωνυμική $B(n, 1/2)$.
+- Wilcoxon: τάξεις των διαφορών, για ένα δείγμα ή ζεύγη.
+- Mann–Whitney: τάξεις στο ενωμένο δείγμα, για δύο ανεξάρτητες ομάδες.
+- Αντέχουν σε ακραίες τιμές και χάνουν ελάχιστη ισχύ όταν ο πληθυσμός είναι κανονικός.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz106 = [
+  {q: 'Μετρήσαμε την πίεση 12 ασθενών πριν και μετά από μια θεραπεία. Ποιος μη παραμετρικός έλεγχος ταιριάζει;', opts: ['Wilcoxon προσημασμένων τάξεων', 'Mann–Whitney', 'Έλεγχος χ² ανεξαρτησίας'], ans: 0, why: 'Οι παρατηρήσεις είναι ζευγαρωτές.'},
+  {q: 'Η μεγαλύτερη παρατήρηση γράφτηκε κατά λάθος 1000 αντί για 100. Τι παθαίνει το U;', opts: ['Τίποτα, η τάξη της δεν αλλάζει', 'Δεκαπλασιάζεται', 'Μηδενίζεται'], ans: 0, why: 'Το U εξαρτάται μόνο από τη σειρά των τιμών.'},
+  {q: 'Δύο ομάδες των 10 ατόμων έχουν U = 50. Τι σημαίνει;', opts: ['Καμία ένδειξη διαφοράς, U = n₁n₂/2', 'Η Α είναι πάντα μεγαλύτερη', 'Οι διάμεσοι διαφέρουν κατά 50'], ans: 0, why: 'Η αναμενόμενη τιμή υπό την H₀ είναι 10 · 10/2 = 50.'},
+  {q: 'Ποια προϋπόθεση χρειάζονται και οι μη παραμετρικοί έλεγχοι;', opts: ['Ανεξάρτητες παρατηρήσεις', 'Κανονικό πληθυσμό', 'Δείγμα πάνω από 30'], ans: 0, why: 'Χωρίς ανεξαρτησία, η τιμή p δεν έχει νόημα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz106.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz106.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check106 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Και οι 8 μη μηδενικές διαφορές ενός δείγματος είναι θετικές. Ποια είναι η δίπλευρη τιμή p του προσημικού ελέγχου;
+
+```{ojs}
+//| echo: false
+check106(1/128)
+```
+
+**3.** Οι διαφορές είναι 2, −1, 4 και 5. Πόσο είναι το $W^+$;
+
+```{ojs}
+//| echo: false
+check106(9)
+```
+
+**4.** Α: 3, 7, 9 και Β: 2, 5. Πόσο είναι το $U$ (ζεύγη όπου η Α ξεπερνά τη Β);
+
+```{ojs}
+//| echo: false
+check106(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2 \cdot (1/2)^8 = 1/128 \approx 0{,}008$.
+3. Οι τάξεις των $|d_i|$ είναι 2, 1, 3, 4. Άρα $W^+ = 2 + 3 + 4 = 9$.
+4. Το 3 ξεπερνά μία τιμή της Β, το 7 δύο και το 9 δύο: $U = 5$ από τα 6 ζεύγη.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Έλεγχοι υποθέσεων και διαστήματα εμπιστοσύνης: δύο όψεις του ίδιου νομίσματος.*
