@@ -1,5 +1,8 @@
 ---
 title: "Stochastika"
+# τίτλος και περιγραφή για τις μηχανές αναζήτησης
+pagetitle: "Πιθανότητες και Στατιστική · Probability and Statistics"
+description-meta: "Πιθανότητες και Στατιστική με διαδραστικά παραδείγματα και R. Probability and Statistics with interactive examples and R."
 lang: el
 toc: false
 page-layout: article
