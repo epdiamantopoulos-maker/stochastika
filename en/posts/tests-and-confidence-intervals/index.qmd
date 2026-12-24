@@ -31,7 +31,7 @@ $$\left|\frac{\bar x - \mu_0}{s/\sqrt n}\right| < t_{n-1;\,\alpha/2}.$$
 
 Solve for $\mu_0$:
 
-$$\bar x - t_{n-1;\,\alpha/2}\tfrac{s}{\sqrt n} < \mu_0 < \bar x + t_{n-1;\,\alpha/2}\tfrac{s}{\sqrt n}.$$
+$$\bar x - E < \mu_0 < \bar x + E, \quad E = t_{n-1;\,\alpha/2}\frac{s}{\sqrt n}.$$
 
 This is exactly the [confidence interval](../confidence-interval-mean-z-or-t/index.qmd) at level $1-\alpha$. So:
 

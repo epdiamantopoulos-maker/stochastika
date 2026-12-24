@@ -41,7 +41,9 @@ $$SS_T = \sum_{i,j}(x_{ij} - \bar x)^2 = SS_B + SS_W,$$
 
 where
 
-$$SS_B = \sum_i n_i(\bar x_i - \bar x)^2, \quad SS_W = \sum_{i,j}(x_{ij} - \bar x_i)^2.$$
+$$SS_B = \sum_i n_i(\bar x_i - \bar x)^2,$$
+
+$$SS_W = \sum_{i,j}(x_{ij} - \bar x_i)^2.$$
 
 $SS_B$ measures the variability **between** the groups and $SS_W$ the variability **within** them. We divide by the degrees of freedom and take the ratio
 
