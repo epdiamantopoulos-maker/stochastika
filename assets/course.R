@@ -42,9 +42,11 @@ lectures <- list(
                  "confidence-intervals-variance-proportion", "sample-size", "estimation-exercises")),
   list(el = "Έλεγχοι υποθέσεων", en = "Hypothesis testing",
        posts = c("hypothesis-testing-logic", "null-alternative-hypotheses", "type-i-ii-errors-power",
-                 "test-statistic-recipe", "z-test-t-test-mean", "proportion-z-tests")),
-  list(el = "Διακυμάνσεις, σύγκριση δύο μέσων και p-value", en = "Variances, comparing two means and the p-value",
-       posts = c("variance-tests-chi-square-f", "two-sample-t-tests", "p-value"))
+                 "test-statistic-recipe", "z-test-t-test-mean", "proportion-z-tests",
+                 "variance-tests-chi-square-f", "two-sample-t-tests", "p-value")),
+  list(el = "Πολλαπλοί έλεγχοι, κανονικότητα και έλεγχος χ²", en = "Multiple testing, normality and the chi-square test",
+       posts = c("p-hacking-multiple-testing", "normality-tests-qq-plot",
+                 "chi-square-goodness-of-fit-independence"))
 )
 
 course_list <- function(lang) {

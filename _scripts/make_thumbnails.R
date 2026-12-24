@@ -1023,6 +1023,26 @@ thumbs[["p-value"]] <- function() {
   text(0, 0.15, "p", cex = 9, font = 3, col = ink)
   segments(-4, 0, 4, 0, lwd = 4, col = ink)
 }
+thumbs[["p-hacking-multiple-testing"]] <- function() {
+  # 20 ανεξάρτητοι έλεγχοι, ένας «σημαντικός»
+  g <- expand.grid(x = 1:5, y = 1:4)
+  blank(c(0.4, 5.6), c(0.4, 4.6))
+  hit <- g$x == 4 & g$y == 3
+  points(g$x, g$y, pch = 21, cex = 9, lwd = 4, bg = ifelse(hit, col["orange"], "#9ecae1"), col = ifelse(hit, col["red"], col["blue"]))
+}
+thumbs[["normality-tests-qq-plot"]] <- function() {
+  set.seed(5); q <- qnorm(ppoints(30)); y <- sort(rexp(30)); y <- (y - mean(y)) / sd(y)
+  blank(c(-2.4, 2.4), c(-2.4, 3.4))
+  abline(0, 1, lwd = 7, col = col["red"])
+  points(q, y, pch = 19, cex = 2.6, col = col["blue"])
+}
+thumbs[["chi-square-goodness-of-fit-independence"]] <- function() {
+  o <- c(15, 22, 18, 25, 12, 28)
+  blank(c(0.3, 6.7), c(0, 30))
+  rect(1:6 - 0.36, 0, 1:6 + 0.36, o, col = ifelse(o > 20, col["orange"], col["blue"]), border = NA)
+  segments(0.4, 20, 6.6, 20, lwd = 6, lty = 2, col = ink)
+  segments(0.4, 0, 6.6, 0, lwd = 4, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

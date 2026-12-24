@@ -1,0 +1,254 @@
+---
+title: "The chi-square test: goodness of fit and contingency tables"
+description: "Is the die fair? Is the drug related to improvement? The chi-square test for goodness of fit and for independence, with worked examples, an interactive table and R."
+date: 2027-04-13
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [chi-square test, goodness of fit, contingency table, test of independence, chisq.test, Cramér's V, expected frequencies]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+die <- c(15, 22, 18, 25, 12, 28)
+g <- chisq.test(die)
+tab <- rbind(A = c(41, 154), B = c(351, 254))
+h <- chisq.test(tab, correct = FALSE)
+```
+
+We roll a die 120 times and the 6 comes up 28 times instead of 20. Is the die loaded? There are no means here, only **counts per category**. The chi-square test compares what we counted with what we would expect.
+
+## The idea: observed and expected counts
+
+For each category we have the observed count $O_i$ and the count $E_i$ expected if $H_0$ were true. Pearson's statistic is
+
+$$\chi^2_0 = \sum_i \frac{(O_i - E_i)^2}{E_i}.$$
+
+We divide by $E_i$ because a deviation of 8 is large when we expect 20 but trivial when we expect 2,000. Large values are evidence against $H_0$, so the p-value is always the **right tail** of the [chi-square distribution](../chi-square-t-f-distributions/index.qmd). That distribution is an approximation, usually considered adequate when every $E_i$ is at least 5.
+
+## Goodness of fit
+
+We test $H_0: p_1 = p_{1,0}, \dots, p_k = p_{k,0}$. Then $E_i = n\,p_{i,0}$ and there are $k - 1$ degrees of freedom. If we estimated $r$ parameters from the data, there are $k - 1 - r$.
+
+**Example: the die.** With 120 rolls, $E_i = 120/6 = 20$.
+
+| Face | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| $O_i$ | 15 | 22 | 18 | 25 | 12 | 28 |
+| $(O_i - E_i)^2$ | 25 | 4 | 4 | 25 | 64 | 64 |
+
+$$\chi^2_0 = \frac{25 + 4 + \cdots + 64}{20} = `r fmm(g$statistic, 1)`,$$
+
+$$p = P(\chi^2(5) \ge `r fmm(g$statistic, 1)`) = `r fmm(g$p.value, 3)`.$$
+
+At the 5% level we do not reject $H_0$: deviations like these are not rare for a fair die.
+
+## Test of independence
+
+Now we have **two** categorical variables and a contingency table. $H_0$ says they are [independent](../independent-random-variables/index.qmd). Then the probability of each cell is the product of the marginals, and the expected count is
+
+$$E_{ij} = \frac{R_i \, C_j}{n},$$
+
+where $R_i$ is the total of row $i$ and $C_j$ the total of column $j$.
+
+For a table with $r$ rows and $c$ columns there are $(r-1)(c-1)$ degrees of freedom.
+
+**Example: two flu drugs.** With drug A symptoms eased in 41 of 195 people, with drug B in 351 of 605.
+
+| | Eased | Not | Total |
+|---|---|---|---|
+| A | 41 | 154 | 195 |
+| B | 351 | 254 | 605 |
+| Total | 392 | 408 | 800 |
+
+If the drug made no difference, we would expect $195 \cdot 392/800 = `r fmm(h$expected[1, 1], 2)`$ improvements with A instead of 41. Adding up all four cells gives $\chi^2_0 = `r fmm(h$statistic, 2)`$ with 1 degree of freedom and $p < 0.001$. Improvement is related to the drug.
+
+## Try it
+
+The table starts with the two drugs. Change the counts or fill in the third column as well. Below each observed count you see the expected one.
+
+::: {.ix-panel}
+::: {.ix-title}
+Contingency table
+:::
+
+```{ojs}
+//| echo: false
+viewof tab105 = {
+  // δύο σειρές, τρεις στήλες: η τρίτη στήλη μπορεί να μείνει κενή
+  const v0 = [[41, 154, ""], [351, 254, ""]];
+  const cells = v0.map(r => r.map(v => html`<input type="number" min="0" step="1" value="${v}" style="width:4.8em;padding:3px 5px;border:1px solid #9ecae1;border-radius:5px">`));
+  const root = html`<table class="ix-tbl"><tr><th></th>${[1, 2, 3].map(j => html`<th>Column ${j}</th>`)}</tr>${cells.map((r, i) => html`<tr><td>Row ${i + 1}</td>${r.map(c => html`<td>${c}</td>`)}</tr>`)}</table>`;
+  const read = () => cells.map(r => r.map(c => c.value === "" ? null : +c.value));
+  root.value = read();
+  root.addEventListener("input", () => { root.value = read(); });
+  return root;
+}
+viewof mult105 = Inputs.radio([0.1, 1, 2], {value: 1, format: v => "× " + String(v).replace(".", "."), label: "Sample size"})
+```
+
+```{ojs}
+//| echo: false
+{
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec);
+  const use = [0, 1, 2].filter(j => tab105.some(r => r[j] !== null));
+  const O = tab105.map(r => use.map(j => (r[j] ?? 0) * mult105));
+  const R = O.map(r => d3.sum(r)), C = use.map((_, j) => O[0][j] + O[1][j]), n = d3.sum(R);
+  if (use.length < 2 || O.flat().some(v => !(v >= 0)) || R.some(v => !v) || C.some(v => !v)) return html`<div class="ix-note">You need at least two columns, non-negative counts and non-zero totals.</div>`;
+  const E = R.map(r => C.map(c => r * c / n)), K = O.map((r, i) => r.map((o, j) => (o - E[i][j]) ** 2 / E[i][j]));
+  const X = d3.sum(K.flat()), df = use.length - 1;
+  // P(χ² > x): για 1 β.ε. από την κανονική, για 2 β.ε. κλειστός τύπος
+  const p = df === 1 ? 2 * upper(Math.sqrt(X)) : Math.exp(-X / 2);
+  const col = (i, j) => { const z = (O[i][j] - E[i][j]) / Math.sqrt(E[i][j]), a = Math.min(0.75, Math.abs(z) / 8); return z > 0 ? `rgba(242,142,43,${a})` : `rgba(78,121,167,${a})`; };
+  const low = d3.min(E.flat()) < 5;
+  return html`<div><table class="ix-tbl"><tr><th>O / E</th>${use.map(j => html`<th>Column ${j + 1}</th>`)}<th>Total</th></tr>
+    ${O.map((r, i) => html`<tr><td>Row ${i + 1}</td>${r.map((o, j) => html`<td style="background:${col(i, j)}"><b>${f(o, 1).replace(/[.,]0$/, "")}</b><br><span style="color:#444">${f(E[i][j], 1)}</span></td>`)}<td>${f(R[i], 1).replace(/[.,]0$/, "")}</td></tr>`)}</table>
+    <div class="ix-note"><span style="color:#f28e2b">■</span> more than expected &nbsp; <span style="color:#4e79a7">■</span> fewer than expected</div>
+    <table class="ix-tbl"><tr><td>χ²₀</td><td>${f(X, 3)}</td></tr><tr><td>Degrees of freedom</td><td>${df}</td></tr><tr><td>p-value</td><td><b>${p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4)}</b></td></tr>
+    <tr><td>Cramér V</td><td>${f(Math.sqrt(X / n), 3)}</td></tr><tr><td>Independence (α = 0.05)</td><td>${p <= 0.05 ? html`<span class="ix-no">rejected</span>` : html`<span class="ix-ok">not rejected</span>`}</td></tr></table>
+    ${low ? html`<div class="ix-note ix-warn">An expected count is below 5: the chi-square approximation is not reliable.</div>` : ""}</div>`;
+}
+```
+:::
+
+Enter 50, 50 in the first row and 60, 40 in the second. The difference is not significant. Multiply the sample by 2: the percentages stay the same, $\chi^2_0$ doubles and the p-value drops below 0.05. That is why we also report an **effect size**, such as Cramér's V, which does not depend on the sample size:
+
+$$V = \sqrt{\frac{\chi^2_0}{n \cdot \min(r-1,\ c-1)}}.$$
+
+It runs from 0 (no association) to 1 (complete dependence).
+
+## The link with the z-test
+
+In a 2×2 table the chi-square test (without a continuity correction) is **equivalent** to the two-sided [z-test for two proportions](../proportion-z-tests/index.qmd): $\chi^2_0 = z_0^2$ and the p-value is the same. The same holds for the goodness-of-fit test with two categories and the one-proportion z-test. The z-test has the advantage of allowing a one-sided alternative. Chi-square extends to more categories.
+
+## In R
+
+```{r}
+#| label: chi-r
+# goodness of fit (default: equal probabilities)
+chisq.test(c(15, 22, 18, 25, 12, 28))
+# independence
+tab <- rbind(A = c(41, 154), B = c(351, 254))
+res <- chisq.test(tab, correct = FALSE)
+res
+res$expected
+# the square of the two-proportion z statistic
+z <- (41/195 - 351/605) /
+  sqrt(392/800 * 408/800 * (1/195 + 1/605))
+z^2
+```
+
+For 2×2 tables R applies Yates's continuity correction by default. With `correct = FALSE` we get the formula of this article. When expected counts are small, the alternative is Fisher's exact test, `fisher.test()`.
+
+## Three traps
+
+- Always enter **counts**, never percentages or means.
+- Each person is counted **once**. For before-and-after measurements on the same people you need a different test (McNemar).
+- Association is not causation. If the drugs were not assigned at random, the difference may have another source.
+
+## Summary
+
+- $\chi^2_0 = \sum (O-E)^2/E$, always with the right tail.
+- Goodness of fit: $k-1$ degrees of freedom. Independence: $(r-1)(c-1)$.
+- Expected counts of at least 5.
+- Report an effect size with the p-value, for example Cramér's V.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz105 = [
+  {q: 'What does χ²₀ = 0 mean?', opts: ['The observed counts equal the expected ones', 'The variables are completely dependent', 'The sample is too small'], ans: 0, why: 'Every term (O − E)²/E is zero.'},
+  {q: 'How many degrees of freedom does the goodness-of-fit test for a die have?', opts: ['5', '6', '119'], ans: 0, why: 'k − 1 = 6 − 1, whatever the number of rolls.'},
+  {q: 'We double every count in a table. What happens to χ²₀?', opts: ['It doubles', 'It stays the same', 'It quadruples'], ans: 0, why: 'Each term (2O − 2E)²/(2E) is twice as large. V stays the same.'},
+  {q: 'Can we enter percentages instead of counts?', opts: ['No, the result depends on the actual number of observations', 'Yes, it is equivalent', 'Yes, if they add up to 100'], ans: 0, why: 'With percentages the test assumes a sample of 100 people.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz105.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz105.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check105 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In a table with $n = 120$, the row total is 40 and the column total is 30. What is the expected count of the cell?
+
+```{ojs}
+//| echo: false
+check105(10)
+```
+
+**3.** How many degrees of freedom does the test of independence have in a 3×4 table?
+
+```{ojs}
+//| echo: false
+check105(6)
+```
+
+**4.** A coin shows heads 65 times in 100 tosses. Compute $\chi^2_0$ for the hypothesis that it is fair.
+
+```{ojs}
+//| echo: false
+check105(9)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $40 \cdot 30 / 120 = 10$.
+3. $(3-1)(4-1) = 6$.
+4. $(65-50)^2/50 + (35-50)^2/50 = 9$, that is $z_0^2$ with $z_0 = 3$. We reject at the 5% level ($p = `r fmm(pchisq(9, 1, lower.tail = FALSE), 4)`$).
+:::
+
+---
+
+**Next article:** *Nonparametric tests: Wilcoxon and Mann–Whitney.*

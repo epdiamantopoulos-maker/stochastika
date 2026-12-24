@@ -1,7 +1,7 @@
 ---
 title: "Comparing two means: Welch and paired t-tests"
 description: "The two-sample t-test, pooled or Welch, and the paired t-test, with examples, interactive calculations and R."
-date: 2027-04-12
+date: 2027-04-09
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, R, Interactive]
 keywords: [two sample t-test, Welch, paired t-test, pooled variance, comparing means]
