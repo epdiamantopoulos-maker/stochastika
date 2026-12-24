@@ -1,0 +1,245 @@
+---
+title: "Goodness of fit: QQ-plots, Kolmogorov–Smirnov, Shapiro–Wilk"
+description: "Do the data come from a normal distribution? How to read a QQ-plot, what the Kolmogorov–Smirnov and Shapiro–Wilk tests measure, and why a p-value alone is not enough."
+date: 2027-04-12
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [normality test, QQ-plot, Kolmogorov-Smirnov, Shapiro-Wilk, Lilliefors, shapiro.test, qqnorm]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+B <- 4000
+lil <- mean(replicate(B, { z <- rnorm(30); ks.test(z, "pnorm", mean(z), sd(z))$p.value <= 0.05 }))
+pw <- function(n, r) mean(replicate(1000, shapiro.test(r(n))$p.value <= 0.05))
+sm <- pw(10, rexp)
+bg <- pw(3000, function(n) rt(n, 15))
+```
+
+The [t-test](../z-test-t-test-mean/index.qmd) on a small sample and the [tests for variances](../variance-tests-chi-square-f/index.qmd) assume a normal population. How do we check whether that is reasonable? With a plot, with a statistical test or, better, with both.
+
+## The QQ-plot
+
+The histogram of a small sample changes a lot with the bin width. The **QQ-plot** (quantile–quantile plot) does not have this problem. Sort the observations $x_{(1)} \le \dots \le x_{(n)}$ and plot each one against the matching quantile of $N(0,1)$:
+
+$$\Big(\Phi^{-1}\big(\tfrac{i - 0.5}{n}\big),\ x_{(i)}\Big), \quad i = 1, \dots, n.$$
+
+If the data are normal, the points lie roughly on a **straight line** with intercept $\mu$ and slope $\sigma$. Departures have a characteristic shape:
+
+- **an upward (convex) curve**: right skewness, as in the [exponential](../exponential-distribution/index.qmd),
+- **ends that move away** from the line, low on the left and high on the right: heavy tails,
+- **ends that flatten out**: light tails, as in the [uniform](../uniform-distribution/index.qmd).
+
+## Kolmogorov–Smirnov
+
+This test compares the **empirical distribution function** $F_n(x)$, the share of observations that are $\le x$, with the theoretical $F_0(x)$. The statistic is the largest vertical distance between them:
+
+$$D = \sup_x |F_n(x) - F_0(x)|.$$
+
+It works for any **continuous** distribution, provided $F_0$ is fully specified in advance.
+
+::: {.callout-warning}
+## A common mistake
+If we estimate $\mu$ and $\sigma$ from the same sample, $F_0$ adapts to the data and the usual p-value is far too large. In a simulation with normal samples ($n = 30$), the test rejects in `r fmt(100 * lil, 1)`% of cases instead of 5%. The **Lilliefors** correction is needed: several statistics packages apply it, but `ks.test()` does not.
+:::
+
+## Shapiro–Wilk
+
+The Shapiro–Wilk test is only about normality and does not need known $\mu$ and $\sigma$. Its statistic $W$ measures, roughly, how straight the QQ-plot is. It is at most 1, and values clearly below 1 indicate a departure. It usually has more power than Kolmogorov–Smirnov, which makes it the first choice for normality.
+
+In both tests $H_0$ is "the data come from this distribution". So **a large p means we found no evidence of a departure**, not that we proved normality.
+
+## Try it
+
+The tool standardises each sample. For the p-value it uses the Shapiro–Francia test, a simpler variant of Shapiro–Wilk based directly on the correlation of the points in the QQ-plot.
+
+::: {.ix-panel}
+::: {.ix-title}
+Which distribution did the sample come from?
+:::
+
+```{ojs}
+//| echo: false
+viewof dist104 = Inputs.radio(new Map([["Normal", "norm"], ["Exponential", "exp"], ["Uniform", "unif"], ["t with 3 df", "t3"]]), {value: "norm", label: "Population"})
+viewof n104 = Inputs.radio([10, 30, 100, 500], {value: 30, label: "Sample size"})
+viewof again104 = Inputs.button("New sample")
+```
+
+```{ojs}
+//| echo: false
+{
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  // αντίστροφη της Φ με διχοτόμηση
+  const qnorm = q => { let a = -8, b = 8; for (let i = 0; i < 45; i++) { const m = (a + b) / 2; if (1 - upper(m) < q) a = m; else b = m; } return (a + b) / 2; };
+  again104;
+  const n = n104, dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec);
+  const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const gen = {norm: normal, exp: () => -Math.log(1 - Math.random()), unif: Math.random,
+    t3: () => normal() / Math.sqrt((normal() ** 2 + normal() ** 2 + normal() ** 2) / 3)}[dist104];
+  const raw = d3.range(n).map(gen), mean = d3.mean(raw), sd = d3.deviation(raw);
+  const z = raw.map(v => (v - mean) / sd).sort(d3.ascending), q = z.map((_, i) => qnorm((i + 0.5) / n));
+  // μέγιστη απόσταση εμπειρικής και κανονικής συνάρτησης κατανομής
+  let D = 0, at = 0, lo = 0;
+  z.forEach((v, i) => { const F = 1 - upper(v); [i / n, (i + 1) / n].forEach(e => { if (Math.abs(e - F) > D) { D = Math.abs(e - F); at = v; lo = e; } }); });
+  // Shapiro–Francia: τετράγωνο της συσχέτισης του QQ-plot, τιμή p κατά Royston (1993)
+  const b = z.map((_, i) => qnorm((i + 1 - 0.375) / (n + 0.25))), sb = d3.sum(b, v => v * v);
+  const W1 = d3.sum(z, (v, i) => v * b[i]) ** 2 / (sb * (n - 1));
+  const u = Math.log(n), v = Math.log(u), p = upper((Math.log(1 - W1) - (-1.2725 + 1.0521 * (v - u))) / (1.0308 - 0.26758 * (v + 2 / u)));
+  const S = 250, L = 30, frame = title => { const s = d3.create("svg").attr("viewBox", `0 0 ${S} ${S}`).style("width", "100%").style("max-width", "330px");
+    s.append("text").attr("x", S / 2).attr("y", 14).attr("text-anchor", "middle").style("font", "600 13px sans-serif").text(title);
+    s.append("rect").attr("x", L).attr("y", 22).attr("width", S - L - 8).attr("height", S - 60).attr("fill", "#fff").attr("stroke", "#c9d1da"); return s; };
+  const xm = Math.max(2.6, d3.max(q) * 1.08), ym = Math.max(3.2, d3.max(z.map(Math.abs)) * 1.05);
+  const x = d3.scaleLinear([-xm, xm], [L, S - 8]), y = d3.scaleLinear([-ym, ym], [S - 38, 22]);
+  const A = frame("QQ-plot");
+  A.append("line").attr("x1", x(-xm)).attr("x2", x(xm)).attr("y1", y(-xm)).attr("y2", y(xm)).attr("stroke", "#c62828").attr("stroke-width", 2);
+  z.forEach((v, i) => A.append("circle").attr("cx", x(q[i])).attr("cy", y(v)).attr("r", n > 100 ? 2 : 3.4).attr("fill", "#4e79a7").attr("opacity", 0.8));
+  [-2, 0, 2].forEach(v => { A.append("text").attr("x", x(v)).attr("y", S - 22).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v);
+    A.append("text").attr("x", L - 5).attr("y", y(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v); });
+  A.append("text").attr("x", (S + L) / 2).attr("y", S - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").text("theoretical quantiles");
+  const C = frame("Distribution functions"), xc = d3.scaleLinear([-3.2, 3.2], [L, S - 8]).clamp(true), yc = d3.scaleLinear([0, 1], [S - 38, 22]);
+  C.append("path").attr("d", d3.line()(d3.range(-3.2, 3.21, 0.05).map(t => [xc(t), yc(1 - upper(t))]))).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2);
+  let path = `M${xc(-3.2)},${yc(0)}`; z.forEach((v, i) => path += `L${xc(v)},${yc(i / n)}L${xc(v)},${yc((i + 1) / n)}`); path += `L${xc(3.2)},${yc(1)}`;
+  C.append("path").attr("d", path).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.8);
+  C.append("line").attr("x1", xc(at)).attr("x2", xc(at)).attr("y1", yc(lo)).attr("y2", yc(1 - upper(at))).attr("stroke", "#f28e2b").attr("stroke-width", 4);
+  [-2, 0, 2].forEach(v => C.append("text").attr("x", xc(v)).attr("y", S - 22).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  [0, 1].forEach(v => C.append("text").attr("x", L - 5).attr("y", yc(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  C.append("text").attr("x", (S + L) / 2).attr("y", S - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").text("standardised value");
+  return html`<div><div class="ix-row"><div>${A.node()}</div><div>${C.node()}</div></div>
+    <div class="ix-note"><span style="color:#c62828">━</span> normal distribution &nbsp; <span style="color:#4e79a7">●</span> sample &nbsp; <span style="color:#f28e2b">┃</span> largest distance D</div>
+    <table class="ix-tbl"><tr><td>D</td><td>${f(D, 3)}</td></tr><tr><td>W′ (Shapiro–Francia)</td><td>${f(W1, 3)}</td></tr><tr><td>p-value</td><td><b>${p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4)}</b></td></tr>
+    <tr><td>Normality (α = 0.05)</td><td>${p <= 0.05 ? html`<span class="ix-no">rejected</span>` : html`<span class="ix-ok">not rejected</span>`}</td></tr></table></div>`;
+}
+```
+:::
+
+Choose "Exponential" with $n = 10$ and draw a few new samples: the test often misses the departure. With $n = 100$ it almost always catches it. Look also at a few **normal** samples with $n = 10$, to see how crooked a perfectly normal QQ-plot can be.
+
+## In R
+
+The ten package weights we analysed with a t-test:
+
+```{r}
+#| label: qq
+#| fig-width: 5
+#| fig-height: 4
+#| fig-alt: "QQ-plot of the ten weights: the points lie close to the line."
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+qqnorm(x, main = "", pch = 19, col = "#4e79a7",
+       xlab = "Theoretical quantiles",
+       ylab = "Weight (g)")
+qqline(x, col = "#c62828", lwd = 2)
+```
+
+```{r}
+#| label: sw
+shapiro.test(x)
+```
+
+The points follow the line and $p = `r fmm(shapiro.test(x)$p.value, 2)`$. Nothing here argues against the t-test.
+
+## The sample size changes the answer
+
+- **Small sample:** the test has little power. With 10 observations from an exponential distribution, Shapiro–Wilk detects it in only `r fmt(100 * sm, 0)`% of cases.
+- **Large sample:** it picks up trivial departures too. With 3,000 observations from $t(15)$, which looks very much like a normal, it rejects in `r fmt(100 * bg, 0)`%. But then the [central limit theorem](../central-limit-theorem/index.qmd) makes the t-test reliable anyway.
+
+So the test is weakest exactly when we need normality the most. That is why we look at the plot first, think about what kind of variable we have, and use the p-value as a supplement.
+
+## Summary
+
+- QQ-plot: a straight line means normality, and the shape of a departure tells you what kind of problem you have.
+- Kolmogorov–Smirnov: the largest distance between $F_n$ and $F_0$, with $F_0$ fully known.
+- Shapiro–Wilk: made for normality, usually more powerful.
+- A large p does not prove normality, and a small p in a huge sample may not matter in practice.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz104 = [
+  {q: 'Shapiro–Wilk gave p = 0.40. What do we conclude?', opts: ['No evidence of a departure from normality was found', 'The data are certainly normal', 'The data are not normal'], ans: 0, why: 'H₀ is normality, and not rejecting it does not prove it.'},
+  {q: 'The points in a QQ-plot form an upward (convex) curve. What do we have?', opts: ['Right skewness', 'Left skewness', 'Symmetry with light tails'], ans: 0, why: 'The large values lie further out than the normal predicts.'},
+  {q: 'When is the usual Kolmogorov–Smirnov p-value valid?', opts: ['When F₀ is continuous and fully known in advance', 'When μ and σ are estimated from the same sample', 'Only when n > 30'], ans: 0, why: 'With estimated parameters you need the Lilliefors correction.'},
+  {q: 'n = 5000, p = 0.01, and the QQ-plot is almost perfectly straight. For a t-test:', opts: ['Go ahead, the departure is negligible', 'The t-test is forbidden', 'Drop observations until p > 0.05'], ans: 0, why: 'With a sample this large, trivial departures are detected too.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz104.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz104.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check104 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** With $n = 10$, which theoretical quantile of $N(0,1)$ goes with the smallest observation, that is, what is $\Phi^{-1}(0.05)$?
+
+```{ojs}
+//| echo: false
+check104(-1.6449)
+```
+
+**3.** We observed the values 0.2, 0.5 and 0.6. Compute $D$ for $H_0$: uniform on $(0,1)$.
+
+```{ojs}
+//| echo: false
+check104(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\Phi^{-1}(0.05) = -1.645$.
+3. $F_n$ rises by $1/3$ at each observation and $F_0(x) = x$. Check before and after each jump. The largest distance is at $x = 0.6$, just after the jump: $|1 - 0.6| = 0.4$.
+:::
+
+---
+
+**Next article:** *The chi-square test: goodness of fit and contingency tables.*

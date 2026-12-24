@@ -1,7 +1,7 @@
 ---
 title: "The p-value: what it is and what it is not"
 description: "The definition of the p-value, its most common misreadings and an interactive simulation showing how it behaves when the null hypothesis is true or false."
-date: 2027-04-13
+date: 2027-04-09
 image: thumbnail.png
 categories: [Statistics, Hypothesis testing, Interactive]
 keywords: [p-value, statistical significance, misconceptions, power, effect size]

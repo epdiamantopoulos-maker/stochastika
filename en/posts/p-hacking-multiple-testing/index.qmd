@@ -1,0 +1,251 @@
+---
+title: "p-hacking and multiple testing: Bonferroni and FDR"
+description: "Why running more tests makes it easier to \"find\" something, what p-hacking is, and how the Bonferroni, Holm and Benjamini–Hochberg corrections work."
+date: 2027-04-10
+image: thumbnail.png
+categories: [Statistics, Hypothesis testing, R, Interactive]
+keywords: [p-hacking, multiple testing, multiple comparisons, Bonferroni, Holm, Benjamini-Hochberg, FDR, p.adjust]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+p <- c(0.001, 0.008, 0.012, 0.030, 0.041, 0.20, 0.45, 0.60)
+peek <- function() {
+  x <- rnorm(100)
+  any(sapply(seq(10, 100, 10), function(n) t.test(x[1:n])$p.value <= 0.05))
+}
+rate <- mean(replicate(4000, peek()))
+```
+
+A well-known [xkcd comic](https://xkcd.com/882/) shows researchers testing whether jelly beans cause acne. They find nothing, so they try 20 colours one at a time. One of them comes out "significant" and makes the front page. What went wrong, if every single test was done correctly?
+
+## Many tests, many chances to be wrong
+
+As we saw in the [previous article](../p-value/index.qmd), when $H_0$ is true the p-value falls below 0.05 in 5% of cases. If we run $m$ **independent** tests and every null hypothesis is true, the probability of at least one [type I error](../type-i-ii-errors-power/index.qmd) is
+
+$$P(\text{at least one error}) = 1 - (1 - \alpha)^m.$$
+
+This is the **family-wise error rate** (FWER). For $\alpha = 0.05$ and $m = 20$ it equals `r fmt(1 - 0.95^20)`: with 20 colours, a false discovery is more likely than none at all.
+
+## What p-hacking is
+
+**p-hacking** is the search, deliberate or not, for the analysis that gives $p \le 0.05$. Common forms:
+
+- measuring many variables and reporting only the ones that "worked",
+- trying subgroups (only women, only over-40s),
+- removing outliers until the result changes,
+- peeking at the data and stopping collection as soon as p drops below 0.05.
+
+[Simmons, Nelson and Simonsohn (2011)](https://doi.org/10.1177/0956797611417632) showed that combining such choices greatly inflates the share of false findings. Let us look at the last one. Here $H_0$ is true, but we test after every 10 observations, up to 100:
+
+```{r}
+#| label: peek
+#| eval: false
+peek <- function() {
+  x <- rnorm(100)               # H0: mu = 0 holds
+  any(sapply(seq(10, 100, 10),
+             function(n) t.test(x[1:n])$p.value <= 0.05))
+}
+mean(replicate(4000, peek()))
+```
+
+```{r}
+#| label: peek-out
+#| echo: false
+rate
+```
+
+Instead of 5%, we get a "significant" result in about `r fmt(100 * rate, 0)`% of cases.
+
+## Bonferroni and Holm
+
+The simplest correction: with $m$ tests, reject only the hypotheses with
+
+$$p_i \le \frac{\alpha}{m}.$$
+
+The probability of a union is at most the sum of the probabilities, so the FWER is at most $m \cdot \alpha/m = \alpha$. Independence is not even needed. The price is lost power.
+
+**Holm's** method gives the same guarantee and never rejects fewer hypotheses. Sort the values $p_{(1)} \le \dots \le p_{(m)}$, compare $p_{(1)}$ with $\alpha/m$, $p_{(2)}$ with $\alpha/(m-1)$ and so on, and stop at the first failure.
+
+## FDR: Benjamini–Hochberg
+
+When we test thousands of genes, "no errors at all" is too strict. [Benjamini and Hochberg (1995)](https://doi.org/10.1111/j.2517-6161.1995.tb02031.x) proposed controlling the **false discovery rate** (FDR): the expected share of wrong rejections among all rejections. Find the largest $k$ with
+
+$$p_{(k)} \le \frac{k}{m}\, q$$
+
+and reject the $k$ hypotheses with the smallest p-values. For independent tests the FDR is then at most $q$.
+
+## Try it
+
+Each circle is a test, with the p-values sorted. The orange ones have a real effect. The plot shows the 25 smallest values, as long as they do not exceed 0.2.
+
+::: {.ix-panel}
+::: {.ix-title}
+Many tests, three rules
+:::
+
+```{ojs}
+//| echo: false
+viewof m103 = Inputs.radio([10, 20, 50, 100], {value: 20, label: "Number of tests"})
+viewof r103 = Inputs.radio([0, 0.1, 0.3], {value: 0, format: v => 100 * v + "%", label: "With a real effect"})
+viewof again103 = Inputs.button("New experiments")
+```
+
+```{ojs}
+//| echo: false
+{
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  again103;
+  const m = m103, m1 = Math.round(r103 * m), al = 0.05, dec = ".";
+  const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  // οι m1 πρώτοι έλεγχοι έχουν πραγματικό φαινόμενο (μετατόπιση 3 τυπικών σφαλμάτων)
+  const t = d3.range(m).map(i => ({real: i < m1, p: 2 * upper(Math.abs(normal() + (i < m1 ? 3 : 0)))})).sort((a, b) => a.p - b.p);
+  let kBH = 0; t.forEach((d, i) => { if (d.p <= (i + 1) * al / m) kBH = i + 1; });
+  const rules = [["No correction", t.filter(d => d.p <= al)], ["Bonferroni", t.filter(d => d.p <= al / m)], ["Benjamini–Hochberg", t.slice(0, kBH)]];
+  const W = 460, H = 230, B = H - 40, show = Math.max(10, Math.min(m, 25)), top = 0.2;
+  const x = d3.scaleLinear([0.5, show + 0.5], [44, W - 8]), y = d3.scaleLinear([0, top], [B, 12]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  [0, 0.05, 0.1, 0.15, 0.2].forEach(v => svg.append("text").attr("x", 38).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(String(v).replace(".", dec)));
+  svg.append("line").attr("x1", 44).attr("x2", W - 8).attr("y1", B).attr("y2", B).attr("stroke", "#333");
+  svg.append("line").attr("x1", 44).attr("x2", W - 8).attr("y1", y(al)).attr("y2", y(al)).attr("stroke", "#c62828").attr("stroke-width", 2);
+  svg.append("line").attr("x1", 44).attr("x2", W - 8).attr("y1", y(al / m)).attr("y2", y(al / m)).attr("stroke", "#4e79a7").attr("stroke-width", 2);
+  svg.append("line").attr("x1", x(0.5)).attr("x2", x(show + 0.5)).attr("y1", y(0.5 * al / m)).attr("y2", y((show + 0.5) * al / m)).attr("stroke", "#59a14f").attr("stroke-width", 2).attr("stroke-dasharray", "6 3");
+  t.slice(0, show).forEach((d, i) => { if (d.p <= top) svg.append("circle").attr("cx", x(i + 1)).attr("cy", y(d.p)).attr("r", 5).attr("fill", d.real ? "#f28e2b" : "#fff").attr("stroke", d.real ? "#f28e2b" : "#333").attr("stroke-width", 1.6); });
+  svg.append("text").attr("x", (W + 44) / 2).attr("y", H - 10).attr("text-anchor", "middle").style("font", "14px sans-serif").text("rank of the p-value");
+  return html`<div>${svg.node()}
+    <div class="ix-note"><span style="color:#c62828">━</span> 0${dec}05 &nbsp; <span style="color:#4e79a7">━</span> Bonferroni &nbsp; <span style="color:#59a14f">╍</span> Benjamini–Hochberg &nbsp; <span style="color:#f28e2b">●</span> real effect &nbsp; ○ H₀ is true</div>
+    <table class="ix-tbl"><tr><th>Rule</th><th>True discoveries</th><th>False discoveries</th></tr>${rules.map(([k, s]) => html`<tr><td>${k}</td><td>${s.filter(d => d.real).length} / ${m1}</td><td>${s.some(d => !d.real) ? html`<span class="ix-no">${s.filter(d => !d.real).length}</span>` : "0"}</td></tr>`)}</table></div>`;
+}
+```
+:::
+
+With 0% real effects, press "New experiments" a few times: without a correction, false discoveries keep turning up. Then choose 100 tests and 30%. Bonferroni almost never errs but misses many real effects, while Benjamini–Hochberg finds more of them at the cost of a few errors.
+
+## In R
+
+Eight tests gave the p-values below. `p.adjust()` returns **adjusted** values, which are compared directly with 0.05.
+
+```{r}
+#| label: adjust
+p <- c(0.001, 0.008, 0.012, 0.030, 0.041, 0.20, 0.45, 0.60)
+round(cbind(p,
+  bonferroni = p.adjust(p, "bonferroni"),
+  holm = p.adjust(p, "holm"),
+  BH = p.adjust(p, "BH")), 3)
+```
+
+Without a correction we reject `r sum(p <= 0.05)` hypotheses, with Bonferroni or Holm `r sum(p.adjust(p, "holm") <= 0.05)`, and with Benjamini–Hochberg `r sum(p.adjust(p, "BH") <= 0.05)`.
+
+## In practice
+
+- Fix the main hypothesis and the analysis **before** seeing the data.
+- Report **all** the tests you ran, not just the significant ones.
+- Few hypotheses and costly errors: Holm. Many hypotheses in an exploratory study: Benjamini–Hochberg.
+- A finding from exploration is a hypothesis for the next study, with new data.
+
+## Summary
+
+- With $m$ independent tests of true nulls, the probability of at least one error is $1-(1-\alpha)^m$.
+- p-hacking is multiple testing that goes unreported.
+- Bonferroni and Holm control the probability of even one error.
+- Benjamini–Hochberg controls the expected share of errors among the discoveries.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz103 = [
+  {q: 'Why is the "significant" colour in the comic unconvincing?', opts: ['With 20 tests, one falsely significant result is to be expected', 'Because the sample was small', 'Because each test used the wrong statistic'], ans: 0, why: 'The expected number of false findings is 20 · 0.05 = 1.'},
+  {q: 'What does the Bonferroni correction control?', opts: ['The probability of even one type I error', 'The share of errors among the rejections', 'The probability of a type II error'], ans: 0, why: 'It keeps the family-wise error rate (FWER) at or below α.'},
+  {q: 'With an FDR of 5% and 100 discoveries, about how many do we expect to be false, at most?', opts: ['5', '0', '50'], ans: 0, why: 'The FDR is a share of the discoveries.'},
+  {q: 'Which of these is NOT p-hacking?', opts: ['Reporting all pre-planned tests, with a correction', 'Stopping data collection as soon as p < 0.05', 'Reporting only the subgroup that "worked"'], ans: 0, why: 'Transparency and pre-planning are exactly the remedy.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz103.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz103.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check103 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** We run 10 independent tests with $\alpha = 0.05$ and every $H_0$ is true. What is the probability of at least one type I error?
+
+```{ojs}
+//| echo: false
+check103(1 - 0.95 ** 10)
+```
+
+**3.** How many false rejections do 200 tests of true nulls produce on average, with $\alpha = 0.05$?
+
+```{ojs}
+//| echo: false
+check103(10)
+```
+
+**4.** Four tests give $p = 0.01$, $0.02$, $0.03$ and $0.04$. How many hypotheses does Benjamini–Hochberg reject with $q = 0.05$?
+
+```{ojs}
+//| echo: false
+check103(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1 - 0.95^{10} \approx `r fmm(1 - 0.95^10, 3)`$.
+3. $200 \cdot 0.05 = 10$.
+4. The thresholds are $0.0125$, $0.025$, $0.0375$ and $0.05$. Since $0.04 \le 0.05$ for $k = 4$, all 4 are rejected. Bonferroni (threshold 0.0125) would reject only the first.
+:::
+
+---
+
+**Next article:** *Goodness of fit: QQ-plots, Kolmogorov–Smirnov, Shapiro–Wilk.*

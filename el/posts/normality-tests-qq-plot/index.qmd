@@ -1,0 +1,245 @@
+---
+title: "Έλεγχος προσαρμογής κατανομής: QQ-plot, Kolmogorov–Smirnov, Shapiro–Wilk"
+description: "Προέρχονται τα δεδομένα από κανονική κατανομή; Πώς διαβάζουμε ένα διάγραμμα QQ, τι μετρούν οι έλεγχοι Kolmogorov–Smirnov και Shapiro–Wilk και γιατί δεν αρκεί μια τιμή p."
+date: 2027-04-12
+image: thumbnail.png
+categories: [Στατιστική, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [έλεγχος κανονικότητας, QQ-plot, Kolmogorov-Smirnov, Shapiro-Wilk, Lilliefors, shapiro.test, qqnorm]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+B <- 4000
+lil <- mean(replicate(B, { z <- rnorm(30); ks.test(z, "pnorm", mean(z), sd(z))$p.value <= 0.05 }))
+pw <- function(n, r) mean(replicate(1000, shapiro.test(r(n))$p.value <= 0.05))
+sm <- pw(10, rexp)
+bg <- pw(3000, function(n) rt(n, 15))
+```
+
+Το [t-test](../z-test-t-test-mean/index.qmd) σε μικρό δείγμα και οι [έλεγχοι για διακυμάνσεις](../variance-tests-chi-square-f/index.qmd) προϋποθέτουν κανονικό πληθυσμό. Πώς ελέγχουμε αν η προϋπόθεση είναι λογική; Με ένα γράφημα, με έναν στατιστικό έλεγχο ή, καλύτερα, και με τα δύο.
+
+## Το διάγραμμα QQ
+
+Το ιστόγραμμα ενός μικρού δείγματος αλλάζει πολύ με το πλάτος των κλάσεων. Το **διάγραμμα QQ** (quantile–quantile) δεν έχει αυτό το πρόβλημα. Διατάσσουμε τις παρατηρήσεις $x_{(1)} \le \dots \le x_{(n)}$ και σχεδιάζουμε την καθεμία απέναντι στο αντίστοιχο ποσοστημόριο της $N(0,1)$:
+
+$$\Big(\Phi^{-1}\big(\tfrac{i - 0{,}5}{n}\big),\ x_{(i)}\Big), \quad i = 1, \dots, n.$$
+
+Αν τα δεδομένα είναι κανονικά, τα σημεία βρίσκονται περίπου πάνω σε **ευθεία** με σταθερό όρο $\mu$ και κλίση $\sigma$. Οι αποκλίσεις έχουν χαρακτηριστικό σχήμα:
+
+- **καμπύλη προς τα πάνω** (κυρτή): δεξιά ασυμμετρία, όπως στην [εκθετική](../exponential-distribution/index.qmd),
+- **άκρα που απομακρύνονται** από την ευθεία, κάτω αριστερά και πάνω δεξιά: βαριές ουρές,
+- **άκρα που οριζοντιώνονται**: ελαφριές ουρές, όπως στην [ομοιόμορφη](../uniform-distribution/index.qmd).
+
+## Kolmogorov–Smirnov
+
+Ο έλεγχος συγκρίνει την **εμπειρική συνάρτηση κατανομής** $F_n(x)$, δηλαδή το ποσοστό των παρατηρήσεων που είναι $\le x$, με τη θεωρητική $F_0(x)$. Το στατιστικό είναι η μεγαλύτερη κατακόρυφη απόστασή τους:
+
+$$D = \sup_x |F_n(x) - F_0(x)|.$$
+
+Λειτουργεί για κάθε **συνεχή** κατανομή, αρκεί η $F_0$ να είναι πλήρως γνωστή εκ των προτέρων.
+
+::: {.callout-warning}
+## Συχνό λάθος
+Αν εκτιμήσουμε τα $\mu$ και $\sigma$ από το ίδιο δείγμα, η $F_0$ προσαρμόζεται στα δεδομένα και η συνηθισμένη τιμή p είναι πολύ μεγάλη. Σε προσομοίωση με κανονικά δείγματα ($n = 30$), ο έλεγχος απορρίπτει στο `r fmt(100 * lil, 1)`% των περιπτώσεων αντί για 5%. Χρειάζεται η διόρθωση **Lilliefors**, που εφαρμόζουν αρκετά στατιστικά πακέτα αλλά όχι η `ks.test()`.
+:::
+
+## Shapiro–Wilk
+
+Ο έλεγχος Shapiro–Wilk αφορά μόνο την κανονικότητα και δεν απαιτεί γνωστά $\mu$ και $\sigma$. Το στατιστικό $W$ μετρά, σε γενικές γραμμές, πόσο ευθύγραμμο είναι το διάγραμμα QQ. Παίρνει τιμές ως το 1, και τιμές αισθητά μικρότερες από το 1 δείχνουν απόκλιση. Συνήθως έχει μεγαλύτερη ισχύ από τον Kolmogorov–Smirnov, γι' αυτό είναι η πρώτη επιλογή για την κανονικότητα.
+
+Και στους δύο ελέγχους η $H_0$ είναι «τα δεδομένα προέρχονται από την κατανομή». Άρα **μεγάλο p σημαίνει ότι δεν βρήκαμε ένδειξη απόκλισης**, όχι ότι αποδείξαμε την κανονικότητα.
+
+## Δοκιμάστε το
+
+Το εργαλείο τυποποιεί κάθε δείγμα. Για την τιμή p χρησιμοποιεί τον έλεγχο Shapiro–Francia, μια απλούστερη παραλλαγή του Shapiro–Wilk που στηρίζεται ακριβώς στη συσχέτιση των σημείων του διαγράμματος QQ.
+
+::: {.ix-panel}
+::: {.ix-title}
+Από ποια κατανομή προέρχεται το δείγμα;
+:::
+
+```{ojs}
+//| echo: false
+viewof dist104 = Inputs.radio(new Map([["Κανονική", "norm"], ["Εκθετική", "exp"], ["Ομοιόμορφη", "unif"], ["t με 3 β.ε.", "t3"]]), {value: "norm", label: "Πληθυσμός"})
+viewof n104 = Inputs.radio([10, 30, 100, 500], {value: 30, label: "Μέγεθος δείγματος"})
+viewof again104 = Inputs.button("Νέο δείγμα")
+```
+
+```{ojs}
+//| echo: false
+{
+  // κανονική κατανομή: P(Z > z) (προσέγγιση erfc, σχετικό σφάλμα < 1,2e-7)
+  const upper = z => { const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+    const e = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return z >= 0 ? e / 2 : 1 - e / 2; };
+  // αντίστροφη της Φ με διχοτόμηση
+  const qnorm = q => { let a = -8, b = 8; for (let i = 0; i < 45; i++) { const m = (a + b) / 2; if (1 - upper(m) < q) a = m; else b = m; } return (a + b) / 2; };
+  again104;
+  const n = n104, dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec);
+  const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+  const gen = {norm: normal, exp: () => -Math.log(1 - Math.random()), unif: Math.random,
+    t3: () => normal() / Math.sqrt((normal() ** 2 + normal() ** 2 + normal() ** 2) / 3)}[dist104];
+  const raw = d3.range(n).map(gen), mean = d3.mean(raw), sd = d3.deviation(raw);
+  const z = raw.map(v => (v - mean) / sd).sort(d3.ascending), q = z.map((_, i) => qnorm((i + 0.5) / n));
+  // μέγιστη απόσταση εμπειρικής και κανονικής συνάρτησης κατανομής
+  let D = 0, at = 0, lo = 0;
+  z.forEach((v, i) => { const F = 1 - upper(v); [i / n, (i + 1) / n].forEach(e => { if (Math.abs(e - F) > D) { D = Math.abs(e - F); at = v; lo = e; } }); });
+  // Shapiro–Francia: τετράγωνο της συσχέτισης του QQ-plot, τιμή p κατά Royston (1993)
+  const b = z.map((_, i) => qnorm((i + 1 - 0.375) / (n + 0.25))), sb = d3.sum(b, v => v * v);
+  const W1 = d3.sum(z, (v, i) => v * b[i]) ** 2 / (sb * (n - 1));
+  const u = Math.log(n), v = Math.log(u), p = upper((Math.log(1 - W1) - (-1.2725 + 1.0521 * (v - u))) / (1.0308 - 0.26758 * (v + 2 / u)));
+  const S = 250, L = 30, frame = title => { const s = d3.create("svg").attr("viewBox", `0 0 ${S} ${S}`).style("width", "100%").style("max-width", "330px");
+    s.append("text").attr("x", S / 2).attr("y", 14).attr("text-anchor", "middle").style("font", "600 13px sans-serif").text(title);
+    s.append("rect").attr("x", L).attr("y", 22).attr("width", S - L - 8).attr("height", S - 60).attr("fill", "#fff").attr("stroke", "#c9d1da"); return s; };
+  const xm = Math.max(2.6, d3.max(q) * 1.08), ym = Math.max(3.2, d3.max(z.map(Math.abs)) * 1.05);
+  const x = d3.scaleLinear([-xm, xm], [L, S - 8]), y = d3.scaleLinear([-ym, ym], [S - 38, 22]);
+  const A = frame("Διάγραμμα QQ");
+  A.append("line").attr("x1", x(-xm)).attr("x2", x(xm)).attr("y1", y(-xm)).attr("y2", y(xm)).attr("stroke", "#c62828").attr("stroke-width", 2);
+  z.forEach((v, i) => A.append("circle").attr("cx", x(q[i])).attr("cy", y(v)).attr("r", n > 100 ? 2 : 3.4).attr("fill", "#4e79a7").attr("opacity", 0.8));
+  [-2, 0, 2].forEach(v => { A.append("text").attr("x", x(v)).attr("y", S - 22).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v);
+    A.append("text").attr("x", L - 5).attr("y", y(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v); });
+  A.append("text").attr("x", (S + L) / 2).attr("y", S - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").text("θεωρητικά ποσοστημόρια");
+  const C = frame("Συναρτήσεις κατανομής"), xc = d3.scaleLinear([-3.2, 3.2], [L, S - 8]).clamp(true), yc = d3.scaleLinear([0, 1], [S - 38, 22]);
+  C.append("path").attr("d", d3.line()(d3.range(-3.2, 3.21, 0.05).map(t => [xc(t), yc(1 - upper(t))]))).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2);
+  let path = `M${xc(-3.2)},${yc(0)}`; z.forEach((v, i) => path += `L${xc(v)},${yc(i / n)}L${xc(v)},${yc((i + 1) / n)}`); path += `L${xc(3.2)},${yc(1)}`;
+  C.append("path").attr("d", path).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.8);
+  C.append("line").attr("x1", xc(at)).attr("x2", xc(at)).attr("y1", yc(lo)).attr("y2", yc(1 - upper(at))).attr("stroke", "#f28e2b").attr("stroke-width", 4);
+  [-2, 0, 2].forEach(v => C.append("text").attr("x", xc(v)).attr("y", S - 22).attr("text-anchor", "middle").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  [0, 1].forEach(v => C.append("text").attr("x", L - 5).attr("y", yc(v) + 4).attr("text-anchor", "end").style("font", "12px sans-serif").attr("fill", "#666").text(v));
+  C.append("text").attr("x", (S + L) / 2).attr("y", S - 5).attr("text-anchor", "middle").style("font", "12px sans-serif").text("τυποποιημένη τιμή");
+  return html`<div><div class="ix-row"><div>${A.node()}</div><div>${C.node()}</div></div>
+    <div class="ix-note"><span style="color:#c62828">━</span> κανονική κατανομή &nbsp; <span style="color:#4e79a7">●</span> δείγμα &nbsp; <span style="color:#f28e2b">┃</span> μέγιστη απόσταση D</div>
+    <table class="ix-tbl"><tr><td>D</td><td>${f(D, 3)}</td></tr><tr><td>W′ (Shapiro–Francia)</td><td>${f(W1, 3)}</td></tr><tr><td>Τιμή p</td><td><b>${p < 0.0001 ? "< " + f(0.0001, 4) : f(p, 4)}</b></td></tr>
+    <tr><td>Κανονικότητα (α = 0,05)</td><td>${p <= 0.05 ? html`<span class="ix-no">απορρίπτεται</span>` : html`<span class="ix-ok">δεν απορρίπτεται</span>`}</td></tr></table></div>`;
+}
+```
+:::
+
+Επιλέξτε «Εκθετική» με $n = 10$ και πάρτε μερικά νέα δείγματα: συχνά ο έλεγχος δεν εντοπίζει την απόκλιση. Με $n = 100$ την εντοπίζει σχεδόν πάντα. Κοιτάξτε και μερικά **κανονικά** δείγματα με $n = 10$, για να δείτε πόσο «στραβό» μπορεί να είναι ένα απολύτως κανονικό διάγραμμα QQ.
+
+## Σε R
+
+Τα δέκα βάρη συσκευασιών που ελέγξαμε με t-test:
+
+```{r}
+#| label: qq
+#| fig-width: 5
+#| fig-height: 4
+#| fig-alt: "Διάγραμμα QQ των δέκα βαρών: τα σημεία βρίσκονται κοντά στην ευθεία."
+x <- c(490, 503, 499, 492, 500, 501, 489, 478, 498, 508)
+qqnorm(x, main = "", pch = 19, col = "#4e79a7",
+       xlab = "Θεωρητικά ποσοστημόρια",
+       ylab = "Βάρος (g)")
+qqline(x, col = "#c62828", lwd = 2)
+```
+
+```{r}
+#| label: sw
+shapiro.test(x)
+```
+
+Τα σημεία ακολουθούν την ευθεία και $p = `r fmm(shapiro.test(x)$p.value, 2)`$. Τίποτα δεν μας αποτρέπει από το t-test.
+
+## Το μέγεθος του δείγματος αλλάζει την απάντηση
+
+- **Μικρό δείγμα:** ο έλεγχος έχει μικρή ισχύ. Με 10 παρατηρήσεις από εκθετική κατανομή, ο Shapiro–Wilk την εντοπίζει μόνο στο `r fmt(100 * sm, 0)`% των περιπτώσεων.
+- **Μεγάλο δείγμα:** εντοπίζει και ασήμαντες αποκλίσεις. Με 3000 παρατηρήσεις από την $t(15)$, που μοιάζει πολύ με κανονική, απορρίπτει στο `r fmt(100 * bg, 0)`%. Τότε όμως το [κεντρικό οριακό θεώρημα](../central-limit-theorem/index.qmd) κάνει το t-test αξιόπιστο έτσι κι αλλιώς.
+
+Ο έλεγχος είναι δηλαδή πιο αδύναμος όταν η κανονικότητα μάς χρειάζεται περισσότερο. Γι' αυτό κοιτάμε πρώτα το διάγραμμα, σκεφτόμαστε τι είδους μεταβλητή έχουμε και χρησιμοποιούμε την τιμή p ως συμπλήρωμα.
+
+## Σύνοψη
+
+- Διάγραμμα QQ: ευθεία σημαίνει κανονικότητα, και το σχήμα της απόκλισης δείχνει το είδος του προβλήματος.
+- Kolmogorov–Smirnov: μέγιστη απόσταση $F_n$ και $F_0$, με πλήρως γνωστή $F_0$.
+- Shapiro–Wilk: ειδικά για κανονικότητα, συνήθως ισχυρότερος.
+- Μεγάλο p δεν αποδεικνύει την κανονικότητα, και μικρό p σε τεράστιο δείγμα μπορεί να μην έχει πρακτική σημασία.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz104 = [
+  {q: 'Ο Shapiro–Wilk έδωσε p = 0,40. Τι συμπεραίνουμε;', opts: ['Δεν βρέθηκε ένδειξη απόκλισης από την κανονικότητα', 'Τα δεδομένα είναι σίγουρα κανονικά', 'Τα δεδομένα δεν είναι κανονικά'], ans: 0, why: 'Η H₀ είναι η κανονικότητα, και η μη απόρριψη δεν την αποδεικνύει.'},
+  {q: 'Στο διάγραμμα QQ τα σημεία σχηματίζουν κυρτή καμπύλη (προς τα πάνω). Τι έχουμε;', opts: ['Δεξιά ασυμμετρία', 'Αριστερή ασυμμετρία', 'Συμμετρία με ελαφριές ουρές'], ans: 0, why: 'Οι μεγάλες τιμές είναι πιο απομακρυσμένες από όσο προβλέπει η κανονική.'},
+  {q: 'Πότε ισχύει η συνηθισμένη τιμή p του Kolmogorov–Smirnov;', opts: ['Όταν η F₀ είναι συνεχής και πλήρως γνωστή από πριν', 'Όταν εκτιμούμε μ και σ από το ίδιο δείγμα', 'Μόνο όταν n > 30'], ans: 0, why: 'Με εκτιμημένες παραμέτρους χρειάζεται η διόρθωση Lilliefors.'},
+  {q: 'n = 5000, p = 0,01, και το QQ-plot είναι σχεδόν τέλεια ευθεία. Για ένα t-test:', opts: ['Προχωράμε, η απόκλιση είναι αμελητέα', 'Το t-test απαγορεύεται', 'Πετάμε παρατηρήσεις μέχρι p > 0,05'], ans: 0, why: 'Με τόσο μεγάλο δείγμα εντοπίζονται και ασήμαντες αποκλίσεις.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz104.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz104.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check104 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Με $n = 10$, ποιο θεωρητικό ποσοστημόριο της $N(0,1)$ αντιστοιχεί στη μικρότερη παρατήρηση, δηλαδή ποιο είναι το $\Phi^{-1}(0{,}05)$;
+
+```{ojs}
+//| echo: false
+check104(-1.6449)
+```
+
+**3.** Παρατηρήσαμε τις τιμές 0,2, 0,5 και 0,6. Υπολογίστε το $D$ για την $H_0$: ομοιόμορφη στο $(0,1)$.
+
+```{ojs}
+//| echo: false
+check104(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\Phi^{-1}(0{,}05) = -1{,}645$.
+3. Η $F_n$ ανεβαίνει κατά $1/3$ σε κάθε παρατήρηση και $F_0(x) = x$. Ελέγχουμε πριν και μετά από κάθε άλμα. Η μεγαλύτερη απόσταση είναι στο $x = 0{,}6$, αμέσως μετά το άλμα: $|1 - 0{,}6| = 0{,}4$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Ο έλεγχος χ²: προσαρμογή και ανεξαρτησία σε πίνακες συνάφειας.*
