@@ -1,0 +1,259 @@
+---
+title: "Λογιστική παλινδρόμηση: όταν η εξαρτημένη μεταβλητή είναι δίτιμη"
+description: "Πώς προβλέπουμε ένα ναι ή όχι: λογιστική συνάρτηση, odds, μέγιστη πιθανοφάνεια, ερμηνεία με λόγους odds και πίνακας ταξινόμησης, με διαδραστικά διαγράμματα και glm() στην R."
+date: 2027-05-01
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [λογιστική παλινδρόμηση, odds ratio, λόγος πιθανοτήτων, glm binomial, πίνακας ταξινόμησης, ευαισθησία, ειδικότητα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+inc0 <- c(31, 55, 120, 25, 38, 16, 23, 64, 29, 100, 72, 61, 26, 176, 49, 25, 67, 28, 19, 41)
+deb0 <- c(17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16)
+def0 <- c(1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+f0 <- glm(def0 ~ inc0 + deb0, family = binomial); K <- coef(summary(f0)); e1 <- sum(coef(f0) * c(1, 31, 17))
+```
+
+Μια τράπεζα θέλει να προβλέψει αν ένας πελάτης θα αποπληρώσει το δάνειό του. Η απάντηση είναι ναι ή όχι, 0 ή 1. Αν προσαρμόσουμε μια [ευθεία](../what-is-regression/index.qmd), κάποιοι πελάτες θα πάρουν «πιθανότητα» 130% ή −20%. Χρειαζόμαστε μια καμπύλη που μένει ανάμεσα στο 0 και το 1.
+
+## Από την πιθανότητα στα odds
+
+Αν ένα ενδεχόμενο έχει πιθανότητα $p$, τα **odds** του (σχετικές πιθανότητες) είναι
+
+$$\text{odds} = \frac{p}{1-p}.$$
+
+Για $p = 0{,}8$ τα odds είναι $0{,}8/0{,}2 = 4$, δηλαδή «4 προς 1». Τα odds παίρνουν τιμές από 0 έως $\infty$ και ο λογάριθμός τους όλες τις πραγματικές τιμές. Έτσι μπορούμε να τον εξισώσουμε με μια ευθεία:
+
+$$\ln\frac{p}{1-p} = \beta_0 + \beta_1 x.$$
+
+Λύνοντας ως προς $p$ βρίσκουμε τη **λογιστική συνάρτηση**, μια καμπύλη σε σχήμα S:
+
+$$p(x) = \frac{1}{1 + e^{-(\beta_0 + \beta_1 x)}}.$$
+
+## Προσαρμογή με το μάτι
+
+Τα δεδομένα αφορούν 20 πελάτες. Στον άξονα $x$ είναι το χρέος ως ποσοστό του εισοδήματος. Αλλάξτε τους συντελεστές, ώστε ο λογάριθμος της πιθανοφάνειας να γίνει όσο **μεγαλύτερος** μπορείτε.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η καμπύλη S
+:::
+
+```{ojs}
+//| echo: false
+viewof i0121 = Inputs.range([-8, 2], {value: -1, step: 0.05, label: "β₀"})
+viewof i1121 = Inputs.range([-0.2, 0.8], {value: 0.05, step: 0.01, label: "β₁"})
+viewof bs121 = Inputs.toggle({label: "Εμφάνιση της καλύτερης καμπύλης", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16], Y = [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+  const P = (a, b, v) => 1 / (1 + Math.exp(-a - b * v)), LL = (a, b) => d3.sum(X, (v, i) => { const e = a + b * v; return Y[i] * e - Math.log1p(Math.exp(e)); }), B0 = -2.978385, B1 = 0.2574492;
+  const W = 460, H = 250, x = d3.scaleLinear([0, 34], [44, W - 12]), y = d3.scaleLinear([-0.08, 1.08], [H - 40, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), txt = (a, b, t, k) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 10).attr("width", W - 56).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 10, 20, 30].forEach(t => txt(x(t), H - 23, t, "middle")); [0, 0.5, 1].forEach(t => { txt(38, y(t) + 5, String(t).replace(".", dec), "end"); g.append("line").attr("x1", 44).attr("x2", W - 12).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#e3e8ee"); }); txt((W + 32) / 2, H - 5, "χρέος (% του εισοδήματος)", "middle");
+  const curve = (a, b, c, ds) => g.append("path").attr("d", d3.line(v => x(v), v => y(P(a, b, v)))(d3.range(0, 34.01, 0.25))).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.8).attr("stroke-dasharray", ds);
+  X.forEach((v, i) => g.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y(Y[i])).attr("y2", y(P(i0121, i1121, v))).attr("stroke", "#c62828").attr("opacity", 0.35).attr("stroke-width", 1.6));
+  if (bs121) curve(B0, B1, "#59a14f", "7 4"); curve(i0121, i1121, "#f28e2b", null);
+  X.forEach((v, i) => g.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5.5).attr("fill", Y[i] ? "#c62828" : "#4e79a7").attr("opacity", 0.65));
+  const l = LL(i0121, i1121), m = LL(B0, B1), row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`, t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = row("Λογάριθμος πιθανοφάνειας", `<b>${f(l, 2)}</b>`) + row("Μέγιστο δυνατό", bs121 ? `${f(m, 2)} &nbsp; (β₀ = ${f(B0, 2)}, β₁ = ${f(B1, 2)})` : l > m - 0.05 ? '<span class="ix-ok">το πετύχατε!</span>' : "συνεχίστε…") + row("Πιθανότητα για χρέος 15%", f(100 * P(i0121, i1121, 15), 0) + "%");
+  return html`<div>${g.node()}<div class="ix-note"><span style="color:#f28e2b">━</span> η καμπύλη σας ${bs121 ? html`&nbsp; <span style="color:#59a14f">╍</span> μέγιστη πιθανοφάνεια` : ""} &nbsp; <span style="color:#c62828">●</span> δεν πλήρωσε &nbsp; <span style="color:#4e79a7">●</span> πλήρωσε</div>${t}</div>`;
+}
+```
+:::
+
+Δεν χρησιμοποιούμε ελάχιστα τετράγωνα, αλλά [μέγιστη πιθανοφάνεια](../maximum-likelihood/index.qmd): διαλέγουμε τους συντελεστές που κάνουν πιο πιθανά τα δεδομένα που είδαμε,
+
+$$\ell = \sum_i \big[y_i \ln p_i + (1-y_i)\ln(1-p_i)\big].$$
+
+Κλειστός τύπος δεν υπάρχει. Ο υπολογιστής βρίσκει το μέγιστο με διαδοχικές προσεγγίσεις.
+
+## Το μοντέλο της τράπεζας σε R
+
+Προσθέτουμε και το εισόδημα, σε χιλιάδες ευρώ:
+
+```{r}
+#| label: glm
+# 1 = αδυναμία πληρωμής
+income <- c(31, 55, 120, 25, 38, 16, 23, 64, 29, 100,
+            72, 61, 26, 176, 49, 25, 67, 28, 19, 41)
+debt <- c(17, 6, 3, 10, 4, 2, 5, 10, 16, 9,
+          8, 6, 2, 9, 9, 20, 31, 17, 24, 16)
+default <- c(1, 0, 0, 0, 1, 1, 0, 0, 1, 0,
+             0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+fit <- glm(default ~ income + debt, family = binomial)
+round(coef(summary(fit)), 3)
+```
+
+**Πρόβλεψη.** Για τον πρώτο πελάτη, με εισόδημα 31 και χρέος 17%, ο λογάριθμος των odds είναι
+
+$$0{,}690 - 0{,}089 \cdot 31 + 0{,}264 \cdot 17 \approx `r fmm(e1, 1)`,$$
+
+οπότε $p = 1/(1 + e^{-`r fmm(e1, 1)`}) \approx `r fmm(fitted(f0)[1])`$.
+
+## Ερμηνεία: λόγοι odds
+
+Αν το $x$ αυξηθεί κατά 1, ο λογάριθμος των odds αλλάζει κατά $\beta_1$. Άρα τα odds **πολλαπλασιάζονται** επί $e^{\beta_1}$, τον **λόγο odds** (odds ratio).
+
+- **Χρέος:** $e^{`r fmm(K[3, 1], 3)`} \approx `r fmm(exp(K[3, 1]))`$. Κάθε επιπλέον ποσοστιαία μονάδα χρέους, με το ίδιο εισόδημα, αυξάνει τα odds αδυναμίας πληρωμής κατά `r fmt(100 * (exp(K[3, 1]) - 1), 0)`%.
+- **Εισόδημα:** $e^{`r fmm(K[2, 1], 3)`} \approx `r fmm(exp(K[2, 1]))`$. Κάθε επιπλέον χιλιάρικο μειώνει τα odds κατά `r fmt(100 * (1 - exp(K[2, 1])), 0)`%, αλλά με $p \approx `r fmm(K[2, 4])`$ η ένδειξη είναι αδύναμη.
+
+Προσοχή: τα odds δεν είναι η πιθανότητα. «30% μεγαλύτερα odds» δεν σημαίνει «30% μεγαλύτερη πιθανότητα».
+
+## Από την πιθανότητα στην απόφαση
+
+Για να ταξινομήσουμε έναν πελάτη βάζουμε ένα όριο, συνήθως 0,5.
+
+```{r}
+#| label: table
+table(predicted = fitted(fit) > 0.5, actual = default)
+```
+
+Από τους 9 πελάτες που δεν πλήρωσαν, το μοντέλο εντόπισε τους 7: **ευαισθησία** $7/9 \approx 77{,}8\%$. Από τους 11 που πλήρωσαν, αναγνώρισε σωστά τους 10: **ειδικότητα** $10/11 \approx 90{,}9\%$. Και στα δύο ο παρονομαστής είναι το πλήθος στην *πραγματική* κατηγορία, όχι στην πρόβλεψη. Συνολικά σωστές ήταν οι 17 από τις 20, δηλαδή το 85%.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μετακινήστε το όριο
+:::
+
+```{ojs}
+//| echo: false
+viewof th121 = Inputs.range([0.02, 0.98], {value: 0.5, step: 0.01, label: "Όριο απόφασης"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", pc = v => Number.isFinite(v) ? (100 * v).toFixed(1).replace(".", dec) + "%" : "–";
+  const I = [31, 55, 120, 25, 38, 16, 23, 64, 29, 100, 72, 61, 26, 176, 49, 25, 67, 28, 19, 41], D = [17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16], Y = [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+  const p = I.map((v, i) => 1 / (1 + Math.exp(-(0.689795839 - 0.089067664 * v + 0.263697759 * D[i])))), c = th121, n = (a, b) => d3.sum(p, (v, i) => (v > c) === a && Y[i] === b ? 1 : 0), TP = n(true, 1), FP = n(true, 0), FN = n(false, 1), TN = n(false, 0);
+  const W = 460, H = 92, x = d3.scaleLinear([0, 1], [16, W - 16]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  g.append("rect").attr("x", x(c)).attr("y", 8).attr("width", x(1) - x(c)).attr("height", 58).attr("fill", "#c62828").attr("opacity", 0.09); g.append("line").attr("x1", x(0)).attr("x2", x(1)).attr("y1", 66).attr("y2", 66).attr("stroke", "#999"); g.append("line").attr("x1", x(c)).attr("x2", x(c)).attr("y1", 4).attr("y2", 72).attr("stroke", "#f28e2b").attr("stroke-width", 3);
+  [0, 0.25, 0.5, 0.75, 1].forEach(t => g.append("text").attr("x", x(t)).attr("y", 87).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace(".", dec)));
+  p.forEach((v, i) => g.append("circle").attr("cx", x(v)).attr("cy", Y[i] ? 24 : 50).attr("r", 6).attr("fill", Y[i] ? "#c62828" : "#4e79a7").attr("opacity", 0.7));
+  const t = html`<table class="ix-tbl"></table>`, u = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td></td><td>Δεν πλήρωσε</td><td>Πλήρωσε</td></tr><tr><td>Πρόβλεψη: δεν θα πληρώσει</td><td><b>${TP}</b></td><td>${FP}</td></tr><tr><td>Πρόβλεψη: θα πληρώσει</td><td>${FN}</td><td><b>${TN}</b></td></tr>`;
+  u.innerHTML = [["Ορθές προβλέψεις", (TP + TN) / 20], ["Ευαισθησία", TP / (TP + FN)], ["Ειδικότητα", TN / (TN + FP)], ["Θετική προγνωστική αξία", TP / (TP + FP)]].map(([a, b]) => `<tr><td>${a}</td><td><b>${pc(b)}</b></td></tr>`).join("");
+  return html`<div>${g.node()}<div class="ix-note"><span style="color:#c62828">●</span> δεν πλήρωσε &nbsp; <span style="color:#4e79a7">●</span> πλήρωσε</div>${t}${u}</div>`;
+}
+```
+:::
+
+Χαμηλό όριο: πιάνουμε σχεδόν όλους τους επισφαλείς πελάτες, αλλά απορρίπτουμε και αξιόπιστους. Το σωστό όριο εξαρτάται από το κόστος κάθε λάθους. Η [καμπύλη ROC](../roc-auc/index.qmd) δείχνει όλα τα όρια μαζί.
+
+## Τι να προσέξετε
+
+- Αξιολογήσαμε το μοντέλο στα **ίδια** δεδομένα από τα οποία έμαθε. Σε νέους πελάτες θα τα πάει μάλλον χειρότερα.
+- 20 παρατηρήσεις για δύο μεταβλητές είναι λίγες. Το παράδειγμα είναι για εξάσκηση, όχι για πραγματικές αποφάσεις.
+- Οι ανεξάρτητες μεταβλητές μπορούν να είναι και ποιοτικές (φύλο, περιοχή). Η R τις μετατρέπει σε δείκτες 0 και 1. Κανονικότητα δεν απαιτείται.
+- Η [συγγραμμικότητα](../multiple-regression-multicollinearity/index.qmd) δυσκολεύει την ερμηνεία και εδώ.
+
+## Σύνοψη
+
+- Η λογιστική παλινδρόμηση μοντελοποιεί γραμμικά τον λογάριθμο των odds.
+- Οι συντελεστές εκτιμώνται με μέγιστη πιθανοφάνεια.
+- $e^{\beta_j}$: πόσες φορές αλλάζουν τα odds ανά μονάδα της $x_j$.
+- Η ταξινόμηση εξαρτάται από το όριο, και κάθε όριο ανταλλάσσει ευαισθησία με ειδικότητα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz121 = [
+  {q: 'Ένας λόγος odds ίσος με 1 σημαίνει ότι η μεταβλητή:', opts: ['δεν σχετίζεται με το αποτέλεσμα', 'καθορίζει πλήρως το αποτέλεσμα', 'έχει συντελεστή 1'], ans: 0, why: 'e^β = 1 όταν β = 0.'},
+  {q: 'Πόση είναι η πιθανότητα όταν ο λογάριθμος των odds είναι 0;', opts: ['0,5', '0', '1'], ans: 0, why: 'Τα odds είναι 1, άρα p = 1 − p.'},
+  {q: 'Ανεβάζουμε το όριο από 0,5 σε 0,8. Τι μπορεί να συμβεί στην ευαισθησία;', opts: ['Να μειωθεί ή να μείνει ίδια', 'Να αυξηθεί', 'Μηδενίζεται πάντα'], ans: 0, why: 'Λιγότεροι πελάτες χαρακτηρίζονται θετικοί.'},
+  {q: 'Τι χωρίζει τον παρονομαστή της ευαισθησίας από της θετικής προγνωστικής αξίας;', opts: ['Ο πρώτος μετρά τους πραγματικά θετικούς, ο δεύτερος όσους προβλέφθηκαν θετικοί', 'Τίποτα, είναι το ίδιο', 'Ο πρώτος μετρά όλο το δείγμα'], ans: 0, why: 'Εδώ είναι 7/9 και 7/8 αντίστοιχα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz121.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz121.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check121 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Αν $p = 0{,}75$, πόσα είναι τα odds;
+
+```{ojs}
+//| echo: false
+check121(3)
+```
+
+**3.** Αν $\ln\frac{p}{1-p} = -2 + 0{,}5x$, πόση είναι η πιθανότητα για $x = 6$;
+
+```{ojs}
+//| echo: false
+check121(1 / (1 + Math.exp(-1)))
+```
+
+**4.** Ο συντελεστής μιας μεταβλητής είναι 0,7. Πόσος είναι ο λόγος odds;
+
+```{ojs}
+//| echo: false
+check121(Math.exp(0.7))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $0{,}75/0{,}25 = 3$.
+3. Ο λογάριθμος των odds είναι 1, άρα $p = 1/(1 + e^{-1}) \approx 0{,}731$.
+4. $e^{0{,}7} \approx 2{,}01$: τα odds περίπου διπλασιάζονται.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Πολυωνυμική παλινδρόμηση και ο κίνδυνος της υπερπροσαρμογής.*

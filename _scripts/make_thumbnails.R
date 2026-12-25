@@ -1164,6 +1164,27 @@ thumbs[["mediation-moderation"]] <- function() {
   arrows(2.7, 1.4, 7.3, 1.4, lwd = 5, col = grey(0.65), length = 0.3, lty = 1)
   points(c(1.6, 5, 8.4), c(1.4, 5.5, 1.4), pch = 19, cex = 12, col = col[c("blue", "orange", "green")])
 }
+thumbs[["logistic-regression"]] <- function() {
+  set.seed(9); x <- runif(44, -5, 5); y <- rbinom(44, 1, plogis(1.3 * x)); g <- seq(-5.5, 5.5, 0.05)
+  blank(c(-5.5, 5.5), c(-0.12, 1.12))
+  segments(-5.5, 0:1, 5.5, 0:1, lwd = 3, col = grey(0.8))
+  lines(g, plogis(1.3 * g), lwd = 10, col = col["orange"])
+  points(x, y, pch = 19, cex = 3, col = a(col[ifelse(y == 1, "red", "blue")], 0.65))
+}
+thumbs[["polynomial-regression-overfitting"]] <- function() {
+  set.seed(4); x <- seq(0, 10, length.out = 15); y <- 5 + 3 * sin(x / 2) + rnorm(15, 0, 0.8); g <- seq(0, 10, 0.02)
+  blank(c(-0.3, 10.3), c(-0.5, 10.5))
+  lines(g, predict(lm(y ~ poly(x, 12)), data.frame(x = g)), lwd = 5, col = col["red"])
+  lines(g, predict(lm(y ~ poly(x, 3)), data.frame(x = g)), lwd = 9, col = col["orange"])
+  points(x, y, pch = 19, cex = 3.6, col = col["blue"])
+}
+thumbs[["nonlinear-models-linearisation"]] <- function() {
+  set.seed(2); x <- seq(0, 6, length.out = 14); y <- exp(0.55 * x + rnorm(14, 0, 0.12)); g <- seq(0, 6, 0.05)
+  blank(c(-0.2, 14.6), c(-1, 30))
+  lines(g, exp(0.55 * g), lwd = 8, col = col["orange"]); points(x, y, pch = 19, cex = 2.8, col = col["blue"])
+  arrows(6.9, 13, 8.1, 13, lwd = 9, col = ink, length = 0.3)
+  lines(8.4 + g, 8 * 0.55 * g + 1, lwd = 8, col = col["orange"]); points(8.4 + x, 8 * log(y) + 1, pch = 19, cex = 2.8, col = col["blue"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

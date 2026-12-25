@@ -53,7 +53,8 @@ lectures <- list(
                  "correlation-regression-anscombe-quartet", "least-squares-normal-equations",
                  "simple-linear-regression-r", "r-squared-residuals",
                  "regression-inference-t-f-tests", "linear-regression-matrix-form",
-                 "multiple-regression-multicollinearity", "partial-correlation", "mediation-moderation"))
+                 "multiple-regression-multicollinearity", "partial-correlation", "mediation-moderation",
+                 "logistic-regression", "polynomial-regression-overfitting", "nonlinear-models-linearisation"))
 )
 
 course_list <- function(lang) {
