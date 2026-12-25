@@ -1,0 +1,271 @@
+---
+title: "Διαμεσολάβηση και ρύθμιση"
+description: "Δύο ρόλοι για μια τρίτη μεταβλητή: ο διαμεσολαβητής εξηγεί το πώς, ο ρυθμιστής το πότε. Άμεση και έμμεση επίδραση, bootstrap, αλληλεπίδραση, με διαδραστικά διαγράμματα και R."
+date: 2027-04-30
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [διαμεσολάβηση, ρύθμιση, mediation, moderation, έμμεση επίδραση, αλληλεπίδραση, bootstrap]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+set.seed(11); n <- 100
+x <- round(runif(n, 1, 10), 1); m <- round(2 + 1.5 * x + rnorm(n, 0, 3)); y <- round(2 + 0.05 * x + 0.3 * m + rnorm(n, 0, 1.2), 1)
+tot <- coef(lm(y ~ x))[2]; g1 <- coef(lm(m ~ x))[2]; k <- coef(summary(lm(y ~ x + m)))
+```
+
+Όσοι διαβάζουν περισσότερο γράφουν καλύτερα. **Πώς** συμβαίνει αυτό; Μήπως επειδή λύνουν περισσότερες ασκήσεις; Όσοι κοιμούνται περισσότερο ξυπνούν πιο ευδιάθετοι. Ισχύει για **όλους**, ή μόνο για όσους έχουν καλό στρώμα; Οι δύο ερωτήσεις μοιάζουν, αλλά η τρίτη μεταβλητή έχει άλλο ρόλο στην καθεμία.
+
+| | Διαμεσολάβηση | Ρύθμιση |
+|---|---|---|
+| Ερώτηση | πώς ή γιατί; | πότε ή για ποιον; |
+| Σχήμα | $X \to M \to Y$ | η $M$ αλλάζει την ένταση του $X \to Y$ |
+| Μοντέλο | δύο παλινδρομήσεις | μία, με γινόμενο $X \cdot M$ |
+
+Τη διάκριση καθιέρωσαν οι [Baron και Kenny](https://doi.org/10.1037/0022-3514.51.6.1173) το 1986.
+
+## Διαμεσολάβηση
+
+Έστω $X$ οι ώρες μελέτης, $M$ οι ασκήσεις που λύθηκαν και $Y$ η επίδοση σε ένα τεστ. Προσαρμόζουμε δύο μοντέλα:
+
+$$M = \gamma_0 + \gamma_1 X + \varepsilon_1,$$
+
+$$Y = \beta_0 + \beta_1 X + \beta_2 M + \varepsilon_2.$$
+
+- **Άμεση επίδραση** της $X$: ο συντελεστής $\beta_1$, με σταθερή τη $M$.
+- **Έμμεση επίδραση**, μέσω της $M$: το γινόμενο $\gamma_1\beta_2$.
+- **Συνολική επίδραση**: ο συντελεστής της $X$ στην απλή παλινδρόμηση της $Y$ ως προς $X$.
+
+Στα ελάχιστα τετράγωνα οι τρεις συνδέονται **ακριβώς**:
+
+$$\text{συνολική} = \beta_1 + \gamma_1\beta_2.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Δύο διαδρομές από το X στο Y
+:::
+
+```{ojs}
+//| echo: false
+viewof g1120 = Inputs.range([-2, 2], {value: 1.6, step: 0.1, label: "X → M (γ₁)"})
+viewof b2120 = Inputs.range([-1, 1], {value: 0.3, step: 0.05, label: "M → Y (β₂)"})
+viewof b1120 = Inputs.range([-1, 1], {value: 0.15, step: 0.05, label: "X → Y (β₁)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(2).replace(".", dec).replace("-", "−"), p = g1120, q = b2120, d = b1120, ind = p * q, tot = ind + d;
+  const W = 440, H = 210, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), col = v => Math.abs(v) < 5e-9 ? "#bbb" : v > 0 ? "#4e79a7" : "#c62828";
+  const arrow = (x1, y1, x2, y2, v, lx, ly) => { const t = Math.atan2(y2 - y1, x2 - x1), c = col(v), w = 1.5 + 4 * Math.min(1, Math.abs(v)); g.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2 - 9 * Math.cos(t)).attr("y2", y2 - 9 * Math.sin(t)).attr("stroke", c).attr("stroke-width", w).attr("stroke-dasharray", Math.abs(v) < 5e-9 ? "5 4" : null);
+    g.append("path").attr("d", "M0,0L-15,7L-15,-7Z").attr("transform", `translate(${x2},${y2}) rotate(${t * 180 / Math.PI})`).attr("fill", c); g.append("text").attr("x", lx).attr("y", ly).attr("text-anchor", "middle").style("font", "600 16px sans-serif").attr("fill", c === "#bbb" ? "#777" : c).text(f(v)); };
+  arrow(92, 142, 176, 62, p, 112, 92); arrow(264, 62, 348, 142, q, 330, 92); arrow(112, 165, 328, 165, d, 220, 155);
+  [[60, 165, "X", "μελέτη"], [220, 38, "M", "ασκήσεις"], [380, 165, "Y", "επίδοση"]].forEach(([x, y, t, u]) => { g.append("rect").attr("x", x - 52).attr("y", y - 25).attr("width", 104).attr("height", 50).attr("rx", 9).attr("fill", "#fff").attr("stroke", "#2c3e50").attr("stroke-width", 1.8); g.append("text").attr("x", x).attr("y", y - 4).attr("text-anchor", "middle").style("font", "600 16px sans-serif").text(t); g.append("text").attr("x", x).attr("y", y + 15).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#555").text(u); });
+  const say = Math.abs(ind) < 5e-9 ? "Δεν υπάρχει έμμεση επίδραση: η M δεν διαμεσολαβεί." : Math.abs(d) < 5e-9 ? "Όλη η επίδραση περνά από τη M: πλήρης διαμεσολάβηση." : ind * d > 0 ? "Δύο διαδρομές προς την ίδια κατεύθυνση: μερική διαμεσολάβηση." : "Οι δύο διαδρομές έχουν αντίθετα πρόσημα και αναιρούνται, εν μέρει ή εντελώς.", t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td>Έμμεση γ₁β₂</td><td>${f(p)} · ${q < 0 ? `(${f(q)})` : f(q)} = <b>${f(ind)}</b></td></tr><tr><td>Άμεση β₁</td><td><b>${f(d)}</b></td></tr><tr><td>Συνολική</td><td><b>${f(tot)}</b></td></tr>`;
+  return html`<div>${g.node()}${t}<div style="margin-top:6px">${say}</div></div>`;
+}
+```
+:::
+
+Μία περίπτωση είναι ύπουλη: με αντίθετα πρόσημα οι δύο διαδρομές μπορεί να αλληλοαναιρούνται. Βάλτε $\gamma_1 = 1$, $\beta_2 = 0{,}5$ και $\beta_1 = -0{,}5$. Η συνολική επίδραση είναι 0, ενώ υπάρχουν δύο πραγματικές επιδράσεις.
+
+## Υπολογισμός και έλεγχος σε R
+
+Με προσομοιωμένα δεδομένα για 100 φοιτητές:
+
+```{r}
+#| label: mediation
+set.seed(11)
+n <- 100
+# x: ώρες μελέτης, m: λυμένες ασκήσεις
+# y: επίδοση στο τεστ
+x <- round(runif(n, 1, 10), 1)
+m <- round(2 + 1.5 * x + rnorm(n, 0, 3))
+y <- round(2 + 0.05 * x + 0.3 * m +
+             rnorm(n, 0, 1.2), 1)
+dat <- data.frame(x, m, y)
+indirect <- function(d) {
+  path1 <- coef(lm(m ~ x, d))["x"]
+  path2 <- coef(lm(y ~ x + m, d))["m"]
+  unname(path1 * path2)
+}
+c(total = unname(coef(lm(y ~ x))["x"]),
+  direct = unname(coef(lm(y ~ x + m))["x"]),
+  indirect = indirect(dat))
+```
+
+```{r}
+#| label: bootstrap
+set.seed(3)
+boot <- replicate(2000, {
+  indirect(dat[sample(n, replace = TRUE), ])
+})
+quantile(boot, c(0.025, 0.975))
+```
+
+Από τις $`r fmm(tot)`$ μονάδες ανά ώρα μελέτης, οι $`r fmm(g1 * k[3, 1])`$ περνούν μέσα από τις ασκήσεις. Το γινόμενο δύο εκτιμητών δεν ακολουθεί κανονική κατανομή, γι' αυτό για το διάστημά του προτιμάται η [bootstrap](https://doi.org/10.3758/BRM.40.3.879): ξαναδιαλέγουμε φοιτητές με επανάθεση και υπολογίζουμε κάθε φορά το γινόμενο. Το διάστημα δεν περιέχει το 0, άρα η έμμεση επίδραση είναι στατιστικά σημαντική.
+
+**Πλήρης ή μερική;** Αν η άμεση επίδραση δεν είναι σημαντική, η διαμεσολάβηση λέγεται *πλήρης*, αλλιώς *μερική*. Εδώ $\hat\beta_1 \approx `r fmm(k[2, 1])`$ με $p \approx `r fmm(k[2, 4])`$, οπότε θα γράφαμε «πλήρης». Κατασκευάσαμε όμως εμείς τα δεδομένα με άμεση επίδραση 0,05, μικρή αλλά όχι μηδενική. «Μη σημαντική» δεν σημαίνει «ανύπαρκτη», γι' αυτό είναι καλύτερα να αναφέρουμε τις εκτιμήσεις με τα διαστήματά τους.
+
+## Ρύθμιση
+
+Εδώ η $M$ δεν βρίσκεται στη διαδρομή. **Αλλάζει την κλίση** της. Το μοντέλο περιέχει το γινόμενο των δύο μεταβλητών, την **αλληλεπίδραση**:
+
+$$Y = \beta_0 + \beta_1 X + \beta_2 M + \beta_3 XM + \varepsilon.$$
+
+Συγκεντρώνοντας τους όρους με $X$, η κλίση της είναι $\beta_1 + \beta_3 M$: διαφορετική για κάθε τιμή της $M$. Ρύθμιση σημαίνει $\beta_3 \neq 0$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ύπνος, διάθεση και στρώμα
+:::
+
+```{ojs}
+//| echo: false
+viewof s1120 = Inputs.range([-1, 1], {value: 0.05, step: 0.05, label: "β₁: κλίση με κακό στρώμα"})
+viewof s3120 = Inputs.range([-1, 1], {value: 0.7, step: 0.05, label: "β₃: διαφορά κλίσης"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(2).replace(".", dec).replace("-", "−"), W = 460, H = 260, x = d3.scaleLinear([4, 9], [40, W - 12]), y = d3.scaleLinear([0, 10], [H - 40, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), txt = (a, b, t, k) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("clipPath").attr("id", "cm120").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 52).attr("height", H - 50); g.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 52).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [4, 5, 6, 7, 8, 9].forEach(t => txt(x(t), H - 23, t, "middle")); [0, 5, 10].forEach(t => txt(34, y(t) + 5, t, "end")); txt((W + 28) / 2, H - 5, "ώρες ύπνου", "middle"); g.append("text").attr("transform", `translate(13,${(H - 30) / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text("πρωινή διάθεση");
+  const h = g.append("g").attr("clip-path", "url(#cm120)"), L = [[0, "#f28e2b"], [1, "#4e79a7"]];
+  // οι ευθείες τέμνονται στις 4 ώρες, ώστε να φαίνεται καθαρά η διαφορά κλίσης
+  L.forEach(([m, c]) => { const k = s1120 + s3120 * m; h.append("line").attr("x1", x(4)).attr("x2", x(9)).attr("y1", y(4 + 0.3 * m)).attr("y2", y(4 + 0.3 * m + 5 * k)).attr("stroke", c).attr("stroke-width", 3.4); });
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td><span style="color:#f28e2b">━</span> Κακό στρώμα (M = 0)</td><td>β₁ = <b>${f(s1120)}</b></td></tr><tr><td><span style="color:#4e79a7">━</span> Καλό στρώμα (M = 1)</td><td>β₁ + β₃ = <b>${f(s1120 + s3120)}</b></td></tr>`;
+  const say = Math.abs(s3120) < 5e-9 ? "Παράλληλες ευθείες: δεν υπάρχει ρύθμιση." : s1120 * (s1120 + s3120) < -1e-9 ? "Αντίθετα πρόσημα: σε μικτό δείγμα η συνολική σχέση μπορεί να εξαφανιστεί." : "Διαφορετικές κλίσεις: το στρώμα ρυθμίζει τη σχέση.";
+  return html`<div>${g.node()}${t}<div style="margin-top:6px">${say}</div></div>`;
+}
+```
+:::
+
+```{r}
+#| label: moderation
+set.seed(8)
+# good: 1 = καλό στρώμα, mood: πρωινή διάθεση
+sleep <- round(runif(120, 4, 9), 1)
+good <- rep(0:1, each = 60)
+mood <- round(3 + 0.05 * sleep +
+                good * (-3 + 0.75 * sleep) +
+                rnorm(120), 1)
+round(coef(summary(lm(mood ~ sleep * good))), 3)
+```
+
+Στην R το `sleep * good` βάζει και τις δύο μεταβλητές και το γινόμενό τους. Η γραμμή `sleep:good` είναι το $\hat\beta_3$ και είναι σαφώς σημαντική: με καλό στρώμα κάθε ώρα ύπνου βελτιώνει τη διάθεση, με κακό σχεδόν καθόλου.
+
+- Το $\beta_1$ **δεν** είναι πια «η επίδραση του ύπνου». Είναι η κλίση όταν $M = 0$.
+- Κρατάμε στο μοντέλο τα $X$ και $M$ ακόμη κι αν δεν είναι σημαντικά, όσο υπάρχει το γινόμενό τους.
+- Μπορεί να υπάρχει ρύθμιση χωρίς συνολική σχέση, αν οι κλίσεις των ομάδων έχουν αντίθετα πρόσημα.
+
+## Προσοχή στην αιτιότητα
+
+Τα βέλη τα βάζουμε εμείς, όχι τα δεδομένα. Η διαμεσολάβηση έχει αιτιακό νόημα μόνο αν η $X$ προηγείται της $M$ και η $M$ της $Y$, και αν δεν υπάρχει [κοινή αιτία](../partial-correlation/index.qmd) που ξεχάσαμε. Ακόμη και σε πείραμα με τυχαίο $X$, η $M$ συνήθως δεν είναι τυχαία. Με δεδομένα μιας χρονικής στιγμής μιλάμε για συμβατότητα με το μοντέλο, όχι για απόδειξη.
+
+## Σύνοψη
+
+- Διαμεσολαβητής: εξηγεί **πώς** η $X$ επηρεάζει την $Y$.
+- Ρυθμιστής: καθορίζει **πότε** ή για ποιον.
+- Έμμεση επίδραση: $\gamma_1\beta_2$, με διάστημα bootstrap.
+- Ρύθμιση: έλεγχος του συντελεστή $\beta_3$ του γινομένου.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz120 = [
+  {q: 'Ένα φάρμακο βοηθά τους νέους αλλά όχι τους ηλικιωμένους. Τι ρόλο έχει η ηλικία;', opts: ['Ρυθμιστή', 'Διαμεσολαβητή', 'Εξαρτημένης μεταβλητής'], ans: 0, why: 'Αλλάζει την ένταση της επίδρασης.'},
+  {q: 'Η άσκηση μειώνει την πίεση επειδή μειώνει το βάρος. Τι ρόλο έχει το βάρος;', opts: ['Διαμεσολαβητή', 'Ρυθμιστή', 'Κανέναν'], ans: 0, why: 'Βρίσκεται πάνω στη διαδρομή από την άσκηση στην πίεση.'},
+  {q: 'Στο μοντέλο με αλληλεπίδραση, τι εκφράζει το β₁;', opts: ['Την κλίση της X όταν M = 0', 'Τη μέση επίδραση της X', 'Την έμμεση επίδραση'], ans: 0, why: 'Η κλίση είναι β₁ + β₃M.'},
+  {q: 'Η άμεση επίδραση βγήκε μη σημαντική. Αποδείξαμε πλήρη διαμεσολάβηση;', opts: ['Όχι, ίσως το δείγμα είναι μικρό', 'Ναι', 'Ναι, αν p > 0,5'], ans: 0, why: 'Μη απόρριψη δεν σημαίνει μηδενική επίδραση.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz120.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz120.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check120 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Αν $\gamma_1 = 0{,}5$, $\beta_2 = 0{,}8$ και $\beta_1 = 0{,}3$, πόση είναι η έμμεση επίδραση;
+
+```{ojs}
+//| echo: false
+check120(0.4)
+```
+
+**3.** Στα ίδια δεδομένα, πόση είναι η συνολική επίδραση;
+
+```{ojs}
+//| echo: false
+check120(0.7)
+```
+
+**4.** Στο μοντέλο $\hat y = 10 + 2x + m - 0{,}5xm$, ποια είναι η κλίση ως προς $x$ όταν $m = 3$;
+
+```{ojs}
+//| echo: false
+check120(0.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $0{,}5 \cdot 0{,}8 = 0{,}4$.
+3. $0{,}3 + 0{,}4 = 0{,}7$.
+4. $2 - 0{,}5 \cdot 3 = 0{,}5$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λογιστική παλινδρόμηση: όταν η εξαρτημένη μεταβλητή είναι δίτιμη.*

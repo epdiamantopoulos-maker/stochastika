@@ -52,7 +52,8 @@ lectures <- list(
        posts = c("what-is-regression", "sample-correlation-coefficient",
                  "correlation-regression-anscombe-quartet", "least-squares-normal-equations",
                  "simple-linear-regression-r", "r-squared-residuals",
-                 "regression-inference-t-f-tests", "linear-regression-matrix-form"))
+                 "regression-inference-t-f-tests", "linear-regression-matrix-form",
+                 "multiple-regression-multicollinearity", "partial-correlation", "mediation-moderation"))
 )
 
 course_list <- function(lang) {

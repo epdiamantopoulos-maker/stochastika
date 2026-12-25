@@ -1,0 +1,264 @@
+---
+title: "Multiple regression: adjusted R² and multicollinearity"
+description: "Regression with two or more variables: what each coefficient means, why R² always grows and what multicollinearity does, with interactive simulations and R."
+date: 2027-04-28
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [multiple regression, adjusted R squared, multicollinearity, VIF, interpreting coefficients, variable selection]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+t0 <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3); y0 <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+z0 <- c(2, 3, 1, 1, 2, 5, 0, 0, 7, 5)
+f2 <- lm(y0 ~ t0 + z0); K <- summary(f2); f1 <- summary(lm(y0 ~ t0)); fz <- summary(lm(y0 ~ z0))
+cr <- cor(t0, z0); vif <- 1 / (1 - cr^2)
+```
+
+The midterm mark predicts the exam mark. But what about absences? Do they predict it better? And what happens if we put both in the same model?
+
+## The model
+
+With $k$ independent variables we write
+
+$$Y = \beta_0 + \beta_1 x_1 + \dots + \beta_k x_k + \varepsilon.$$
+
+With two variables we no longer fit a line but a **plane**. The solution is the one we found [with matrices](../linear-regression-matrix-form/index.qmd): $\hat{\boldsymbol\beta} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}$. The only change is that $\mathbf{X}$ has more columns.
+
+For the 10 students we add their absences:
+
+```{r}
+#| label: multiple
+test <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+absences <- c(2, 3, 1, 1, 2, 5, 0, 0, 7, 5)
+exams <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+fit <- lm(exams ~ test + absences)
+round(coef(summary(fit)), 3)
+```
+
+$$\hat y = `r fmm(coef(f2)[1])` + `r fmm(coef(f2)[2])`\,x_1 - `r fmm(-coef(f2)[3])`\,x_2$$
+
+where $x_1$ is the midterm mark and $x_2$ the number of absences.
+
+## What each coefficient means
+
+In simple regression the slope of the midterm was `r fmt(f1$coefficients[2, 1])`. Now it is `r fmt(coef(f2)[2])`. Nothing went wrong: the question changed.
+
+- **Simple:** how much do students who differ by one midterm mark differ in the exam?
+- **Multiple:** how much do they differ if they have **the same absences**?
+
+Each coefficient measures the difference per unit of its variable **while the others stay fixed**. Here those who did well in the midterm also had few absences, and the model attributes most of the difference to the absences.
+
+## Adjusted R²
+
+When we add a variable, [$R^2$](../r-squared-residuals/index.qmd) **never decreases**, even if the variable is random numbers. Least squares can always give it a coefficient of 0, so nothing is lost. The **adjusted** $R^2$ charges for each extra variable:
+
+$$R^2_{adj} = 1 - (1 - R^2)\,\frac{n-1}{n-k-1}.$$
+
+In the next experiment we have 30 observations and one useful variable. Add useless ones:
+
+::: {.ix-panel}
+::: {.ix-title}
+Variables made of pure noise
+:::
+
+```{ojs}
+//| echo: false
+viewof np118 = Inputs.range([0, 25], {value: 0, step: 1, label: "Useless variables"})
+viewof sa118 = Inputs.button("New data", {value: 1, reduce: v => v + 1})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 7717 * sa118 + 5;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 30, cen = v => { const m = d3.mean(v); return v.map(t => t - m); }, dot = (p, q) => d3.sum(p, (t, i) => t * q[i]);
+  const x = d3.range(n).map(Z), y = cen(x.map(v => v + 1.2 * Z())), tss = dot(y, y), Q = []; let e = y; const D = [];
+  // κάθε νέα στήλη ορθογωνοποιείται ως προς τις προηγούμενες
+  for (let k = 1; k <= 26; k++) { let c = cen(k === 1 ? x : d3.range(n).map(Z)); for (const q of Q) { const w = dot(c, q); c = c.map((t, i) => t - w * q[i]); } const L = Math.sqrt(dot(c, c)); c = c.map(t => t / L); Q.push(c); const w = dot(e, c); e = e.map((t, i) => t - w * c[i]);
+    const r = 1 - dot(e, e) / tss; D.push({k: k - 1, r, ad: 1 - (1 - r) * (n - 1) / (n - k - 1)}); }
+  const W = 460, H = 250, lo = Math.min(-0.1, d3.min(D, d => d.ad)), u = d3.scaleLinear([0, 25], [42, W - 12]), v = d3.scaleLinear([Math.max(-1, lo), 1], [H - 38, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), txt = (p, q, t, k) => g.append("text").attr("x", p).attr("y", q).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 42).attr("y", 10).attr("width", W - 54).attr("height", H - 48).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 5, 10, 15, 20, 25].forEach(t => txt(u(t), H - 21, t, "middle")); v.ticks(5).forEach(t => txt(37, v(t) + 5, f(t, 1), "end")); txt((W + 30) / 2, H - 4, "number of useless variables", "middle");
+  const S = D.slice(0, np118 + 1), ln = (key, c) => { g.append("path").attr("d", d3.line(d => u(d.k), d => v(Math.max(-1, d[key])))(S)).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.6); g.append("circle").attr("cx", u(np118)).attr("cy", v(Math.max(-1, S[np118][key]))).attr("r", 5).attr("fill", c); };
+  ln("r", "#4e79a7"); ln("ad", "#f28e2b");
+  return html`<div>${g.node()}<div class="ix-note"><span style="color:#4e79a7">━</span> R² = <b>${f(S[np118].r, 3)}</b> &nbsp; <span style="color:#f28e2b">━</span> adjusted R² = <b>${f(S[np118].ad, 3)}</b></div></div>`;
+}
+```
+:::
+
+With 25 useless variables $R^2$ gets close to 1, yet the model has learned nothing. This is called **overfitting**.
+
+For our students:
+
+| Model | $R^2$ | $R^2_{adj}$ |
+|---|---|---|
+| midterm | `r fmt(f1$r.squared, 3)` | `r fmt(f1$adj.r.squared, 3)` |
+| absences | `r fmt(fz$r.squared, 3)` | `r fmt(fz$adj.r.squared, 3)` |
+| both | `r fmt(K$r.squared, 3)` | `r fmt(K$adj.r.squared, 3)` |
+
+The full model has the largest $R^2$, but the largest $R^2_{adj}$ belongs to **absences alone**.
+
+## Multicollinearity
+
+Midterm marks and absences are strongly correlated, with $r \approx `r fmm(cr)`$. When the independent variables move together, the data can hardly tell their contributions apart.
+
+In the extreme case one is an exact function of the other. Suppose $\hat y = 4 + 2x_1 + 5x_2$ and $x_2 = 2 + x_1$ for all the data. Then $\hat y = 2 + x_1 + 6x_2$ gives the **same** predictions, as do infinitely many other models. The coefficients are not defined, and R shows `NA` for one of them.
+
+In the mild case the coefficients are defined, but very uncertain. This is measured by the **variance inflation factor** (VIF):
+
+$$\text{VIF}_j = \frac{1}{1 - R_j^2},$$
+
+where $R_j^2$ is the $R^2$ of the regression of $x_j$ on the other variables. It says how many times larger the variance of $\hat\beta_j$ is than with uncorrelated variables.
+
+```{r}
+#| label: vif
+r2 <- summary(lm(test ~ absences))$r.squared
+c(cor = cor(test, absences), VIF = 1 / (1 - r2))
+```
+
+::: {.ix-panel}
+::: {.ix-title}
+The coefficients in 400 samples
+:::
+
+```{ojs}
+//| echo: false
+viewof rh118 = Inputs.range([0, 0.99], {value: 0, step: 0.01, label: "Correlation x₁, x₂"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 4242;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 50, sig = 2, std = v => { const m = d3.mean(v), w = v.map(t => t - m), L = Math.sqrt(d3.sum(w, t => t * t) / n); return w.map(t => t / L); };
+  const p1 = std(d3.range(n).map(Z)); let w = std(d3.range(n).map(Z)); const c = d3.sum(p1, (t, i) => t * w[i]) / n; w = std(w.map((t, i) => t - c * p1[i]));
+  const r = rh118, p2 = p1.map((t, i) => r * t + Math.sqrt(1 - r * r) * w[i]), D = 1 - r * r;
+  const B = d3.range(400).map(() => { const y = p1.map((t, i) => t + p2[i] + sig * Z()), g1 = d3.sum(y, (t, i) => t * p1[i]) / n, g2 = d3.sum(y, (t, i) => t * p2[i]) / n; return [(g1 - r * g2) / D, (g2 - r * g1) / D]; });
+  const W = 360, H = 330, x = d3.scaleLinear([-4, 6], [42, W - 10]), y = d3.scaleLinear([-4, 6], [H - 42, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "420px"), txt = (a, b, t, k) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("clipPath").attr("id", "cc118").append("rect").attr("x", 42).attr("y", 10).attr("width", W - 52).attr("height", H - 52);
+  g.append("rect").attr("x", 42).attr("y", 10).attr("width", W - 52).attr("height", H - 52).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [-4, -2, 0, 2, 4, 6].forEach(t => { txt(x(t), H - 25, f(t, 0), "middle"); txt(37, y(t) + 5, f(t, 0), "end"); }); txt((W + 32) / 2, H - 6, "estimate of β₁", "middle"); g.append("text").attr("transform", `translate(13,${(H - 32) / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text("estimate of β₂");
+  g.append("line").attr("x1", x(0)).attr("x2", x(0)).attr("y1", 10).attr("y2", H - 42).attr("stroke", "#aaa").attr("stroke-dasharray", "4 3"); g.append("line").attr("y1", y(0)).attr("y2", y(0)).attr("x1", 42).attr("x2", W - 10).attr("stroke", "#aaa").attr("stroke-dasharray", "4 3");
+  const h = g.append("g").attr("clip-path", "url(#cc118)"); B.forEach(d => h.append("circle").attr("cx", x(d[0])).attr("cy", y(d[1])).attr("r", 3).attr("fill", "#4e79a7").attr("opacity", 0.5));
+  g.append("circle").attr("cx", x(1)).attr("cy", y(1)).attr("r", 6).attr("fill", "#f28e2b").attr("stroke", "#fff").attr("stroke-width", 1.5);
+  const row = (a, b) => `<tr><td>${a}</td><td><b>${b}</b></td></tr>`, t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = row("VIF", f(1 / D, 2)) + row("Standard deviation of the estimate of β₁", f(d3.deviation(B, d => d[0]), 2)) + row("Standard deviation of the sum", f(d3.deviation(B, d => d[0] + d[1]), 2)) + row("Samples with a wrong sign somewhere", f(100 * B.filter(d => d[0] < 0 || d[1] < 0).length / 400, 0) + "%");
+  return html`<div>${g.node()}<div class="ix-note">Orange: the true values, β₁ = β₂ = 1.</div>${t}</div>`;
+}
+```
+:::
+
+As the correlation approaches 1, the cloud becomes long and thin: when one coefficient comes out large, the other comes out small. Their **sum**, however, stays stable. That is why multicollinearity hurts *interpretation*, not *prediction* for new data that resemble the old.
+
+**What do we do?** If we only care about prediction, often nothing. If we want interpretation, we keep one of the collinear variables, combine them into an index, or collect more data. A VIF above 5 or 10 is often considered worrying, but these limits are conventions.
+
+## Summary
+
+- Each coefficient is interpreted with the other variables held fixed.
+- $R^2$ does not decrease when we add variables. To compare models we look at $R^2_{adj}$.
+- Multicollinearity inflates the standard errors of the coefficients.
+- Predictions suffer far less than interpretation.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz118 = [
+  {q: 'We add the shoe size of the students to the model. What will R² do?', opts: ['It will not decrease', 'It will decrease', 'It will become zero'], ans: 0, why: 'Least squares never loses from an extra variable.'},
+  {q: 'In the model with midterm and absences, what does the coefficient −0.67 of absences mean?', opts: ['One more absence, with the same midterm mark, goes with 0.67 fewer marks', 'Each absence takes 0.67 marks off the midterm', 'Absences explain 67%'], ans: 0, why: 'It is interpreted with the midterm held fixed, and on average.'},
+  {q: 'What does strong multicollinearity cause?', opts: ['Large standard errors of the coefficients', 'A small R²', 'Biased coefficients'], ans: 0, why: 'The coefficients stay unbiased, but they are very uncertain.'},
+  {q: 'The F-test is highly significant, but no t is. What is likely?', opts: ['Multicollinearity', 'An R bug', 'A zero R²'], ans: 0, why: 'Together the variables predict, but we cannot tell which one does it.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz118.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz118.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check118 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** With $n = 25$, $k = 4$ and $R^2 = 0.8$, what is $R^2_{adj}$?
+
+```{ojs}
+//| echo: false
+check118(0.76)
+```
+
+**3.** Two variables have correlation 0.9. What is their VIF in a model with just these two?
+
+```{ojs}
+//| echo: false
+check118(1 / 0.19)
+```
+
+**4.** In the model $\hat y = 4 + 2x_1 + 5x_2$, by how much does the prediction change if $x_1$ increases by 3 and $x_2$ stays fixed?
+
+```{ojs}
+//| echo: false
+check118(6)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1 - 0.2 \cdot 24/20 = 0.76$.
+3. $1/(1 - 0.81) \approx 5.26$.
+4. $2 \cdot 3 = 6$.
+:::
+
+---
+
+**Next article:** *Partial correlation: controlling for a third variable.*

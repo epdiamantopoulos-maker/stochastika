@@ -1,0 +1,216 @@
+---
+title: "Μερική συσχέτιση: ο έλεγχος μιας τρίτης μεταβλητής"
+description: "Πώς αφαιρούμε την επίδραση μιας τρίτης μεταβλητής από μια συσχέτιση, πότε αυτό βοηθά και πότε παραπλανά, με διαδραστικά σενάρια: κοινή αιτία, διαμεσολαβητή και κοινό αποτέλεσμα."
+date: 2027-04-29
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [μερική συσχέτιση, partial correlation, συγχυτικός παράγοντας, συσχέτιση και αιτιότητα, collider, υπόλοιπα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+t0 <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3); y0 <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+z0 <- c(2, 3, 1, 1, 2, 5, 0, 0, 7, 5)
+rp <- cor(resid(lm(t0 ~ z0)), resid(lm(y0 ~ z0))); tp <- rp * sqrt(7 / (1 - rp^2))
+```
+
+Σε ένα δειγματικό αρχείο που συνοδεύει το SPSS καταγράφονται 50 πόλεις. Όσο περισσότερα ξοδεύει μια πόλη για την υγεία, τόσο **περισσότερες** ασθένειες αναφέρονται: $r \approx 0{,}74$. Να κόψουμε λοιπόν τις δαπάνες; Πριν το κάνουμε, ας κοιτάξουμε μια τρίτη μεταβλητή: τις επισκέψεις στις δομές υγείας.
+
+## Η ιδέα
+
+Θέλουμε τη συσχέτιση των $X$ και $Y$ αφού αφαιρέσουμε ό,τι εξηγεί γραμμικά η $Z$. Το κάνουμε σε τρία βήματα:
+
+1. Παλινδρόμηση της $X$ ως προς $Z$. Κρατάμε τα υπόλοιπα $u$.
+2. Παλινδρόμηση της $Y$ ως προς $Z$. Κρατάμε τα υπόλοιπα $v$.
+3. Ο **μερικός συντελεστής συσχέτισης** $r_{xy\cdot z}$ είναι ο απλός [συντελεστής Pearson](../sample-correlation-coefficient/index.qmd) των $u$ και $v$.
+
+Τα υπόλοιπα $u$ είναι το κομμάτι της $X$ που η $Z$ δεν μπορεί να προβλέψει, και αντίστοιχα τα $v$ για την $Y$. Δεν χρειάζονται καν τα δεδομένα, αρκούν οι τρεις απλές συσχετίσεις:
+
+$$r_{xy\cdot z} = \frac{r_{xy} - r_{xz}\,r_{yz}}{\sqrt{(1 - r_{xz}^2)(1 - r_{yz}^2)}}.$$
+
+## Οι 50 πόλεις
+
+Με $X$ τις δαπάνες, $Y$ τις ασθένειες και $Z$ τις επισκέψεις έχουμε $r_{xy} = 0{,}737$, $r_{xz} = 0{,}964$ και $r_{yz} = 0{,}762$. Ο αριθμητής είναι
+
+$$0{,}737 - 0{,}964 \cdot 0{,}762 \approx 0{,}002$$
+
+και $r_{xy\cdot z} \approx 0{,}01$. Η συσχέτιση **εξαφανίστηκε**.
+
+Μια λογική εξήγηση: όπου υπάρχουν χρήματα, περισσότεροι άνθρωποι φτάνουν σε γιατρό, και έτσι *καταγράφονται* περισσότερες ασθένειες. Οι δαπάνες δεν αρρωσταίνουν τον κόσμο. Η εξήγηση αυτή ταιριάζει με τα δεδομένα, αλλά δεν την αποδεικνύουν τα δεδομένα μόνα τους.
+
+## Οι 10 φοιτητές
+
+Πρόοδος και εξέταση έχουν $r \approx `r fmm(cor(t0, y0))`$. Πόση συσχέτιση μένει αν λάβουμε υπόψη τις απουσίες;
+
+```{r}
+#| label: partial
+test <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+absences <- c(2, 3, 1, 1, 2, 5, 0, 0, 7, 5)
+exams <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+u <- resid(lm(test ~ absences))
+v <- resid(lm(exams ~ absences))
+r <- cor(u, v)
+t0 <- r * sqrt((10 - 3) / (1 - r^2))
+c(simple = cor(test, exams), partial = r,
+  t = t0, p = 2 * pt(-abs(t0), 10 - 3))
+```
+
+Μένει $`r fmm(rp)`$, όχι σημαντικά διαφορετική από το 0. Ο έλεγχος γίνεται με το
+
+$$t_0 = r_{xy\cdot z}\,\sqrt{\frac{n-3}{1 - r_{xy\cdot z}^2}} \sim t(n-3).$$
+
+Προσέξτε τα $t_0 \approx `r fmm(tp, 3)`$ και $p \approx `r fmm(2 * pt(-tp, 7), 3)`$: είναι ακριβώς αυτά που δίνει η [πολλαπλή παλινδρόμηση](../multiple-regression-multicollinearity/index.qmd) για τον συντελεστή της προόδου. Δεν είναι σύμπτωση, είναι ο ίδιος έλεγχος.
+
+## Πότε βοηθά και πότε παραπλανά
+
+Ο ίδιος υπολογισμός έχει άλλο νόημα ανάλογα με το **ποιος επηρεάζει ποιον**. Δοκιμάστε τα τρία σενάρια, αρχικά χωρίς άμεση επίδραση της $X$ στην $Y$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Τρεις ιστορίες, ο ίδιος τύπος
+:::
+
+```{ojs}
+//| echo: false
+viewof sc119 = Inputs.radio(new Map([["Κοινή αιτία", "fork"], ["Διαμεσολαβητής", "chain"], ["Κοινό αποτέλεσμα", "col"]]), {value: "fork", label: "Ρόλος της Z"})
+viewof st119 = Inputs.range([0, 3], {value: 2, step: 0.1, label: "Ένταση σχέσης με τη Z"})
+viewof di119 = Inputs.range([-1, 1], {value: 0, step: 0.1, label: "Άμεση επίδραση X → Y"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 9001;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 200, k = st119, d = di119, P = d3.range(n).map(() => { const e = [Z(), Z(), Z()]; let x, y, z;
+    if (sc119 === "fork") { z = e[0]; x = k * z + e[1]; y = k * z + d * x + e[2]; } else if (sc119 === "chain") { x = e[0]; z = k * x + e[1]; y = z + d * x + e[2]; } else { x = e[0]; y = d * x + e[1]; z = k * (x + y) + e[2]; }
+    return {x, y, z}; });
+  const cor = (u, v) => { const p = d3.mean(u), q = d3.mean(v); return d3.sum(u, (t, i) => (t - p) * (v[i] - q)) / Math.sqrt(d3.sum(u, t => (t - p) ** 2) * d3.sum(v, t => (t - q) ** 2)); };
+  const X = P.map(t => t.x), Y = P.map(t => t.y), C = P.map(t => t.z), res = u => { const p = d3.mean(u), q = d3.mean(C), w = d3.sum(u, (t, i) => (t - p) * (C[i] - q)) / d3.sum(C, t => (t - q) ** 2); return u.map((t, i) => t - p - w * (C[i] - q)); };
+  const RX = res(X), RY = res(Y), r = cor(X, Y), rp = cor(RX, RY), color = d3.scaleSequential(d3.extent(C), t => d3.interpolateRgb("#f28e2b", "#2f5d8a")(t));
+  const W = 320, H = 270, plot = (u, v, t, lx, ly) => { const pd = e => [e[0] - 0.05 * (e[1] - e[0]), e[1] + 0.05 * (e[1] - e[0])], a = d3.scaleLinear(pd(d3.extent(u)), [26, W - 8]), b = d3.scaleLinear(pd(d3.extent(v)), [H - 26, 28]);
+    const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 240px").style("min-width", "0").style("max-width", "420px");
+    g.append("rect").attr("x", 26).attr("y", 28).attr("width", W - 34).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); const tx = (p, q, s) => g.append("text").attr("x", p).attr("y", q).style("font", "14px sans-serif").text(s);
+    tx(26, 18, t); tx(W / 2, H - 8, lx).attr("text-anchor", "middle").attr("fill", "#666"); g.append("text").attr("transform", `translate(16,${H / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(ly);
+    u.forEach((t, i) => g.append("circle").attr("cx", a(t)).attr("cy", b(v[i])).attr("r", 3.6).attr("fill", color(C[i])).attr("opacity", 0.85)); return g.node(); };
+  const dg = {fork: "X ← Z → Y", chain: "X → Z → Y", col: "X → Z ← Y"}[sc119] + (d !== 0 ? `, &nbsp; X → Y (${f(d, 1)})` : "");
+  const top = html`<div style="font-weight:600;margin:4px 0 8px"></div>`; top.innerHTML = dg;
+  return html`<div>${top}<div style="display:flex;flex-wrap:wrap;gap:8px">${plot(X, Y, `r = ${f(r, 2)}`, "X", "Y")}${plot(RX, RY, `μερική r = ${f(rp, 2)}`, "υπόλοιπα της X", "υπόλοιπα της Y")}</div><div class="ix-note">Το χρώμα δείχνει την τιμή της Z.</div><div style="margin-top:6px">${{fork: "Η Z δημιουργεί συσχέτιση ακόμη και χωρίς άμεση επίδραση. Ο έλεγχος ως προς αυτήν αφήνει μόνο ό,τι οφείλεται στην άμεση επίδραση.", chain: "Η X επηρεάζει την Y μέσω της Z. Ο έλεγχος κρύβει αυτή τη διαδρομή, αλλά η επίδραση είναι πραγματική.", col: "Χωρίς άμεση επίδραση οι X και Y είναι ανεξάρτητες. Ο έλεγχος ως προς τη Z τις κάνει να φαίνονται αρνητικά συσχετισμένες."}[sc119]}</div></div>`;
+}
+```
+:::
+
+| Ρόλος της $Z$ | Ελέγχουμε ως προς $Z$; |
+|---|---|
+| **Συγχυτής** (κοινή αιτία) | Ναι: αφαιρεί μια πλασματική σχέση |
+| **Διαμεσολαβητής** | Μόνο αν ζητάμε την άμεση επίδραση |
+| **Κοινό αποτέλεσμα** (collider) | Όχι: δημιουργεί σχέση που δεν υπάρχει |
+
+**Παράδειγμα κοινού αποτελέσματος.** Ένα πανεπιστήμιο δέχεται όσους έχουν ταλέντο στα μαθηματικά *ή* στη μουσική. Ανάμεσα στους φοιτητές του τα δύο ταλέντα φαίνονται αρνητικά συσχετισμένα, ακόμη κι αν στον πληθυσμό είναι ανεξάρτητα.
+
+Τα δεδομένα δεν λένε ποιο σενάριο ισχύει. Αυτό το αποφασίζει η γνώση μας για το πρόβλημα. Άρα μια μερική συσχέτιση κοντά στο 0 δεν αποδεικνύει ότι δεν υπάρχει αιτιότητα, ούτε μια μεγάλη ότι υπάρχει.
+
+## Σύνοψη
+
+- Μερική συσχέτιση: η συσχέτιση των υπολοίπων, αφού αφαιρέσουμε τη γραμμική επίδραση της $Z$.
+- Ο έλεγχός της είναι ο ίδιος με τον έλεγχο $t$ στην πολλαπλή παλινδρόμηση.
+- Ελέγχουμε ως προς κοινές αιτίες, όχι ως προς κοινά αποτελέσματα.
+- Αφαιρεί μόνο **γραμμική** επίδραση, και μόνο των μεταβλητών που μετρήσαμε.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz119 = [
+  {q: 'Πωλήσεις παγωτού και πνιγμοί συσχετίζονται. Ως προς ποια μεταβλητή έχει νόημα να ελέγξουμε;', opts: ['Τη θερμοκρασία', 'Την τιμή του παγωτού', 'Το πλήθος των ναυαγοσωστών'], ans: 0, why: 'Είναι κοινή αιτία και των δύο: συγχυτής.'},
+  {q: 'Ελέγχουμε ως προς ένα κοινό αποτέλεσμα των X και Y. Τι κινδυνεύουμε να δούμε;', opts: ['Σχέση που δεν υπάρχει', 'Πάντα μηδενική συσχέτιση', 'Πάντα μεγαλύτερο r'], ans: 0, why: 'Είναι το σενάριο του κοινού αποτελέσματος (collider).'},
+  {q: 'Η μερική συσχέτιση μπορεί να έχει αντίθετο πρόσημο από την απλή;', opts: ['Ναι', 'Όχι', 'Μόνο αν n < 30'], ans: 0, why: 'Συμβαίνει όταν το γινόμενο των συσχετίσεων με τη Z ξεπερνά το απλό r.'},
+  {q: 'Τι συσχετίζουμε για να βρούμε τη μερική συσχέτιση;', opts: ['Υπόλοιπα από δύο παλινδρομήσεις ως προς Z', 'Προβλέψεις από δύο παλινδρομήσεις', 'Τις X και Z'], ans: 0, why: 'Τα υπόλοιπα είναι ό,τι δεν εξηγεί η Z.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz119.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz119.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check119 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Αν $r_{xy} = 0{,}6$, $r_{xz} = 0{,}8$ και $r_{yz} = 0{,}5$, πόσο είναι το $r_{xy\cdot z}$;
+
+```{ojs}
+//| echo: false
+check119(0.2 / Math.sqrt(0.27))
+```
+
+**3.** Αν $r_{xz} = 0{,}8$ και $r_{yz} = 0{,}5$, για ποια τιμή του $r_{xy}$ μηδενίζεται η μερική συσχέτιση;
+
+```{ojs}
+//| echo: false
+check119(0.4)
+```
+
+**4.** Με $n = 28$ και $r_{xy\cdot z} = 0{,}5$, πόσο είναι το $t_0$;
+
+```{ojs}
+//| echo: false
+check119(0.5 * Math.sqrt(25 / 0.75))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $(0{,}6 - 0{,}4)/\sqrt{0{,}36 \cdot 0{,}75} \approx 0{,}385$.
+3. Όταν $r_{xy} = r_{xz}r_{yz} = 0{,}4$.
+4. $0{,}5\sqrt{25/0{,}75} \approx 2{,}89$, με 25 βαθμούς ελευθερίας.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Διαμεσολάβηση και ρύθμιση.*

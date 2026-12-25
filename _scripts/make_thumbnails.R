@@ -1143,6 +1143,27 @@ thumbs[["linear-regression-matrix-form"]] <- function() {
     segments(s, c(-0.2, 7.2), s + k, c(-0.2, 7.2), lwd = 8, col = ink)
   }
 }
+thumbs[["multiple-regression-multicollinearity"]] <- function() {
+  set.seed(6); z <- rnorm(260); w <- rnorm(260)
+  blank(c(-3.4, 3.4), c(-3.4, 3.4))
+  segments(c(-3.4, 0), c(0, -3.4), c(3.4, 0), c(0, 3.4), lwd = 4, col = grey(0.8))
+  points(z + 0.28 * w, -z + 0.28 * w, pch = 19, cex = 2, col = a(col["blue"], 0.55))
+  points(0, 0, pch = 21, cex = 5, bg = col["orange"], col = "white", lwd = 4)
+}
+thumbs[["partial-correlation"]] <- function() {
+  blank(c(0, 10), c(0, 7))
+  t <- seq(0, 2 * pi, length.out = 200)
+  polygon(3.4 + 2.2 * cos(t), 2.6 + 2.2 * sin(t), col = a(col["blue"], 0.45), border = NA)
+  polygon(6.6 + 2.2 * cos(t), 2.6 + 2.2 * sin(t), col = a(col["orange"], 0.5), border = NA)
+  polygon(5 + 2.2 * cos(t), 4.7 + 2.2 * sin(t), col = "white", border = ink, lwd = 5, lty = 2)
+}
+thumbs[["mediation-moderation"]] <- function() {
+  blank(c(0, 10), c(0, 7))
+  arrows(2.2, 2.2, 4, 4.6, lwd = 9, col = col["blue"], length = 0.35)
+  arrows(6, 4.6, 7.8, 2.2, lwd = 9, col = col["blue"], length = 0.35)
+  arrows(2.7, 1.4, 7.3, 1.4, lwd = 5, col = grey(0.65), length = 0.3, lty = 1)
+  points(c(1.6, 5, 8.4), c(1.4, 5.5, 1.4), pch = 19, cex = 12, col = col[c("blue", "orange", "green")])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

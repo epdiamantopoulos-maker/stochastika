@@ -1,0 +1,271 @@
+---
+title: "Mediation and moderation"
+description: "Two roles for a third variable: a mediator explains how, a moderator explains when. Direct and indirect effects, bootstrap and interaction, with interactive diagrams and R."
+date: 2027-04-30
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [mediation, moderation, mediator vs moderator, indirect effect, interaction, bootstrap]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+set.seed(11); n <- 100
+x <- round(runif(n, 1, 10), 1); m <- round(2 + 1.5 * x + rnorm(n, 0, 3)); y <- round(2 + 0.05 * x + 0.3 * m + rnorm(n, 0, 1.2), 1)
+tot <- coef(lm(y ~ x))[2]; g1 <- coef(lm(m ~ x))[2]; k <- coef(summary(lm(y ~ x + m)))
+```
+
+Those who study more score higher. **How** does that happen? Is it because they solve more exercises? Those who sleep more wake up in a better mood. Is that true for **everyone**, or only for people with a good mattress? The two questions sound alike, but the third variable plays a different role in each.
+
+| | Mediation | Moderation |
+|---|---|---|
+| Question | how or why? | when or for whom? |
+| Picture | $X \to M \to Y$ | $M$ changes the strength of $X \to Y$ |
+| Model | two regressions | one, with the product $X \cdot M$ |
+
+The distinction was established by [Baron and Kenny](https://doi.org/10.1037/0022-3514.51.6.1173) in 1986.
+
+## Mediation
+
+Let $X$ be hours of study, $M$ the exercises solved and $Y$ the score in a test. We fit two models:
+
+$$M = \gamma_0 + \gamma_1 X + \varepsilon_1,$$
+
+$$Y = \beta_0 + \beta_1 X + \beta_2 M + \varepsilon_2.$$
+
+- **Direct effect** of $X$: the coefficient $\beta_1$, with $M$ held fixed.
+- **Indirect effect**, through $M$: the product $\gamma_1\beta_2$.
+- **Total effect**: the coefficient of $X$ in the simple regression of $Y$ on $X$.
+
+In least squares the three are linked **exactly**:
+
+$$\text{total} = \beta_1 + \gamma_1\beta_2.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Two paths from X to Y
+:::
+
+```{ojs}
+//| echo: false
+viewof g1120 = Inputs.range([-2, 2], {value: 1.6, step: 0.1, label: "X → M (γ₁)"})
+viewof b2120 = Inputs.range([-1, 1], {value: 0.3, step: 0.05, label: "M → Y (β₂)"})
+viewof b1120 = Inputs.range([-1, 1], {value: 0.15, step: 0.05, label: "X → Y (β₁)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = v => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(2).replace(".", dec).replace("-", "−"), p = g1120, q = b2120, d = b1120, ind = p * q, tot = ind + d;
+  const W = 440, H = 210, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), col = v => Math.abs(v) < 5e-9 ? "#bbb" : v > 0 ? "#4e79a7" : "#c62828";
+  const arrow = (x1, y1, x2, y2, v, lx, ly) => { const t = Math.atan2(y2 - y1, x2 - x1), c = col(v), w = 1.5 + 4 * Math.min(1, Math.abs(v)); g.append("line").attr("x1", x1).attr("y1", y1).attr("x2", x2 - 9 * Math.cos(t)).attr("y2", y2 - 9 * Math.sin(t)).attr("stroke", c).attr("stroke-width", w).attr("stroke-dasharray", Math.abs(v) < 5e-9 ? "5 4" : null);
+    g.append("path").attr("d", "M0,0L-15,7L-15,-7Z").attr("transform", `translate(${x2},${y2}) rotate(${t * 180 / Math.PI})`).attr("fill", c); g.append("text").attr("x", lx).attr("y", ly).attr("text-anchor", "middle").style("font", "600 16px sans-serif").attr("fill", c === "#bbb" ? "#777" : c).text(f(v)); };
+  arrow(92, 142, 176, 62, p, 112, 92); arrow(264, 62, 348, 142, q, 330, 92); arrow(112, 165, 328, 165, d, 220, 155);
+  [[60, 165, "X", "study"], [220, 38, "M", "exercises"], [380, 165, "Y", "score"]].forEach(([x, y, t, u]) => { g.append("rect").attr("x", x - 52).attr("y", y - 25).attr("width", 104).attr("height", 50).attr("rx", 9).attr("fill", "#fff").attr("stroke", "#2c3e50").attr("stroke-width", 1.8); g.append("text").attr("x", x).attr("y", y - 4).attr("text-anchor", "middle").style("font", "600 16px sans-serif").text(t); g.append("text").attr("x", x).attr("y", y + 15).attr("text-anchor", "middle").style("font", "13px sans-serif").attr("fill", "#555").text(u); });
+  const say = Math.abs(ind) < 5e-9 ? "No indirect effect: M does not mediate." : Math.abs(d) < 5e-9 ? "The whole effect passes through M: full mediation." : ind * d > 0 ? "Two paths in the same direction: partial mediation." : "The two paths have opposite signs and cancel, partly or completely.", t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td>Indirect γ₁β₂</td><td>${f(p)} · ${q < 0 ? `(${f(q)})` : f(q)} = <b>${f(ind)}</b></td></tr><tr><td>Direct β₁</td><td><b>${f(d)}</b></td></tr><tr><td>Total</td><td><b>${f(tot)}</b></td></tr>`;
+  return html`<div>${g.node()}${t}<div style="margin-top:6px">${say}</div></div>`;
+}
+```
+:::
+
+One case is treacherous: with opposite signs the two paths may cancel. Set $\gamma_1 = 1$, $\beta_2 = 0.5$ and $\beta_1 = -0.5$. The total effect is 0, although there are two real effects.
+
+## Estimating and testing in R
+
+With simulated data for 100 students:
+
+```{r}
+#| label: mediation
+set.seed(11)
+n <- 100
+# x: hours of study, m: exercises solved
+# y: test score
+x <- round(runif(n, 1, 10), 1)
+m <- round(2 + 1.5 * x + rnorm(n, 0, 3))
+y <- round(2 + 0.05 * x + 0.3 * m +
+             rnorm(n, 0, 1.2), 1)
+dat <- data.frame(x, m, y)
+indirect <- function(d) {
+  path1 <- coef(lm(m ~ x, d))["x"]
+  path2 <- coef(lm(y ~ x + m, d))["m"]
+  unname(path1 * path2)
+}
+c(total = unname(coef(lm(y ~ x))["x"]),
+  direct = unname(coef(lm(y ~ x + m))["x"]),
+  indirect = indirect(dat))
+```
+
+```{r}
+#| label: bootstrap
+set.seed(3)
+boot <- replicate(2000, {
+  indirect(dat[sample(n, replace = TRUE), ])
+})
+quantile(boot, c(0.025, 0.975))
+```
+
+Of the $`r fmm(tot)`$ points per hour of study, $`r fmm(g1 * k[3, 1])`$ pass through the exercises. The product of two estimators is not normally distributed, so for its interval the [bootstrap](https://doi.org/10.3758/BRM.40.3.879) is preferred: we resample students with replacement and compute the product each time. The interval does not contain 0, so the indirect effect is statistically significant.
+
+**Full or partial?** If the direct effect is not significant, mediation is called *full*, otherwise *partial*. Here $\hat\beta_1 \approx `r fmm(k[2, 1])`$ with $p \approx `r fmm(k[2, 4])`$, so we would write "full". But we built the data ourselves with a direct effect of 0.05, small yet not zero. "Not significant" does not mean "absent", which is why it is better to report the estimates with their intervals.
+
+## Moderation
+
+Here $M$ is not on the path. It **changes its slope**. The model contains the product of the two variables, the **interaction**:
+
+$$Y = \beta_0 + \beta_1 X + \beta_2 M + \beta_3 XM + \varepsilon.$$
+
+Collecting the terms in $X$, its slope is $\beta_1 + \beta_3 M$: different for each value of $M$. Moderation means $\beta_3 \neq 0$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Sleep, mood and the mattress
+:::
+
+```{ojs}
+//| echo: false
+viewof s1120 = Inputs.range([-1, 1], {value: 0.05, step: 0.05, label: "β₁: slope with a bad mattress"})
+viewof s3120 = Inputs.range([-1, 1], {value: 0.7, step: 0.05, label: "β₃: difference in slope"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = v => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(2).replace(".", dec).replace("-", "−"), W = 460, H = 260, x = d3.scaleLinear([4, 9], [40, W - 12]), y = d3.scaleLinear([0, 10], [H - 40, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), txt = (a, b, t, k) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("clipPath").attr("id", "cm120").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 52).attr("height", H - 50); g.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 52).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [4, 5, 6, 7, 8, 9].forEach(t => txt(x(t), H - 23, t, "middle")); [0, 5, 10].forEach(t => txt(34, y(t) + 5, t, "end")); txt((W + 28) / 2, H - 5, "hours of sleep", "middle"); g.append("text").attr("transform", `translate(13,${(H - 30) / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text("morning mood");
+  const h = g.append("g").attr("clip-path", "url(#cm120)"), L = [[0, "#f28e2b"], [1, "#4e79a7"]];
+  // οι ευθείες τέμνονται στις 4 ώρες, ώστε να φαίνεται καθαρά η διαφορά κλίσης
+  L.forEach(([m, c]) => { const k = s1120 + s3120 * m; h.append("line").attr("x1", x(4)).attr("x2", x(9)).attr("y1", y(4 + 0.3 * m)).attr("y2", y(4 + 0.3 * m + 5 * k)).attr("stroke", c).attr("stroke-width", 3.4); });
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td><span style="color:#f28e2b">━</span> Bad mattress (M = 0)</td><td>β₁ = <b>${f(s1120)}</b></td></tr><tr><td><span style="color:#4e79a7">━</span> Good mattress (M = 1)</td><td>β₁ + β₃ = <b>${f(s1120 + s3120)}</b></td></tr>`;
+  const say = Math.abs(s3120) < 5e-9 ? "Parallel lines: no moderation." : s1120 * (s1120 + s3120) < -1e-9 ? "Opposite signs: in a mixed sample the overall relationship may vanish." : "Different slopes: the mattress moderates the relationship.";
+  return html`<div>${g.node()}${t}<div style="margin-top:6px">${say}</div></div>`;
+}
+```
+:::
+
+```{r}
+#| label: moderation
+set.seed(8)
+# good: 1 = good mattress, mood: morning mood
+sleep <- round(runif(120, 4, 9), 1)
+good <- rep(0:1, each = 60)
+mood <- round(3 + 0.05 * sleep +
+                good * (-3 + 0.75 * sleep) +
+                rnorm(120), 1)
+round(coef(summary(lm(mood ~ sleep * good))), 3)
+```
+
+In R, `sleep * good` includes both variables and their product. The row `sleep:good` is $\hat\beta_3$ and it is clearly significant: with a good mattress every hour of sleep improves the mood, with a bad one hardly at all.
+
+- $\beta_1$ is **no longer** "the effect of sleep". It is the slope when $M = 0$.
+- Keep $X$ and $M$ in the model even if they are not significant, as long as their product is there.
+- Moderation can exist with no overall relationship, if the slopes of the groups have opposite signs.
+
+## Beware of causation
+
+We draw the arrows, not the data. Mediation has a causal meaning only if $X$ comes before $M$ and $M$ before $Y$, and if there is no [common cause](../partial-correlation/index.qmd) we have forgotten. Even in an experiment with randomised $X$, $M$ is usually not randomised. With data from a single point in time we speak of consistency with the model, not of proof.
+
+## Summary
+
+- Mediator: explains **how** $X$ affects $Y$.
+- Moderator: determines **when** or for whom.
+- Indirect effect: $\gamma_1\beta_2$, with a bootstrap interval.
+- Moderation: test the coefficient $\beta_3$ of the product.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz120 = [
+  {q: 'A drug helps the young but not the elderly. What role does age play?', opts: ['Moderator', 'Mediator', 'Dependent variable'], ans: 0, why: 'It changes the strength of the effect.'},
+  {q: 'Exercise lowers blood pressure because it lowers weight. What role does weight play?', opts: ['Mediator', 'Moderator', 'None'], ans: 0, why: 'It lies on the path from exercise to blood pressure.'},
+  {q: 'In the model with interaction, what does β₁ express?', opts: ['The slope of X when M = 0', 'The average effect of X', 'The indirect effect'], ans: 0, why: 'The slope is β₁ + β₃M.'},
+  {q: 'The direct effect came out non-significant. Have we proved full mediation?', opts: ['No, the sample may be small', 'Yes', 'Yes, if p > 0.5'], ans: 0, why: 'Failing to reject does not mean a zero effect.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz120.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz120.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check120 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** If $\gamma_1 = 0.5$, $\beta_2 = 0.8$ and $\beta_1 = 0.3$, what is the indirect effect?
+
+```{ojs}
+//| echo: false
+check120(0.4)
+```
+
+**3.** With the same data, what is the total effect?
+
+```{ojs}
+//| echo: false
+check120(0.7)
+```
+
+**4.** In the model $\hat y = 10 + 2x + m - 0.5xm$, what is the slope with respect to $x$ when $m = 3$?
+
+```{ojs}
+//| echo: false
+check120(0.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.5 \cdot 0.8 = 0.4$.
+3. $0.3 + 0.4 = 0.7$.
+4. $2 - 0.5 \cdot 3 = 0.5$.
+:::
+
+---
+
+**Next article:** *Logistic regression: when the outcome is binary.*
