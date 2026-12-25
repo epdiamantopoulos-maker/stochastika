@@ -1199,6 +1199,28 @@ thumbs[["regression-exercises"]] <- function() {
   points(x, y, pch = 19, cex = 5, col = col["blue"])
   text(3.2, 32, "?", cex = 11, font = 2, col = col["red"])
 }
+thumbs[["multivariate-normal-distribution"]] <- function() {
+  g <- seq(-3.4, 3.4, length.out = 121); r <- 0.65
+  D <- outer(g, g, function(p, q) exp(-(p^2 - 2 * r * p * q + q^2) / (2 * (1 - r^2))))
+  blank(c(-3.4, 3.4), c(-3.4, 3.4))
+  .filled.contour(g, g, D, c(0.02, 0.1, 0.25, 0.45, 0.7, 1.01), rev(hcl.colors(6, "Blues"))[2:6])
+  abline(0, r, lwd = 7, col = col["orange"])
+}
+thumbs[["stochastic-processes-increments"]] <- function() {
+  set.seed(31); w <- replicate(5, cumsum(c(0, sample(c(-1, 1), 60, TRUE))))
+  blank(c(0, 60), range(w))
+  rect(8, min(w), 20, max(w), col = a(col["orange"], 0.2), border = NA)
+  rect(38, min(w), 50, max(w), col = a(col["green"], 0.2), border = NA)
+  matlines(0:60, w, lty = 1, lwd = 6, col = col[c("blue", "red", "orange", "green")][c(1, 2, 3, 4, 1)])
+}
+thumbs[["markov-chains-transition-matrix"]] <- function() {
+  blank(c(0, 10), c(0, 7)); X <- c(1.7, 5, 8.3); Y <- c(1.6, 5.5, 1.6)
+  for (e in list(c(1, 2), c(2, 1), c(2, 3), c(3, 2), c(1, 3))) {
+    d <- c(X[e[2]] - X[e[1]], Y[e[2]] - Y[e[1]]); u <- d / sqrt(sum(d^2)); p <- 0.3 * c(-u[2], u[1])
+    arrows(X[e[1]] + 1.1 * u[1] + p[1], Y[e[1]] + 1.1 * u[2] + p[2], X[e[2]] - 1.2 * u[1] + p[1], Y[e[2]] - 1.2 * u[2] + p[2], lwd = 7, col = grey(0.55), length = 0.28)
+  }
+  points(X, Y, pch = 21, cex = 13, lwd = 6, bg = c(col["orange"], "white", "white"), col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
