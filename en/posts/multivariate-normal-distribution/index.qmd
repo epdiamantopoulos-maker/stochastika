@@ -1,0 +1,237 @@
+---
+title: "The bivariate and multivariate normal distributions"
+description: "From the bell curve to a surface: the covariance matrix, ellipses, conditional distributions and why here uncorrelated means independent, with an interactive plot and R."
+date: 2027-05-07
+image: thumbnail.png
+categories: [Probability, Stochastic processes, Distributions, R, Interactive]
+keywords: [bivariate normal distribution, multivariate normal, covariance matrix, conditional distribution, Mahalanobis distance, Cholesky]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A person's height is roughly [normally distributed](../normal-distribution/index.qmd). So is their weight, within a homogeneous group. But if we learn that someone is 1.90 m tall, our picture of their weight changes. We need a distribution that describes **both together**. It is also where our series on stochastic processes begins.
+
+## The definition
+
+$X, Y$ have a **bivariate normal distribution** when every linear combination $cX + dY$ is normal (or constant). Taking $c = 1$, $d = 0$ shows that $X$ is normal, and likewise $Y$.
+
+The distribution is determined by five numbers: two means, two standard deviations and the [correlation coefficient](../correlation-coefficient/index.qmd) $\rho$. We collect them in a vector and a matrix, the **covariance matrix**:
+
+$$\boldsymbol\mu = \begin{bmatrix} \mu_X \\ \mu_Y \end{bmatrix},$$
+
+$$\Sigma = \begin{bmatrix} \sigma_X^2 & \rho\sigma_X\sigma_Y \\ \rho\sigma_X\sigma_Y & \sigma_Y^2 \end{bmatrix}.$$
+
+If $|\rho| < 1$, the density at the point $\mathbf{x} = (x, y)'$ is
+
+$$f(\mathbf{x}) = \frac{1}{2\pi\sqrt{\det\Sigma}}\, e^{-\frac12 (\mathbf{x}-\boldsymbol\mu)'\Sigma^{-1}(\mathbf{x}-\boldsymbol\mu)}.$$
+
+Compare with the one-dimensional normal: in place of $(x-\mu)^2/\sigma^2$ stands the quantity $d^2 = (\mathbf{x}-\boldsymbol\mu)'\Sigma^{-1}(\mathbf{x}-\boldsymbol\mu)$, the square of the **Mahalanobis distance**. It measures how far a point is from the centre, in units that take account of the spread in each direction.
+
+## Ellipses and slices
+
+Points of equal density lie on **ellipses**. In the plot the two ellipses contain 50% and 95% of the probability, and $\mu_X = \mu_Y = 0$.
+
+::: {.ix-panel}
+::: {.ix-title}
+The bell from above
+:::
+
+```{ojs}
+//| echo: false
+viewof rh126 = Inputs.range([-0.95, 0.95], {value: 0.7, step: 0.05, label: "Correlation ρ"})
+viewof sx126 = Inputs.range([0.5, 2], {value: 1, step: 0.1, label: "σ_X"})
+viewof sy126 = Inputs.range([0.5, 2], {value: 1, step: 0.1, label: "σ_Y"})
+viewof x0126 = Inputs.range([-3, 3], {value: 1, step: 0.1, label: "Known value x"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(d).replace(".", dec).replace("-", "−"); let s = 2718;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const r = rh126, a = sx126, b = sy126, c = x0126, P = d3.range(700).map(() => { const u = Z(), v = Z(); return [a * u, b * (r * u + Math.sqrt(1 - r * r) * v)]; });
+  const W = 460, H = 360, x = d3.scaleLinear([-5, 5], [36, W - 12]), y = d3.scaleLinear([-5, 5], [H - 38, 10]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px");
+  const T = (p, q, t, k = "middle") => g.append("text").attr("x", p).attr("y", q).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("clipPath").attr("id", "cb126").append("rect").attr("x", 36).attr("y", 10).attr("width", W - 48).attr("height", H - 48); g.append("rect").attr("x", 36).attr("y", 10).attr("width", W - 48).attr("height", H - 48).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [-4, -2, 0, 2, 4].forEach(t => { T(x(t), H - 21, f(t, 0)); T(31, y(t) + 5, f(t, 0), "end"); }); T((W + 24) / 2, H - 5, "x"); T(8, H / 2 - 14, "y");
+  const h = g.append("g").attr("clip-path", "url(#cb126)"); P.forEach(d => h.append("circle").attr("cx", x(d[0])).attr("cy", y(d[1])).attr("r", 2.4).attr("fill", "#4e79a7").attr("opacity", 0.4));
+  // ελλείψεις που περιέχουν το 50% και το 95% της πιθανότητας: d² = −2 ln(1 − p)
+  [0.5, 0.95].forEach(p => { const k = Math.sqrt(-2 * Math.log(1 - p)); h.append("path").attr("d", d3.line(t => x(k * a * Math.cos(t)), t => y(k * b * (r * Math.cos(t) + Math.sqrt(1 - r * r) * Math.sin(t))))(d3.range(0, 2 * Math.PI + 0.05, 0.05))).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 2); });
+  const m = r * b / a * c, v = b * Math.sqrt(1 - r * r), D = d3.range(-5, 5.01, 0.05), ph = t => Math.exp(-0.5 * ((t - m) / v) ** 2);
+  h.append("line").attr("x1", x(-5)).attr("x2", x(5)).attr("y1", y(-5 * r * b / a)).attr("y2", y(5 * r * b / a)).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  h.append("line").attr("x1", x(c)).attr("x2", x(c)).attr("y1", 10).attr("y2", H - 38).attr("stroke", "#c62828").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 4");
+  h.append("path").attr("d", d3.area().x0(x(c)).x1(t => x(c) + 62 * ph(t)).y(t => y(t))(D)).attr("fill", "#c62828").attr("fill-opacity", 0.22).attr("stroke", "#c62828").attr("stroke-width", 1.8);
+  h.append("circle").attr("cx", x(c)).attr("cy", y(m)).attr("r", 5.5).attr("fill", "#c62828");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Σ</td><td>[ ${f(a * a)} &nbsp; ${f(r * a * b)} ; ${f(r * a * b)} &nbsp; ${f(b * b)} ]</td></tr><tr><td>E(Y | X = ${f(c, 1)})</td><td><b>${f(m)}</b></td></tr><tr><td>Standard deviation of Y | X = x</td><td><b>${f(v)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Orange: the conditional mean. Red: the distribution of Y when X = x.</div>${t}</div>`;
+}
+```
+:::
+
+The red bell shows the distribution of $Y$ **when we know** that $X = x$. Move $x$: its centre travels along the orange line, but its width **does not change**.
+
+## The conditional distribution
+
+It can be shown that, given $X = x$, $Y$ is normal with
+
+$$E(Y \mid X = x) = \mu_Y + \rho\,\frac{\sigma_Y}{\sigma_X}(x - \mu_X),$$
+
+$$\operatorname{Var}(Y \mid X = x) = \sigma_Y^2(1 - \rho^2).$$
+
+The first relation is a line, and a familiar one: the [regression line](../correlation-regression-anscombe-quartet/index.qmd) with slope $\rho\,\sigma_Y/\sigma_X$. The second says that knowing $X$ reduces the variance by the fraction $\rho^2$, whatever the value of $x$.
+
+**Example.** Let $\mu_X = 175$ cm, $\sigma_X = 7$, $\mu_Y = 75$ kg, $\sigma_Y = 10$ and $\rho = 0.6$. For someone 189 cm tall we expect a weight of $75 + 0.6 \cdot \frac{10}{7} \cdot 14 = 87$ kg, with standard deviation $10\sqrt{1 - 0.36} = 8$ kg.
+
+## Uncorrelated ⇒ independent?
+
+In general, **no**. For the bivariate normal, however, it is true. If $\rho = 0$, $\Sigma$ is diagonal, the exponent splits into two sums and the density becomes the product $f_X(x)f_Y(y)$.
+
+Beware of the trap: it is not enough for each variable to be normal **on its own**. Let $X \sim N(0,1)$ and $Y = SX$, where $S$ is $\pm 1$ with probability ½, independent of $X$. Then $Y$ is also $N(0,1)$ and their covariance is 0. But $|Y| = |X|$, so they are anything but independent.
+
+```{r}
+#| label: not-bivariate
+#| fig-alt: "The points lie on two diagonal lines forming an X."
+set.seed(3)
+x <- rnorm(10000)
+s <- sample(c(-1, 1), 10000, replace = TRUE)
+y <- s * x
+cor(x, y)
+plot(x, y, pch = 19, cex = 0.5, col = "#4e79a7",
+     xlab = "X", ylab = "Y", asp = 1)
+```
+
+The definition reveals what goes wrong: the sum $X + Y$ equals 0 with probability ½, so it is not a normal variable.
+
+## Many dimensions
+
+For $n$ variables the definition is the same: every linear combination is normal. With $\Sigma$ invertible, the density is
+
+$$f(\mathbf{x}) = \frac{1}{\sqrt{(2\pi)^n\det\Sigma}}\, e^{-\frac12 d^2}.$$
+
+Two properties make it so useful:
+
+- If $\mathbf{X} \sim N(\boldsymbol\mu, \Sigma)$, then $\mathbf{M}\mathbf{X} + \mathbf{c} \sim N(\mathbf{M}\boldsymbol\mu + \mathbf{c},\ \mathbf{M}\Sigma\mathbf{M}')$.
+- Its marginal and conditional distributions are again normal.
+
+The first also gives a way to simulate. We write $\Sigma = \mathbf{L}\mathbf{L}'$ (the Cholesky factorisation) and transform independent standard normals: $\mathbf{X} = \boldsymbol\mu + \mathbf{L}\mathbf{Z}$.
+
+```{r}
+#| label: simulate
+set.seed(7)
+mu <- c(1, 2)
+Sigma <- rbind(c(1, 0.9),
+               c(0.9, 2.25))
+R <- chol(Sigma)              # t(R) %*% R = Sigma
+Z <- matrix(rnorm(20000), ncol = 2)
+sim <- sweep(Z %*% R, 2, mu, "+")
+round(colMeans(sim), 2)
+round(cov(sim), 2)
+```
+
+We will meet it often in stochastic processes: a process is called **Gaussian** when its values at any set of times have a joint multivariate normal distribution.
+
+## Summary
+
+- Multivariate normal: every linear combination is normal.
+- It is fully determined by $\boldsymbol\mu$ and $\Sigma$.
+- The conditional mean is a line, the conditional variance is constant.
+- Here, though not in general, uncorrelated variables are independent.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz126 = [
+  {q: 'X and Y are normal, each on its own. What do we conclude?', opts: ['They need not be bivariate normal', 'They are bivariate normal', 'They are independent'], ans: 0, why: 'The example Y = SX shows that it is not enough.'},
+  {q: 'For a bivariate normal, how does the variance of Y given X = x change as x grows?', opts: ['It does not change', 'It grows', 'It shrinks'], ans: 0, why: 'It is σ_Y²(1 − ρ²), with no x.'},
+  {q: 'If ρ = 0.9, what share of the variance of Y remains once we learn X?', opts: ['19%', '10%', '81%'], ans: 0, why: '1 − 0.81 = 0.19.'},
+  {q: 'What shape do the curves of equal density have?', opts: ['Ellipses', 'Rectangles', 'Parabolas'], ans: 0, why: 'They become circles when ρ = 0 and the standard deviations are equal.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz126.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz126.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check126 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** $X \sim N(1, 1)$ and $Y \sim N(0, 4)$ are independent. Find $P(2X + Y < 3)$.
+
+```{ojs}
+//| echo: false
+check126(0.6382)
+```
+
+**3.** With $\mu_X = \mu_Y = 0$, $\sigma_X = 1$, $\sigma_Y = 2$ and $\rho = 0.6$, what is $E(Y \mid X = 2)$?
+
+```{ojs}
+//| echo: false
+check126(2.4)
+```
+
+**4.** With the same data, what is $\operatorname{Var}(Y \mid X = 2)$?
+
+```{ojs}
+//| echo: false
+check126(2.56)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2X + Y \sim N(2,\ 4 \cdot 1 + 4) = N(2, 8)$, so $P = \Phi(1/\sqrt 8) \approx `r fmm(pnorm(1 / sqrt(8)), 3)`$.
+3. $0.6 \cdot 2 \cdot 2 = 2.4$.
+4. $4 \cdot (1 - 0.36) = 2.56$.
+:::
+
+---
+
+**Next article:** *Stochastic processes: independent and stationary increments.*

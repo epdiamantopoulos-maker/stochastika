@@ -1,0 +1,221 @@
+---
+title: "Μαρκοβιανές αλυσίδες και ο πίνακας μετάβασης"
+description: "Η ιδιότητα Markov με απλά λόγια: το μέλλον εξαρτάται μόνο από το παρόν. Πίνακας μετάβασης, διάγραμμα καταστάσεων, πιθανότητα διαδρομής και αντιπαράδειγμα, με προσομοίωση και R."
+date: 2027-05-12
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [Μαρκοβιανή αλυσίδα, αλυσίδα Markov, πίνακας μετάβασης, ιδιότητα Markov, στοχαστικός πίνακας, διάγραμμα καταστάσεων]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ένας ψύλλος πηδά ανάμεσα σε τρεις θέσεις. Για να προβλέψουμε πού θα βρεθεί στο επόμενο άλμα, χρειάζεται άραγε να ξέρουμε όλη τη διαδρομή του ή αρκεί να ξέρουμε πού βρίσκεται **τώρα**;
+
+## Η ιδιότητα Markov
+
+Μια [στοχαστική διεργασία](../stochastic-processes-increments/index.qmd) $X_0, X_1, X_2, \dots$ με διακριτές τιμές λέγεται **Μαρκοβιανή αλυσίδα** όταν
+
+$$P(X_{n+1} = j \mid X_n = i,\ \dots,\ X_0 = i_0)$$
+
+$$= P(X_{n+1} = j \mid X_n = i)$$
+
+για κάθε $n$ και κάθε διαδρομή που έχει θετική πιθανότητα. Με λόγια: **αν γνωρίζουμε το παρόν, το παρελθόν δεν προσθέτει τίποτα** στην πρόβλεψη του μέλλοντος.
+
+Αυτό δεν σημαίνει ότι μέλλον και παρελθόν είναι ανεξάρτητα. Είναι ανεξάρτητα *δεδομένου του παρόντος*. Αν δεν ξέρουμε πού είναι ο ψύλλος τώρα, το πού βρισκόταν πριν είναι χρήσιμη πληροφορία.
+
+## Ο πίνακας μετάβασης
+
+Αν οι πιθανότητες δεν αλλάζουν με τον χρόνο, η αλυσίδα λέγεται **ομογενής** και περιγράφεται από τις **πιθανότητες μετάβασης** $p_{ij} = P(X_{n+1} = j \mid X_n = i)$. Τις γράφουμε σε έναν πίνακα: **γραμμή** είναι το «από», **στήλη** το «προς». Για τον ψύλλο:
+
+$$\mathbf{P} = \begin{bmatrix} 0{,}6 & 0{,}2 & 0{,}2 \\ 0{,}4 & 0 & 0{,}6 \\ 0 & 0{,}8 & 0{,}2 \end{bmatrix}$$
+
+Από τη θέση 2, για παράδειγμα, πηδά στην 1 με πιθανότητα 0,4 και στην 3 με πιθανότητα 0,6. Κάθε γραμμή έχει άθροισμα 1, γιατί κάπου πρέπει να πάει. Ένας πίνακας με μη αρνητικά στοιχεία και γραμμές αθροίσματος 1 λέγεται **στοχαστικός**. Οι στήλες δεν έχουν κανέναν τέτοιο περιορισμό.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ο περίπατος πάνω στο διάγραμμα
+:::
+
+```{ojs}
+//| echo: false
+viewof ch128 = Inputs.radio(new Map([["Ψύλλος", 0], ["Καιρός", 1], ["Κύκλος", 2]]), {value: 0, label: "Αλυσίδα"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => v.toFixed(2).replace(".", dec), M = [[[0.6, 0.2, 0.2], [0.4, 0, 0.6], [0, 0.8, 0.2]], [[0.7, 0.2, 0.1], [0.3, 0.4, 0.3], [0.2, 0.4, 0.4]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]]][ch128], nm = ch128 === 1 ? ["Ήλιος", "Νεφ.", "Βροχή"] : ["1", "2", "3"];
+  let s = 4321 + ch128;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  let cur = 0, path = [0], C = M.map(() => [0, 0, 0]);
+  const W = 420, H = 300, Q = [[90, 215], [210, 70], [330, 215]], R = 27, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "520px"), out = html`<div></div>`;
+  const draw = last => { g.selectAll("*").remove();
+    M.forEach((r, i) => r.forEach((p, j) => { if (!p) return; const hot = last && last[0] === i && last[1] === j, c = hot ? "#c62828" : "#7f8c9a", w = 1.2 + 4 * p, [x1, y1] = Q[i], [x2, y2] = Q[j]; let lx, ly;
+      if (i === j) { const up = i === 1, d = up ? -1 : 1, cy = y1 + d * (R + 13); g.append("circle").attr("cx", x1).attr("cy", cy).attr("r", 17).attr("fill", "none").attr("stroke", c).attr("stroke-width", w); lx = x1 + 38; ly = cy + 7; }
+      else { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy, py = ux, o = 11, sx = x1 + ux * R + px * o, sy = y1 + uy * R + py * o, ex = x2 - ux * (R + 7) + px * o, ey = y2 - uy * (R + 7) + py * o;
+        g.append("line").attr("x1", sx).attr("y1", sy).attr("x2", ex - ux * 7).attr("y2", ey - uy * 7).attr("stroke", c).attr("stroke-width", w); g.append("path").attr("d", "M0,0L-13,6.5L-13,-6.5Z").attr("transform", `translate(${ex + ux * 4},${ey + uy * 4}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`).attr("fill", c); lx = x1 + dx * 0.36 + px * 29; ly = y1 + dy * 0.36 + py * 24 + 5; }
+      g.append("text").attr("x", lx).attr("y", ly).attr("text-anchor", "middle").style("font", `${hot ? 700 : 400} 15px sans-serif`).attr("fill", hot ? "#c62828" : "#333").text(String(p).replace(".", dec)); }));
+    Q.forEach(([x, y], i) => { g.append("circle").attr("cx", x).attr("cy", y).attr("r", R).attr("fill", i === cur ? "#f28e2b" : "#fff").attr("stroke", "#2c3e50").attr("stroke-width", 2.2); g.append("text").attr("x", x).attr("y", y + 6).attr("text-anchor", "middle").style("font", `600 ${nm[0].length > 2 ? 12 : 18}px sans-serif`).attr("fill", i === cur ? "#fff" : "#2c3e50").text(nm[i]); });
+    const n = path.length - 1, cell = (i, j) => { const t = d3.sum(C[i]); return `<td>${String(M[i][j]).replace(".", dec)}<br><span style="color:#c62828">${t ? f(C[i][j] / t) : "–"}</span></td>`; };
+    out.innerHTML = `<div style="margin:6px 0">Διαδρομή: <b>${path.slice(-14).map(i => nm[i]).join(" → ")}</b></div><table class="ix-tbl"><tr><td>από ＼ προς</td>${nm.map(t => `<td><b>${t}</b></td>`).join("")}</tr>${nm.map((t, i) => `<tr><td><b>${t}</b></td>${[0, 1, 2].map(j => cell(i, j)).join("")}</tr>`).join("")}</table><div class="ix-note">Μαύρα: πιθανότητες. Κόκκινα: συχνότητες. Βήματα: ${n}.</div>`; };
+  const go = k => { let l; for (let q = 0; q < k; q++) { let u = U(), j = 0; while (j < 2 && u >= M[cur][j]) { u -= M[cur][j]; j++; } while (M[cur][j] === 0) j--; C[cur][j]++; l = [cur, j]; cur = j; path.push(j); } draw(l); };
+  const B = (t, fn) => { const b = html`<button>${t}</button>`; b.onclick = fn; return b; };
+  const bar = html`<div style="margin-bottom:6px">${B("1 βήμα", () => go(1))} ${B("100 βήματα", () => go(100))} ${B("5000 βήματα", () => go(5000))} ${B("Από την αρχή", () => { cur = 0; path = [0]; C = M.map(() => [0, 0, 0]); draw(); })}</div>`;
+  draw(); return html`<div>${bar}${g.node()}${out}</div>`;
+}
+```
+:::
+
+Το σχήμα λέγεται **διάγραμμα καταστάσεων**. Στον πίνακα, τα κόκκινα είναι οι συχνότητες που μετρήσαμε: με πολλά βήματα πλησιάζουν τις πιθανότητες. Έτσι εκτιμάμε έναν πίνακα μετάβασης από πραγματικά δεδομένα.
+
+## Πιθανότητα μιας διαδρομής
+
+Εφαρμόζοντας τον [πολλαπλασιαστικό κανόνα](../multiplication-rule/index.qmd) και την ιδιότητα Markov,
+
+$$P(X_1 = i_1, \dots, X_n = i_n \mid X_0 = i_0)$$
+
+$$= p_{i_0 i_1}\,p_{i_1 i_2}\cdots p_{i_{n-1} i_n}.$$
+
+**Παράδειγμα.** Αν ο ψύλλος ξεκινά από τη θέση 1, η διαδρομή $1 \to 2 \to 3 \to 3$ έχει πιθανότητα $0{,}2 \cdot 0{,}6 \cdot 0{,}2 = 0{,}024$.
+
+## Ποιες διεργασίες είναι Μαρκοβιανές;
+
+**Ο τυχαίος περίπατος.** Η επόμενη θέση είναι η τωρινή συν ένα νέο, ανεξάρτητο βήμα. Γενικότερα, κάθε διεργασία με [ανεξάρτητες προσαυξήσεις](../stochastic-processes-increments/index.qmd) και σταθερή αρχή, π.χ. $X_0 = 0$, είναι Μαρκοβιανή. Η υπόθεση για την αρχή χρειάζεται: αν η $X_0$ είναι τυχαία και επηρεάζει μια μελλοντική μεταβολή, το παρελθόν ξαναγίνεται χρήσιμο.
+
+Το αντίστροφο δεν ισχύει. Ο ψύλλος είναι Μαρκοβιανός χωρίς ανεξάρτητες προσαυξήσεις: από τη θέση 3 δεν μπορεί να ανέβει άλλο.
+
+**Ένας κινητός μέσος δεν είναι.** Ρίχνουμε ένα νόμισμα ξανά και ξανά, με $\xi_n = 0$ ή $1$, και ορίζουμε $Y_n = (\xi_n + \xi_{n-1})/2$. Τότε
+
+$$P(Y_n = 1 \mid Y_{n-1} = \tfrac12) = \tfrac14,$$
+
+$$P(Y_n = 1 \mid Y_{n-1} = \tfrac12,\ Y_{n-2} = 0) = \tfrac12.$$
+
+Στη δεύτερη περίπτωση το παρελθόν $Y_{n-2} = 0$ αποκαλύπτει ότι $\xi_{n-2} = 0$, άρα $\xi_{n-1} = 1$, και μένει μόνο να έρθει $\xi_n = 1$. Το παρελθόν πρόσθεσε πληροφορία, άρα η ιδιότητα Markov δεν ισχύει.
+
+Συχνά η λύση είναι να **πλουτίσουμε την κατάσταση**: το ζεύγος $(\xi_{n-1}, \xi_n)$ είναι Μαρκοβιανή αλυσίδα με τέσσερις καταστάσεις.
+
+## Προσομοίωση σε R
+
+```{r}
+#| label: simulate-chain
+P <- rbind(c(0.6, 0.2, 0.2),
+           c(0.4, 0.0, 0.6),
+           c(0.0, 0.8, 0.2))
+rowSums(P)                       # κάθε γραμμή έχει άθροισμα 1
+set.seed(5)
+x <- numeric(10000)
+x[1] <- 1
+for (n in 2:10000) {
+  x[n] <- sample(1:3, 1, prob = P[x[n - 1], ])
+}
+counts <- table(from = x[-10000], to = x[-1])
+round(prop.table(counts, 1), 2)
+```
+
+Ο πίνακας των συχνοτήτων πλησιάζει τον $\mathbf{P}$, και το μηδέν μένει μηδέν: μετάβαση με πιθανότητα 0 δεν θα δούμε ποτέ.
+
+## Σύνοψη
+
+- Ιδιότητα Markov: δεδομένου του παρόντος, το μέλλον δεν εξαρτάται από το παρελθόν.
+- $p_{ij}$: πιθανότητα μετάβασης από το $i$ στο $j$. Κάθε γραμμή του $\mathbf{P}$ έχει άθροισμα 1.
+- Η πιθανότητα μιας διαδρομής είναι γινόμενο πιθανοτήτων μετάβασης.
+- Αν η ιδιότητα δεν ισχύει, ίσως ισχύσει με πλουσιότερη κατάσταση.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz128 = [
+  {q: 'Ποιο άθροισμα πρέπει να είναι 1 σε έναν πίνακα μετάβασης;', opts: ['Κάθε γραμμής', 'Κάθε στήλης', 'Της διαγωνίου'], ans: 0, why: 'Από την κατάσταση i η αλυσίδα πηγαίνει σίγουρα κάπου.'},
+  {q: 'Σε Μαρκοβιανή αλυσίδα οι X₀ και X₂ είναι:', opts: ['ανεξάρτητες δεδομένης της X₁, αλλά όχι γενικά', 'πάντα ανεξάρτητες', 'πάντα ίσες'], ans: 0, why: 'Η εξάρτηση περνά μόνο μέσα από το παρόν.'},
+  {q: 'Ο αυριανός καιρός εξαρτάται από τον σημερινό και τον χθεσινό. Πώς γίνεται Μαρκοβιανή αλυσίδα;', opts: ['Με κατάσταση το ζεύγος (χθες, σήμερα)', 'Αγνοώντας τον σημερινό καιρό', 'Δεν γίνεται ποτέ'], ans: 0, why: 'Η πλουσιότερη κατάσταση περιέχει ό,τι χρειάζεται για την πρόβλεψη.'},
+  {q: 'Τι σημαίνει p₂₂ = 0;', opts: ['Από την κατάσταση 2 η αλυσίδα φεύγει πάντα στο επόμενο βήμα', 'Η κατάσταση 2 δεν εμφανίζεται ποτέ', 'Η αλυσίδα σταματά στην 2'], ans: 0, why: 'Δεν μπορεί να μείνει, αλλά μπορεί να επιστρέψει αργότερα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz128.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz128.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check128 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Μια γραμμή ενός πίνακα μετάβασης είναι $(0{,}3,\ q,\ 0{,}45)$. Πόσο είναι το $q$;
+
+```{ojs}
+//| echo: false
+check128(0.25)
+```
+
+**3.** Για τον ψύλλο, με $X_0 = 1$, βρείτε την πιθανότητα της διαδρομής $1 \to 1 \to 2 \to 1$.
+
+```{ojs}
+//| echo: false
+check128(0.048)
+```
+
+**4.** Ο ψύλλος βρίσκεται στη θέση 1. Πόση είναι η πιθανότητα να μείνει εκεί και στα τρία επόμενα βήματα;
+
+```{ojs}
+//| echo: false
+check128(0.216)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $1 - 0{,}3 - 0{,}45 = 0{,}25$.
+3. $0{,}6 \cdot 0{,}2 \cdot 0{,}4 = 0{,}048$.
+4. $0{,}6^3 = 0{,}216$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η εξίσωση Chapman–Kolmogorov: η κατανομή μετά από n βήματα.*

@@ -1,0 +1,221 @@
+---
+title: "Markov chains and the transition matrix"
+description: "The Markov property in plain words: the future depends only on the present. Transition matrix, state diagram, path probabilities and a counterexample, with a simulation and R."
+date: 2027-05-12
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [Markov chain, transition matrix, Markov property, stochastic matrix, state diagram, transition probability]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A flea hops among three positions. To predict where the next hop will take it, do we need to know its whole route, or is it enough to know where it is **now**?
+
+## The Markov property
+
+A [stochastic process](../stochastic-processes-increments/index.qmd) $X_0, X_1, X_2, \dots$ with discrete values is called a **Markov chain** when
+
+$$P(X_{n+1} = j \mid X_n = i,\ \dots,\ X_0 = i_0)$$
+
+$$= P(X_{n+1} = j \mid X_n = i)$$
+
+for every $n$ and every route with positive probability. In words: **if we know the present, the past adds nothing** to the prediction of the future.
+
+This does not mean that future and past are independent. They are independent *given the present*. If we do not know where the flea is now, where it was before is useful information.
+
+## The transition matrix
+
+If the probabilities do not change with time, the chain is called **homogeneous** and is described by the **transition probabilities** $p_{ij} = P(X_{n+1} = j \mid X_n = i)$. We write them in a matrix: the **row** is "from", the **column** is "to". For the flea:
+
+$$\mathbf{P} = \begin{bmatrix} 0.6 & 0.2 & 0.2 \\ 0.4 & 0 & 0.6 \\ 0 & 0.8 & 0.2 \end{bmatrix}$$
+
+From position 2, for example, it hops to 1 with probability 0.4 and to 3 with probability 0.6. Each row sums to 1, because it has to go somewhere. A matrix with non-negative entries and rows that sum to 1 is called **stochastic**. The columns have no such restriction.
+
+::: {.ix-panel}
+::: {.ix-title}
+A walk on the diagram
+:::
+
+```{ojs}
+//| echo: false
+viewof ch128 = Inputs.radio(new Map([["Flea", 0], ["Weather", 1], ["Cycle", 2]]), {value: 0, label: "Chain"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = v => v.toFixed(2).replace(".", dec), M = [[[0.6, 0.2, 0.2], [0.4, 0, 0.6], [0, 0.8, 0.2]], [[0.7, 0.2, 0.1], [0.3, 0.4, 0.3], [0.2, 0.4, 0.4]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]]][ch128], nm = ch128 === 1 ? ["Sun", "Cloud", "Rain"] : ["1", "2", "3"];
+  let s = 4321 + ch128;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  let cur = 0, path = [0], C = M.map(() => [0, 0, 0]);
+  const W = 420, H = 300, Q = [[90, 215], [210, 70], [330, 215]], R = 27, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "520px"), out = html`<div></div>`;
+  const draw = last => { g.selectAll("*").remove();
+    M.forEach((r, i) => r.forEach((p, j) => { if (!p) return; const hot = last && last[0] === i && last[1] === j, c = hot ? "#c62828" : "#7f8c9a", w = 1.2 + 4 * p, [x1, y1] = Q[i], [x2, y2] = Q[j]; let lx, ly;
+      if (i === j) { const up = i === 1, d = up ? -1 : 1, cy = y1 + d * (R + 13); g.append("circle").attr("cx", x1).attr("cy", cy).attr("r", 17).attr("fill", "none").attr("stroke", c).attr("stroke-width", w); lx = x1 + 38; ly = cy + 7; }
+      else { const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy, py = ux, o = 11, sx = x1 + ux * R + px * o, sy = y1 + uy * R + py * o, ex = x2 - ux * (R + 7) + px * o, ey = y2 - uy * (R + 7) + py * o;
+        g.append("line").attr("x1", sx).attr("y1", sy).attr("x2", ex - ux * 7).attr("y2", ey - uy * 7).attr("stroke", c).attr("stroke-width", w); g.append("path").attr("d", "M0,0L-13,6.5L-13,-6.5Z").attr("transform", `translate(${ex + ux * 4},${ey + uy * 4}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`).attr("fill", c); lx = x1 + dx * 0.36 + px * 29; ly = y1 + dy * 0.36 + py * 24 + 5; }
+      g.append("text").attr("x", lx).attr("y", ly).attr("text-anchor", "middle").style("font", `${hot ? 700 : 400} 15px sans-serif`).attr("fill", hot ? "#c62828" : "#333").text(String(p).replace(".", dec)); }));
+    Q.forEach(([x, y], i) => { g.append("circle").attr("cx", x).attr("cy", y).attr("r", R).attr("fill", i === cur ? "#f28e2b" : "#fff").attr("stroke", "#2c3e50").attr("stroke-width", 2.2); g.append("text").attr("x", x).attr("y", y + 6).attr("text-anchor", "middle").style("font", `600 ${nm[0].length > 2 ? 12 : 18}px sans-serif`).attr("fill", i === cur ? "#fff" : "#2c3e50").text(nm[i]); });
+    const n = path.length - 1, cell = (i, j) => { const t = d3.sum(C[i]); return `<td>${String(M[i][j]).replace(".", dec)}<br><span style="color:#c62828">${t ? f(C[i][j] / t) : "–"}</span></td>`; };
+    out.innerHTML = `<div style="margin:6px 0">Route: <b>${path.slice(-14).map(i => nm[i]).join(" → ")}</b></div><table class="ix-tbl"><tr><td>from ＼ to</td>${nm.map(t => `<td><b>${t}</b></td>`).join("")}</tr>${nm.map((t, i) => `<tr><td><b>${t}</b></td>${[0, 1, 2].map(j => cell(i, j)).join("")}</tr>`).join("")}</table><div class="ix-note">Black: probabilities. Red: frequencies. Steps: ${n}.</div>`; };
+  const go = k => { let l; for (let q = 0; q < k; q++) { let u = U(), j = 0; while (j < 2 && u >= M[cur][j]) { u -= M[cur][j]; j++; } while (M[cur][j] === 0) j--; C[cur][j]++; l = [cur, j]; cur = j; path.push(j); } draw(l); };
+  const B = (t, fn) => { const b = html`<button>${t}</button>`; b.onclick = fn; return b; };
+  const bar = html`<div style="margin-bottom:6px">${B("1 step", () => go(1))} ${B("100 steps", () => go(100))} ${B("5000 steps", () => go(5000))} ${B("Start again", () => { cur = 0; path = [0]; C = M.map(() => [0, 0, 0]); draw(); })}</div>`;
+  draw(); return html`<div>${bar}${g.node()}${out}</div>`;
+}
+```
+:::
+
+The picture is called a **state diagram**. In the table, the red numbers are the frequencies we counted: with many steps they approach the probabilities. This is how we estimate a transition matrix from real data.
+
+## The probability of a route
+
+Applying the [multiplication rule](../multiplication-rule/index.qmd) and the Markov property,
+
+$$P(X_1 = i_1, \dots, X_n = i_n \mid X_0 = i_0)$$
+
+$$= p_{i_0 i_1}\,p_{i_1 i_2}\cdots p_{i_{n-1} i_n}.$$
+
+**Example.** If the flea starts at position 1, the route $1 \to 2 \to 3 \to 3$ has probability $0.2 \cdot 0.6 \cdot 0.2 = 0.024$.
+
+## Which processes are Markov?
+
+**The random walk.** The next position is the current one plus a new, independent step. More generally, every process with [independent increments](../stochastic-processes-increments/index.qmd) and a constant start, e.g. $X_0 = 0$, is Markov. The assumption about the start is needed: if $X_0$ is random and affects a future change, the past becomes useful again.
+
+The converse is false. The flea is Markov without independent increments: from position 3 it cannot go any higher.
+
+**A moving average is not.** Toss a coin again and again, with $\xi_n = 0$ or $1$, and define $Y_n = (\xi_n + \xi_{n-1})/2$. Then
+
+$$P(Y_n = 1 \mid Y_{n-1} = \tfrac12) = \tfrac14,$$
+
+$$P(Y_n = 1 \mid Y_{n-1} = \tfrac12,\ Y_{n-2} = 0) = \tfrac12.$$
+
+In the second case the past $Y_{n-2} = 0$ reveals that $\xi_{n-2} = 0$, so $\xi_{n-1} = 1$, and all that remains is for $\xi_n$ to be 1. The past added information, so the Markov property fails.
+
+Often the remedy is to **enrich the state**: the pair $(\xi_{n-1}, \xi_n)$ is a Markov chain with four states.
+
+## Simulation in R
+
+```{r}
+#| label: simulate-chain
+P <- rbind(c(0.6, 0.2, 0.2),
+           c(0.4, 0.0, 0.6),
+           c(0.0, 0.8, 0.2))
+rowSums(P)                       # each row sums to 1
+set.seed(5)
+x <- numeric(10000)
+x[1] <- 1
+for (n in 2:10000) {
+  x[n] <- sample(1:3, 1, prob = P[x[n - 1], ])
+}
+counts <- table(from = x[-10000], to = x[-1])
+round(prop.table(counts, 1), 2)
+```
+
+The table of frequencies is close to $\mathbf{P}$, and the zero stays zero: a transition with probability 0 is never seen.
+
+## Summary
+
+- Markov property: given the present, the future does not depend on the past.
+- $p_{ij}$: probability of moving from $i$ to $j$. Each row of $\mathbf{P}$ sums to 1.
+- The probability of a route is a product of transition probabilities.
+- If the property fails, it may hold for a richer state.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz128 = [
+  {q: 'Which sum must be 1 in a transition matrix?', opts: ['Each row', 'Each column', 'The diagonal'], ans: 0, why: 'From state i the chain certainly goes somewhere.'},
+  {q: 'In a Markov chain X₀ and X₂ are:', opts: ['independent given X₁, but not in general', 'always independent', 'always equal'], ans: 0, why: 'The dependence passes only through the present.'},
+  {q: 'Tomorrow’s weather depends on today’s and yesterday’s. How do we get a Markov chain?', opts: ['Take the pair (yesterday, today) as the state', 'Ignore today’s weather', 'It is never possible'], ans: 0, why: 'The richer state holds everything needed for the prediction.'},
+  {q: 'What does p₂₂ = 0 mean?', opts: ['From state 2 the chain always leaves at the next step', 'State 2 never occurs', 'The chain stops at 2'], ans: 0, why: 'It cannot stay, but it can come back later.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz128.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz128.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check128 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A row of a transition matrix is $(0.3,\ q,\ 0.45)$. What is $q$?
+
+```{ojs}
+//| echo: false
+check128(0.25)
+```
+
+**3.** For the flea, with $X_0 = 1$, find the probability of the route $1 \to 1 \to 2 \to 1$.
+
+```{ojs}
+//| echo: false
+check128(0.048)
+```
+
+**4.** The flea is at position 1. What is the probability that it stays there for all of the next three steps?
+
+```{ojs}
+//| echo: false
+check128(0.216)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1 - 0.3 - 0.45 = 0.25$.
+3. $0.6 \cdot 0.2 \cdot 0.4 = 0.048$.
+4. $0.6^3 = 0.216$.
+:::
+
+---
+
+**Next article:** *The Chapman–Kolmogorov equation: the distribution after n steps.*

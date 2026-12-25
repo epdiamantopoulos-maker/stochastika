@@ -1,0 +1,237 @@
+---
+title: "Διμεταβλητή και πολυμεταβλητή κανονική κατανομή"
+description: "Από την καμπάνα στην επιφάνεια: πίνακας συνδιακυμάνσεων, ελλείψεις, δεσμευμένες κατανομές και γιατί εδώ «ασυσχέτιστες» σημαίνει «ανεξάρτητες», με διαδραστικό διάγραμμα και R."
+date: 2027-05-07
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, Κατανομές, R, Διαδραστικό]
+keywords: [διμεταβλητή κανονική κατανομή, πολυμεταβλητή κανονική, πίνακας συνδιακυμάνσεων, δεσμευμένη κατανομή, Mahalanobis, Cholesky]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Το ύψος ενός ανθρώπου ακολουθεί περίπου [κανονική κατανομή](../normal-distribution/index.qmd). Το ίδιο και το βάρος του, σε μια ομοιογενή ομάδα. Αν όμως μάθουμε ότι κάποιος έχει ύψος 1,90, αλλάζει η εικόνα μας για το βάρος του. Χρειαζόμαστε μια κατανομή που περιγράφει **και τα δύο μαζί**. Με αυτήν ξεκινά και η σειρά για τις στοχαστικές διεργασίες.
+
+## Ο ορισμός
+
+Οι $X, Y$ έχουν **διμεταβλητή κανονική κατανομή** όταν κάθε γραμμικός συνδυασμός τους $cX + dY$ ακολουθεί κανονική κατανομή (ή είναι σταθερός). Παίρνοντας $c = 1$, $d = 0$ βλέπουμε ότι η $X$ είναι κανονική, και ομοίως η $Y$.
+
+Η κατανομή καθορίζεται από πέντε αριθμούς: δύο μέσες τιμές, δύο τυπικές αποκλίσεις και τον [συντελεστή συσχέτισης](../correlation-coefficient/index.qmd) $\rho$. Τους μαζεύουμε σε ένα διάνυσμα και έναν πίνακα, τον **πίνακα συνδιακυμάνσεων**:
+
+$$\boldsymbol\mu = \begin{bmatrix} \mu_X \\ \mu_Y \end{bmatrix},$$
+
+$$\Sigma = \begin{bmatrix} \sigma_X^2 & \rho\sigma_X\sigma_Y \\ \rho\sigma_X\sigma_Y & \sigma_Y^2 \end{bmatrix}.$$
+
+Αν $|\rho| < 1$, η πυκνότητα στο σημείο $\mathbf{x} = (x, y)'$ είναι
+
+$$f(\mathbf{x}) = \frac{1}{2\pi\sqrt{\det\Sigma}}\, e^{-\frac12 (\mathbf{x}-\boldsymbol\mu)'\Sigma^{-1}(\mathbf{x}-\boldsymbol\mu)}.$$
+
+Συγκρίνετε με τη μονοδιάστατη κανονική: στη θέση του $(x-\mu)^2/\sigma^2$ βρίσκεται η ποσότητα $d^2 = (\mathbf{x}-\boldsymbol\mu)'\Sigma^{-1}(\mathbf{x}-\boldsymbol\mu)$, το τετράγωνο της **απόστασης Mahalanobis**. Μετρά πόσο μακριά από το κέντρο είναι ένα σημείο, σε μονάδες που λαμβάνουν υπόψη τη διασπορά προς κάθε κατεύθυνση.
+
+## Ελλείψεις και τομές
+
+Τα σημεία με ίδια πυκνότητα βρίσκονται σε **ελλείψεις**. Στο διάγραμμα οι δύο ελλείψεις περιέχουν το 50% και το 95% της πιθανότητας, και $\mu_X = \mu_Y = 0$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η καμπάνα από ψηλά
+:::
+
+```{ojs}
+//| echo: false
+viewof rh126 = Inputs.range([-0.95, 0.95], {value: 0.7, step: 0.05, label: "Συσχέτιση ρ"})
+viewof sx126 = Inputs.range([0.5, 2], {value: 1, step: 0.1, label: "σ_X"})
+viewof sy126 = Inputs.range([0.5, 2], {value: 1, step: 0.1, label: "σ_Y"})
+viewof x0126 = Inputs.range([-3, 3], {value: 1, step: 0.1, label: "Γνωστή τιμή x"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 2) => (Math.abs(v) < 5e-9 ? 0 : v).toFixed(d).replace(".", dec).replace("-", "−"); let s = 2718;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const r = rh126, a = sx126, b = sy126, c = x0126, P = d3.range(700).map(() => { const u = Z(), v = Z(); return [a * u, b * (r * u + Math.sqrt(1 - r * r) * v)]; });
+  const W = 460, H = 360, x = d3.scaleLinear([-5, 5], [36, W - 12]), y = d3.scaleLinear([-5, 5], [H - 38, 10]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px");
+  const T = (p, q, t, k = "middle") => g.append("text").attr("x", p).attr("y", q).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("clipPath").attr("id", "cb126").append("rect").attr("x", 36).attr("y", 10).attr("width", W - 48).attr("height", H - 48); g.append("rect").attr("x", 36).attr("y", 10).attr("width", W - 48).attr("height", H - 48).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [-4, -2, 0, 2, 4].forEach(t => { T(x(t), H - 21, f(t, 0)); T(31, y(t) + 5, f(t, 0), "end"); }); T((W + 24) / 2, H - 5, "x"); T(8, H / 2 - 14, "y");
+  const h = g.append("g").attr("clip-path", "url(#cb126)"); P.forEach(d => h.append("circle").attr("cx", x(d[0])).attr("cy", y(d[1])).attr("r", 2.4).attr("fill", "#4e79a7").attr("opacity", 0.4));
+  // ελλείψεις που περιέχουν το 50% και το 95% της πιθανότητας: d² = −2 ln(1 − p)
+  [0.5, 0.95].forEach(p => { const k = Math.sqrt(-2 * Math.log(1 - p)); h.append("path").attr("d", d3.line(t => x(k * a * Math.cos(t)), t => y(k * b * (r * Math.cos(t) + Math.sqrt(1 - r * r) * Math.sin(t))))(d3.range(0, 2 * Math.PI + 0.05, 0.05))).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 2); });
+  const m = r * b / a * c, v = b * Math.sqrt(1 - r * r), D = d3.range(-5, 5.01, 0.05), ph = t => Math.exp(-0.5 * ((t - m) / v) ** 2);
+  h.append("line").attr("x1", x(-5)).attr("x2", x(5)).attr("y1", y(-5 * r * b / a)).attr("y2", y(5 * r * b / a)).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  h.append("line").attr("x1", x(c)).attr("x2", x(c)).attr("y1", 10).attr("y2", H - 38).attr("stroke", "#c62828").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 4");
+  h.append("path").attr("d", d3.area().x0(x(c)).x1(t => x(c) + 62 * ph(t)).y(t => y(t))(D)).attr("fill", "#c62828").attr("fill-opacity", 0.22).attr("stroke", "#c62828").attr("stroke-width", 1.8);
+  h.append("circle").attr("cx", x(c)).attr("cy", y(m)).attr("r", 5.5).attr("fill", "#c62828");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Σ</td><td>[ ${f(a * a)} &nbsp; ${f(r * a * b)} ; ${f(r * a * b)} &nbsp; ${f(b * b)} ]</td></tr><tr><td>E(Y | X = ${f(c, 1)})</td><td><b>${f(m)}</b></td></tr><tr><td>Τυπική απόκλιση της Y | X = x</td><td><b>${f(v)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Πορτοκαλί: η δεσμευμένη μέση τιμή. Κόκκινο: η κατανομή της Y όταν X = x.</div>${t}</div>`;
+}
+```
+:::
+
+Η κόκκινη καμπάνα δείχνει την κατανομή της $Y$ **όταν γνωρίζουμε** ότι $X = x$. Μετακινήστε το $x$: το κέντρο της κινείται πάνω στην πορτοκαλί ευθεία, αλλά το πλάτος της **δεν αλλάζει**.
+
+## Η δεσμευμένη κατανομή
+
+Αποδεικνύεται ότι, δεδομένου του $X = x$, η $Y$ είναι κανονική με
+
+$$E(Y \mid X = x) = \mu_Y + \rho\,\frac{\sigma_Y}{\sigma_X}(x - \mu_X),$$
+
+$$\operatorname{Var}(Y \mid X = x) = \sigma_Y^2(1 - \rho^2).$$
+
+Η πρώτη σχέση είναι ευθεία, και μάλιστα γνωστή: η [ευθεία παλινδρόμησης](../correlation-regression-anscombe-quartet/index.qmd) με κλίση $\rho\,\sigma_Y/\sigma_X$. Η δεύτερη λέει ότι η γνώση του $X$ μειώνει τη διακύμανση κατά το ποσοστό $\rho^2$, όποιο κι αν είναι το $x$.
+
+**Παράδειγμα.** Έστω $\mu_X = 175$ cm, $\sigma_X = 7$, $\mu_Y = 75$ kg, $\sigma_Y = 10$ και $\rho = 0{,}6$. Για κάποιον με ύψος 189 cm περιμένουμε βάρος $75 + 0{,}6 \cdot \frac{10}{7} \cdot 14 = 87$ kg, με τυπική απόκλιση $10\sqrt{1 - 0{,}36} = 8$ kg.
+
+## Ασυσχέτιστες ⇒ ανεξάρτητες;
+
+Γενικά **όχι**. Στη διμεταβλητή κανονική όμως ισχύει. Αν $\rho = 0$, ο $\Sigma$ είναι διαγώνιος, ο εκθέτης χωρίζεται σε δύο αθροίσματα και η πυκνότητα γίνεται γινόμενο $f_X(x)f_Y(y)$.
+
+Προσοχή στην παγίδα: δεν αρκεί κάθε μεταβλητή **χωριστά** να είναι κανονική. Έστω $X \sim N(0,1)$ και $Y = SX$, όπου το $S$ είναι $\pm 1$ με πιθανότητα ½, ανεξάρτητο από το $X$. Η $Y$ είναι κι αυτή $N(0,1)$ και η συνδιακύμανσή τους είναι 0. Αλλά $|Y| = |X|$, άρα κάθε άλλο παρά ανεξάρτητες είναι.
+
+```{r}
+#| label: not-bivariate
+#| fig-alt: "Τα σημεία βρίσκονται πάνω σε δύο διαγώνιες ευθείες που σχηματίζουν Χ."
+set.seed(3)
+x <- rnorm(10000)
+s <- sample(c(-1, 1), 10000, replace = TRUE)
+y <- s * x
+cor(x, y)
+plot(x, y, pch = 19, cex = 0.5, col = "#4e79a7",
+     xlab = "X", ylab = "Y", asp = 1)
+```
+
+Ο ορισμός αποκαλύπτει τι πάει στραβά: το άθροισμα $X + Y$ είναι 0 με πιθανότητα ½, οπότε δεν είναι κανονική μεταβλητή.
+
+## Πολλές διαστάσεις
+
+Για $n$ μεταβλητές ο ορισμός είναι ίδιος: κάθε γραμμικός συνδυασμός είναι κανονικός. Με αντιστρέψιμο $\Sigma$, η πυκνότητα είναι
+
+$$f(\mathbf{x}) = \frac{1}{\sqrt{(2\pi)^n\det\Sigma}}\, e^{-\frac12 d^2}.$$
+
+Δύο ιδιότητες την κάνουν τόσο χρήσιμη:
+
+- Αν $\mathbf{X} \sim N(\boldsymbol\mu, \Sigma)$, τότε $\mathbf{M}\mathbf{X} + \mathbf{c} \sim N(\mathbf{M}\boldsymbol\mu + \mathbf{c},\ \mathbf{M}\Sigma\mathbf{M}')$.
+- Οι περιθώριες και οι δεσμευμένες κατανομές της είναι πάλι κανονικές.
+
+Η πρώτη δίνει και τρόπο προσομοίωσης. Γράφουμε $\Sigma = \mathbf{L}\mathbf{L}'$ (παραγοντοποίηση Cholesky) και μετασχηματίζουμε ανεξάρτητες τυπικές κανονικές: $\mathbf{X} = \boldsymbol\mu + \mathbf{L}\mathbf{Z}$.
+
+```{r}
+#| label: simulate
+set.seed(7)
+mu <- c(1, 2)
+Sigma <- rbind(c(1, 0.9),
+               c(0.9, 2.25))
+R <- chol(Sigma)              # t(R) %*% R = Sigma
+Z <- matrix(rnorm(20000), ncol = 2)
+sim <- sweep(Z %*% R, 2, mu, "+")
+round(colMeans(sim), 2)
+round(cov(sim), 2)
+```
+
+Στις στοχαστικές διεργασίες θα τη συναντήσουμε συχνά: μια διεργασία λέγεται **γκαουσιανή** όταν οι τιμές της σε οποιεσδήποτε χρονικές στιγμές έχουν από κοινού πολυμεταβλητή κανονική κατανομή.
+
+## Σύνοψη
+
+- Πολυμεταβλητή κανονική: κάθε γραμμικός συνδυασμός είναι κανονικός.
+- Καθορίζεται πλήρως από το $\boldsymbol\mu$ και τον $\Sigma$.
+- Η δεσμευμένη μέση τιμή είναι ευθεία, η δεσμευμένη διακύμανση σταθερή.
+- Εδώ, και όχι γενικά, οι ασυσχέτιστες μεταβλητές είναι ανεξάρτητες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz126 = [
+  {q: 'Οι X και Y είναι κανονικές, η καθεμία χωριστά. Τι συμπεραίνουμε;', opts: ['Δεν έχουν απαραίτητα διμεταβλητή κανονική κατανομή', 'Έχουν διμεταβλητή κανονική κατανομή', 'Είναι ανεξάρτητες'], ans: 0, why: 'Το παράδειγμα Y = SX δείχνει ότι δεν αρκεί.'},
+  {q: 'Σε διμεταβλητή κανονική, πώς αλλάζει η διακύμανση της Y δεδομένου X = x καθώς μεγαλώνει το x;', opts: ['Δεν αλλάζει', 'Μεγαλώνει', 'Μικραίνει'], ans: 0, why: 'Είναι σ_Y²(1 − ρ²), χωρίς x.'},
+  {q: 'Αν ρ = 0,9, τι ποσοστό της διακύμανσης της Y απομένει όταν μάθουμε το X;', opts: ['19%', '10%', '81%'], ans: 0, why: '1 − 0,81 = 0,19.'},
+  {q: 'Ποιο σχήμα έχουν οι καμπύλες ίσης πυκνότητας;', opts: ['Ελλείψεις', 'Ορθογώνια', 'Παραβολές'], ans: 0, why: 'Γίνονται κύκλοι όταν ρ = 0 και οι τυπικές αποκλίσεις είναι ίσες.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz126.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz126.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check126 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Οι $X \sim N(1, 1)$ και $Y \sim N(0, 4)$ είναι ανεξάρτητες. Βρείτε την $P(2X + Y < 3)$.
+
+```{ojs}
+//| echo: false
+check126(0.6382)
+```
+
+**3.** Με $\mu_X = \mu_Y = 0$, $\sigma_X = 1$, $\sigma_Y = 2$ και $\rho = 0{,}6$, πόση είναι η $E(Y \mid X = 2)$;
+
+```{ojs}
+//| echo: false
+check126(2.4)
+```
+
+**4.** Στα ίδια δεδομένα, πόση είναι η $\operatorname{Var}(Y \mid X = 2)$;
+
+```{ojs}
+//| echo: false
+check126(2.56)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2X + Y \sim N(2,\ 4 \cdot 1 + 4) = N(2, 8)$, άρα $P = \Phi(1/\sqrt 8) \approx `r fmm(pnorm(1 / sqrt(8)), 3)`$.
+3. $0{,}6 \cdot 2 \cdot 2 = 2{,}4$.
+4. $4 \cdot (1 - 0{,}36) = 2{,}56$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Στοχαστικές διεργασίες: ανεξάρτητες και στάσιμες προσαυξήσεις.*

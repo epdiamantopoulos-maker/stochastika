@@ -1,0 +1,220 @@
+---
+title: "Στοχαστικές διεργασίες: ανεξάρτητες και στάσιμες προσαυξήσεις"
+description: "Τι είναι μια στοχαστική διεργασία, ποια είδη υπάρχουν και τι σημαίνει ότι οι μεταβολές της είναι ανεξάρτητες ή στάσιμες: τυχαίος περίπατος, Poisson, Wiener και αντιπαραδείγματα."
+date: 2027-05-10
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [στοχαστική διεργασία, στοχαστική ανέλιξη, ανεξάρτητες προσαυξήσεις, στάσιμες προσαυξήσεις, τυχαίος περίπατος, διεργασία Wiener]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Μια [τυχαία μεταβλητή](../random-variables/index.qmd) περιγράφει έναν αριθμό που δεν γνωρίζουμε ακόμη. Τι γίνεται όμως όταν η αβεβαιότητα **εξελίσσεται**, όπως το σκορ ενός αγώνα, η τιμή μιας μετοχής ή οι πελάτες σε μια ουρά; Τότε χρειαζόμαστε μία τυχαία μεταβλητή για κάθε χρονική στιγμή.
+
+## Ο ορισμός
+
+**Στοχαστική διεργασία** (ή ανέλιξη) είναι μια οικογένεια τυχαίων μεταβλητών $\{X_t,\ t \in T\}$ στον ίδιο δειγματικό χώρο. Το $T$ είναι συνήθως ο χρόνος, και το σύνολο $S$ των τιμών λέγεται **χώρος καταστάσεων**.
+
+| | Διακριτές τιμές | Συνεχείς τιμές |
+|---|---|---|
+| **Διακριτός χρόνος** | πόντοι μετά από $n$ παρτίδες | βάρος βρέφους την ημέρα $n$ |
+| **Συνεχής χρόνος** | γκολ ως τη στιγμή $t$ | τάση πυκνωτή τη στιγμή $t$ |
+
+Μπορούμε να τη δούμε με δύο τρόπους. Αν σταθεροποιήσουμε τη στιγμή $t$, έχουμε μια τυχαία μεταβλητή. Αν σταθεροποιήσουμε το αποτέλεσμα του πειράματος, έχουμε μια ολόκληρη καμπύλη, μια **τροχιά**.
+
+## Προσαυξήσεις
+
+Συχνά είναι ευκολότερο να περιγράψουμε πώς *αλλάζει* η διεργασία παρά πού βρίσκεται. Η **προσαύξηση** στο διάστημα από $s$ έως $t$ είναι η διαφορά $X_t - X_s$.
+
+**Ανεξάρτητες προσαυξήσεις:** για οποιεσδήποτε στιγμές $t_1 < t_2 < \dots < t_n$, οι μεταβολές
+
+$$X_{t_2} - X_{t_1},\ \ X_{t_3} - X_{t_2},\ \dots,\ X_{t_n} - X_{t_{n-1}}$$
+
+είναι ανεξάρτητες. Ό,τι έγινε σε ένα διάστημα δεν μας πληροφορεί για το τι θα γίνει σε άλλο που δεν επικαλύπτεται.
+
+**Στάσιμες προσαυξήσεις:** η κατανομή της $X_{t+h} - X_t$ εξαρτάται μόνο από το **μήκος** $h$ του διαστήματος, όχι από τη θέση του $t$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Δύο διαστήματα, πέντε διεργασίες
+:::
+
+```{ojs}
+//| echo: false
+viewof pr127 = Inputs.select(new Map([["Τυχαίος περίπατος", "walk"], ["Wiener", "wiener"], ["Poisson (λ = 1)", "pois"], ["Βήματα που μεγαλώνουν", "grow"], ["Poisson με τυχαία τάση V", "drift"]]), {label: "Διεργασία"})
+viewof t1127 = Inputs.range([0, 2], {value: 1, step: 1, label: "Αρχή 1ου διαστήματος"})
+viewof t2127 = Inputs.range([5, 9], {value: 7, step: 1, label: "Αρχή 2ου διαστήματος"})
+viewof dl127 = Inputs.range([1, 3], {value: 2, step: 1, label: "Μήκος διαστημάτων"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace(".", dec).replace("-", "−"); let s = 1234;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const k = pr127, q = 10, n = 12 * q, dt = 1 / q, K = 4000, pois = () => { const L = Math.exp(-0.1); let c = 0, p = U(); while (p > L) { c++; p *= U(); } return c; };
+  // βήμα πλέγματος 0,1· οι διακριτές διεργασίες αλλάζουν μόνο στις ακέραιες στιγμές
+  const path = () => { const v = [0], z = U() < 0.5 ? 0 : 1; for (let i = 1; i <= n; i++) { const m = i % q === 0, j = i / q; v.push(v[i - 1] + (k === "walk" ? (m ? (U() < 0.5 ? -1 : 1) : 0) : k === "wiener" ? Math.sqrt(dt) * Z() : k === "pois" ? pois() : k === "grow" ? (m ? 0.35 * j * (U() < 0.5 ? -1 : 1) : 0) : z * dt + pois())); } return v; };
+  const A = [], B = [], show = [], d = dl127, e2 = Math.min(12, t2127 + d); for (let i = 0; i < K; i++) { const v = path(); if (i < 8) show.push(v); A.push(v[(t1127 + d) * q] - v[t1127 * q]); B.push(v[e2 * q] - v[(e2 - d) * q]); }
+  const W = 460, H = 260, x = d3.scaleLinear([0, 12], [42, W - 12]), y = d3.scaleLinear(d3.extent(show.flat()), [H - 42, 14]).nice(), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  const T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t); g.append("rect").attr("x", 42).attr("y", 10).attr("width", W - 54).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [[t1127, "#f28e2b"], [e2 - d, "#59a14f"]].forEach(([u, c]) => g.append("rect").attr("x", x(u)).attr("y", 10).attr("width", x(u + d) - x(u)).attr("height", H - 50).attr("fill", c).attr("opacity", 0.17));
+  [0, 3, 6, 9, 12].forEach(t => T(x(t), H - 24, t)); y.ticks(5).forEach(t => T(37, y(t) + 5, String(t).replace("-", "−"), "end")); T((W + 30) / 2, H - 6, "χρόνος");
+  const cl = d3.schemeTableau10, ln = d3.line((v, i) => x(i * dt), v => y(v)).curve(k === "wiener" || k === "drift" ? d3.curveLinear : d3.curveStepAfter); show.forEach((v, i) => g.append("path").attr("d", ln(v)).attr("fill", "none").attr("stroke", cl[i]).attr("stroke-width", 1.6).attr("opacity", 0.85));
+  const m1 = d3.mean(A), m2 = d3.mean(B), v1 = d3.variance(A), v2 = d3.variance(B), r = d3.mean(A, (t, i) => (t - m1) * (B[i] - m2)) / Math.sqrt(v1 * v2), t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td></td><td style="white-space:nowrap"><span style="color:#f28e2b">■</span> [${t1127}, ${t1127 + d}]</td><td style="white-space:nowrap"><span style="color:#59a14f">■</span> [${e2 - d}, ${e2}]</td></tr><tr><td>Μέση μεταβολή</td><td>${f(m1)}</td><td>${f(m2)}</td></tr><tr><td>Διακύμανση</td><td>${f(v1)}</td><td>${f(v2)}</td></tr><tr><td>Συσχέτιση των δύο μεταβολών</td><td colspan="2" style="text-align:center"><b>${f(r)}</b></td></tr>`;
+  return html`<div>${g.node()}${t}<div style="margin-top:6px">${{walk: "Ανεξάρτητες και στάσιμες προσαυξήσεις.", wiener: "Ανεξάρτητες και στάσιμες προσαυξήσεις.", pois: "Ανεξάρτητες και στάσιμες προσαυξήσεις.", grow: "Ανεξάρτητες, αλλά όχι στάσιμες: η διακύμανση αλλάζει με τη θέση του διαστήματος.", drift: "Στάσιμες, αλλά όχι ανεξάρτητες: η κοινή τάση V συνδέει τις δύο μεταβολές."}[k]}</div></div>`;
+}
+```
+:::
+
+Η προσομοίωση συγκρίνει μέση τιμή, διακύμανση και συσχέτιση σε 4000 τροχιές. Διαφορετικές τιμές στα δύο διαστήματα φανερώνουν μη στάσιμες προσαυξήσεις, και μη μηδενική συσχέτιση φανερώνει εξάρτηση. Το αντίστροφο δεν ισχύει: ίδιοι αριθμοί δεν αποτελούν απόδειξη.
+
+## Ο τυχαίος περίπατος
+
+Έστω $\xi_1, \xi_2, \dots$ ανεξάρτητες και ισόνομες, με τιμές $+1$ ή $-1$ και πιθανότητα ½. Ο **απλός τυχαίος περίπατος** είναι
+
+$$X_0 = 0, \qquad X_n = \xi_1 + \dots + \xi_n.$$
+
+- **Ανεξάρτητες:** η $X_{20} - X_{10}$ περιέχει μόνο τα βήματα 11 έως 20 και η $X_{90} - X_{80}$ μόνο τα 81 έως 90. Αθροίσματα από ξένες ομάδες ανεξάρτητων μεταβλητών είναι ανεξάρτητα.
+- **Στάσιμες:** η $X_{m+n} - X_m$ είναι άθροισμα $n$ βημάτων, όποιο κι αν είναι το $m$, άρα έχει την ίδια κατανομή με τη $X_n$.
+
+Το ίδιο ισχύει για κάθε άθροισμα ανεξάρτητων και ισόνομων βημάτων.
+
+```{r}
+#| label: random-walk
+#| fig-alt: "Έξι τροχιές τυχαίου περιπάτου 100 βημάτων που απομακρύνονται σταδιακά από το μηδέν."
+set.seed(12)
+walks <- replicate(5000, cumsum(sample(c(-1, 1), 100, TRUE)))
+matplot(walks[, 1:6], type = "l", lty = 1, lwd = 1.5,
+        xlab = "n", ylab = "Xn")
+early <- walks[20, ] - walks[10, ]
+late <- walks[90, ] - walks[80, ]
+round(c(var_early = var(early), var_late = var(late),
+        cor = cor(early, late)), 2)
+```
+
+Η διακύμανση κάθε προσαύξησης 10 βημάτων είναι περίπου 10. **Η ίδια η $X_n$ όμως δεν είναι στάσιμη:** $\operatorname{Var}(X_n) = n$, και μεγαλώνει με τον χρόνο. Άλλο στάσιμη διεργασία, άλλο στάσιμες προσαυξήσεις.
+
+## Σε συνεχή χρόνο
+
+- **Διεργασία Poisson:** μετρά γεγονότα, όπως αφίξεις πελατών. Η προσαύξηση σε διάστημα μήκους $h$ ακολουθεί [Poisson](../poisson-distribution/index.qmd) με παράμετρο $\lambda h$.
+- **Διεργασία Wiener** (κίνηση Brown): $W_0 = 0$, συνεχείς τροχιές και $W_t - W_s \sim N(0,\ t-s)$ για $s < t$. Προκύπτει ως όριο τυχαίων περιπάτων με όλο και μικρότερα και συχνότερα βήματα.
+
+Και οι δύο έχουν ανεξάρτητες και στάσιμες προσαυξήσεις.
+
+## Όταν λείπει η μία ιδιότητα
+
+**Ανεξάρτητες αλλά όχι στάσιμες.** Αν το $n$-οστό βήμα είναι $\pm n$, τα βήματα μένουν ανεξάρτητα, αλλά $\operatorname{Var}(X_n - X_{n-1}) = n^2$: οι μεταβολές μεγαλώνουν.
+
+**Στάσιμες αλλά όχι ανεξάρτητες.** Έστω $N_t$ διεργασία Poisson και $V$ ανεξάρτητη μεταβλητή που είναι 0 ή 1 με πιθανότητα ½. Θέτουμε $Y_t = Vt + N_t$. Η προσαύξηση $Vh + (N_{t+h} - N_t)$ έχει κατανομή που δεν εξαρτάται από το $t$. Όμως το **ίδιο** $V$ εμφανίζεται σε όλα τα διαστήματα: αν η πρώτη μεταβολή είναι μεγάλη, πιθανότατα $V = 1$, άρα και η επόμενη θα είναι μεγάλη. Πράγματι $\operatorname{Cov}(Y_1 - Y_0,\ Y_2 - Y_1) = \operatorname{Var}(V) = \frac14$.
+
+## Μια χρήσιμη συνέπεια
+
+Αν η $\{X_n\}$ έχει στάσιμες προσαυξήσεις και $X_0 = 0$, τότε $E(X_n) = nE(X_1)$. Γράφουμε τη $X_n$ ως άθροισμα $n$ μοναδιαίων προσαυξήσεων, που όλες έχουν μέση τιμή $E(X_1)$. Ανεξαρτησία δεν χρειάστηκε. Αν όμως οι προσαυξήσεις είναι και ανεξάρτητες, με τον ίδιο τρόπο βρίσκουμε $\operatorname{Var}(X_n) = n\operatorname{Var}(X_1)$.
+
+## Σύνοψη
+
+- Στοχαστική διεργασία: μία τυχαία μεταβλητή για κάθε στιγμή, ή μία τυχαία τροχιά.
+- Ανεξάρτητες προσαυξήσεις: οι μεταβολές σε ξένα διαστήματα δεν επηρεάζονται μεταξύ τους.
+- Στάσιμες προσαυξήσεις: μετρά μόνο το μήκος του διαστήματος.
+- Τυχαίος περίπατος, Poisson και Wiener έχουν και τις δύο ιδιότητες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz127 = [
+  {q: 'Το πλήθος των μηνυμάτων που λάβατε ως τη στιγμή t είναι διεργασία:', opts: ['συνεχούς χρόνου, διακριτών τιμών', 'διακριτού χρόνου, συνεχών τιμών', 'συνεχούς χρόνου, συνεχών τιμών'], ans: 0, why: 'Ο χρόνος κυλά συνεχώς, το πλήθος είναι ακέραιος.'},
+  {q: 'Σε ένα εστιατόριο έρχονται πολύ περισσότεροι πελάτες το μεσημέρι. Οι αφίξεις έχουν:', opts: ['μη στάσιμες προσαυξήσεις', 'στάσιμες προσαυξήσεις', 'μηδενικές προσαυξήσεις'], ans: 0, why: 'Μία ώρα το μεσημέρι έχει άλλη κατανομή από μία ώρα το πρωί.'},
+  {q: 'Ο τυχαίος περίπατος έχει στάσιμες προσαυξήσεις. Άρα η διακύμανση της Xₙ:', opts: ['μεγαλώνει ανάλογα με το n', 'μένει σταθερή', 'μηδενίζεται'], ans: 0, why: 'Στάσιμες είναι οι μεταβολές, όχι η θέση.'},
+  {q: 'Στη διεργασία Wiener, η W₇ − W₅ ακολουθεί:', opts: ['N(0, 2)', 'N(0, 7)', 'N(2, 1)'], ans: 0, why: 'Μετρά μόνο το μήκος 7 − 5 = 2.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz127.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz127.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check127 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Στον απλό τυχαίο περίπατο, πόση είναι η $\operatorname{Var}(X_{10} - X_4)$;
+
+```{ojs}
+//| echo: false
+check127(6)
+```
+
+**3.** Μια διεργασία έχει στάσιμες προσαυξήσεις, $X_0 = 0$ και $E(X_1) = 2{,}5$. Πόση είναι η $E(X_8)$;
+
+```{ojs}
+//| echo: false
+check127(20)
+```
+
+**4.** Σε διεργασία Poisson με $\lambda = 3$ ανά ώρα, πόση είναι η πιθανότητα να μη συμβεί κανένα γεγονός από τις 10:00 έως τις 10:20;
+
+```{ojs}
+//| echo: false
+check127(Math.exp(-1))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Άθροισμα 6 βημάτων με διακύμανση 1 το καθένα: 6.
+3. $8 \cdot 2{,}5 = 20$.
+4. Το διάστημα είναι ⅓ της ώρας, άρα Poisson(1) και $e^{-1} \approx 0{,}368$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μαρκοβιανές αλυσίδες και ο πίνακας μετάβασης.*
