@@ -1,0 +1,250 @@
+---
+title: "Απλή γραμμική παλινδρόμηση βήμα-βήμα σε R"
+description: "Από τα δεδομένα στην πρόβλεψη με την lm(): διάγραμμα, προσαρμογή, ανάγνωση της summary() γραμμή προς γραμμή, πρόβλεψη με διάστημα και υπολογιστής παλινδρόμησης για τα δικά σας δεδομένα."
+date: 2027-04-23
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [γραμμική παλινδρόμηση R, lm, summary lm ερμηνεία, predict, διάστημα πρόβλεψης, υπολογιστής παλινδρόμησης, υπόλοιπα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+test0 <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams0 <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+f0 <- lm(exams0 ~ test0); k0 <- coef(f0)
+p0 <- predict(f0, data.frame(test0 = 6), interval = "prediction")
+```
+
+Στο [προηγούμενο άρθρο](../least-squares-normal-equations/index.qmd) βρήκαμε την ευθεία ελαχίστων τετραγώνων με το χέρι. Στην πράξη τη δουλειά την κάνει μία εντολή. Το δύσκολο είναι να διαβάσουμε σωστά όσα επιστρέφει.
+
+## Βήμα 1: δεδομένα και διάγραμμα
+
+Για 10 φοιτητές γνωρίζουμε τον βαθμό προόδου (`test`) και τον βαθμό εξέτασης (`exams`). Ξεκινάμε, όπως πάντα, από το [διάγραμμα](../correlation-regression-anscombe-quartet/index.qmd).
+
+```{r}
+#| label: scatter
+#| fig-alt: "Διάγραμμα διασποράς των βαθμών 10 φοιτητών με την ευθεία παλινδρόμησης, που ανεβαίνει."
+test <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+fit <- lm(exams ~ test)
+plot(test, exams, pch = 19, col = "#4e79a7", cex = 1.4,
+     xlab = "Βαθμός προόδου", ylab = "Βαθμός εξέτασης")
+abline(fit, col = "#f28e2b", lwd = 3)
+```
+
+Ο τύπος `exams ~ test` διαβάζεται «η `exams` ως προς την `test`»: **αριστερά** η μεταβλητή που προβλέπουμε, **δεξιά** αυτή με την οποία την προβλέπουμε. Αν τις αντιστρέψουμε, παίρνουμε άλλη ευθεία.
+
+## Βήμα 2: οι συντελεστές
+
+```{r}
+#| label: coef
+coef(fit)
+```
+
+Η ευθεία είναι $\hat y \approx `r fmm(k0[1])` + `r fmm(k0[2])`x$. Κάθε επιπλέον βαθμός στην πρόοδο αντιστοιχεί κατά μέσο όρο σε `r fmt(k0[2])` βαθμούς παραπάνω στην εξέταση.
+
+## Βήμα 3: η summary()
+
+Η εντολή `summary(fit)` τυπώνει τον παρακάτω πίνακα. Πατήστε σε κάθε χρωματισμένο κομμάτι για να δείτε τι σημαίνει.
+
+::: {.ix-panel}
+::: {.ix-title}
+Τι λέει η summary(fit)
+:::
+
+```{ojs}
+//| echo: false
+{
+  const seg = [["Residuals:\n    Min      1Q  Median      3Q     Max\n-2.4412 -0.5882 -0.0588  0.8971  1.8824\n", "res"], ["\nCoefficients:\n            Estimate Std. Error t value Pr(>|t|)\n", null],
+    ["(Intercept)   3.6471", "a"], ["     1.0778", "se"], ["   3.384", "t"], ["  0.00959\n", "p"], ["test          0.5588", "b"], ["     0.1647", "se"], ["   3.392", "t"], ["  0.00947\n", "p"],
+    ["\nResidual standard error: 1.359 on 8 degrees of freedom\n", "s"], ["Multiple R-squared:  0.5899", "r2"], [", ", null], ["Adjusted R-squared:  0.5386\n", "ar"], ["F-statistic: 11.51 on 1 and 8 DF,  p-value: 0.009471", "f"]];
+  const E = {res: "<b>Residuals.</b> Περίληψη των υπολοίπων. Η διάμεσος κοντά στο 0 και η περίπου συμμετρική κατανομή είναι καλό σημάδι.", a: "<b>Σταθερός όρος.</b> Η πρόβλεψη για πρόοδο 0. Δεν έχουμε φοιτητές κοντά στο 0, οπότε δεν την ερμηνεύουμε κατά γράμμα.", b: "<b>Κλίση.</b> Ένας βαθμός παραπάνω στην πρόοδο αντιστοιχεί κατά μέσο όρο σε 0,56 βαθμούς παραπάνω στην εξέταση.", se: "<b>Τυπικό σφάλμα.</b> Πόσο θα άλλαζε τυπικά η εκτίμηση αν παίρναμε άλλο δείγμα με τα ίδια x.", t: "<b>t value.</b> Εκτίμηση διά τυπικό σφάλμα, π.χ. 0,5588 / 0,1647 ≈ 3,39. Μετρά πόσα τυπικά σφάλματα απέχει ο συντελεστής από το 0.", p: "<b>Τιμή p.</b> Ελέγχει αν ο συντελεστής είναι 0, με την κατανομή t με 8 βαθμούς ελευθερίας. Για την κλίση p ≈ 0,009.", s: "<b>Τυπικό σφάλμα υπολοίπων.</b> Εκτιμά την τυπική απόκλιση των σφαλμάτων: οι προβλέψεις πέφτουν έξω τυπικά κατά 1,4 βαθμούς. Βαθμοί ελευθερίας: n − 2 = 8.", r2: "<b>R².</b> Η ευθεία εξηγεί το 59% της μεταβλητότητας των βαθμών εξέτασης. Στην απλή παλινδρόμηση ισούται με r².", ar: "<b>Προσαρμοσμένο R².</b> Διορθώνει για το πλήθος των μεταβλητών. Χρησιμεύει κυρίως στην πολλαπλή παλινδρόμηση.", f: "<b>Έλεγχος F.</b> Ελέγχει αν όλες οι κλίσεις είναι 0. Με μία μεταβλητή είναι ο ίδιος έλεγχος με το t της κλίσης: 3,392² ≈ 11,51 και ίδια τιμή p."};
+  const pre = html`<pre style="overflow-x:auto;font-size:clamp(10.5px,2.9vw,13px);line-height:1.55;margin:0 0 8px;padding:8px;background:#f6f8fa"></pre>`, note = html`<div style="min-height:5.5em"></div>`;
+  const pick = k => { pre.querySelectorAll("[data-k]").forEach(s => s.style.background = s.dataset.k === k ? "#fbd9b5" : "#e3edf6"); note.innerHTML = E[k]; };
+  seg.forEach(([t, k]) => { const s = document.createElement("span"); s.textContent = t; if (k) { s.dataset.k = k; s.style.cursor = "pointer"; s.onclick = () => pick(k); } pre.append(s); });
+  pick("b");
+  return html`<div>${pre}${note}</div>`;
+}
+```
+:::
+
+Μη στέκεστε μόνο στα αστεράκια της σημαντικότητας. Η πρώτη ερώτηση είναι πόσο μεγάλη είναι η κλίση και αν αυτό έχει πρακτική σημασία.
+
+## Βήμα 4: τα υπόλοιπα
+
+```{r}
+#| label: residual-plot
+#| fig-alt: "Διάγραμμα υπολοίπων ως προς τις προβλέψεις, χωρίς εμφανές μοτίβο γύρω από το μηδέν."
+plot(fitted(fit), resid(fit), pch = 19,
+     col = "#4e79a7", cex = 1.4,
+     xlab = "Προβλέψεις", ylab = "Υπόλοιπα")
+abline(h = 0, lty = 2)
+```
+
+Θέλουμε σημεία σκορπισμένα γύρω από το μηδέν, **χωρίς μοτίβο**: ούτε τόξο, ούτε «χωνί» που ανοίγει. Με 10 παρατηρήσεις μόνο χοντρά προβλήματα φαίνονται. Εδώ δεν βλέπουμε κάποιο.
+
+## Βήμα 5: πρόβλεψη
+
+Τι περιμένουμε για έναν φοιτητή με 6 στην πρόοδο;
+
+```{r}
+#| label: predict
+new <- data.frame(test = 6)
+predict(fit, new, interval = "prediction")
+```
+
+Η πρόβλεψη είναι `r fmt(p0[1], 1)`, με 95% **διάστημα πρόβλεψης** από `r fmt(p0[2], 1)` έως `r fmt(p0[3], 1)`. Είναι πολύ φαρδύ: για έναν μεμονωμένο φοιτητή η πρόοδος δίνει μόνο μια χοντρική ιδέα. Το πάνω άκρο ξεπερνά το 10, επειδή το μοντέλο δεν γνωρίζει ότι η κλίμακα σταματά εκεί. Με `interval = "confidence"` παίρνουμε το στενότερο διάστημα για τον **μέσο** βαθμό όλων των φοιτητών που έγραψαν 6.
+
+## Δοκιμάστε με δικά σας δεδομένα
+
+::: {.ix-panel}
+::: {.ix-title}
+Υπολογιστής απλής παλινδρόμησης
+:::
+
+```{ojs}
+//| echo: false
+viewof xs114 = Inputs.text({label: "x", value: "4 4 7 8 8 2 9 10 5 3", width: 330})
+viewof ys114 = Inputs.text({label: "y", value: "7 6 9 10 7 5 8 9 4 5", width: 330})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"), F = (v, d = 4) => v.toFixed(d).replace("-", "−").replace(".", dec);
+  const parse = s => s.trim().split(/[\s;]+/).filter(t => t !== "").map(t => Number(t.replace(/,$/, "").replace(",", ".").replace("−", "-")));
+  const X = parse(xs114), Y = parse(ys114), bad = t => html`<div class="ix-note">${t}</div>`;
+  if ([...X, ...Y].some(v => !Number.isFinite(v))) return bad("Κάποια τιμή δεν είναι αριθμός. Χωρίστε τις τιμές με κενά.");
+  if (X.length !== Y.length) return bad(`Τα x και τα y πρέπει να είναι ισάριθμα (x: ${X.length}, y: ${Y.length}).`);
+  const n = X.length; if (n < 3) return bad("Χρειάζονται τουλάχιστον τρία ζεύγη.");
+  const mx = d3.mean(X), my = d3.mean(Y), sxx = d3.sum(X, v => (v - mx) ** 2), syy = d3.sum(Y, v => (v - my) ** 2), sxy = d3.sum(X, (v, i) => (v - mx) * (Y[i] - my));
+  if (sxx < 1e-12) return bad("Όλα τα x είναι ίσα: δεν ορίζεται κλίση.");
+  const slope = sxy / sxx, icpt = my - slope * mx, rss = d3.sum(X, (v, i) => (Y[i] - icpt - slope * v) ** 2), ok = syy > 1e-12;
+  const W = 460, H = 270, pad = e => { const d = (e[1] - e[0]) || 1; return [e[0] - 0.08 * d, e[1] + 0.08 * d]; };
+  const dx = pad(d3.extent(X)), x = d3.scaleLinear(dx, [52, W - 12]), y = d3.scaleLinear(pad(d3.extent([...Y, ...dx.map(v => icpt + slope * v)])), [H - 28, 10]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", 52).attr("y", 10).attr("width", W - 64).attr("height", H - 38).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  const lab = v => String(+v.toPrecision(6)).replace(".", dec).replace("-", "−");
+  x.ticks(6).forEach(v => svg.append("text").attr("x", x(v)).attr("y", H - 9).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(lab(v)));
+  y.ticks(5).forEach(v => svg.append("text").attr("x", 46).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(lab(v)));
+  X.forEach((v, i) => svg.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y(Y[i])).attr("y2", y(icpt + slope * v)).attr("stroke", "#c62828").attr("stroke-width", 1.8));
+  svg.append("line").attr("x1", x(dx[0])).attr("x2", x(dx[1])).attr("y1", y(icpt + slope * dx[0])).attr("y2", y(icpt + slope * dx[1])).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  X.forEach((v, i) => svg.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5.5).attr("fill", "#4e79a7"));
+  const code = `x <- c(${X.join(", ")})\ny <- c(${Y.join(", ")})\nfit <- lm(y ~ x)\nsummary(fit)`;
+  const pre = html`<pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;padding:8px;background:#f6f8fa"></pre>`; pre.textContent = code;
+  return html`<div>${svg.node()}<table class="ix-tbl"><tr><td>Ευθεία</td><td><b>ŷ = ${F(icpt)} ${slope < 0 ? "−" : "+"} ${F(Math.abs(slope))}x</b></td></tr><tr><td>r</td><td>${ok ? F(sxy / Math.sqrt(sxx * syy)) : "–"}</td></tr><tr><td>R²</td><td>${ok ? F(1 - rss / syy) : "–"}</td></tr><tr><td>Τυπικό σφάλμα υπολοίπων</td><td>${F(Math.sqrt(rss / (n - 2)), 3)}</td></tr></table>${pre}</div>`;
+}
+```
+:::
+
+Χωρίστε τις τιμές με κενά. Ο υπολογιστής γράφει και τον αντίστοιχο κώδικα R, για να τον αντιγράψετε.
+
+## Συνηθισμένα λάθη
+
+- **Ανάποδος τύπος:** `lm(test ~ exams)` προβλέπει την πρόοδο από την εξέταση.
+- **Λάθος όνομα στην `predict()`:** η στήλη του νέου πίνακα πρέπει να έχει το ίδιο όνομα με τη μεταβλητή του μοντέλου, εδώ `test`. Αλλιώς η R προβλέπει για τα παλιά δεδομένα και βγάζει μόνο μια προειδοποίηση.
+- **Προέκταση:** οι βαθμοί προόδου μας είναι από 2 έως 10. Η R θα δώσει πρόβλεψη και για `test = 50`, χωρίς να διαμαρτυρηθεί.
+
+## Σύνοψη
+
+- Διάγραμμα, `lm()`, `summary()`, υπόλοιπα, `predict()`: με αυτή τη σειρά.
+- Στον τύπο `y ~ x` αριστερά μπαίνει η μεταβλητή που προβλέπουμε.
+- Από τη `summary()` διαβάζουμε πρώτα την κλίση και το τυπικό της σφάλμα.
+- Δίνουμε πάντα την πρόβλεψη μαζί με το διάστημά της.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz114 = [
+  {q: 'Θέλουμε να προβλέψουμε το ενοίκιο από το εμβαδόν. Ποια εντολή είναι σωστή;', opts: ['lm(enoikio ~ emvadon)', 'lm(emvadon ~ enoikio)', 'cor(enoikio, emvadon)'], ans: 0, why: 'Αριστερά από το ~ μπαίνει η μεταβλητή που προβλέπουμε.'},
+  {q: 'Στη γραμμή της κλίσης, τι είναι το Std. Error;', opts: ['Πόσο θα άλλαζε τυπικά η κλίση από δείγμα σε δείγμα', 'Το μέσο υπόλοιπο', 'Η τυπική απόκλιση του x'], ans: 0, why: 'Είναι η εκτιμώμενη τυπική απόκλιση του εκτιμητή της κλίσης.'},
+  {q: 'Ποιο διάστημα είναι φαρδύτερο στο ίδιο x;', opts: ['Το διάστημα πρόβλεψης', 'Το διάστημα εμπιστοσύνης για τον μέσο', 'Είναι ίσα'], ans: 0, why: 'Περιλαμβάνει και τη διασπορά των μεμονωμένων παρατηρήσεων γύρω από την ευθεία.'},
+  {q: 'Τα υπόλοιπα ανοίγουν σαν χωνί όσο μεγαλώνουν οι προβλέψεις. Τι σημαίνει;', opts: ['Η διασπορά δεν είναι σταθερή', 'Το r είναι αρνητικό', 'Η κλίση είναι μηδέν'], ans: 0, why: 'Λέγεται ετεροσκεδαστικότητα και επηρεάζει τα τυπικά σφάλματα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz114.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz114.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check114 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Από τον πίνακα της `summary()`, ποια είναι η πρόβλεψη για φοιτητή με 9 στην πρόοδο; (δύο δεκαδικά)
+
+```{ojs}
+//| echo: false
+check114(8.6765)
+```
+
+**3.** Ο φοιτητής με 9 στην πρόοδο έγραψε 8 στην εξέταση. Πόσο είναι το υπόλοιπό του;
+
+```{ojs}
+//| echo: false
+check114(-0.6765)
+```
+
+**4.** Σε άλλο μοντέλο η κλίση είναι 1,2 με τυπικό σφάλμα 0,4. Πόσο είναι το `t value`;
+
+```{ojs}
+//| echo: false
+check114(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $3{,}6471 + 0{,}5588 \cdot 9 \approx 8{,}68$.
+3. $8 - 8{,}68 \approx -0{,}68$.
+4. $1{,}2/0{,}4 = 3$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Αξιολόγηση προσαρμογής: R², υπόλοιπα και ερμηνεία παραμέτρων.*

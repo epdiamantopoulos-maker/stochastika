@@ -1,0 +1,251 @@
+---
+title: "Least squares: from derivatives to the normal equations"
+description: "How to find the best line: partial derivatives, the normal equations, a proof that the solution is a minimum, and an interactive map of the sum of squares."
+date: 2027-04-22
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [least squares, normal equations, least squares derivation, regression line, partial derivatives, residuals]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+u <- c(4, 3, 7, 8, 10); v <- c(7, 6, 8, 7, 9); k5 <- coef(lm(v ~ u))
+```
+
+When we [fitted a line by eye](../what-is-regression/index.qmd), we hunted for the smallest sum of squares by trial and error. Do we need the trials? No: two derivatives give us the line at once.
+
+## The problem
+
+We have $n$ pairs $(x_i, y_i)$ and look for the $\alpha$ and $\beta$ that minimise
+
+$$S(\alpha, \beta) = \sum_{i=1}^n (y_i - \alpha - \beta x_i)^2.$$
+
+The $x_i, y_i$ are known numbers. **The variables are $\alpha$ and $\beta$**: each pair of values corresponds to one line.
+
+Why squares? In the plain sum of residuals the positive ones cancel the negative ones. Absolute values would fix that, but they are not differentiable at zero. Squares are differentiable everywhere and penalise large errors more, which is also why the method is [sensitive to outliers](../correlation-regression-anscombe-quartet/index.qmd).
+
+## The normal equations
+
+At the minimum both partial derivatives vanish:
+
+$$\frac{\partial S}{\partial \alpha} = -2\sum (y_i - \alpha - \beta x_i) = 0,$$
+
+$$\frac{\partial S}{\partial \beta} = -2\sum x_i(y_i - \alpha - \beta x_i) = 0.$$
+
+Rearranging gives a $2 \times 2$ linear system, the **normal equations**:
+
+$$\begin{aligned} n\,\alpha + \beta\sum x_i &= \sum y_i \\ \alpha\sum x_i + \beta\sum x_i^2 &= \sum x_i y_i \end{aligned}$$
+
+Dividing the first by $n$ gives $\hat\alpha = \bar y - \hat\beta\bar x$. Substituting into the second,
+
+$$\hat\beta = \frac{\sum x_i y_i - n\bar x\bar y}{\sum x_i^2 - n\bar x^2} = \frac{S_{xy}}{S_{xx}}.$$
+
+The denominator $S_{xx} = \sum (x_i - \bar x)^2$ is zero only when all the $x_i$ are equal. Then the points lie on a vertical line and no slope is defined.
+
+## An example by hand
+
+For the points $(1, 3)$, $(2, 5)$, $(3, 10)$ we have $\sum x_i = 6$, $\sum x_i^2 = 14$, $\sum y_i = 18$ and $\sum x_i y_i = 43$. The system is
+
+$$3\alpha + 6\beta = 18, \qquad 6\alpha + 14\beta = 43.$$
+
+Subtracting twice the first from the second, $2\beta = 7$. So $\hat\beta = 3.5$, $\hat\alpha = 6 - 3.5 \cdot 2 = -1$ and
+
+$$\hat y = -1 + 3.5x.$$
+
+## A map of S
+
+Each point of the map is one line $(\alpha, \beta)$, and darker colour means smaller $S$. The second figure shows the same line over the data. The orange and green lines are the two normal equations.
+
+::: {.ix-panel}
+::: {.ix-title}
+Walking down to the minimum
+:::
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [1, 2, 3], Y = [3, 5, 10], S = (p, q) => d3.sum(X, (v, i) => (Y[i] - p - q * v) ** 2);
+  const dp = (p, q) => -2 * d3.sum(X, (v, i) => Y[i] - p - q * v), dq = (p, q) => -2 * d3.sum(X, (v, i) => v * (Y[i] - p - q * v));
+  let path = [[-6, 1]];
+  const W = 340, H = 290, x = d3.scaleLinear([-9, 9], [40, W - 10]), y = d3.scaleLinear([-1, 8], [H - 40, 10]);
+  const mk = () => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 280px").style("max-width", "440px").style("min-width", "0");
+  const map = mk().style("cursor", "crosshair").style("touch-action", "manipulation"), fig = mk();
+  const txt = (s, a, b, t, k = "middle", c = "#666") => s.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", c).text(t);
+  map.append("clipPath").attr("id", "cm113").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50);
+  // ισοϋψείς του S(α, β)
+  const n = 90, m = 90, g = []; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) g.push(S(-9 + 18 * (i + 0.5) / n, -1 + 9 * (j + 0.5) / m));
+  const lev = [0, 2.5, 5, 12, 25, 50, 100, 200, 400], col = d3.scaleOrdinal(lev, ["#2f5d8a", "#4e79a7", "#6d93bb", "#8badcb", "#a9c4da", "#c3d6e6", "#d8e5f0", "#e8f0f6", "#f5f8fb"]);
+  const pth = d3.geoPath(d3.geoTransform({point(a, b) { this.stream.point(40 + a * (W - 50) / n, H - 40 - b * (H - 50) / m); }}));
+  const base = map.append("g").attr("clip-path", "url(#cm113)");
+  base.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", col(400));
+  // οι «κάτω από το επίπεδο» περιοχές, από τη μεγαλύτερη στη μικρότερη
+  [...lev.slice(1)].reverse().forEach((v, k) => base.append("path").attr("d", pth(d3.contours().size([n, m]).thresholds([-v])(g.map(u => -u))[0])).attr("fill", col(lev[lev.length - 2 - k])));
+  const L = (fn, c) => base.append("line").attr("x1", x(fn(-1))).attr("y1", y(-1)).attr("x2", x(fn(8))).attr("y2", y(8)).attr("stroke", c).attr("stroke-width", 2.4);
+  L(q => (18 - 6 * q) / 3, "#f28e2b"); L(q => (43 - 14 * q) / 6, "#59a14f");
+  map.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", "none").attr("stroke", "#c9d1da");
+  [-8, -4, 0, 4, 8].forEach(v => txt(map, x(v), H - 23, String(v).replace("-", "−"))); [0, 2, 4, 6, 8].forEach(v => txt(map, 34, y(v) + 5, v, "end"));
+  txt(map, (W + 30) / 2, H - 5, "α"); txt(map, 9, (H - 30) / 2, "β");
+  const mv = map.append("g").attr("clip-path", "url(#cm113)");
+  const u = d3.scaleLinear([0, 4], [40, W - 10]), w = d3.scaleLinear([-2, 13], [H - 40, 10]);
+  fig.append("clipPath").attr("id", "cf113").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50);
+  fig.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 1, 2, 3, 4].forEach(v => txt(fig, u(v), H - 23, v)); [0, 5, 10].forEach(v => txt(fig, 34, w(v) + 5, v, "end")); txt(fig, (W + 30) / 2, H - 5, "x"); txt(fig, 9, (H - 30) / 2, "y");
+  const fg = fig.append("g").attr("clip-path", "url(#cf113)"), out = html`<div></div>`;
+  const draw = () => {
+    const [p, q] = path[path.length - 1]; mv.selectAll("*").remove(); fg.selectAll("*").remove();
+    mv.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(path)).attr("fill", "none").attr("stroke", "#222").attr("stroke-width", 1.6);
+    mv.append("circle").attr("cx", x(p)).attr("cy", y(q)).attr("r", 6).attr("fill", "#c62828").attr("stroke", "#fff").attr("stroke-width", 1.5);
+    X.forEach((v, i) => fg.append("line").attr("x1", u(v)).attr("x2", u(v)).attr("y1", w(Y[i])).attr("y2", w(p + q * v)).attr("stroke", "#c62828").attr("stroke-width", 2.2));
+    fg.append("line").attr("x1", u(0)).attr("x2", u(4)).attr("y1", w(p)).attr("y2", w(p + 4 * q)).attr("stroke", "#222").attr("stroke-width", 2.4);
+    X.forEach((v, i) => fg.append("circle").attr("cx", u(v)).attr("cy", w(Y[i])).attr("r", 6).attr("fill", "#4e79a7"));
+    out.innerHTML = `<table class="ix-tbl"><tr><td>The line</td><td>ŷ = ${f(p)} ${q < 0 ? "−" : "+"} ${f(Math.abs(q))}x</td></tr><tr><td>S(α, β)</td><td><b>${f(S(p, q))}</b></td></tr><tr><td><span style="color:#f28e2b">━</span> ∂S/∂α</td><td>${f(dp(p, q))}</td></tr><tr><td><span style="color:#59a14f">━</span> ∂S/∂β</td><td>${f(dq(p, q))}</td></tr></table>`;
+  };
+  const go = z => { path.push(z); if (path.length > 60) path.shift(); draw(); }, cur = () => path[path.length - 1];
+  map.on("click", e => { const [s, t] = d3.pointer(e, map.node()), p = x.invert(s), q = y.invert(t); if (p >= -9 && p <= 9 && q >= -1 && q <= 8) { path = [[p, q]]; draw(); } });
+  const B = (t, fn) => { const b = html`<button>${t}</button>`; b.onclick = fn; return b; };
+  const bar = html`<div>${B("Make ∂S/∂α zero", () => go([(18 - 6 * cur()[1]) / 3, cur()[1]]))} ${B("Make ∂S/∂β zero", () => go([cur()[0], (43 - 6 * cur()[0]) / 14]))} ${B("Solve the system", () => go([-1, 3.5]))} ${B("Start again", () => { path = [[-6, 1]]; draw(); })}</div>`;
+  draw();
+  return html`<div>${bar}<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${map.node()}${fig.node()}</div><div class="ix-note">Click the map to choose a new starting point.</div>${out}</div>`;
+}
+```
+:::
+
+Press the first two buttons in turn. Each time one derivative becomes zero and the other is spoiled, yet $S$ keeps getting smaller. Both vanish only where the lines cross, at $(-1,\ 3.5)$.
+
+## Is it really a minimum?
+
+A zero derivative does not always mean a minimum. Here we can prove it even without second derivatives. Completing the squares gives the identity
+
+$$\begin{aligned} S(\alpha, \beta) ={}& S_{yy} - \frac{S_{xy}^2}{S_{xx}} \\ &+ n\,(\bar y - \alpha - \beta\bar x)^2 \\ &+ S_{xx}\Big(\beta - \frac{S_{xy}}{S_{xx}}\Big)^2. \end{aligned}$$
+
+The first line does not depend on $\alpha, \beta$ and the other two are non-negative. They vanish together exactly when $\beta = S_{xy}/S_{xx}$ and $\alpha = \bar y - \beta\bar x$. So the minimum exists, is **unique**, and equals $S_{yy} - S_{xy}^2/S_{xx} = S_{yy}(1 - r^2)$.
+
+## What the equations tell us
+
+If $e_i = y_i - \hat y_i$ are the residuals of the least squares line, the normal equations read $\sum e_i = 0$ and $\sum x_i e_i = 0$. Therefore:
+
+- the residuals always have mean zero,
+- they are uncorrelated with $x$, so no linear trend is left in them,
+- the line always passes through the point $(\bar x, \bar y)$.
+
+```{r}
+#| label: normal-equations
+x <- c(1, 2, 3)
+y <- c(3, 5, 10)
+A <- rbind(c(length(x), sum(x)),
+           c(sum(x), sum(x^2)))
+solve(A, c(sum(y), sum(x * y)))
+fit <- lm(y ~ x)
+coef(fit)
+# both sums are zero
+round(c(sum(resid(fit)), sum(x * resid(fit))), 10)
+```
+
+For the five students the same method gives $\hat y \approx `r fmm(k5[1])` + `r fmm(k5[2])`x$, the line we were looking for by eye.
+
+## Summary
+
+- We minimise $S(\alpha, \beta)$ with respect to $\alpha$ and $\beta$, not $x$.
+- Setting two derivatives to zero gives the normal equations.
+- $\hat\beta = S_{xy}/S_{xx}$ and $\hat\alpha = \bar y - \hat\beta\bar x$.
+- The solution is unique unless all the $x_i$ are equal.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz113 = [
+  {q: 'With respect to what do we differentiate S?', opts: ['α and β', 'x and y', 'The residuals'], ans: 0, why: 'The data are fixed. We are looking for the line.'},
+  {q: 'If x̄ = 10 and ȳ = 4, through which point must the least squares line pass?', opts: ['(10, 4)', '(0, 0)', '(4, 10)'], ans: 0, why: 'That is the first normal equation divided by n.'},
+  {q: 'The sum of the residuals of the least squares line is:', opts: ['always 0', 'the smallest possible S', 'positive'], ans: 0, why: 'It is the first normal equation. Careful: the sum is 0, not the sum of squares.'},
+  {q: 'When is there no unique solution?', opts: ['When all x are equal', 'When all y are equal', 'When r < 0'], ans: 0, why: 'Then Sxx = 0. If all y are equal, the solution is simply a horizontal line.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz113.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz113.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check113 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For 5 pairs we are given $\sum x_i = 25$, $\sum x_i^2 = 165$, $\sum y_i = 24$ and $\sum x_i y_i = 144$.
+
+**2.** Compute the slope $\hat\beta$.
+
+```{ojs}
+//| echo: false
+check113(0.6)
+```
+
+**3.** Compute the intercept $\hat\alpha$.
+
+```{ojs}
+//| echo: false
+check113(1.8)
+```
+
+**4.** We want a line through the origin, $\hat y = \beta x$. Find the $\beta$ that minimises $\sum (y_i - \beta x_i)^2$ for the points $(1,3)$, $(2,5)$, $(3,10)$.
+
+```{ojs}
+//| echo: false
+check113(43 / 14)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $S_{xy} = 144 - 5 \cdot 5 \cdot 4.8 = 24$ and $S_{xx} = 165 - 5 \cdot 25 = 40$, so $\hat\beta = 0.6$.
+3. $\hat\alpha = 4.8 - 0.6 \cdot 5 = 1.8$.
+4. One variable, one equation: $\sum x_i(y_i - \beta x_i) = 0$, so $\beta = \sum x_i y_i/\sum x_i^2 = 43/14 \approx 3.07$.
+:::
+
+---
+
+**Next article:** *Simple linear regression step by step in R.*

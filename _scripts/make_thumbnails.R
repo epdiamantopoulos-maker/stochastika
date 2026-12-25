@@ -1088,6 +1088,34 @@ thumbs[["sample-correlation-coefficient"]] <- function() {
   points(x, y, pch = 19, cex = 2.6, col = a(col["blue"], 0.7))
   text(-1.7, 1.7, "r", cex = 9, font = 3, col = col["orange"])
 }
+thumbs[["correlation-regression-anscombe-quartet"]] <- function() {
+  blank(c(0, 44), c(0, 26))
+  for (i in 1:4) {
+    dx <- c(0, 23, 0, 23)[i]; dy <- c(13.5, 13.5, 0, 0)[i]
+    rect(dx + 0.5, dy + 0.5, dx + 20.5, dy + 12, border = grey(0.75), lwd = 3)
+    X <- anscombe[[i]]; Y <- anscombe[[i + 4]]
+    segments(dx + 2, dy + (4 * 0.85), dx + 19.5, dy + ((3 + 0.5 * 19.5) * 0.85), lwd = 5, col = col["orange"])
+    points(dx + X, dy + 0.85 * Y, pch = 19, cex = 1.9, col = col["blue"])
+  }
+}
+thumbs[["least-squares-normal-equations"]] <- function() {
+  al <- seq(-9, 9, length.out = 121); be <- seq(-1, 8, length.out = 121)
+  S <- outer(al, be, function(p, q) (3 - p - q)^2 + (5 - p - 2 * q)^2 + (10 - p - 3 * q)^2)
+  blank(c(-9, 9), c(-1, 8))
+  .filled.contour(al, be, S, c(0, 2.5, 5, 12, 25, 50, 100, 200, 400, 1e4), hcl.colors(9, "Blues"))
+  lines(6 - 2 * be, be, lwd = 6, col = col["orange"])
+  lines((43 - 14 * be) / 6, be, lwd = 6, col = col["green"])
+  points(-1, 3.5, pch = 21, cex = 5, bg = col["red"], col = "white", lwd = 4)
+}
+thumbs[["simple-linear-regression-r"]] <- function() {
+  x <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3); y <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+  f <- lm(y ~ x); g <- seq(1, 11, 0.1)
+  p <- predict(f, data.frame(x = g), interval = "confidence")
+  blank(c(1, 11), c(3, 11))
+  polygon(c(g, rev(g)), c(p[, 2], rev(p[, 3])), col = a(col["orange"], 0.25), border = NA)
+  lines(g, p[, 1], lwd = 7, col = col["orange"])
+  points(x, y, pch = 19, cex = 4, col = col["blue"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

@@ -49,7 +49,9 @@ lectures <- list(
                  "chi-square-goodness-of-fit-independence", "nonparametric-tests-wilcoxon-mann-whitney",
                  "tests-and-confidence-intervals", "one-way-anova", "hypothesis-testing-exercises")),
   list(el = "Συσχέτιση και παλινδρόμηση", en = "Correlation and regression",
-       posts = c("what-is-regression", "sample-correlation-coefficient"))
+       posts = c("what-is-regression", "sample-correlation-coefficient",
+                 "correlation-regression-anscombe-quartet", "least-squares-normal-equations",
+                 "simple-linear-regression-r"))
 )
 
 course_list <- function(lang) {

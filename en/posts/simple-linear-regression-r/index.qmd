@@ -1,0 +1,250 @@
+---
+title: "Simple linear regression step by step in R"
+description: "From data to prediction with lm(): plot, fit, read summary() line by line, predict with an interval, and try a regression calculator on your own data."
+date: 2027-04-23
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [linear regression in R, lm, interpret summary lm, predict, prediction interval, regression calculator, residuals]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+test0 <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams0 <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+f0 <- lm(exams0 ~ test0); k0 <- coef(f0)
+p0 <- predict(f0, data.frame(test0 = 6), interval = "prediction")
+```
+
+In the [previous article](../least-squares-normal-equations/index.qmd) we found the least squares line by hand. In practice a single command does the work. The hard part is reading correctly what it returns.
+
+## Step 1: data and plot
+
+For 10 students we know the midterm mark (`test`) and the final exam mark (`exams`). As always, we start from the [plot](../correlation-regression-anscombe-quartet/index.qmd).
+
+```{r}
+#| label: scatter
+#| fig-alt: "Scatterplot of the marks of 10 students with a rising regression line."
+test <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+fit <- lm(exams ~ test)
+plot(test, exams, pch = 19, col = "#4e79a7", cex = 1.4,
+     xlab = "Midterm mark", ylab = "Exam mark")
+abline(fit, col = "#f28e2b", lwd = 3)
+```
+
+The formula `exams ~ test` reads "`exams` on `test`": on the **left** the variable we predict, on the **right** the one we predict it with. Swap them and you get a different line.
+
+## Step 2: the coefficients
+
+```{r}
+#| label: coef
+coef(fit)
+```
+
+The line is $\hat y \approx `r fmm(k0[1])` + `r fmm(k0[2])`x$. Each extra mark in the midterm goes, on average, with `r fmt(k0[2])` extra marks in the exam.
+
+## Step 3: summary()
+
+The command `summary(fit)` prints the table below. Click each coloured piece to see what it means.
+
+::: {.ix-panel}
+::: {.ix-title}
+What summary(fit) says
+:::
+
+```{ojs}
+//| echo: false
+{
+  const seg = [["Residuals:\n    Min      1Q  Median      3Q     Max\n-2.4412 -0.5882 -0.0588  0.8971  1.8824\n", "res"], ["\nCoefficients:\n            Estimate Std. Error t value Pr(>|t|)\n", null],
+    ["(Intercept)   3.6471", "a"], ["     1.0778", "se"], ["   3.384", "t"], ["  0.00959\n", "p"], ["test          0.5588", "b"], ["     0.1647", "se"], ["   3.392", "t"], ["  0.00947\n", "p"],
+    ["\nResidual standard error: 1.359 on 8 degrees of freedom\n", "s"], ["Multiple R-squared:  0.5899", "r2"], [", ", null], ["Adjusted R-squared:  0.5386\n", "ar"], ["F-statistic: 11.51 on 1 and 8 DF,  p-value: 0.009471", "f"]];
+  const E = {res: "<b>Residuals.</b> A summary of the residuals. A median near 0 and a roughly symmetric spread are good signs.", a: "<b>Intercept.</b> The prediction for a midterm mark of 0. We have no students near 0, so we do not read it literally.", b: "<b>Slope.</b> One extra mark in the midterm goes, on average, with 0.56 extra marks in the exam.", se: "<b>Standard error.</b> How much the estimate would typically vary if we took another sample with the same x values.", t: "<b>t value.</b> Estimate over standard error, e.g. 0.5588 / 0.1647 ≈ 3.39. It counts how many standard errors the coefficient is from 0.", p: "<b>p-value.</b> Tests whether the coefficient is 0, using the t distribution with 8 degrees of freedom. For the slope p ≈ 0.009.", s: "<b>Residual standard error.</b> Estimates the standard deviation of the errors: predictions are typically off by 1.4 marks. Degrees of freedom: n − 2 = 8.", r2: "<b>R².</b> The line explains 59% of the variability of the exam marks. In simple regression it equals r².", ar: "<b>Adjusted R².</b> Corrects for the number of variables. Useful mainly in multiple regression.", f: "<b>F-test.</b> Tests whether all slopes are 0. With one variable it is the same test as the t of the slope: 3.392² ≈ 11.51, with the same p-value."};
+  const pre = html`<pre style="overflow-x:auto;font-size:clamp(10.5px,2.9vw,13px);line-height:1.55;margin:0 0 8px;padding:8px;background:#f6f8fa"></pre>`, note = html`<div style="min-height:5.5em"></div>`;
+  const pick = k => { pre.querySelectorAll("[data-k]").forEach(s => s.style.background = s.dataset.k === k ? "#fbd9b5" : "#e3edf6"); note.innerHTML = E[k]; };
+  seg.forEach(([t, k]) => { const s = document.createElement("span"); s.textContent = t; if (k) { s.dataset.k = k; s.style.cursor = "pointer"; s.onclick = () => pick(k); } pre.append(s); });
+  pick("b");
+  return html`<div>${pre}${note}</div>`;
+}
+```
+:::
+
+Do not stop at the significance stars. The first question is how large the slope is and whether that matters in practice.
+
+## Step 4: the residuals
+
+```{r}
+#| label: residual-plot
+#| fig-alt: "Residuals against fitted values, with no visible pattern around zero."
+plot(fitted(fit), resid(fit), pch = 19,
+     col = "#4e79a7", cex = 1.4,
+     xlab = "Fitted values", ylab = "Residuals")
+abline(h = 0, lty = 2)
+```
+
+We want points scattered around zero with **no pattern**: no arc, and no funnel opening up. With 10 observations only gross problems show. Here we see none.
+
+## Step 5: prediction
+
+What do we expect for a student with 6 in the midterm?
+
+```{r}
+#| label: predict
+new <- data.frame(test = 6)
+predict(fit, new, interval = "prediction")
+```
+
+The prediction is `r fmt(p0[1], 1)`, with a 95% **prediction interval** from `r fmt(p0[2], 1)` to `r fmt(p0[3], 1)`. It is very wide: for an individual student the midterm gives only a rough idea. The upper end exceeds 10 because the model does not know that the scale stops there. With `interval = "confidence"` we get the narrower interval for the **mean** mark of all students who scored 6.
+
+## Try your own data
+
+::: {.ix-panel}
+::: {.ix-title}
+Simple regression calculator
+:::
+
+```{ojs}
+//| echo: false
+viewof xs114 = Inputs.text({label: "x", value: "4 4 7 8 8 2 9 10 5 3", width: 330})
+viewof ys114 = Inputs.text({label: "y", value: "7 6 9 10 7 5 8 9 4 5", width: 330})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"), F = (v, d = 4) => v.toFixed(d).replace("-", "−").replace(".", dec);
+  const parse = s => s.trim().split(/[\s;,]+/).filter(t => t !== "").map(t => Number(t.replace(/,$/, "").replace(",", ".").replace("−", "-")));
+  const X = parse(xs114), Y = parse(ys114), bad = t => html`<div class="ix-note">${t}</div>`;
+  if ([...X, ...Y].some(v => !Number.isFinite(v))) return bad("Some value is not a number. Separate the values with spaces.");
+  if (X.length !== Y.length) return bad(`x and y must have the same number of values (x: ${X.length}, y: ${Y.length}).`);
+  const n = X.length; if (n < 3) return bad("At least three pairs are needed.");
+  const mx = d3.mean(X), my = d3.mean(Y), sxx = d3.sum(X, v => (v - mx) ** 2), syy = d3.sum(Y, v => (v - my) ** 2), sxy = d3.sum(X, (v, i) => (v - mx) * (Y[i] - my));
+  if (sxx < 1e-12) return bad("All x values are equal: the slope is undefined.");
+  const slope = sxy / sxx, icpt = my - slope * mx, rss = d3.sum(X, (v, i) => (Y[i] - icpt - slope * v) ** 2), ok = syy > 1e-12;
+  const W = 460, H = 270, pad = e => { const d = (e[1] - e[0]) || 1; return [e[0] - 0.08 * d, e[1] + 0.08 * d]; };
+  const dx = pad(d3.extent(X)), x = d3.scaleLinear(dx, [52, W - 12]), y = d3.scaleLinear(pad(d3.extent([...Y, ...dx.map(v => icpt + slope * v)])), [H - 28, 10]);
+  const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  svg.append("rect").attr("x", 52).attr("y", 10).attr("width", W - 64).attr("height", H - 38).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  const lab = v => String(+v.toPrecision(6)).replace(".", dec).replace("-", "−");
+  x.ticks(6).forEach(v => svg.append("text").attr("x", x(v)).attr("y", H - 9).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(lab(v)));
+  y.ticks(5).forEach(v => svg.append("text").attr("x", 46).attr("y", y(v) + 5).attr("text-anchor", "end").style("font", "14px sans-serif").attr("fill", "#666").text(lab(v)));
+  X.forEach((v, i) => svg.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y(Y[i])).attr("y2", y(icpt + slope * v)).attr("stroke", "#c62828").attr("stroke-width", 1.8));
+  svg.append("line").attr("x1", x(dx[0])).attr("x2", x(dx[1])).attr("y1", y(icpt + slope * dx[0])).attr("y2", y(icpt + slope * dx[1])).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  X.forEach((v, i) => svg.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5.5).attr("fill", "#4e79a7"));
+  const code = `x <- c(${X.join(", ")})\ny <- c(${Y.join(", ")})\nfit <- lm(y ~ x)\nsummary(fit)`;
+  const pre = html`<pre style="white-space:pre-wrap;font-size:13px;margin:8px 0 0;padding:8px;background:#f6f8fa"></pre>`; pre.textContent = code;
+  return html`<div>${svg.node()}<table class="ix-tbl"><tr><td>Line</td><td><b>ŷ = ${F(icpt)} ${slope < 0 ? "−" : "+"} ${F(Math.abs(slope))}x</b></td></tr><tr><td>r</td><td>${ok ? F(sxy / Math.sqrt(sxx * syy)) : "–"}</td></tr><tr><td>R²</td><td>${ok ? F(1 - rss / syy) : "–"}</td></tr><tr><td>Residual standard error</td><td>${F(Math.sqrt(rss / (n - 2)), 3)}</td></tr></table>${pre}</div>`;
+}
+```
+:::
+
+Separate the values with spaces. The calculator also writes the matching R code for you to copy.
+
+## Common mistakes
+
+- **Formula the wrong way round:** `lm(test ~ exams)` predicts the midterm from the exam.
+- **Wrong name in `predict()`:** the column of the new data frame must have the same name as the variable in the model, here `test`. Otherwise R predicts for the old data and gives only a warning.
+- **Extrapolation:** our midterm marks run from 2 to 10. R will happily give a prediction for `test = 50` too.
+
+## Summary
+
+- Plot, `lm()`, `summary()`, residuals, `predict()`: in that order.
+- In the formula `y ~ x` the variable we predict goes on the left.
+- In `summary()`, read the slope and its standard error first.
+- Always report a prediction together with its interval.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz114 = [
+  {q: 'We want to predict rent from floor area. Which command is right?', opts: ['lm(rent ~ area)', 'lm(area ~ rent)', 'cor(rent, area)'], ans: 0, why: 'The variable we predict goes to the left of ~.'},
+  {q: 'In the row of the slope, what is Std. Error?', opts: ['How much the slope would typically vary from sample to sample', 'The mean residual', 'The standard deviation of x'], ans: 0, why: 'It is the estimated standard deviation of the slope estimator.'},
+  {q: 'Which interval is wider at the same x?', opts: ['The prediction interval', 'The confidence interval for the mean', 'They are equal'], ans: 0, why: 'It also includes the spread of individual observations around the line.'},
+  {q: 'The residuals fan out as the fitted values grow. What does that mean?', opts: ['The spread is not constant', 'r is negative', 'The slope is zero'], ans: 0, why: 'This is called heteroscedasticity and it affects the standard errors.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz114.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz114.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check114 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Using the `summary()` table, what is the prediction for a student with 9 in the midterm? (two decimals)
+
+```{ojs}
+//| echo: false
+check114(8.6765)
+```
+
+**3.** The student with 9 in the midterm scored 8 in the exam. What is the residual?
+
+```{ojs}
+//| echo: false
+check114(-0.6765)
+```
+
+**4.** In another model the slope is 1.2 with standard error 0.4. What is the `t value`?
+
+```{ojs}
+//| echo: false
+check114(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $3.6471 + 0.5588 \cdot 9 \approx 8.68$.
+3. $8 - 8.68 \approx -0.68$.
+4. $1.2/0.4 = 3$.
+:::
+
+---
+
+**Next article:** *Assessing fit: R², residuals and interpreting coefficients.*
