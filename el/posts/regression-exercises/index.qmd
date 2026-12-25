@@ -1,0 +1,253 @@
+---
+title: "Λυμένες ασκήσεις: παλινδρόμηση και προσαρμογή καμπυλών"
+description: "Οκτώ λυμένες ασκήσεις που καλύπτουν όλη την ενότητα: ελάχιστα τετράγωνα, R², έλεγχος κλίσης, προσαρμοσμένο R², μερική συσχέτιση, λογιστική και εκθετικό μοντέλο, με οδηγό επιλογής μοντέλου."
+date: 2027-05-06
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, Ασκήσεις, R, Διαδραστικό]
+keywords: [λυμένες ασκήσεις παλινδρόμηση, ελάχιστα τετράγωνα άσκηση, συντελεστής προσδιορισμού, λογιστική παλινδρόμηση άσκηση, ποιο μοντέλο να διαλέξω]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+x <- c(2, 4, 5, 7, 8, 10); y <- c(12, 17, 19, 26, 27, 34)
+f <- lm(y ~ x); k <- coef(f); K <- coef(summary(f)); ci <- confint(f)
+rp <- (0.7 - 0.8 * 0.9) / sqrt((1 - 0.8^2) * (1 - 0.9^2))
+```
+
+Με το άρθρο αυτό κλείνει η ενότητα της παλινδρόμησης. Ξεκινάμε με έναν οδηγό για την επιλογή μοντέλου και συνεχίζουμε με οκτώ ασκήσεις. Γράψτε πρώτα τη δική σας απάντηση και μετά ανοίξτε τη λύση.
+
+## Ποιο μοντέλο ταιριάζει;
+
+::: {.ix-panel}
+::: {.ix-title}
+Οδηγός επιλογής
+:::
+
+```{ojs}
+//| echo: false
+viewof yy125 = Inputs.radio(new Map([["Αριθμητική", "num"], ["Ναι ή όχι", "bin"]]), {value: "num", label: "Εξαρτημένη μεταβλητή"})
+viewof xx125 = Inputs.radio(new Map([["Μία", 1], ["Περισσότερες", 2]]), {value: 1, label: "Ανεξάρτητες"})
+viewof sh125 = Inputs.radio(new Map([["Ευθεία", "line"], ["Καμπύλη, χωρίς γνωστό τύπο", "curve"], ["Σταθερή ποσοστιαία μεταβολή", "log"], ["Γνωστός τύπος που δεν γίνεται ευθεία", "nls"], ["Η επίδραση εξαρτάται από άλλη μεταβλητή", "int"]]), {value: "line", label: "Μορφή της σχέσης"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const T = {simple: ["Απλή γραμμική παλινδρόμηση", "simple-linear-regression-r", "lm(y ~ x)"], multi: ["Πολλαπλή παλινδρόμηση", "multiple-regression-multicollinearity", "lm(y ~ x1 + x2)"], poly: ["Πολυωνυμική παλινδρόμηση", "polynomial-regression-overfitting", "lm(y ~ poly(x, 2))"], lg: ["Εκθετικό μοντέλο με λογάριθμο", "nonlinear-models-linearisation", "lm(log(y) ~ x)"], nl: ["Μη γραμμικά ελάχιστα τετράγωνα", "nls-curve-fitting-r", "nls(y ~ c * exp(-k * x) + m, start = list(…))"], int: ["Μοντέλο με αλληλεπίδραση", "mediation-moderation", "lm(y ~ x1 * x2)"], logi: ["Λογιστική παλινδρόμηση", "logistic-regression", "glm(y ~ x, family = binomial)"], logm: ["Λογιστική παλινδρόμηση", "logistic-regression", "glm(y ~ x1 + x2, family = binomial)"], logint: ["Λογιστική παλινδρόμηση με αλληλεπίδραση", "logistic-regression", "glm(y ~ x1 * x2, family = binomial)"]};
+  const s = sh125, many = xx125 === 2, bin = yy125 === "bin";
+  const key = s === "int" ? (many ? (bin ? "logint" : "int") : null) : bin ? (many ? "logm" : "logi") : s === "curve" ? "poly" : s === "log" ? "lg" : s === "nls" ? "nl" : many ? "multi" : "simple";
+  if (!key) return html`<div class="ix-note">Για αλληλεπίδραση χρειάζονται τουλάχιστον δύο ανεξάρτητες μεταβλητές.</div>`;
+  const [n, slug, code] = T[key]; return html`<div style="margin-top:8px"><div>→ <b>${n}</b> &nbsp; <a href="../${slug}/">δείτε το άρθρο</a></div><div style="margin-top:4px"><code style="white-space:normal">${code}</code></div>${bin && s !== "line" && s !== "int" ? html`<div class="ix-note" style="margin-top:4px">Με δίτιμη μεταβλητή η μορφή αφορά τον λογάριθμο των odds. Αν δεν είναι ευθεία, προσθέτουμε καμπύλο όρο, π.χ. poly(x, 2).</div>` : ""}</div>`;
+}
+```
+:::
+
+Ό,τι κι αν διαλέξετε, το πρώτο βήμα είναι το διάγραμμα των δεδομένων και το τελευταίο το [διάγραμμα υπολοίπων](../r-squared-residuals/index.qmd).
+
+```{ojs}
+//| echo: false
+check125 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Οι ασκήσεις 1–4 έχουν τα ίδια δεδομένα. Ένας διανομέας κατέγραψε την απόσταση $x$ (km) και τον χρόνο παράδοσης $y$ (λεπτά) για έξι παραγγελίες:
+
+| $x$ | 2 | 4 | 5 | 7 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| $y$ | 12 | 17 | 19 | 26 | 27 | 34 |
+
+Δίνονται $\sum x_i = 36$, $\sum x_i^2 = 258$, $\sum y_i = 135$, $\sum y_i^2 = 3355$ και $\sum x_i y_i = 925$.
+
+## Άσκηση 1: η ευθεία
+
+Βρείτε την κλίση της ευθείας [ελαχίστων τετραγώνων](../least-squares-normal-equations/index.qmd).
+
+```{ojs}
+//| echo: false
+check125(115 / 42)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Είναι $\bar x = 6$ και $\bar y = 22{,}5$, άρα
+
+$$S_{xy} = 925 - 6 \cdot 6 \cdot 22{,}5 = 115,$$
+
+$$S_{xx} = 258 - 6 \cdot 36 = 42,$$
+
+$$\hat\beta = \frac{115}{42} \approx `r fmm(k[2])`, \qquad \hat\alpha = 22{,}5 - 6\hat\beta \approx `r fmm(k[1])`.$$
+
+Κάθε επιπλέον χιλιόμετρο προσθέτει κατά μέσο όρο περίπου 2,7 λεπτά. Τα 6 λεπτά του σταθερού όρου θυμίζουν τον χρόνο προετοιμασίας, αλλά το $x = 0$ είναι έξω από τα δεδομένα μας.
+:::
+
+## Άσκηση 2: πρόβλεψη και υπόλοιπο
+
+Πόσο είναι το υπόλοιπο της παραγγελίας με $x = 7$;
+
+```{ojs}
+//| echo: false
+check125(26 - (22.5 + 115 / 42))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$\hat y = `r fmm(k[1])` + `r fmm(k[2])` \cdot 7 \approx `r fmm(sum(k * c(1, 7)))`$ λεπτά. Το υπόλοιπο είναι $26 - `r fmm(sum(k * c(1, 7)))` \approx `r fmm(26 - sum(k * c(1, 7)))`$: η παράδοση άργησε λίγο περισσότερο από όσο προβλέπει η ευθεία.
+:::
+
+## Άσκηση 3: πόσο καλή είναι η προσαρμογή;
+
+Υπολογίστε το [$R^2$](../r-squared-residuals/index.qmd) με τρία δεκαδικά.
+
+```{ojs}
+//| echo: false
+check125(115 * 115 / (42 * 317.5))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$S_{yy} = 3355 - 6 \cdot 22{,}5^2 = 317{,}5$ και
+
+$$R^2 = \frac{S_{xy}^2}{S_{xx}S_{yy}} = \frac{115^2}{42 \cdot 317{,}5} \approx `r fmm(summary(f)$r.squared, 3)`.$$
+
+Η απόσταση εξηγεί περίπου το 99% της μεταβλητότητας του χρόνου σε αυτά τα δεδομένα.
+:::
+
+## Άσκηση 4: έλεγχος της κλίσης
+
+Υπολογίστε το [στατιστικό $t_0$](../regression-inference-t-f-tests/index.qmd) για την $H_0: \beta = 0$.
+
+```{ojs}
+//| echo: false
+check125(115 / 42 / Math.sqrt((317.5 - 115 * 115 / 42) / 4 / 42))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$$\text{RSS} = S_{yy} - \frac{S_{xy}^2}{S_{xx}} \approx `r fmm(deviance(f), 3)`,$$
+
+$$\hat\sigma = \sqrt{\text{RSS}/4} \approx `r fmm(sigma(f), 3)`,$$
+
+$$SE(\hat\beta) = \hat\sigma/\sqrt{42} \approx `r fmm(K[2, 2], 3)`,$$
+
+$$t_0 = \hat\beta/SE(\hat\beta) \approx `r fmm(K[2, 3], 1)`.$$
+
+Με 4 βαθμούς ελευθερίας $p < 0{,}001$ και απορρίπτουμε την $H_0$. Το 95% διάστημα για την κλίση, με $t_{4;\,0{,}025} = 2{,}776$, είναι από `r fmt(ci[2, 1])` έως `r fmt(ci[2, 2])` λεπτά ανά χιλιόμετρο.
+:::
+
+## Άσκηση 5: δύο ή πέντε μεταβλητές;
+
+Με $n = 30$, ένα μοντέλο με 2 μεταβλητές έχει $R^2 = 0{,}70$ και ένα με 5 μεταβλητές $R^2 = 0{,}72$. Υπολογίστε το [προσαρμοσμένο $R^2$](../multiple-regression-multicollinearity/index.qmd) του δεύτερου. Ποιο προτιμάτε;
+
+```{ojs}
+//| echo: false
+check125(1 - 0.28 * 29 / 24)
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$$R^2_{adj} = 1 - 0{,}28 \cdot \frac{29}{24} \approx `r fmm(1 - 0.28 * 29 / 24, 3)`$$
+
+για το δεύτερο και $1 - 0{,}30 \cdot \frac{29}{27} \approx `r fmm(1 - 0.3 * 29 / 27, 3)`$ για το πρώτο. Προτιμάμε το **μικρότερο** μοντέλο: οι τρεις επιπλέον μεταβλητές προσθέτουν ελάχιστα.
+:::
+
+## Άσκηση 6: μια τρίτη μεταβλητή
+
+Σε δείγμα παιδιών δημοτικού, το μέγεθος παπουτσιού $X$ και η ικανότητα ανάγνωσης $Y$ έχουν $r_{xy} = 0{,}7$. Με την ηλικία $Z$ έχουμε $r_{xz} = 0{,}8$ και $r_{yz} = 0{,}9$. Βρείτε τη [μερική συσχέτιση](../partial-correlation/index.qmd).
+
+```{ojs}
+//| echo: false
+check125(-0.02 / Math.sqrt(0.36 * 0.19))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$$r_{xy\cdot z} = \frac{0{,}7 - 0{,}8 \cdot 0{,}9}{\sqrt{0{,}36 \cdot 0{,}19}} \approx `r fmm(rp, 3)`.$$
+
+Η συσχέτιση σχεδόν εξαφανίζεται. Η ηλικία είναι κοινή αιτία: τα μεγαλύτερα παιδιά έχουν και μεγαλύτερα πόδια και διαβάζουν καλύτερα.
+:::
+
+## Άσκηση 7: πιθανότητα επιτυχίας
+
+Για την επιτυχία σε μια εξέταση εκτιμήθηκε το [λογιστικό μοντέλο](../logistic-regression/index.qmd)
+
+$$\ln\frac{p}{1-p} = -4 + 0{,}08x,$$
+
+όπου $x$ οι ώρες μελέτης. Πόση είναι η πιθανότητα επιτυχίας με 60 ώρες;
+
+```{ojs}
+//| echo: false
+check125(1 / (1 + Math.exp(-0.8)))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+$-4 + 0{,}08 \cdot 60 = 0{,}8$, άρα $p = 1/(1 + e^{-0{,}8}) \approx `r fmm(plogis(0.8), 3)`$. Δέκα ώρες παραπάνω πολλαπλασιάζουν τα odds επί $e^{0{,}8} \approx `r fmm(exp(0.8))`$. Η πιθανότητα είναι 50% στις $4/0{,}08 = 50$ ώρες.
+:::
+
+## Άσκηση 8: η αξία ενός αυτοκινήτου
+
+Για την αξία $y$ (χιλιάδες ευρώ) ενός μοντέλου ως προς την ηλικία $x$ (έτη) βρέθηκε $\widehat{\ln y} = 3 - 0{,}15x$. Τι ποσοστό της αξίας του χάνει το αυτοκίνητο κάθε έτος; Γράψτε το σε %.
+
+```{ojs}
+//| echo: false
+check125(100 * (1 - Math.exp(-0.15)))
+```
+
+::: {.callout-tip collapse="true"}
+## Λύση
+
+Το [μοντέλο](../nonlinear-models-linearisation/index.qmd) είναι $\hat y = e^3 e^{-0{,}15x} \approx `r fmm(exp(3), 1)`\,e^{-0{,}15x}$. Κάθε έτος η αξία πολλαπλασιάζεται επί $e^{-0{,}15} \approx `r fmm(exp(-0.15), 3)`$, άρα χάνει περίπου το `r fmt(100 * (1 - exp(-0.15)), 1)`%. Η αξία υποδιπλασιάζεται σε $\ln 2/0{,}15 \approx `r fmm(log(2) / 0.15, 1)`$ έτη.
+:::
+
+## Έλεγχος σε R
+
+```{r}
+#| label: check-r
+x <- c(2, 4, 5, 7, 8, 10)
+y <- c(12, 17, 19, 26, 27, 34)
+fit <- lm(y ~ x)
+round(coef(summary(fit)), 3)
+c(R2 = summary(fit)$r.squared)
+confint(fit)["x", ]
+```
+
+## Σύνοψη
+
+- Πρώτα το διάγραμμα και το είδος της εξαρτημένης μεταβλητής, μετά το μοντέλο.
+- Από τα πέντε αθροίσματα βγαίνουν κλίση, $R^2$ και έλεγχος $t$.
+- Μεγαλύτερο $R^2$ δεν σημαίνει καλύτερο μοντέλο.
+- Η παλινδρόμηση δείχνει συσχέτιση. Για αιτιότητα χρειάζεται σχεδιασμός ή γνώση του προβλήματος.
+
+---
+
+**Επόμενο άρθρο:** *Διμεταβλητή και πολυμεταβλητή κανονική κατανομή.*

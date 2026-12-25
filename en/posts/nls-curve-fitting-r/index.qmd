@@ -1,0 +1,242 @@
+---
+title: "Curve fitting with nls() in R"
+description: "Nonlinear least squares in practice: how the algorithm works, how to choose starting values, what the errors of nls() mean and when to prefer it to a logarithm."
+date: 2027-05-05
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [nls R, nonlinear least squares, starting values, singular gradient, Gauss–Newton, law of cooling, SSlogis]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+t0 <- c(0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15); y0 <- c(83, 75.3, 65.1, 51.2, 49, 36.3, 27.1, 24.3, 23.6, 21.6)
+f0 <- nls(y0 ~ room + drop * exp(-k * t0), start = list(room = 20, drop = 70, k = 0.3)); K <- coef(f0)
+```
+
+A cup of coffee starts hot and cools until it reaches room temperature. The curve is exponential, but it does not end at 0. In the [previous article](../nonlinear-models-linearisation/index.qmd) we saw that such a model does not become a line under a logarithm. Here we fit it directly.
+
+## The model
+
+By Newton's law of cooling, the temperature after time $t$ is
+
+$$y = \theta + c\,e^{-kt} + \varepsilon.$$
+
+- $\theta$: the room temperature, where the curve ends up,
+- $c$: the initial difference from the room,
+- $k$: the cooling rate.
+
+Again we want to minimise the sum of squared residuals,
+
+$$S(\theta, c, k) = \sum_i \big(y_i - \theta - c\,e^{-kt_i}\big)^2.$$
+
+But $k$ sits in the exponent. The equations that come from the derivatives are not linear, and there is no closed formula.
+
+## How the algorithm works
+
+`nls()` (nonlinear least squares) starts from **starting values** that we supply and improves them step by step with the **Gauss–Newton** method. At each step it:
+
+1. replaces the curve by its linear approximation around the current values,
+2. solves that problem with ordinary [least squares](../linear-regression-matrix-form/index.qmd),
+3. moves to the new solution and repeats, until $S$ stops getting smaller.
+
+Try different starting points. The grey curves are the previous steps.
+
+::: {.ix-panel}
+::: {.ix-title}
+The cooling coffee
+:::
+
+```{ojs}
+//| echo: false
+viewof m0124 = Inputs.range([0, 60], {value: 40, step: 1, label: "Starting θ"})
+viewof c0124 = Inputs.range([10, 120], {value: 30, step: 1, label: "Starting c"})
+viewof k0124 = Inputs.range([0.02, 3], {value: 0.8, step: 0.02, label: "Starting k"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15], Y = [83, 75.3, 65.1, 51.2, 49, 36.3, 27.1, 24.3, 23.6, 21.6], F = (p, v) => p[0] + p[1] * Math.exp(-p[2] * v), S = p => d3.sum(X, (v, i) => (Y[i] - F(p, v)) ** 2);
+  const solve = (A, b) => { const M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < 3; i++) { let q = i; for (let j = i + 1; j < 3; j++) if (Math.abs(M[j][i]) > Math.abs(M[q][i])) q = j; [M[i], M[q]] = [M[q], M[i]]; if (Math.abs(M[i][i]) < 1e-9) return null; for (let j = 0; j < 3; j++) if (j !== i) { const w = M[j][i] / M[i][i]; for (let l = i; l < 4; l++) M[j][l] -= w * M[i][l]; } } return M.map((r, i) => r[3] / r[i]); };
+  // ένα βήμα Gauss–Newton, με υποδιπλασιασμό όταν το S δεν μικραίνει
+  const step = p => { const J = X.map(v => [1, Math.exp(-p[2] * v), -p[1] * v * Math.exp(-p[2] * v)]), e = X.map((v, i) => Y[i] - F(p, v)), A = [0, 1, 2].map(i => [0, 1, 2].map(j => d3.sum(J, r => r[i] * r[j]))), g = [0, 1, 2].map(i => d3.sum(J, (r, q) => r[i] * e[q])), d = solve(A, g); if (!d) return null;
+    for (let h = 1; h > 1 / 1100; h /= 2) { const q = p.map((v, i) => v + h * d[i]); if (Number.isFinite(S(q)) && S(q) <= S(p) + 1e-12) return q; } return null; };
+  let H = [[m0124, c0124, k0124]], msg = "";
+  const W = 460, Q = 260, x = d3.scaleLinear([0, 16], [42, W - 12]), y = d3.scaleLinear([0, 100], [Q - 40, 10]), svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${Q}`).style("width", "100%").style("max-width", "580px");
+  const T = (a, b, t, k) => svg.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  svg.append("clipPath").attr("id", "cn124").append("rect").attr("x", 42).attr("y", 10).attr("width", W - 54).attr("height", Q - 50); svg.append("rect").attr("x", 42).attr("y", 10).attr("width", W - 54).attr("height", Q - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 5, 10, 15].forEach(t => T(x(t), Q - 23, t, "middle")); [0, 50, 100].forEach(t => T(37, y(t) + 5, t, "end")); T((W + 30) / 2, Q - 5, "minutes", "middle");
+  const g = svg.append("g").attr("clip-path", "url(#cn124)"), out = html`<div></div>`, G = d3.range(0, 16.01, 0.1);
+  const draw = () => { g.selectAll("*").remove(); H.forEach((p, i) => { const l = i === H.length - 1; g.append("path").attr("d", d3.line(v => x(v), v => y(F(p, v)))(G)).attr("fill", "none").attr("stroke", l ? "#f28e2b" : "#bbb").attr("stroke-width", l ? 3 : 1.4); });
+    X.forEach((v, i) => g.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5.5).attr("fill", "#4e79a7"));
+    const p = H[H.length - 1]; out.innerHTML = `<table class="ix-tbl"><tr><td>Steps</td><td>${H.length - 1}</td></tr><tr><td>θ · c · k</td><td>${f(p[0], 2)} · ${f(p[1], 2)} · ${f(p[2], 3)}</td></tr><tr><td>Sum of squares S</td><td><b>${f(S(p), 2)}</b></td></tr></table><div style="margin-top:6px">${msg}</div>`; };
+  const next = () => { const p = H[H.length - 1], q = step(p); if (!q) { msg = "The algorithm got stuck: try other starting values."; return false; } if (S(p) - S(q) < 1e-6 * (1 + S(q))) { msg = S(q) < 24.4 ? '<span class="ix-ok">Converged to the minimum.</span>' : "It stopped, but not at the global minimum. Try another start."; H.push(q); return false; } H.push(q); msg = ""; return true; };
+  const B = (t, fn) => { const b = html`<button>${t}</button>`; b.onclick = fn; return b; };
+  const bar = html`<div style="margin-bottom:8px">${B("Next step", () => { next(); draw(); })} ${B("Run to the end", () => { let i = 0; while (next() && i++ < 60); draw(); })} ${B("Start again", () => { H = [H[0]]; msg = ""; draw(); })}</div>`;
+  draw(); return html`<div>${bar}${svg.node()}${out}</div>`;
+}
+```
+:::
+
+With sensible starting values we reach the solution in a few steps. Now set $\theta = 0$, $c = 10$ and $k = 3$: from a bad start the algorithm gets stuck far from the solution.
+
+## In R
+
+```{r}
+#| label: nls
+time <- c(0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15)
+temp <- c(83, 75.3, 65.1, 51.2, 49, 36.3, 27.1,
+          24.3, 23.6, 21.6)
+fit <- nls(temp ~ room + drop * exp(-k * time),
+           start = list(room = 20, drop = 70, k = 0.3))
+round(coef(summary(fit)), 4)
+```
+
+```{r}
+#| label: confint
+#| message: false
+confint(fit)
+```
+
+The estimate for the room is $`r fmm(K[1], 1)`$ degrees, the initial difference $`r fmm(K[2], 1)`$ and the rate $`r fmm(K[3], 3)`$ per minute. So at time 0 the coffee was at about $`r fmm(K[1] + K[2], 0)`$ degrees, and the difference from the room halves every $\ln 2/k \approx `r fmm(log(2) / K[3], 1)`$ minutes.
+
+The standard errors rest on the linear approximation and are **approximate**. `confint()` usually gives more reliable intervals, which need not be symmetric.
+
+## Where starting values come from
+
+- **From the plot.** The curve ends near 20, so $\theta \approx 20$. It starts near 90, so $c \approx 70$. The difference halves in 2 to 3 minutes, so $k \approx \ln 2/2.5 \approx 0.3$.
+- **From linearisation.** Subtract a rough value of $\theta$ and fit a line to the logarithms.
+- **Automatically.** R has ready-made models that find their own start: `SSasymp` for curves like ours, `SSlogis` for logistic growth, `SSmicmen` for Michaelis–Menten saturation.
+
+## When nls() complains
+
+- ***singular gradient:*** the parameters cannot be told apart at the point where the algorithm stands. The usual culprits are the starting values, or a model with more parameters than the data can support.
+- ***missing value or an infinity produced:*** some step led to values that cannot be computed.
+- ***step factor reduced below 'minFactor':*** $S$ gets no smaller in that direction.
+
+Even if `nls()` finishes without complaint, it may have found a **local** minimum. Try two or three starting points and always look at the curve over the data. Beware also of artificial data with no noise: with zero residuals `nls()` may fail to converge.
+
+## Logarithm or nls()?
+
+For the bacteria of the previous article we can do both:
+
+```{r}
+#| label: compare
+hours <- 0:6
+cells <- c(12, 19, 35, 58, 104, 170, 310)
+line <- coef(lm(log(cells) ~ hours))
+direct <- coef(nls(cells ~ c0 * exp(k * hours),
+                   start = list(c0 = exp(line[[1]]),
+                                k = line[[2]])))
+rbind(log_scale = c(c0 = exp(line[[1]]), k = line[[2]]),
+      nls = direct)
+```
+
+The estimates differ because they minimise different things. The logarithm measures percentage errors and gives every hour the same weight. `nls()` measures absolute errors, so the large values dominate. We choose according to how the **spread** behaves: if it grows with $y$, the logarithm. If it stays constant, `nls()`.
+
+## Summary
+
+- `nls()` fits models that are not linear in the parameters.
+- It works iteratively and needs good starting values.
+- Its standard errors are approximate. Prefer the intervals of `confint()`.
+- Check the result with a plot and with a second starting point.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz124 = [
+  {q: 'For which model do we definitely need nls() rather than lm()?', opts: ['y = θ + c·e^(−kt)', 'y = β₀ + β₁t + β₂t²', 'y = β₀ + β₁ ln t'], ans: 0, why: 'The other two are linear in the coefficients.'},
+  {q: 'nls() reports singular gradient. What do we try first?', opts: ['Other starting values', 'More parameters', 'Ignoring the message'], ans: 0, why: 'Usually the start is far from the solution.'},
+  {q: 'Two starting points give different solutions. Which do we keep?', opts: ['The one with the smaller S', 'The first', 'Their average'], ans: 0, why: 'The other is a local minimum or did not converge.'},
+  {q: 'For the coffee, what does θ express?', opts: ['The temperature it ends up at', 'The initial temperature', 'The cooling time'], ans: 0, why: 'For large t the exponential term vanishes. The initial temperature is θ + c.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz124.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz124.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check124 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Another drink follows the model $\hat y = 22 + 60e^{-0.2t}$, with $t$ in minutes.
+
+**2.** What was its initial temperature?
+
+```{ojs}
+//| echo: false
+check124(82)
+```
+
+**3.** What is the temperature after 5 minutes?
+
+```{ojs}
+//| echo: false
+check124(22 + 60 * Math.exp(-1))
+```
+
+**4.** After how many minutes does it reach 52 degrees?
+
+```{ojs}
+//| echo: false
+check124(Math.log(2) / 0.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $22 + 60 = 82$ degrees.
+3. $22 + 60e^{-1} \approx 44.1$ degrees.
+4. $60e^{-0.2t} = 30$, so $t = \ln 2/0.2 \approx 3.47$ minutes.
+:::
+
+---
+
+**Next article:** *Worked problems: regression and curve fitting.*
