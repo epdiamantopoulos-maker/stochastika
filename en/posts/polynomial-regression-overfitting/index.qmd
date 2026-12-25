@@ -1,0 +1,216 @@
+---
+title: "Polynomial regression and the danger of overfitting"
+description: "How to fit curves with linear regression, why a polynomial that passes through every point predicts badly, and how to choose the degree by cross-validation."
+date: 2027-05-03
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [polynomial regression, overfitting, underfitting, cross-validation, LOOCV, poly, choosing the degree]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+set.seed(4); x <- seq(0, 10, length.out = 15)
+y <- round(5 + 3 * sin(x / 2) + rnorm(15, 0, 0.8), 1)
+er <- sapply(1:10, function(d) { m <- lm(y ~ poly(x, d)); c(sqrt(mean(resid(m)^2)), sqrt(mean((resid(m) / (1 - hatvalues(m)))^2)), summary(m)$r.squared) })
+p12 <- sapply(c(3, 9), function(d) predict(lm(y ~ poly(x, d)), data.frame(x = 12)))
+```
+
+The residuals form an [arc](../r-squared-residuals/index.qmd): a line is not enough. A parabola fits better, a cubic better still. Why not go on to degree ten?
+
+## A curve, but a linear model
+
+**Polynomial regression** of degree $d$ is
+
+$$Y = \beta_0 + \beta_1 x + \beta_2 x^2 + \dots + \beta_d x^d + \varepsilon.$$
+
+The curve is not a line, yet the model is still called **linear**, because it is linear in the unknown coefficients. In fact it is [multiple regression](../multiple-regression-multicollinearity/index.qmd) with variables $x, x^2, \dots, x^d$. The formula $\hat{\boldsymbol\beta} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}$ holds with no change at all.
+
+We do lose the simple interpretation. We cannot increase $x$ while holding $x^2$ fixed. In the quadratic model the slope is $\beta_1 + 2\beta_2 x$ and changes with $x$.
+
+## Find the right degree
+
+We have 15 observations. The **training error** is measured at the points the model has seen, the **prediction error** at new points from the same phenomenon. Increase the degree step by step.
+
+::: {.ix-panel}
+::: {.ix-title}
+Degree and error
+:::
+
+```{ojs}
+//| echo: false
+viewof dg122 = Inputs.range([1, 12], {value: 1, step: 1, label: "Degree of polynomial"})
+viewof tr122 = Inputs.toggle({label: "Show the true curve", value: false})
+viewof sd122 = Inputs.button("New sample", {value: 1, reduce: v => v + 1})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 6151 * sd122 + 3;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 15, sg = 0.8, X = d3.range(n).map(i => 10 * i / (n - 1)), F = v => 5 + 3 * Math.sin(v / 2), Y = X.map(v => F(v) + sg * Z()), G = d3.range(0, 10.001, 0.05), sc = v => v / 5 - 1;
+  // ορθογώνια πολυώνυμα με αναδρομή τριών όρων, υπολογισμένα και στα σημεία και στο πλέγμα
+  const dot = (u, v) => d3.sum(u, (t, i) => t * v[i]); let p0 = X.map(() => 0), p1 = X.map(() => 1), g0 = G.map(() => 0), g1 = G.map(() => 1), prev = 1; const fx = X.map(() => 0), fg = G.map(() => 0), E = []; let show;
+  for (let k = 0; k <= 12; k++) { const nn = dot(p1, p1), c = dot(Y, p1) / nn; p1.forEach((t, i) => fx[i] += c * t); g1.forEach((t, i) => fg[i] += c * t);
+    if (k > 0) E.push({k, tr: Math.sqrt(d3.mean(Y, (t, i) => (t - fx[i]) ** 2)), te: Math.sqrt(d3.mean(G, (t, i) => (fg[i] - F(t)) ** 2) + sg * sg)}); if (k === dg122) show = [...fg];
+    const al = d3.sum(p1, (t, i) => t * t * sc(X[i])) / nn, be = k === 0 ? 0 : nn / prev, a = p1.map((t, i) => (sc(X[i]) - al) * t - be * p0[i]), b = g1.map((t, i) => (sc(G[i]) - al) * t - be * g0[i]); prev = nn; p0 = p1; p1 = a; g0 = g1; g1 = b; }
+  const W = 340, H = 270, S = () => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 250px").style("min-width", "0").style("max-width", "440px");
+  const fr = (id, x, y, xt, yt, title, xl) => { const g = S(), T = (a, b, t, k, c = "#666") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", c).text(t); g.append("clipPath").attr("id", id).append("rect").attr("x", 34).attr("y", 26).attr("width", W - 42).attr("height", H - 68); g.append("rect").attr("x", 34).attr("y", 26).attr("width", W - 42).attr("height", H - 68).attr("fill", "#fff").attr("stroke", "#c9d1da");
+    xt.forEach(t => T(x(t), H - 25, t, "middle")); yt.forEach(t => T(29, y(t) + 5, t, "end")); T(34, 18, title, "start", "#222"); T((W + 26) / 2, H - 6, xl, "middle"); return [g, g.append("g").attr("clip-path", `url(#${id})`)]; };
+  const x = d3.scaleLinear([-0.4, 10.4], [34, W - 8]), y = d3.scaleLinear([-1, 11], [H - 42, 26]), [a, ca] = fr("ca122", x, y, [0, 2, 4, 6, 8, 10], [0, 5, 10], "Data and curve", "x"), ln = d3.line((d, i) => x(G[i]), d => y(d));
+  if (tr122) ca.append("path").attr("d", ln(G.map(F))).attr("fill", "none").attr("stroke", "#59a14f").attr("stroke-width", 2.4).attr("stroke-dasharray", "7 4");
+  ca.append("path").attr("d", ln(show)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6); X.forEach((v, i) => ca.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5).attr("fill", "#4e79a7"));
+  const u = d3.scaleLinear([0.6, 12.4], [34, W - 8]), v = d3.scaleLinear([0, 4], [H - 42, 26]), [b, cb] = fr("cb122", u, v, [2, 4, 6, 8, 10, 12], [0, 1, 2, 3, 4], "Error by degree", "degree");
+  [["tr", "#4e79a7"], ["te", "#c62828"]].forEach(([k, c]) => { cb.append("path").attr("d", d3.line(d => u(d.k), d => v(d[k]))(E)).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.4); const e = E[dg122 - 1]; if (e[k] <= 4) cb.append("circle").attr("cx", u(e.k)).attr("cy", v(e[k])).attr("r", 5.5).attr("fill", c); });
+  const e = E[dg122 - 1], best = d3.least(E, d => d.te).k;
+  return html`<div><div style="display:flex;flex-wrap:wrap;gap:8px">${a.node()}${b.node()}</div><div class="ix-note"><span style="color:#4e79a7">━</span> training: <b>${f(e.tr, 2)}</b> &nbsp; <span style="color:#c62828">━</span> prediction: <b>${f(e.te, 2)}</b></div><div style="margin-top:4px">Smallest prediction error in this sample: degree <b>${best}</b>.</div></div>`;
+}
+```
+:::
+
+- **Low degree:** the curve cannot follow the phenomenon. Both errors are large (**underfitting**).
+- **High degree:** the curve follows the **noise** as well. The training error keeps falling while the prediction error rises (**overfitting**).
+
+Press "New sample" with degree 3 and then with degree 10. The first curve hardly changes, the second is different every time. With $n$ points with distinct $x$ values, a polynomial of degree $n-1$ passes exactly through all of them: $R^2 = 1$ and zero understanding.
+
+## Cross-validation
+
+In practice we do not have unlimited new data. But we can **hide** one point, fit the model to the rest and predict the one we hid. We repeat this for every point. The method is called *leave-one-out* (LOOCV).
+
+In least squares we do not even need $n$ fits. If $e_i$ are the residuals and $h_i$ the leverages, the prediction error for the hidden point is exactly $e_i/(1 - h_i)$.
+
+```{r}
+#| label: loocv
+set.seed(4)
+x <- seq(0, 10, length.out = 15)
+y <- round(5 + 3 * sin(x / 2) + rnorm(15, 0, 0.8), 1)
+errors <- sapply(1:10, function(d) {
+  fit <- lm(y ~ poly(x, d))
+  e <- resid(fit)
+  h <- hatvalues(fit)
+  c(degree = d, train = sqrt(mean(e^2)),
+    loocv = sqrt(mean((e / (1 - h))^2)))
+})
+round(t(errors), 2)
+```
+
+The training error (`train`) never rises. The cross-validation error (`loocv`) is smallest at degree `r which.min(er[2, ])`, and at degree 10 it reaches `r fmt(er[2, 10], 0)`, even though $R^2 \approx `r fmm(er[3, 10])`$ there. We choose degree 3.
+
+When two degrees give almost the same error, we prefer the **smaller** one.
+
+## Do not extrapolate
+
+The data stop at $x = 10$. At $x = 12$ the cubic predicts $`r fmm(p12[1], 1)`$ and the ninth-degree polynomial $`r fmm(p12[2], 0)`$. The true value of the curve is $`r fmm(5 + 3 * sin(6), 1)`$. Outside the data the highest power dominates, and the polynomial shoots off.
+
+## Practical advice
+
+- Keep all lower powers: if $x^3$ goes in, $x$ and $x^2$ stay.
+- In R write `poly(x, 3)`. It uses orthogonal polynomials and avoids the [multicollinearity](../multiple-regression-multicollinearity/index.qmd) of the powers. For the ordinary coefficients write `poly(x, 3, raw = TRUE)`.
+- A degree above 3 is rarely needed. If theory suggests another curve, for example an exponential, prefer that.
+
+## Summary
+
+- Polynomial regression is multiple regression on powers of $x$.
+- The training error never rises with the degree, so it does not help us choose.
+- We choose the degree by the error on data the model has not seen.
+- Polynomials are not suitable for extrapolation.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz122 = [
+  {q: 'A model has a very small training error and a very large prediction error. What is going on?', opts: ['Overfitting', 'Underfitting', 'An ideal fit'], ans: 0, why: 'It has learned the noise in the data too.'},
+  {q: 'Why is the model y = β₀ + β₁x + β₂x² called linear?', opts: ['It is linear in the coefficients', 'Its graph is a line', 'It has a single variable'], ans: 0, why: 'x and x² are just known numbers.'},
+  {q: 'By which criterion do we choose the degree?', opts: ['The smallest cross-validation error', 'The largest R²', 'The smallest training error'], ans: 0, why: 'The other two always favour the highest degree.'},
+  {q: 'What mainly changes between two samples when the degree is very high?', opts: ['The whole shape of the curve', 'Only the intercept', 'Nothing'], ans: 0, why: 'The curve follows the noise, which is different each time.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz122.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz122.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check122 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Consider the model $\hat y = 2 + 6x - x^2$.
+
+**2.** At which $x$ is the prediction largest?
+
+```{ojs}
+//| echo: false
+check122(3)
+```
+
+**3.** What is the slope of the curve at $x = 1$?
+
+```{ojs}
+//| echo: false
+check122(4)
+```
+
+**4.** We have 8 points with distinct $x$ values. What is the smallest degree that guarantees some polynomial passes through all of them?
+
+```{ojs}
+//| echo: false
+check122(7)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The derivative $6 - 2x$ is zero at $x = 3$.
+3. $6 - 2 \cdot 1 = 4$.
+4. Degree $8 - 1 = 7$, with 8 coefficients.
+:::
+
+---
+
+**Next article:** *Nonlinear models: exponential, logarithmic and linearisation.*

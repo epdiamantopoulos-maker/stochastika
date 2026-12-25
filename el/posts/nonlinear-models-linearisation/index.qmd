@@ -1,0 +1,216 @@
+---
+title: "Μη γραμμικά μοντέλα: εκθετικό, λογαριθμικό και γραμμικοποίηση"
+description: "Πώς ένας λογάριθμος μετατρέπει μια καμπύλη σε ευθεία: εκθετικό, δυναμικό και λογαριθμικό μοντέλο, ερμηνεία των συντελεστών, χρόνος διπλασιασμού και παγίδες της επιστροφής."
+date: 2027-05-04
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [μη γραμμική παλινδρόμηση, γραμμικοποίηση, εκθετικό μοντέλο, λογαριθμικό μοντέλο, νόμος δύναμης, χρόνος διπλασιασμού, μετασχηματισμός λογαρίθμου]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+h <- 0:6; cells <- c(12, 19, 35, 58, 104, 170, 310); f1 <- lm(log(cells) ~ h); k1 <- coef(f1)
+r1 <- summary(lm(cells ~ h))$r.squared; r2 <- summary(f1)$r.squared
+```
+
+Μια καλλιέργεια βακτηρίων διπλασιάζεται κάθε λίγη ώρα. Ένα φάρμακο αποβάλλεται κατά το ίδιο **ποσοστό** κάθε ώρα. Σε τέτοια φαινόμενα ούτε η ευθεία ούτε το [πολυώνυμο](../polynomial-regression-overfitting/index.qmd) είναι η φυσική επιλογή. Συχνά, όμως, αρκεί ένας λογάριθμος για να ξαναγίνει το πρόβλημα ευθεία.
+
+## Τρία μοντέλα, τρεις μετασχηματισμοί
+
+| Μοντέλο | Εξίσωση | Γίνεται ευθεία με |
+|---|---|---|
+| Εκθετικό | $y = c\,e^{kx}$ | $\ln y$ ως προς $x$ |
+| Δυναμικό | $y = c\,x^k$ | $\ln y$ ως προς $\ln x$ |
+| Λογαριθμικό | $y = c + k\ln x$ | $y$ ως προς $\ln x$ |
+
+Για παράδειγμα, λογαριθμίζοντας το εκθετικό μοντέλο παίρνουμε
+
+$$\ln y = \ln c + kx,$$
+
+δηλαδή μια ευθεία με σταθερό όρο $\ln c$ και κλίση $k$. Την προσαρμόζουμε με τα γνωστά [ελάχιστα τετράγωνα](../least-squares-normal-equations/index.qmd) και επιστρέφουμε με $\hat c = e^{\text{σταθερός όρος}}$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Από την καμπύλη στην ευθεία
+:::
+
+```{ojs}
+//| echo: false
+viewof md123 = Inputs.radio(new Map([["Εκθετικό", "exp"], ["Δυναμικό", "pow"], ["Λογαριθμικό", "log"]]), {value: "exp", label: "Μοντέλο"})
+viewof kk123 = Inputs.range([-1, 1], {value: 0.4, step: 0.05, label: "Ρυθμός μεταβολής"})
+viewof nz123 = Inputs.range([0, 0.5], {value: 0.15, step: 0.01, label: "Θόρυβος"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 31337;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const m = md123, k = m === "pow" ? 2 * kk123 : m === "log" ? 4 * kk123 : kk123, X = d3.range(1, 10.01, 0.5), fn = v => m === "exp" ? 3 * Math.exp(k * v) : m === "pow" ? 3 * v ** k : 12 + k * Math.log(v);
+  const Y = X.map(v => { const e = nz123 * Z(); return m === "log" ? fn(v) + 3 * e : fn(v) * Math.exp(e); }), TX = m === "exp" ? X : X.map(Math.log), TY = m === "log" ? Y : Y.map(Math.log);
+  const cor = (p, q) => { const a = d3.mean(p), b = d3.mean(q); return d3.sum(p, (t, i) => (t - a) * (q[i] - b)) / Math.sqrt(d3.sum(p, t => (t - a) ** 2) * d3.sum(q, t => (t - b) ** 2)); };
+  const mu = d3.mean(TX), mv = d3.mean(TY), sl = d3.sum(TX, (t, i) => (t - mu) * (TY[i] - mv)) / d3.sum(TX, t => (t - mu) ** 2), ic = mv - sl * mu, back = v => m === "exp" ? Math.exp(ic + sl * v) : m === "pow" ? Math.exp(ic) * v ** sl : ic + sl * Math.log(v);
+  const W = 330, H = 260, pd = e => { const r = (e[1] - e[0]) || 1; return [e[0] - 0.07 * r, e[1] + 0.07 * r]; };
+  const plot = (P, Q, C, title, xl, yl) => { const x = d3.scaleLinear(pad(P), [48, W - 8]), y = d3.scaleLinear(pad([...Q, ...C.map(t => t[1])]), [H - 42, 26]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 250px").style("min-width", "0").style("max-width", "430px");
+    const T = (a, b, t, c = "middle", h = "#666") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", c).style("font", "14px sans-serif").attr("fill", h).text(t); g.append("rect").attr("x", 48).attr("y", 26).attr("width", W - 56).attr("height", H - 68).attr("fill", "#fff").attr("stroke", "#c9d1da");
+    x.ticks(5).forEach(t => T(x(t), H - 25, String(t).replace(".", dec).replace("-", "−"))); y.ticks(5).forEach(t => T(43, y(t) + 5, String(t).replace(".", dec).replace("-", "−"), "end")); T(48, 18, title, "start", "#222"); T((W + 40) / 2, H - 6, xl);
+    g.append("path").attr("d", d3.line(t => x(t[0]), t => y(t[1]))(C)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6); P.forEach((t, i) => g.append("circle").attr("cx", x(t)).attr("cy", y(Q[i])).attr("r", 4.5).attr("fill", "#4e79a7").attr("opacity", 0.85)); return g.node(); };
+  function pad(v) { return pd(d3.extent(v)); }
+  const fr = v => Number.isFinite(v) ? f(v, 3) : "–", xl2 = m === "exp" ? "x" : "ln x", eq = m === "exp" ? `ŷ = ${f(Math.exp(ic), 2)} · e^(${f(sl, 2)}x)` : m === "pow" ? `ŷ = ${f(Math.exp(ic), 2)} · x^(${f(sl, 2)})` : `ŷ = ${f(ic, 2)} ${sl < 0 ? "−" : "+"} ${f(Math.abs(sl), 2)} ln x`, r1 = cor(X, Y), r2 = cor(TX, TY);
+  return html`<div><div style="display:flex;flex-wrap:wrap;gap:8px">${plot(X, Y, d3.range(1, 10.01, 0.1).map(v => [v, back(v)]), `Αρχικά δεδομένα, r = ${fr(r1)}`, "x")}${plot(TX, TY, d3.extent(TX).map(v => [v, ic + sl * v]), `${m === "log" ? "y" : "ln y"} ως προς ${xl2}, r = ${fr(r2)}`, xl2)}</div><table class="ix-tbl"><tr><td>Εξίσωση μετά την επιστροφή</td><td><b>${eq}</b></td></tr></table></div>`;
+}
+```
+:::
+
+## Παράδειγμα: βακτήρια
+
+Μετράμε τα κύτταρα (σε χιλιάδες) κάθε ώρα:
+
+| Ώρα | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Κύτταρα | 12 | 19 | 35 | 58 | 104 | 170 | 310 |
+
+```{r}
+#| label: exponential
+hours <- 0:6
+cells <- c(12, 19, 35, 58, 104, 170, 310)
+fit <- lm(log(cells) ~ hours)
+c(start = exp(unname(coef(fit)[1])),      # αρχική τιμή
+  rate = unname(coef(fit)[2]),
+  doubling = log(2) / unname(coef(fit)[2]))
+new <- data.frame(hours = 7)
+exp(predict(fit, new, interval = "prediction"))
+```
+
+Το μοντέλο είναι $\hat y \approx `r fmm(exp(k1[1]), 1)` \cdot e^{`r fmm(k1[2], 3)`x}$.
+
+- Κάθε ώρα ο πληθυσμός **πολλαπλασιάζεται** επί $e^{`r fmm(k1[2], 3)`} \approx `r fmm(exp(k1[2]))`$, δηλαδή αυξάνεται κατά `r fmt(100 * (exp(k1[2]) - 1), 0)`%.
+- **Χρόνος διπλασιασμού:** λύνουμε $e^{kx} = 2$, άρα $x = \ln 2/k \approx `r fmm(log(2) / k1[2])`$ ώρες.
+- Αν $k < 0$ έχουμε φθίνουσα πορεία, και το $\ln 2/|k|$ είναι ο χρόνος υποδιπλασιασμού.
+
+## Πώς διαβάζουμε τους συντελεστές
+
+- **Εκθετικό:** μία μονάδα παραπάνω στο $x$ πολλαπλασιάζει το $y$ επί $e^k$. Για μικρό $k$ η μεταβολή είναι περίπου $100k\%$.
+- **Δυναμικό:** 1% παραπάνω στο $x$ αντιστοιχεί σε περίπου $k\%$ στο $y$. Οι οικονομολόγοι λένε το $k$ **ελαστικότητα**.
+- **Λογαριθμικό:** κάθε διπλασιασμός του $x$ προσθέτει στο $y$ την ίδια ποσότητα, $k\ln 2$.
+
+## Τρεις παγίδες
+
+**1. Αλλάζει το τι ελαχιστοποιούμε.** Στην κλίμακα του λογαρίθμου μετρούν τα *ποσοστιαία* σφάλματα, όχι τα απόλυτα. Αυτό ταιριάζει όταν η διασπορά μεγαλώνει μαζί με το $y$, δηλαδή όταν τα σφάλματα είναι πολλαπλασιαστικά:
+
+$$y = c\,e^{kx}\cdot e^{\varepsilon}.$$
+
+Αν τα σφάλματα είναι προσθετικά με σταθερή διασπορά, είναι καλύτερα να προσαρμόσουμε απευθείας την καμπύλη με `nls()`, που είναι το επόμενο θέμα μας.
+
+**2. Η επιστροφή δεν δίνει τον μέσο όρο.** Η $e^{\widehat{\ln y}}$ εκτιμά τη **διάμεσο** του $y$, όταν τα σφάλματα του λογαρίθμου είναι συμμετρικά. Ο μέσος είναι μεγαλύτερος: για κανονικά σφάλματα πολλαπλασιάζουμε επί $e^{\sigma^2/2}$. Τα άκρα ενός διαστήματος πρόβλεψης, αντίθετα, επιστρέφουν χωρίς διόρθωση, όπως κάναμε στον κώδικα.
+
+**3. Τα $R^2$ δεν συγκρίνονται.** Η ευθεία στα αρχικά δεδομένα δίνει $R^2 \approx `r fmm(r1)`$ και στους λογαρίθμους $`r fmm(r2, 3)`$. Το πρώτο αφορά τη μεταβλητότητα του $y$, το δεύτερο του $\ln y$. Κρίνουμε με τα [υπόλοιπα](../r-squared-residuals/index.qmd) και με τη θεωρία του φαινομένου.
+
+Επίσης, ο λογάριθμος απαιτεί θετικές τιμές. Και δεν γραμμικοποιούνται όλα: το $y = c\,e^{kx} + m$, με άγνωστο $m$, δεν γίνεται ευθεία με κανέναν λογάριθμο.
+
+## Σύνοψη
+
+- Εκθετικό: ευθεία στο $(x, \ln y)$. Δυναμικό: στο $(\ln x, \ln y)$. Λογαριθμικό: στο $(\ln x, y)$.
+- Στο εκθετικό μοντέλο το $e^k$ είναι ο συντελεστής αύξησης ανά μονάδα.
+- Η γραμμικοποίηση ταιριάζει σε πολλαπλασιαστικά σφάλματα.
+- Μετά την επιστροφή έχουμε διάμεσο, όχι μέσο όρο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz123 = [
+  {q: 'Το διάγραμμα (ln x, ln y) είναι ευθεία. Ποιο μοντέλο ταιριάζει;', opts: ['Δυναμικό, y = c·x^k', 'Εκθετικό, y = c·e^(kx)', 'Λογαριθμικό, y = c + k ln x'], ans: 0, why: 'ln y = ln c + k ln x.'},
+  {q: 'Μια ποσότητα μειώνεται κατά 10% κάθε έτος. Ποιο μοντέλο ταιριάζει;', opts: ['Εκθετικό με k < 0', 'Γραμμικό με αρνητική κλίση', 'Λογαριθμικό'], ans: 0, why: 'Σταθερό ποσοστό ανά μονάδα χρόνου: πολλαπλασιασμός επί 0,9.'},
+  {q: 'Πότε ταιριάζει η προσαρμογή ευθείας στα ln y;', opts: ['Όταν τα σφάλματα είναι περίπου σταθερό ποσοστό του y', 'Όταν τα σφάλματα έχουν σταθερό μέγεθος', 'Όταν υπάρχουν αρνητικά y'], ans: 0, why: 'Τότε στην κλίμακα του λογαρίθμου η διασπορά είναι σταθερή.'},
+  {q: 'Τι εκτιμά η επιστροφή e^(πρόβλεψη του ln y) με συμμετρικά σφάλματα;', opts: ['Τη διάμεσο του y', 'Τον μέσο του y', 'Τη διακύμανση του y'], ans: 0, why: 'Η εκθετική συνάρτηση διατηρεί τη σειρά, άρα και τη διάμεσο, αλλά όχι τον μέσο.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz123.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz123.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check123 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Η ευθεία στους λογαρίθμους βγήκε $\widehat{\ln y} = 1{,}5 + 0{,}2x$.
+
+**2.** Ποιο είναι το $\hat c$ στο μοντέλο $y = c\,e^{kx}$;
+
+```{ojs}
+//| echo: false
+check123(Math.exp(1.5))
+```
+
+**3.** Πόσος είναι ο χρόνος διπλασιασμού;
+
+```{ojs}
+//| echo: false
+check123(Math.log(2) / 0.2)
+```
+
+**4.** Στο μοντέλο $y = 3x^2$, επί πόσο πολλαπλασιάζεται το $y$ όταν διπλασιάζεται το $x$;
+
+```{ojs}
+//| echo: false
+check123(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $e^{1{,}5} \approx 4{,}48$.
+3. $\ln 2/0{,}2 \approx 3{,}47$.
+4. $2^2 = 4$, όποιο κι αν είναι το αρχικό $x$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Προσαρμογή καμπυλών με nls() στην R.*

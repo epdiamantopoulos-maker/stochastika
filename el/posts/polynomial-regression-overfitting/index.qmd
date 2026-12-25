@@ -1,0 +1,216 @@
+---
+title: "Πολυωνυμική παλινδρόμηση και ο κίνδυνος της υπερπροσαρμογής"
+description: "Πώς προσαρμόζουμε καμπύλες με γραμμική παλινδρόμηση, γιατί ένα πολυώνυμο που περνά από όλα τα σημεία προβλέπει άσχημα και πώς διαλέγουμε βαθμό με διασταυρωμένη επικύρωση."
+date: 2027-05-03
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [πολυωνυμική παλινδρόμηση, υπερπροσαρμογή, overfitting, διασταυρωμένη επικύρωση, LOOCV, poly, επιλογή βαθμού]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+set.seed(4); x <- seq(0, 10, length.out = 15)
+y <- round(5 + 3 * sin(x / 2) + rnorm(15, 0, 0.8), 1)
+er <- sapply(1:10, function(d) { m <- lm(y ~ poly(x, d)); c(sqrt(mean(resid(m)^2)), sqrt(mean((resid(m) / (1 - hatvalues(m)))^2)), summary(m)$r.squared) })
+p12 <- sapply(c(3, 9), function(d) predict(lm(y ~ poly(x, d)), data.frame(x = 12)))
+```
+
+Τα υπόλοιπα σχηματίζουν [τόξο](../r-squared-residuals/index.qmd): η ευθεία δεν αρκεί. Μια παραβολή ταιριάζει καλύτερα, ένα πολυώνυμο τρίτου βαθμού ακόμη καλύτερα. Γιατί να μη συνεχίσουμε ως τον δέκατο;
+
+## Καμπύλη, αλλά γραμμικό μοντέλο
+
+Η **πολυωνυμική παλινδρόμηση** βαθμού $d$ είναι
+
+$$Y = \beta_0 + \beta_1 x + \beta_2 x^2 + \dots + \beta_d x^d + \varepsilon.$$
+
+Η καμπύλη δεν είναι ευθεία, αλλά το μοντέλο λέγεται ακόμη **γραμμικό**, γιατί είναι γραμμικό ως προς τους άγνωστους συντελεστές. Στην πραγματικότητα είναι [πολλαπλή παλινδρόμηση](../multiple-regression-multicollinearity/index.qmd) με μεταβλητές τις $x, x^2, \dots, x^d$. Ο τύπος $\hat{\boldsymbol\beta} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}$ ισχύει χωρίς καμία αλλαγή.
+
+Χάνουμε όμως την απλή ερμηνεία. Δεν μπορούμε να αυξήσουμε το $x$ κρατώντας σταθερό το $x^2$. Στο δευτεροβάθμιο μοντέλο η κλίση είναι $\beta_1 + 2\beta_2 x$ και αλλάζει με το $x$.
+
+## Βρείτε τον σωστό βαθμό
+
+Έχουμε 15 παρατηρήσεις. Το **σφάλμα εκπαίδευσης** μετριέται στα σημεία που είδε το μοντέλο, το **σφάλμα πρόβλεψης** σε νέα σημεία από το ίδιο φαινόμενο. Αυξήστε σταδιακά τον βαθμό.
+
+::: {.ix-panel}
+::: {.ix-title}
+Βαθμός και σφάλμα
+:::
+
+```{ojs}
+//| echo: false
+viewof dg122 = Inputs.range([1, 12], {value: 1, step: 1, label: "Βαθμός πολυωνύμου"})
+viewof tr122 = Inputs.toggle({label: "Εμφάνιση της πραγματικής καμπύλης", value: false})
+viewof sd122 = Inputs.button("Νέο δείγμα", {value: 1, reduce: v => v + 1})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 6151 * sd122 + 3;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 15, sg = 0.8, X = d3.range(n).map(i => 10 * i / (n - 1)), F = v => 5 + 3 * Math.sin(v / 2), Y = X.map(v => F(v) + sg * Z()), G = d3.range(0, 10.001, 0.05), sc = v => v / 5 - 1;
+  // ορθογώνια πολυώνυμα με αναδρομή τριών όρων, υπολογισμένα και στα σημεία και στο πλέγμα
+  const dot = (u, v) => d3.sum(u, (t, i) => t * v[i]); let p0 = X.map(() => 0), p1 = X.map(() => 1), g0 = G.map(() => 0), g1 = G.map(() => 1), prev = 1; const fx = X.map(() => 0), fg = G.map(() => 0), E = []; let show;
+  for (let k = 0; k <= 12; k++) { const nn = dot(p1, p1), c = dot(Y, p1) / nn; p1.forEach((t, i) => fx[i] += c * t); g1.forEach((t, i) => fg[i] += c * t);
+    if (k > 0) E.push({k, tr: Math.sqrt(d3.mean(Y, (t, i) => (t - fx[i]) ** 2)), te: Math.sqrt(d3.mean(G, (t, i) => (fg[i] - F(t)) ** 2) + sg * sg)}); if (k === dg122) show = [...fg];
+    const al = d3.sum(p1, (t, i) => t * t * sc(X[i])) / nn, be = k === 0 ? 0 : nn / prev, a = p1.map((t, i) => (sc(X[i]) - al) * t - be * p0[i]), b = g1.map((t, i) => (sc(G[i]) - al) * t - be * g0[i]); prev = nn; p0 = p1; p1 = a; g0 = g1; g1 = b; }
+  const W = 340, H = 270, S = () => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 250px").style("min-width", "0").style("max-width", "440px");
+  const fr = (id, x, y, xt, yt, title, xl) => { const g = S(), T = (a, b, t, k, c = "#666") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", c).text(t); g.append("clipPath").attr("id", id).append("rect").attr("x", 34).attr("y", 26).attr("width", W - 42).attr("height", H - 68); g.append("rect").attr("x", 34).attr("y", 26).attr("width", W - 42).attr("height", H - 68).attr("fill", "#fff").attr("stroke", "#c9d1da");
+    xt.forEach(t => T(x(t), H - 25, t, "middle")); yt.forEach(t => T(29, y(t) + 5, t, "end")); T(34, 18, title, "start", "#222"); T((W + 26) / 2, H - 6, xl, "middle"); return [g, g.append("g").attr("clip-path", `url(#${id})`)]; };
+  const x = d3.scaleLinear([-0.4, 10.4], [34, W - 8]), y = d3.scaleLinear([-1, 11], [H - 42, 26]), [a, ca] = fr("ca122", x, y, [0, 2, 4, 6, 8, 10], [0, 5, 10], "Δεδομένα και καμπύλη", "x"), ln = d3.line((d, i) => x(G[i]), d => y(d));
+  if (tr122) ca.append("path").attr("d", ln(G.map(F))).attr("fill", "none").attr("stroke", "#59a14f").attr("stroke-width", 2.4).attr("stroke-dasharray", "7 4");
+  ca.append("path").attr("d", ln(show)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6); X.forEach((v, i) => ca.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5).attr("fill", "#4e79a7"));
+  const u = d3.scaleLinear([0.6, 12.4], [34, W - 8]), v = d3.scaleLinear([0, 4], [H - 42, 26]), [b, cb] = fr("cb122", u, v, [2, 4, 6, 8, 10, 12], [0, 1, 2, 3, 4], "Σφάλμα ανά βαθμό", "βαθμός");
+  [["tr", "#4e79a7"], ["te", "#c62828"]].forEach(([k, c]) => { cb.append("path").attr("d", d3.line(d => u(d.k), d => v(d[k]))(E)).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.4); const e = E[dg122 - 1]; if (e[k] <= 4) cb.append("circle").attr("cx", u(e.k)).attr("cy", v(e[k])).attr("r", 5.5).attr("fill", c); });
+  const e = E[dg122 - 1], best = d3.least(E, d => d.te).k;
+  return html`<div><div style="display:flex;flex-wrap:wrap;gap:8px">${a.node()}${b.node()}</div><div class="ix-note"><span style="color:#4e79a7">━</span> εκπαίδευσης: <b>${f(e.tr, 2)}</b> &nbsp; <span style="color:#c62828">━</span> πρόβλεψης: <b>${f(e.te, 2)}</b></div><div style="margin-top:4px">Μικρότερο σφάλμα πρόβλεψης σε αυτό το δείγμα: βαθμός <b>${best}</b>.</div></div>`;
+}
+```
+:::
+
+- **Μικρός βαθμός:** η καμπύλη δεν μπορεί να ακολουθήσει το φαινόμενο. Και τα δύο σφάλματα είναι μεγάλα (**υποπροσαρμογή**).
+- **Μεγάλος βαθμός:** η καμπύλη ακολουθεί και τον **θόρυβο**. Το σφάλμα εκπαίδευσης πέφτει συνεχώς, ενώ το σφάλμα πρόβλεψης ανεβαίνει (**υπερπροσαρμογή**).
+
+Πατήστε «Νέο δείγμα» με βαθμό 3 και μετά με βαθμό 10. Η πρώτη καμπύλη μένει σχεδόν ίδια, η δεύτερη αλλάζει κάθε φορά. Με $n$ σημεία με διαφορετικά $x$, ένα πολυώνυμο βαθμού $n-1$ περνά ακριβώς από όλα: $R^2 = 1$ και μηδενική κατανόηση.
+
+## Διασταυρωμένη επικύρωση
+
+Στην πράξη δεν έχουμε άπειρα νέα δεδομένα. Μπορούμε όμως να **κρύψουμε** ένα σημείο, να προσαρμόσουμε το μοντέλο στα υπόλοιπα και να προβλέψουμε αυτό που κρύψαμε. Το επαναλαμβάνουμε για κάθε σημείο. Η μέθοδος λέγεται *leave-one-out* (LOOCV).
+
+Στα ελάχιστα τετράγωνα δεν χρειάζονται καν $n$ προσαρμογές. Αν $e_i$ είναι τα υπόλοιπα και $h_i$ οι μοχλεύσεις, το σφάλμα πρόβλεψης του κρυμμένου σημείου είναι ακριβώς $e_i/(1 - h_i)$.
+
+```{r}
+#| label: loocv
+set.seed(4)
+x <- seq(0, 10, length.out = 15)
+y <- round(5 + 3 * sin(x / 2) + rnorm(15, 0, 0.8), 1)
+errors <- sapply(1:10, function(d) {
+  fit <- lm(y ~ poly(x, d))
+  e <- resid(fit)
+  h <- hatvalues(fit)
+  c(degree = d, train = sqrt(mean(e^2)),
+    loocv = sqrt(mean((e / (1 - h))^2)))
+})
+round(t(errors), 2)
+```
+
+Το σφάλμα εκπαίδευσης (`train`) δεν ανεβαίνει ποτέ. Το σφάλμα διασταυρωμένης επικύρωσης (`loocv`) είναι μικρότερο στον βαθμό `r which.min(er[2, ])` και στον βαθμό 10 φτάνει το `r fmt(er[2, 10], 0)`, αν και εκεί $R^2 \approx `r fmm(er[3, 10])`$. Διαλέγουμε βαθμό 3.
+
+Όταν δύο βαθμοί δίνουν σχεδόν ίδιο σφάλμα, προτιμάμε τον **μικρότερο**.
+
+## Μην προεκτείνετε
+
+Τα δεδομένα σταματούν στο $x = 10$. Στο $x = 12$ το πολυώνυμο τρίτου βαθμού προβλέπει $`r fmm(p12[1], 1)`$ και του ένατου $`r fmm(p12[2], 0)`$. Η πραγματική τιμή της καμπύλης είναι $`r fmm(5 + 3 * sin(6), 1)`$. Έξω από τα δεδομένα κυριαρχεί ο μεγαλύτερος εκθέτης, και το πολυώνυμο εκτοξεύεται.
+
+## Πρακτικές συμβουλές
+
+- Κρατάμε όλους τους μικρότερους εκθέτες: αν μπει το $x^3$, μένουν και τα $x$, $x^2$.
+- Στην R γράφουμε `poly(x, 3)`. Χρησιμοποιεί ορθογώνια πολυώνυμα και αποφεύγει τη [συγγραμμικότητα](../multiple-regression-multicollinearity/index.qmd) των δυνάμεων. Για τους συνηθισμένους συντελεστές γράφουμε `poly(x, 3, raw = TRUE)`.
+- Βαθμός πάνω από 3 σπάνια χρειάζεται. Αν η θεωρία δίνει άλλη καμπύλη, για παράδειγμα εκθετική, προτιμάμε εκείνη.
+
+## Σύνοψη
+
+- Η πολυωνυμική παλινδρόμηση είναι πολλαπλή παλινδρόμηση με δυνάμεις του $x$.
+- Το σφάλμα εκπαίδευσης δεν αυξάνεται ποτέ με τον βαθμό, άρα δεν βοηθά στην επιλογή.
+- Διαλέγουμε βαθμό με το σφάλμα σε δεδομένα που το μοντέλο δεν είδε.
+- Τα πολυώνυμα δεν είναι κατάλληλα για προέκταση.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz122 = [
+  {q: 'Ένα μοντέλο έχει πολύ μικρό σφάλμα εκπαίδευσης και πολύ μεγάλο σφάλμα πρόβλεψης. Τι συμβαίνει;', opts: ['Υπερπροσαρμογή', 'Υποπροσαρμογή', 'Ιδανική προσαρμογή'], ans: 0, why: 'Έμαθε και τον θόρυβο των δεδομένων.'},
+  {q: 'Γιατί το μοντέλο y = β₀ + β₁x + β₂x² λέγεται γραμμικό;', opts: ['Είναι γραμμικό ως προς τους συντελεστές', 'Η γραφική του παράσταση είναι ευθεία', 'Έχει μία μόνο μεταβλητή'], ans: 0, why: 'Τα x και x² είναι απλώς γνωστοί αριθμοί.'},
+  {q: 'Με ποιο κριτήριο διαλέγουμε βαθμό;', opts: ['Το μικρότερο σφάλμα διασταυρωμένης επικύρωσης', 'Το μεγαλύτερο R²', 'Το μικρότερο σφάλμα εκπαίδευσης'], ans: 0, why: 'Τα άλλα δύο ευνοούν πάντα τον μεγαλύτερο βαθμό.'},
+  {q: 'Τι αλλάζει κυρίως ανάμεσα σε δύο δείγματα, όταν ο βαθμός είναι πολύ μεγάλος;', opts: ['Όλη η μορφή της καμπύλης', 'Μόνο ο σταθερός όρος', 'Τίποτα'], ans: 0, why: 'Η καμπύλη ακολουθεί τον θόρυβο, που είναι διαφορετικός κάθε φορά.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz122.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz122.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check122 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Δίνεται το μοντέλο $\hat y = 2 + 6x - x^2$.
+
+**2.** Σε ποιο $x$ γίνεται μέγιστη η πρόβλεψη;
+
+```{ojs}
+//| echo: false
+check122(3)
+```
+
+**3.** Πόση είναι η κλίση της καμπύλης στο $x = 1$;
+
+```{ojs}
+//| echo: false
+check122(4)
+```
+
+**4.** Έχουμε 8 σημεία με διαφορετικά $x$. Ποιος είναι ο μικρότερος βαθμός που εγγυάται ότι κάποιο πολυώνυμο περνά από όλα;
+
+```{ojs}
+//| echo: false
+check122(7)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Η παράγωγος $6 - 2x$ μηδενίζεται στο $x = 3$.
+3. $6 - 2 \cdot 1 = 4$.
+4. Βαθμός $8 - 1 = 7$, με 8 συντελεστές.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μη γραμμικά μοντέλα: εκθετικό, λογαριθμικό και γραμμικοποίηση.*

@@ -1,0 +1,216 @@
+---
+title: "Nonlinear models: exponential, logarithmic and linearisation"
+description: "How a logarithm turns a curve into a line: exponential, power and logarithmic models, what the coefficients mean, doubling time and the traps of transforming back."
+date: 2027-05-04
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [nonlinear regression, linearisation, exponential model, logarithmic model, power law, doubling time, log transformation]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+h <- 0:6; cells <- c(12, 19, 35, 58, 104, 170, 310); f1 <- lm(log(cells) ~ h); k1 <- coef(f1)
+r1 <- summary(lm(cells ~ h))$r.squared; r2 <- summary(f1)$r.squared
+```
+
+A bacterial culture doubles every little while. A drug is eliminated at the same **percentage** every hour. For such phenomena neither a line nor a [polynomial](../polynomial-regression-overfitting/index.qmd) is the natural choice. Often, though, one logarithm is enough to turn the problem back into a line.
+
+## Three models, three transformations
+
+| Model | Equation | Becomes a line in |
+|---|---|---|
+| Exponential | $y = c\,e^{kx}$ | $\ln y$ against $x$ |
+| Power | $y = c\,x^k$ | $\ln y$ against $\ln x$ |
+| Logarithmic | $y = c + k\ln x$ | $y$ against $\ln x$ |
+
+For example, taking logarithms in the exponential model gives
+
+$$\ln y = \ln c + kx,$$
+
+a line with intercept $\ln c$ and slope $k$. We fit it with ordinary [least squares](../least-squares-normal-equations/index.qmd) and go back with $\hat c = e^{\text{intercept}}$.
+
+::: {.ix-panel}
+::: {.ix-title}
+From curve to line
+:::
+
+```{ojs}
+//| echo: false
+viewof md123 = Inputs.radio(new Map([["Exponential", "exp"], ["Power", "pow"], ["Logarithmic", "log"]]), {value: "exp", label: "Model"})
+viewof kk123 = Inputs.range([-1, 1], {value: 0.4, step: 0.05, label: "Rate of change"})
+viewof nz123 = Inputs.range([0, 0.5], {value: 0.15, step: 0.01, label: "Noise"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−"); let s = 31337;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const m = md123, k = m === "pow" ? 2 * kk123 : m === "log" ? 4 * kk123 : kk123, X = d3.range(1, 10.01, 0.5), fn = v => m === "exp" ? 3 * Math.exp(k * v) : m === "pow" ? 3 * v ** k : 12 + k * Math.log(v);
+  const Y = X.map(v => { const e = nz123 * Z(); return m === "log" ? fn(v) + 3 * e : fn(v) * Math.exp(e); }), TX = m === "exp" ? X : X.map(Math.log), TY = m === "log" ? Y : Y.map(Math.log);
+  const cor = (p, q) => { const a = d3.mean(p), b = d3.mean(q); return d3.sum(p, (t, i) => (t - a) * (q[i] - b)) / Math.sqrt(d3.sum(p, t => (t - a) ** 2) * d3.sum(q, t => (t - b) ** 2)); };
+  const mu = d3.mean(TX), mv = d3.mean(TY), sl = d3.sum(TX, (t, i) => (t - mu) * (TY[i] - mv)) / d3.sum(TX, t => (t - mu) ** 2), ic = mv - sl * mu, back = v => m === "exp" ? Math.exp(ic + sl * v) : m === "pow" ? Math.exp(ic) * v ** sl : ic + sl * Math.log(v);
+  const W = 330, H = 260, pd = e => { const r = (e[1] - e[0]) || 1; return [e[0] - 0.07 * r, e[1] + 0.07 * r]; };
+  const plot = (P, Q, C, title, xl, yl) => { const x = d3.scaleLinear(pad(P), [48, W - 8]), y = d3.scaleLinear(pad([...Q, ...C.map(t => t[1])]), [H - 42, 26]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 250px").style("min-width", "0").style("max-width", "430px");
+    const T = (a, b, t, c = "middle", h = "#666") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", c).style("font", "14px sans-serif").attr("fill", h).text(t); g.append("rect").attr("x", 48).attr("y", 26).attr("width", W - 56).attr("height", H - 68).attr("fill", "#fff").attr("stroke", "#c9d1da");
+    x.ticks(5).forEach(t => T(x(t), H - 25, String(t).replace(".", dec).replace("-", "−"))); y.ticks(5).forEach(t => T(43, y(t) + 5, String(t).replace(".", dec).replace("-", "−"), "end")); T(48, 18, title, "start", "#222"); T((W + 40) / 2, H - 6, xl);
+    g.append("path").attr("d", d3.line(t => x(t[0]), t => y(t[1]))(C)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6); P.forEach((t, i) => g.append("circle").attr("cx", x(t)).attr("cy", y(Q[i])).attr("r", 4.5).attr("fill", "#4e79a7").attr("opacity", 0.85)); return g.node(); };
+  function pad(v) { return pd(d3.extent(v)); }
+  const fr = v => Number.isFinite(v) ? f(v, 3) : "–", xl2 = m === "exp" ? "x" : "ln x", eq = m === "exp" ? `ŷ = ${f(Math.exp(ic), 2)} · e^(${f(sl, 2)}x)` : m === "pow" ? `ŷ = ${f(Math.exp(ic), 2)} · x^(${f(sl, 2)})` : `ŷ = ${f(ic, 2)} ${sl < 0 ? "−" : "+"} ${f(Math.abs(sl), 2)} ln x`, r1 = cor(X, Y), r2 = cor(TX, TY);
+  return html`<div><div style="display:flex;flex-wrap:wrap;gap:8px">${plot(X, Y, d3.range(1, 10.01, 0.1).map(v => [v, back(v)]), `Original data, r = ${fr(r1)}`, "x")}${plot(TX, TY, d3.extent(TX).map(v => [v, ic + sl * v]), `${m === "log" ? "y" : "ln y"} against ${xl2}, r = ${fr(r2)}`, xl2)}</div><table class="ix-tbl"><tr><td>Equation after transforming back</td><td><b>${eq}</b></td></tr></table></div>`;
+}
+```
+:::
+
+## Example: bacteria
+
+We count the cells (in thousands) every hour:
+
+| Hour | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Cells | 12 | 19 | 35 | 58 | 104 | 170 | 310 |
+
+```{r}
+#| label: exponential
+hours <- 0:6
+cells <- c(12, 19, 35, 58, 104, 170, 310)
+fit <- lm(log(cells) ~ hours)
+c(start = exp(unname(coef(fit)[1])),      # initial value
+  rate = unname(coef(fit)[2]),
+  doubling = log(2) / unname(coef(fit)[2]))
+new <- data.frame(hours = 7)
+exp(predict(fit, new, interval = "prediction"))
+```
+
+The model is $\hat y \approx `r fmm(exp(k1[1]), 1)` \cdot e^{`r fmm(k1[2], 3)`x}$.
+
+- Every hour the population is **multiplied** by $e^{`r fmm(k1[2], 3)`} \approx `r fmm(exp(k1[2]))`$, that is, it grows by `r fmt(100 * (exp(k1[2]) - 1), 0)`%.
+- **Doubling time:** solve $e^{kx} = 2$, so $x = \ln 2/k \approx `r fmm(log(2) / k1[2])`$ hours.
+- If $k < 0$ we have decay, and $\ln 2/|k|$ is the half-life.
+
+## Reading the coefficients
+
+- **Exponential:** one more unit of $x$ multiplies $y$ by $e^k$. For small $k$ the change is about $100k\%$.
+- **Power:** 1% more $x$ goes with about $k\%$ more $y$. Economists call $k$ an **elasticity**.
+- **Logarithmic:** each doubling of $x$ adds the same amount to $y$, namely $k\ln 2$.
+
+## Three traps
+
+**1. What we minimise changes.** On the log scale *percentage* errors count, not absolute ones. This is right when the spread grows together with $y$, that is, when errors are multiplicative:
+
+$$y = c\,e^{kx}\cdot e^{\varepsilon}.$$
+
+If the errors are additive with constant spread, it is better to fit the curve directly with `nls()`, which is our next topic.
+
+**2. Transforming back does not give the mean.** $e^{\widehat{\ln y}}$ estimates the **median** of $y$ when the errors of the logarithm are symmetric. The mean is larger: for normal errors we multiply by $e^{\sigma^2/2}$. The ends of a prediction interval, on the other hand, transform back with no correction, as we did in the code.
+
+**3. The $R^2$ values are not comparable.** The line on the original data gives $R^2 \approx `r fmm(r1)`$ and on the logarithms $`r fmm(r2, 3)`$. The first concerns the variability of $y$, the second that of $\ln y$. We judge by the [residuals](../r-squared-residuals/index.qmd) and by the theory of the phenomenon.
+
+Also, the logarithm needs positive values. And not everything can be linearised: $y = c\,e^{kx} + m$, with unknown $m$, does not become a line under any logarithm.
+
+## Summary
+
+- Exponential: a line in $(x, \ln y)$. Power: in $(\ln x, \ln y)$. Logarithmic: in $(\ln x, y)$.
+- In the exponential model $e^k$ is the growth factor per unit.
+- Linearisation suits multiplicative errors.
+- After transforming back we have a median, not a mean.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz123 = [
+  {q: 'The plot of (ln x, ln y) is a line. Which model fits?', opts: ['Power, y = c·x^k', 'Exponential, y = c·e^(kx)', 'Logarithmic, y = c + k ln x'], ans: 0, why: 'ln y = ln c + k ln x.'},
+  {q: 'A quantity falls by 10% every year. Which model fits?', opts: ['Exponential with k < 0', 'Linear with a negative slope', 'Logarithmic'], ans: 0, why: 'A constant percentage per unit of time: multiplication by 0.9.'},
+  {q: 'When is fitting a line to ln y appropriate?', opts: ['When errors are roughly a constant percentage of y', 'When errors have constant size', 'When some y are negative'], ans: 0, why: 'Then the spread is constant on the log scale.'},
+  {q: 'What does e^(prediction of ln y) estimate when errors are symmetric?', opts: ['The median of y', 'The mean of y', 'The variance of y'], ans: 0, why: 'The exponential function preserves order, hence the median, but not the mean.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz123.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz123.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check123 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+The line on the logarithms came out as $\widehat{\ln y} = 1.5 + 0.2x$.
+
+**2.** What is $\hat c$ in the model $y = c\,e^{kx}$?
+
+```{ojs}
+//| echo: false
+check123(Math.exp(1.5))
+```
+
+**3.** What is the doubling time?
+
+```{ojs}
+//| echo: false
+check123(Math.log(2) / 0.2)
+```
+
+**4.** In the model $y = 3x^2$, by what factor is $y$ multiplied when $x$ doubles?
+
+```{ojs}
+//| echo: false
+check123(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $e^{1.5} \approx 4.48$.
+3. $\ln 2/0.2 \approx 3.47$.
+4. $2^2 = 4$, whatever the initial $x$.
+:::
+
+---
+
+**Next article:** *Curve fitting with nls() in R.*

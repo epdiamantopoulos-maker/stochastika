@@ -1,0 +1,259 @@
+---
+title: "Logistic regression: when the outcome is binary"
+description: "How to predict a yes or no: the logistic function, odds, maximum likelihood, odds ratios and the classification table, with interactive plots and glm() in R."
+date: 2027-05-01
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [logistic regression, odds ratio, log odds, glm binomial, confusion matrix, sensitivity, specificity]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+inc0 <- c(31, 55, 120, 25, 38, 16, 23, 64, 29, 100, 72, 61, 26, 176, 49, 25, 67, 28, 19, 41)
+deb0 <- c(17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16)
+def0 <- c(1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+f0 <- glm(def0 ~ inc0 + deb0, family = binomial); K <- coef(summary(f0)); e1 <- sum(coef(f0) * c(1, 31, 17))
+```
+
+A bank wants to predict whether a customer will repay a loan. The answer is yes or no, 0 or 1. If we fit a [line](../what-is-regression/index.qmd), some customers will get a "probability" of 130% or −20%. We need a curve that stays between 0 and 1.
+
+## From probability to odds
+
+If an event has probability $p$, its **odds** are
+
+$$\text{odds} = \frac{p}{1-p}.$$
+
+For $p = 0.8$ the odds are $0.8/0.2 = 4$, that is, "4 to 1". Odds range from 0 to $\infty$, and their logarithm takes every real value. So we can set it equal to a line:
+
+$$\ln\frac{p}{1-p} = \beta_0 + \beta_1 x.$$
+
+Solving for $p$ gives the **logistic function**, an S-shaped curve:
+
+$$p(x) = \frac{1}{1 + e^{-(\beta_0 + \beta_1 x)}}.$$
+
+## Fitting by eye
+
+The data describe 20 customers. The $x$ axis shows debt as a percentage of income. Change the coefficients to make the log-likelihood as **large** as you can.
+
+::: {.ix-panel}
+::: {.ix-title}
+The S curve
+:::
+
+```{ojs}
+//| echo: false
+viewof i0121 = Inputs.range([-8, 2], {value: -1, step: 0.05, label: "β₀"})
+viewof i1121 = Inputs.range([-0.2, 0.8], {value: 0.05, step: 0.01, label: "β₁"})
+viewof bs121 = Inputs.toggle({label: "Show the best curve", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16], Y = [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+  const P = (a, b, v) => 1 / (1 + Math.exp(-a - b * v)), LL = (a, b) => d3.sum(X, (v, i) => { const e = a + b * v; return Y[i] * e - Math.log1p(Math.exp(e)); }), B0 = -2.978385, B1 = 0.2574492;
+  const W = 460, H = 250, x = d3.scaleLinear([0, 34], [44, W - 12]), y = d3.scaleLinear([-0.08, 1.08], [H - 40, 10]);
+  const g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), txt = (a, b, t, k) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 10).attr("width", W - 56).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 10, 20, 30].forEach(t => txt(x(t), H - 23, t, "middle")); [0, 0.5, 1].forEach(t => { txt(38, y(t) + 5, String(t).replace(".", dec), "end"); g.append("line").attr("x1", 44).attr("x2", W - 12).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#e3e8ee"); }); txt((W + 32) / 2, H - 5, "debt (% of income)", "middle");
+  const curve = (a, b, c, ds) => g.append("path").attr("d", d3.line(v => x(v), v => y(P(a, b, v)))(d3.range(0, 34.01, 0.25))).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.8).attr("stroke-dasharray", ds);
+  X.forEach((v, i) => g.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", y(Y[i])).attr("y2", y(P(i0121, i1121, v))).attr("stroke", "#c62828").attr("opacity", 0.35).attr("stroke-width", 1.6));
+  if (bs121) curve(B0, B1, "#59a14f", "7 4"); curve(i0121, i1121, "#f28e2b", null);
+  X.forEach((v, i) => g.append("circle").attr("cx", x(v)).attr("cy", y(Y[i])).attr("r", 5.5).attr("fill", Y[i] ? "#c62828" : "#4e79a7").attr("opacity", 0.65));
+  const l = LL(i0121, i1121), m = LL(B0, B1), row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`, t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = row("Log-likelihood", `<b>${f(l, 2)}</b>`) + row("Largest possible", bs121 ? `${f(m, 2)} &nbsp; (β₀ = ${f(B0, 2)}, β₁ = ${f(B1, 2)})` : l > m - 0.05 ? '<span class="ix-ok">you got it!</span>' : "keep going…") + row("Probability at 15% debt", f(100 * P(i0121, i1121, 15), 0) + "%");
+  return html`<div>${g.node()}<div class="ix-note"><span style="color:#f28e2b">━</span> your curve ${bs121 ? html`&nbsp; <span style="color:#59a14f">╍</span> maximum likelihood` : ""} &nbsp; <span style="color:#c62828">●</span> defaulted &nbsp; <span style="color:#4e79a7">●</span> repaid</div>${t}</div>`;
+}
+```
+:::
+
+We do not use least squares but [maximum likelihood](../maximum-likelihood/index.qmd): we choose the coefficients that make the data we saw most probable,
+
+$$\ell = \sum_i \big[y_i \ln p_i + (1-y_i)\ln(1-p_i)\big].$$
+
+There is no closed formula. The computer finds the maximum by successive approximations.
+
+## The bank's model in R
+
+We add income, in thousands of euros:
+
+```{r}
+#| label: glm
+# 1 = default
+income <- c(31, 55, 120, 25, 38, 16, 23, 64, 29, 100,
+            72, 61, 26, 176, 49, 25, 67, 28, 19, 41)
+debt <- c(17, 6, 3, 10, 4, 2, 5, 10, 16, 9,
+          8, 6, 2, 9, 9, 20, 31, 17, 24, 16)
+default <- c(1, 0, 0, 0, 1, 1, 0, 0, 1, 0,
+             0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+fit <- glm(default ~ income + debt, family = binomial)
+round(coef(summary(fit)), 3)
+```
+
+**Prediction.** For the first customer, with income 31 and debt 17%, the log odds are
+
+$$0.690 - 0.089 \cdot 31 + 0.264 \cdot 17 \approx `r fmm(e1, 1)`,$$
+
+so $p = 1/(1 + e^{-`r fmm(e1, 1)`}) \approx `r fmm(fitted(f0)[1])`$.
+
+## Interpretation: odds ratios
+
+If $x$ increases by 1, the log odds change by $\beta_1$. So the odds are **multiplied** by $e^{\beta_1}$, the **odds ratio**.
+
+- **Debt:** $e^{`r fmm(K[3, 1], 3)`} \approx `r fmm(exp(K[3, 1]))`$. Each extra percentage point of debt, at the same income, raises the odds of default by `r fmt(100 * (exp(K[3, 1]) - 1), 0)`%.
+- **Income:** $e^{`r fmm(K[2, 1], 3)`} \approx `r fmm(exp(K[2, 1]))`$. Each extra thousand euros lowers the odds by `r fmt(100 * (1 - exp(K[2, 1])), 0)`%, but with $p \approx `r fmm(K[2, 4])`$ the evidence is weak.
+
+Careful: odds are not the probability. "30% higher odds" does not mean "30% higher probability".
+
+## From probability to decision
+
+To classify a customer we set a threshold, usually 0.5.
+
+```{r}
+#| label: table
+table(predicted = fitted(fit) > 0.5, actual = default)
+```
+
+Of the 9 customers who defaulted, the model caught 7: **sensitivity** $7/9 \approx 77.8\%$. Of the 11 who repaid, it recognised 10: **specificity** $10/11 \approx 90.9\%$. In both, the denominator is the number in the *actual* category, not in the prediction. Overall 17 of 20 were right, that is, 85%.
+
+::: {.ix-panel}
+::: {.ix-title}
+Move the threshold
+:::
+
+```{ojs}
+//| echo: false
+viewof th121 = Inputs.range([0.02, 0.98], {value: 0.5, step: 0.01, label: "Decision threshold"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", pc = v => Number.isFinite(v) ? (100 * v).toFixed(1).replace(".", dec) + "%" : "–";
+  const I = [31, 55, 120, 25, 38, 16, 23, 64, 29, 100, 72, 61, 26, 176, 49, 25, 67, 28, 19, 41], D = [17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16], Y = [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+  const p = I.map((v, i) => 1 / (1 + Math.exp(-(0.689795839 - 0.089067664 * v + 0.263697759 * D[i])))), c = th121, n = (a, b) => d3.sum(p, (v, i) => (v > c) === a && Y[i] === b ? 1 : 0), TP = n(true, 1), FP = n(true, 0), FN = n(false, 1), TN = n(false, 0);
+  const W = 460, H = 92, x = d3.scaleLinear([0, 1], [16, W - 16]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+  g.append("rect").attr("x", x(c)).attr("y", 8).attr("width", x(1) - x(c)).attr("height", 58).attr("fill", "#c62828").attr("opacity", 0.09); g.append("line").attr("x1", x(0)).attr("x2", x(1)).attr("y1", 66).attr("y2", 66).attr("stroke", "#999"); g.append("line").attr("x1", x(c)).attr("x2", x(c)).attr("y1", 4).attr("y2", 72).attr("stroke", "#f28e2b").attr("stroke-width", 3);
+  [0, 0.25, 0.5, 0.75, 1].forEach(t => g.append("text").attr("x", x(t)).attr("y", 87).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace(".", dec)));
+  p.forEach((v, i) => g.append("circle").attr("cx", x(v)).attr("cy", Y[i] ? 24 : 50).attr("r", 6).attr("fill", Y[i] ? "#c62828" : "#4e79a7").attr("opacity", 0.7));
+  const t = html`<table class="ix-tbl"></table>`, u = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td></td><td>Defaulted</td><td>Repaid</td></tr><tr><td>Predicted: will default</td><td><b>${TP}</b></td><td>${FP}</td></tr><tr><td>Predicted: will repay</td><td>${FN}</td><td><b>${TN}</b></td></tr>`;
+  u.innerHTML = [["Correct predictions", (TP + TN) / 20], ["Sensitivity", TP / (TP + FN)], ["Specificity", TN / (TN + FP)], ["Positive predictive value", TP / (TP + FP)]].map(([a, b]) => `<tr><td>${a}</td><td><b>${pc(b)}</b></td></tr>`).join("");
+  return html`<div>${g.node()}<div class="ix-note"><span style="color:#c62828">●</span> defaulted &nbsp; <span style="color:#4e79a7">●</span> repaid</div>${t}${u}</div>`;
+}
+```
+:::
+
+With a low threshold we catch almost all risky customers, but also turn away reliable ones. The right threshold depends on the cost of each mistake. The [ROC curve](../roc-auc/index.qmd) shows all thresholds at once.
+
+## What to watch out for
+
+- We assessed the model on the **same** data it learned from. On new customers it will probably do worse.
+- 20 observations for two variables are few. The example is for practice, not for real decisions.
+- The independent variables may also be categorical (sex, region). R turns them into 0–1 indicators. Normality is not required.
+- [Multicollinearity](../multiple-regression-multicollinearity/index.qmd) makes interpretation harder here too.
+
+## Summary
+
+- Logistic regression models the log odds linearly.
+- The coefficients are estimated by maximum likelihood.
+- $e^{\beta_j}$: the factor by which the odds change per unit of $x_j$.
+- Classification depends on the threshold, and every threshold trades sensitivity for specificity.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz121 = [
+  {q: 'An odds ratio of 1 means that the variable:', opts: ['is not related to the outcome', 'fully determines the outcome', 'has coefficient 1'], ans: 0, why: 'e^β = 1 when β = 0.'},
+  {q: 'What is the probability when the log odds are 0?', opts: ['0.5', '0', '1'], ans: 0, why: 'The odds are 1, so p = 1 − p.'},
+  {q: 'We raise the threshold from 0.5 to 0.8. What can happen to sensitivity?', opts: ['It drops or stays the same', 'It rises', 'It always becomes zero'], ans: 0, why: 'Fewer customers are labelled positive.'},
+  {q: 'How do the denominators of sensitivity and positive predictive value differ?', opts: ['The first counts the actual positives, the second those predicted positive', 'They do not, they are the same', 'The first counts the whole sample'], ans: 0, why: 'Here they give 7/9 and 7/8 respectively.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz121.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz121.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check121 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** If $p = 0.75$, what are the odds?
+
+```{ojs}
+//| echo: false
+check121(3)
+```
+
+**3.** If $\ln\frac{p}{1-p} = -2 + 0.5x$, what is the probability at $x = 6$?
+
+```{ojs}
+//| echo: false
+check121(1 / (1 + Math.exp(-1)))
+```
+
+**4.** The coefficient of a variable is 0.7. What is the odds ratio?
+
+```{ojs}
+//| echo: false
+check121(Math.exp(0.7))
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.75/0.25 = 3$.
+3. The log odds are 1, so $p = 1/(1 + e^{-1}) \approx 0.731$.
+4. $e^{0.7} \approx 2.01$: the odds roughly double.
+:::
+
+---
+
+**Next article:** *Polynomial regression and the danger of overfitting.*
