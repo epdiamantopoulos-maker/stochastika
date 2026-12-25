@@ -1,0 +1,245 @@
+---
+title: "Recurrent, transient and periodic states"
+description: "Will the chain come back to where it started? Recurrent and transient states, the number of returns, the series criterion and the period, with a random walk simulation."
+date: 2027-05-19
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [recurrent state, transient state, period of a state, random walk, Markov chain, aperiodic chain]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We take a walk on a line, one step right or left each time. Will we pass again through the point where we started? If so, once or infinitely often? And at which times can it happen? The answers sort the states of every [Markov chain](../markov-chains-transition-matrix/index.qmd) into kinds.
+
+## Will there be a return?
+
+Let $f_i$ be the probability that the chain, starting from $i$, ever returns to it:
+
+$$f_i = P(\exists\, n \ge 1 : X_n = i \mid X_0 = i).$$
+
+- If $f_i = 1$, state $i$ is called **recurrent**: the return is certain.
+- If $f_i < 1$, state $i$ is called **transient**: with probability $1 - f_i > 0$ we never see it again.
+
+## How many times?
+
+Each time the chain returns to $i$, by the Markov property it starts afresh: the probability of coming back once more is again $f_i$. If $N_i$ is the number of returns, then
+
+$$P(N_i \ge n \mid X_0 = i) = f_i^{\,n}.$$
+
+- **Recurrent:** $f_i^{\,n} = 1$ for every $n$, so there are **infinitely many** returns.
+- **Transient:** $N_i$ has a [geometric distribution](../geometric-distribution/index.qmd) and there are finitely many returns, $f_i/(1 - f_i)$ on average.
+
+There is no middle ground.
+
+## A criterion using the transition probabilities
+
+The mean number of returns can be computed in another way. Count 1 for every time $n$ at which the chain is at $i$, and take expectations:
+
+$$E(N_i \mid X_0 = i) = \sum_{n=1}^{\infty} p_{ii}^{(n)}.$$
+
+So $i$ is recurrent if and only if $\sum_n p_{ii}^{(n)} = \infty$. The criterion is useful because the $p_{ii}^{(n)}$ are entries of the [powers of the matrix](../chapman-kolmogorov-equation/index.qmd).
+
+## The random walk
+
+On the integers, we go right with probability $p$ and left with $1 - p$. A return to 0 in $2n$ steps means $n$ steps right and $n$ left, so
+
+$$p_{00}^{(2n)} = \binom{2n}{n}\,[p(1-p)]^n.$$
+
+From the known series $\sum_{n \ge 0} \binom{2n}{n}x^n = 1/\sqrt{1 - 4x}$ for $0 \le x < \frac14$, and since $1 - 4p(1-p) = (1 - 2p)^2$, the mean number of returns is
+
+$$\frac{1}{|1 - 2p|} - 1.$$
+
+For $p \ne \frac12$ it is finite, so 0 is **transient**. For $p = \frac12$ it is infinite, so 0 is **recurrent**. Equating it with $f_0/(1 - f_0)$ also gives the probability of return:
+
+$$f_0 = 1 - |1 - 2p|.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Will it come back to zero?
+:::
+
+```{ojs}
+//| echo: false
+viewof pp131 = Inputs.range([0.5, 0.95], {value: 0.6, step: 0.05, label: "Probability p"})
+viewof go131 = Inputs.button("New walks")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), p = pp131; let s = 99 + 7919 * go131;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 200, K = 2000, ret = Array(n + 1).fill(0), back = []; let path;
+  for (let i = 0; i < K; i++) { let x = 0, first = 0, c = 0; const v = [0]; for (let t = 1; t <= n; t++) { x += U() < p ? 1 : -1; if (i === 0) v.push(x); if (x === 0) { c++; if (!first) first = t; } } if (first) ret[first]++; back.push(c); if (i === 0) path = v; }
+  const sim = d3.cumsum(ret).map(v => v / K), th = [0]; let a = 2 * p * (1 - p), F = 0; for (let k = 1; k <= n / 2; k++) { F += a / (2 * k - 1); th.push(F); a *= 2 * (2 * k + 1) / (k + 1) * p * (1 - p); }
+  const lim = 2 * (1 - p), W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), x = d3.scaleLinear([0, n], [48, W - 14]);
+  const base = (g, H, y, tk, fm) => { const T = (u, v, t, h = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t); g.append("rect").attr("x", 48).attr("y", 12).attr("width", W - 62).attr("height", H - 52).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 50, 100, 150, 200].forEach(t => T(x(t), H - 23, t)); tk.forEach(t => T(43, y(t) + 5, fm(t), "end")); T((W + 34) / 2, H - 6, "steps"); };
+  const g1 = svg(190), y1 = d3.scaleLinear([Math.min(-2, d3.min(path)), Math.max(2, d3.max(path))], [150, 14]).nice(); base(g1, 190, y1, y1.ticks(4), t => String(t).replace("-", "−")); g1.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y1(0)).attr("y2", y1(0)).attr("stroke", "#999"); g1.append("path").attr("d", d3.line((v, i) => x(i), v => y1(v))(path)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.6); path.forEach((v, i) => { if (v === 0 && i > 0) g1.append("circle").attr("cx", x(i)).attr("cy", y1(0)).attr("r", 4).attr("fill", "#c62828"); });
+  const g2 = svg(210), y2 = d3.scaleLinear([0, 1.02], [170, 12]); base(g2, 210, y2, [0, 0.5, 1], t => String(t).replace(".", dec)); g2.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y2(lim)).attr("y2", y2(lim)).attr("stroke", "#c62828").attr("stroke-dasharray", "6 4").attr("stroke-width", 1.8); g2.append("path").attr("d", d3.line((v, i) => x(i), v => y2(v)).curve(d3.curveStepAfter)(Array.from(sim))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 3.2); g2.append("path").attr("d", d3.line((v, i) => x(2 * i), v => y2(v))(th)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.4);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Returned by step 200</td><td>${f(sim[n])}</td></tr><tr><td>Probability of return f</td><td><b>${f(lim)}</b></td></tr><tr><td>Mean returns by step 200</td><td>${f(d3.mean(back), 2)}</td></tr><tr><td>Theoretical mean returns</td><td><b>${lim > 0.999 ? "∞" : f(lim / (1 - lim), 2)}</b></td></tr>`;
+  return html`<div><div class="ix-note">One walk. Red points: returns to 0.</div>${g1.node()}<div class="ix-note">Share of walks that have already returned. Orange: 2000 walks. Black: exact value. Red: the limit f.</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+For $p = 0.5$ the curve approaches 1, but **very slowly**: after 200 steps about 6% of the walks have not yet returned. The return is certain, yet the mean waiting time is infinite. This is also why the simulated returns are finite: we stop at 200 steps.
+
+## A property of the class
+
+The states of a [communicating class](../communicating-classes-markov-chains/index.qmd) are **all** recurrent or **all** transient. In a finite chain we can tell by eye:
+
+- **closed** class ⇔ recurrent states,
+- **open** class ⇔ transient states.
+
+Sooner or later we leave an open class, and there is no way back. With infinitely many states the first equivalence fails: the walk with $p = 0.7$ has a single class, which is closed, and yet all its states are transient.
+
+## Period
+
+In the random walk we return to 0 only after an **even** number of steps. In general, the **period** of $i$ is the greatest common divisor of all $n \ge 1$ with $p_{ii}^{(n)} > 0$. If it is 1, the state is called **aperiodic**.
+
+::: {.ix-panel}
+::: {.ix-title}
+After how many steps can we return to 1?
+:::
+
+```{ojs}
+//| echo: false
+viewof cy131 = Inputs.radio(new Map([["1→2→3→4→1", 0], ["1→2→3→4→1, 3→1", 1], ["1↔2, 1↔3", 2], ["1→2→3→4→5→6→1, 4→1", 3]]), {value: 0, label: "Arrows of the chain"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const E = [[[1], [2], [3], [0]], [[1], [2], [3, 0], [0]], [[1, 2], [0], [0]], [[1], [2], [3], [4, 0], [5], [0]]][cy131], ok = []; let S = new Set([0]);
+  for (let n = 1; n <= 24; n++) { S = new Set([...S].flatMap(i => E[i])); if (S.has(0)) ok.push(n); }
+  const gcd = (u, v) => v ? gcd(v, u % v) : u, d = ok.reduce(gcd), b = d3.range(1, 25).map(n => `<span style="display:inline-block;width:2.1em;text-align:center;margin:2px;padding:3px 0;border-radius:5px;border:1px solid ${ok.includes(n) ? "#4e79a7" : "#d5dbe2"};background:${ok.includes(n) ? "#4e79a7" : "#fff"};color:${ok.includes(n) ? "#fff" : "#6b7785"}">${n}</span>`).join("");
+  const o = html`<div></div>`; o.innerHTML = `<div class="ix-note">Blue: number of steps n after which a return from 1 to 1 is possible.</div><div style="margin:6px 0">${b}</div><div>Greatest common divisor: <b>${d}</b>. ${d > 1 ? "State 1 is periodic." : "State 1 is aperiodic."}</div>`; return o;
+}
+```
+:::
+
+In the second chain the shortcut 3 → 1 allows returns in 3 or 4 steps. The gcd becomes 1, and from some point on **every** number of steps is possible. Look at the last one too: we cannot return in 2 steps, and yet the period is 2, because gcd(4, 6) = 2.
+
+The period, too, is the same for the whole class. If some state of a class has $p_{ii} > 0$, the entire class is aperiodic.
+
+## A check with R
+
+```{r}
+#| label: returns
+set.seed(4)
+returns <- function(p, n = 1000) {
+  x <- cumsum(sample(c(1, -1), n, TRUE, c(p, 1 - p)))
+  sum(x == 0)
+}
+sim <- replicate(4000, returns(0.7))
+c(returned = mean(sim > 0), mean_returns = mean(sim))
+c(f = 2 * 0.3, expected = 0.6 / 0.4)
+```
+
+The first line of results is the simulation with $p = 0.7$, the second is the theory.
+
+## Summary
+
+- Recurrent: $f_i = 1$, infinitely many returns. Transient: $f_i < 1$, finitely many.
+- Criterion: recurrent ⇔ $\sum_n p_{ii}^{(n)} = \infty$.
+- In a finite chain: recurrent ⇔ belongs to a closed class.
+- Period: the gcd of the possible return times, the same throughout the class.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz131 = [
+  {q: 'An absorbing state is:', opts: ['recurrent and aperiodic', 'transient', 'periodic with period 2'], ans: 0, why: 'The chain is there again at the next step, with probability 1.'},
+  {q: 'From i the chain ever returns with probability 0.99. Will it visit i infinitely often?', opts: ['No, the returns are finite in number', 'Yes, since 0.99 is almost 1', 'It depends on the period'], ans: 0, why: 'P(N ≥ n) = 0.99ⁿ, which tends to 0. On average there are 99 returns.'},
+  {q: 'The states of a finite irreducible chain are:', opts: ['all recurrent', 'all transient', 'some of each kind'], ans: 0, why: 'It has a single class, which is necessarily closed.'},
+  {q: 'An irreducible chain has p₃₃ = 0.1. What is the period of state 1?', opts: ['1', '3', 'Not enough information'], ans: 0, why: 'State 3 has period 1 and all states of the class share the same period.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz131.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz131.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check131 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** For some state $f_i = 0.8$. How many returns do we expect on average?
+
+```{ojs}
+//| echo: false
+check131(4)
+```
+
+**3.** For the same state, what is the probability of at least 3 returns?
+
+```{ojs}
+//| echo: false
+check131(0.512)
+```
+
+**4.** A random walk has $p = 0.9$. What is the probability that it ever passes through its starting point again?
+
+```{ojs}
+//| echo: false
+check131(0.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.8/0.2 = 4$.
+3. $0.8^3 = 0.512$.
+4. $1 - |1 - 1.8| = 0.2$.
+:::
+
+---
+
+**Next article:** *Absorbing chains and the fundamental matrix.*
