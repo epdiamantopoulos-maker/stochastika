@@ -1,0 +1,265 @@
+---
+title: "Έλεγχοι και διαστήματα για τους συντελεστές: t, F και διαστήματα εμπιστοσύνης"
+description: "Πόσο βέβαιη είναι η κλίση που βρήκαμε; Τυπικά σφάλματα, έλεγχος t, διαστήματα εμπιστοσύνης και έλεγχος F στην απλή παλινδρόμηση, με προσομοίωση και R."
+date: 2027-04-26
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, Έλεγχος υποθέσεων, R, Διαδραστικό]
+keywords: [τυπικό σφάλμα κλίσης, έλεγχος t παλινδρόμηση, έλεγχος F, διάστημα εμπιστοσύνης συντελεστή, confint, διάστημα πρόβλεψης]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+test0 <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams0 <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+f0 <- lm(exams0 ~ test0); K <- summary(f0)$coefficients
+ci <- confint(f0); sg <- sigma(f0); tq <- qt(0.975, 8)
+```
+
+Με 10 φοιτητές βρήκαμε κλίση `r fmt(K[2, 1])`. Με άλλους 10 θα βρίσκαμε άλλη. Μήπως η πραγματική κλίση είναι μηδέν και είδαμε απλώς μια σύμπτωση; Για να απαντήσουμε, πρέπει να ξέρουμε πόσο αλλάζει η κλίση από δείγμα σε δείγμα.
+
+## Το μοντέλο και οι υποθέσεις του
+
+Υποθέτουμε ότι
+
+$$Y_i = \alpha + \beta x_i + \varepsilon_i, \qquad \varepsilon_i \sim N(0, \sigma^2),$$
+
+με ανεξάρτητα σφάλματα και **ίδια** διακύμανση $\sigma^2$. Τα $\alpha, \beta$ είναι άγνωστοι αριθμοί, ενώ τα $\hat\alpha, \hat\beta$ είναι εκτιμήσεις από το δείγμα. Τις υποθέσεις τις ελέγχουμε με τα [υπόλοιπα](../r-squared-residuals/index.qmd).
+
+Τη διακύμανση των σφαλμάτων την εκτιμά το
+
+$$\hat\sigma^2 = \frac{\text{RSS}}{n-2}.$$
+
+Διαιρούμε με $n-2$ γιατί εκτιμήσαμε ήδη δύο παραμέτρους.
+
+## Τυπικά σφάλματα
+
+Αν $S_{xx} = \sum (x_i - \bar x)^2$, τότε
+
+$$SE(\hat\beta) = \frac{\hat\sigma}{\sqrt{S_{xx}}},$$
+
+$$SE(\hat\alpha) = SE(\hat\beta)\,\sqrt{\tfrac1n\textstyle\sum x_i^2}.$$
+
+Η κλίση εκτιμάται ακριβέστερα όταν τα σφάλματα είναι μικρά, το δείγμα μεγάλο και τα $x$ **απλωμένα**. Αν σχεδιάζετε εσείς το πείραμα, μη μετράτε σε στενό εύρος.
+
+## Έλεγχος t και διάστημα εμπιστοσύνης
+
+Κάτω από τις υποθέσεις του μοντέλου,
+
+$$\frac{\hat\beta - \beta}{SE(\hat\beta)} \sim t(n-2).$$
+
+Για την $H_0: \beta = 0$ υπολογίζουμε $t_0 = \hat\beta/SE(\hat\beta)$, και το 95% διάστημα εμπιστοσύνης είναι $\hat\beta \pm t_{n-2;\,0{,}025}\,SE(\hat\beta)$. Όπως σε κάθε [ζευγάρι ελέγχου και διαστήματος](../tests-and-confidence-intervals/index.qmd), το διάστημα περιέχει το 0 ακριβώς όταν δεν απορρίπτουμε στο 5%.
+
+**Παράδειγμα.** Για τους 10 φοιτητές $S_{xx} = 68$ και $\text{RSS} \approx `r fmm(deviance(f0))`$, οπότε
+
+$$\hat\sigma = \sqrt{`r fmm(deviance(f0))`/8} \approx `r fmm(sg, 3)`,$$
+
+$$SE(\hat\beta) = \frac{`r fmm(sg, 3)`}{\sqrt{68}} \approx `r fmm(K[2, 2], 3)`,$$
+
+$$t_0 = \frac{`r fmm(K[2, 1], 3)`}{`r fmm(K[2, 2], 3)`} \approx `r fmm(K[2, 3])`.$$
+
+Με 8 βαθμούς ελευθερίας $p \approx `r fmm(K[2, 4], 3)`$: απορρίπτουμε την $H_0$. Το διάστημα είναι $`r fmm(K[2, 1], 3)` \pm `r fmm(tq, 3)` \cdot `r fmm(K[2, 2], 3)`$, δηλαδή από `r fmt(ci[2, 1])` έως `r fmt(ci[2, 2])`. Η κλίση είναι θετική, αλλά με 10 φοιτητές δεν ξέρουμε αν είναι μικρή ή σχεδόν 1.
+
+## Τι θα γινόταν με άλλα δείγματα
+
+Εδώ γνωρίζουμε την αλήθεια (πορτοκαλί) και παίρνουμε 1000 δείγματα. Στα σχήματα βλέπετε τα πρώτα 50.
+
+::: {.ix-panel}
+::: {.ix-title}
+Χίλια δείγματα, χίλιες ευθείες
+:::
+
+```{ojs}
+//| echo: false
+viewof sl116 = Inputs.range([0, 1], {value: 0.5, step: 0.05, label: "Πραγματική κλίση β"})
+viewof sg116 = Inputs.range([0.5, 4], {value: 1.5, step: 0.1, label: "Τυπική απόκλιση σ"})
+viewof nn116 = Inputs.range([5, 60], {value: 10, step: 1, label: "Μέγεθος δείγματος n"})
+viewof sd116 = Inputs.button("Νέα 1000 δείγματα", {value: 1, reduce: v => v + 1})
+```
+
+```{ojs}
+//| echo: false
+{
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  // κανονικοποιημένη ατελής συνάρτηση βήτα, με συνεχές κλάσμα
+  const ibeta = (x, a, b) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - ibeta(1 - x, b, a);
+    const front = Math.exp(lgam(a + b) - lgam(a) - lgam(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    let f = 1, c = 1, d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const m = Math.floor(i / 2);
+      const num = i === 0 ? 1 : i % 2 === 0 ? m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)) : -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1));
+      d = 1 + num * d; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d;
+      c = 1 + num / c; if (Math.abs(c) < 1e-30) c = 1e-30;
+      f *= c * d; if (i > 0 && Math.abs(1 - c * d) < 1e-12) break;
+    }
+    return front * (f - 1);
+  };
+  const dec = ",", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  let s = 104729 * sd116 + 7; const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = nn116, X = d3.range(n).map(i => 1 + 9 * i / (n - 1)), mx = d3.mean(X), sxx = d3.sum(X, v => (v - mx) ** 2);
+  // κρίσιμη τιμή t(n-2; 0,025) με διχοτόμηση
+  const p2 = t => ibeta((n - 2) / (n - 2 + t * t), (n - 2) / 2, 0.5); let lo = 0, hi = 60; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (p2(m) > 0.05) lo = m; else hi = m; } const tc = (lo + hi) / 2;
+  const K = 1000, B = d3.range(K).map(() => { const Y = X.map(v => 4 + sl116 * v + sg116 * Z()), my = d3.mean(Y), q = d3.sum(X, (v, i) => (v - mx) * (Y[i] - my)) / sxx, p = my - q * mx;
+    const se = Math.sqrt(d3.sum(X, (v, i) => (Y[i] - p - q * v) ** 2) / (n - 2) / sxx); return {p, q, lo: q - tc * se, hi: q + tc * se}; });
+  const hit = B.filter(d => d.lo <= sl116 && sl116 <= d.hi).length / K, rej = B.filter(d => d.lo > 0 || d.hi < 0).length / K;
+  const W = 340, H = 270, S = () => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 250px").style("min-width", "0").style("max-width", "440px");
+  const txt = (g, a, b, t, k = "middle", c = "#666") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "13px sans-serif").attr("fill", c).text(t);
+  const g1 = S(), x = d3.scaleLinear([0, 11], [34, W - 8]), y = d3.scaleLinear([0, 16], [H - 26, 28]);
+  txt(g1, 34, 18, "Ευθείες 50 δειγμάτων", "start", "#222"); g1.append("clipPath").attr("id", "ca116").append("rect").attr("x", 34).attr("y", 28).attr("width", W - 42).attr("height", H - 54);
+  g1.append("rect").attr("x", 34).attr("y", 28).attr("width", W - 42).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 5, 10].forEach(v => txt(g1, x(v), H - 8, v)); [0, 5, 10, 15].forEach(v => txt(g1, 29, y(v) + 5, v, "end"));
+  const c1 = g1.append("g").attr("clip-path", "url(#ca116)");
+  B.slice(0, 50).forEach(d => c1.append("line").attr("x1", x(0)).attr("x2", x(11)).attr("y1", y(d.p)).attr("y2", y(d.p + 11 * d.q)).attr("stroke", "#4e79a7").attr("opacity", 0.3));
+  c1.append("line").attr("x1", x(0)).attr("x2", x(11)).attr("y1", y(4)).attr("y2", y(4 + 11 * sl116)).attr("stroke", "#f28e2b").attr("stroke-width", 3);
+  const g2 = S(), L = B.slice(0, 50), u = d3.scaleLinear([Math.min(-0.1, d3.min(L, d => d.lo)), Math.max(0.1, d3.max(L, d => d.hi))], [12, W - 12]);
+  txt(g2, 12, 18, "95% διαστήματα για την κλίση", "start", "#222"); u.ticks(5).forEach(v => txt(g2, u(v), H - 8, String(v).replace(".", dec).replace("-", "−")));
+  g2.append("line").attr("x1", u(0)).attr("x2", u(0)).attr("y1", 28).attr("y2", H - 26).attr("stroke", "#999").attr("stroke-dasharray", "4 3");
+  L.forEach((d, i) => { const h = 31 + i * (H - 60) / 49, ok = d.lo <= sl116 && sl116 <= d.hi; g2.append("line").attr("x1", u(d.lo)).attr("x2", u(d.hi)).attr("y1", h).attr("y2", h).attr("stroke", ok ? "#4e79a7" : "#c62828").attr("stroke-width", 2.4); });
+  g2.append("line").attr("x1", u(sl116)).attr("x2", u(sl116)).attr("y1", 28).attr("y2", H - 26).attr("stroke", "#f28e2b").attr("stroke-width", 2.4);
+  const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`, tb = html`<table class="ix-tbl"></table>`;
+  tb.innerHTML = row("Μέσος όρος των κλίσεων", f(d3.mean(B, d => d.q), 3)) + row("Τυπική απόκλιση των κλίσεων", f(d3.deviation(B, d => d.q), 3)) + row("Θεωρητική τιμή σ/√Sxx", f(sg116 / Math.sqrt(sxx), 3)) + row("Διαστήματα που περιέχουν το β", `<b>${f(100 * hit, 1)}%</b>`) + row(sl116 === 0 ? "Λανθασμένες απορρίψεις της β = 0" : "Απορρίψεις της β = 0 (ισχύς)", `<b>${f(100 * rej, 1)}%</b>`);
+  return html`<div><div style="display:flex;flex-wrap:wrap;gap:8px">${g1.node()}${g2.node()}</div><div class="ix-note">Πορτοκαλί: η αλήθεια. Κόκκινα: διαστήματα που αστοχούν. Διακεκομμένη: κλίση 0.</div>${tb}</div>`;
+}
+```
+:::
+
+- Το ποσοστό κάλυψης μένει κοντά στο 95%, όποιες τιμές κι αν διαλέξετε.
+- Βάλτε πραγματική κλίση 0: απορρίπτουμε λανθασμένα περίπου στο 5% των δειγμάτων.
+- Με κλίση 0,5 μεγαλώστε το σφάλμα: η [ισχύς](../type-i-ii-errors-power/index.qmd) πέφτει. Μεγαλώστε και το $n$ για να την ανακτήσετε.
+
+## Ο έλεγχος F
+
+Ο έλεγχος F συγκρίνει δύο μοντέλα: την ευθεία και την απλή πρόβλεψη με τον μέσο όρο. Αν $\beta = 0$, το δεύτερο αρκεί.
+
+$$F_0 = \frac{\text{ESS}/1}{\text{RSS}/(n-2)}$$
+
+Όταν $\beta = 0$, το $F_0$ ακολουθεί την κατανομή $F(1,\ n-2)$.
+
+Η μηδενική υπόθεση είναι $H_0: \beta = 0$, **όχι** $\alpha = \beta = 0$: ο σταθερός όρος υπάρχει και στα δύο μοντέλα. Στην απλή παλινδρόμηση $F_0 = t_0^2$ και οι δύο έλεγχοι δίνουν την ίδια τιμή p: εδώ $`r fmm(K[2, 3], 3)`^2 \approx `r fmm(K[2, 3]^2)`$. Ο έλεγχος F γίνεται χρήσιμος όταν έχουμε πολλές μεταβλητές, γιατί τις ελέγχει όλες μαζί.
+
+```{r}
+#| label: inference
+test <- c(4, 4, 7, 8, 8, 2, 9, 10, 5, 3)
+exams <- c(7, 6, 9, 10, 7, 5, 8, 9, 4, 5)
+fit <- lm(exams ~ test)
+confint(fit)
+anova(fit)
+```
+
+## Μέσος όρος ή ένας φοιτητής;
+
+Για $x = x_0$ υπάρχουν δύο διαστήματα γύρω από το $\hat y_0$, με τυπικά σφάλματα:
+
+- για τον **μέσο** όλων με $x_0$: $\hat\sigma\sqrt{\frac1n + \frac{(x_0-\bar x)^2}{S_{xx}}}$,
+- για **μία νέα** παρατήρηση: $\hat\sigma\sqrt{1 + \frac1n + \frac{(x_0-\bar x)^2}{S_{xx}}}$.
+
+Και τα δύο στενεύουν κοντά στο $\bar x$. Όσο μεγαλώνει το δείγμα, το πρώτο τείνει στο 0. Το δεύτερο δεν μπορεί να πέσει κάτω από το $\sigma$: κάθε άνθρωπος έχει τη δική του απόκλιση.
+
+## Σύνοψη
+
+- $\hat\sigma^2 = \text{RSS}/(n-2)$ και $SE(\hat\beta) = \hat\sigma/\sqrt{S_{xx}}$.
+- Ο έλεγχος t και το διάστημα χρησιμοποιούν την $t(n-2)$.
+- Στην απλή παλινδρόμηση $F_0 = t_0^2$, με $H_0: \beta = 0$.
+- Το διάστημα πρόβλεψης είναι πάντα φαρδύτερο από το διάστημα για τον μέσο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz116 = [
+  {q: 'Το 95% διάστημα της κλίσης είναι από −0,1 έως 0,9. Τι κάνουμε με την H₀: β = 0 στο 5%;', opts: ['Δεν την απορρίπτουμε', 'Την απορρίπτουμε', 'Αποδείξαμε ότι ισχύει'], ans: 0, why: 'Το 0 είναι μέσα στο διάστημα. Αυτό δεν αποδεικνύει ότι β = 0.'},
+  {q: 'Ποια αλλαγή μικραίνει το τυπικό σφάλμα της κλίσης;', opts: ['Να απλώσουμε τα x', 'Να μετρήσουμε κοντά στο x̄', 'Να μειώσουμε το n'], ans: 0, why: 'Μεγαλώνει το Sxx στον παρονομαστή.'},
+  {q: 'Ποια υπόθεση ελέγχει ο έλεγχος F της απλής παλινδρόμησης;', opts: ['β = 0', 'α = 0', 'α = β = 0'], ans: 0, why: 'Συγκρίνει την ευθεία με το μοντέλο που έχει μόνο σταθερό όρο.'},
+  {q: 'Με τεράστιο δείγμα, το διάστημα πρόβλεψης για ένα νέο άτομο:', opts: ['δεν μηδενίζεται', 'μηδενίζεται', 'γίνεται στενότερο από το διάστημα του μέσου'], ans: 0, why: 'Μένει η φυσική διασπορά σ των ατόμων.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz116.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz116.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check116 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Σε δείγμα $n = 12$ βρήκαμε $\hat\beta = 2$ και $SE(\hat\beta) = 0{,}5$. Δίνεται $t_{10;\,0{,}025} = 2{,}228$.
+
+**2.** Πόσο είναι το $t_0$ για την $H_0: \beta = 0$;
+
+```{ojs}
+//| echo: false
+check116(4)
+```
+
+**3.** Ποιο είναι το άνω άκρο του 95% διαστήματος εμπιστοσύνης;
+
+```{ojs}
+//| echo: false
+check116(3.114)
+```
+
+**4.** Πόσο είναι το $F_0$;
+
+```{ojs}
+//| echo: false
+check116(16)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2/0{,}5 = 4$.
+3. $2 + 2{,}228 \cdot 0{,}5 = 3{,}114$.
+4. $t_0^2 = 16$, με 1 και 10 βαθμούς ελευθερίας.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η γραμμική παλινδρόμηση με πίνακες.*

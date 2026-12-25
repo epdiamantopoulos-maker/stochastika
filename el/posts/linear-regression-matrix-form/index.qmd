@@ -1,0 +1,244 @@
+---
+title: "Η γραμμική παλινδρόμηση με πίνακες"
+description: "Οι κανονικές εξισώσεις σε μία γραμμή: πίνακας σχεδιασμού, ο τύπος (X′X)⁻¹X′Y, ο πίνακας H ως προβολή και η διακύμανση των συντελεστών, με υπολογιστή πινάκων και R."
+date: 2027-04-27
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [παλινδρόμηση με πίνακες, πίνακας σχεδιασμού, κανονικές εξισώσεις, hat matrix, προβολή, ελάχιστα τετράγωνα γραμμική άλγεβρα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Με μία μεταβλητή λύσαμε ένα [σύστημα $2 \times 2$](../least-squares-normal-equations/index.qmd). Με δέκα μεταβλητές θα χρειαζόμασταν σύστημα $11 \times 11$ και ατελείωτα αθροίσματα. Με πίνακες ο τύπος είναι ο ίδιος και στις δύο περιπτώσεις, και χωράει σε μία γραμμή.
+
+## Το μοντέλο σε μία εξίσωση
+
+Γράφουμε $\beta_0$ για τον σταθερό όρο και $\beta_1$ για την κλίση. Οι $n$ εξισώσεις $y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$ γίνονται
+
+$$\mathbf{Y} = \mathbf{X}\boldsymbol\beta + \boldsymbol\varepsilon,$$
+
+όπου
+
+$$\mathbf{Y} = \begin{bmatrix} y_1 \\ \vdots \\ y_n \end{bmatrix}, \quad \mathbf{X} = \begin{bmatrix} 1 & x_1 \\ \vdots & \vdots \\ 1 & x_n \end{bmatrix},$$
+
+$$\boldsymbol\beta = \begin{bmatrix} \beta_0 \\ \beta_1 \end{bmatrix}.$$
+
+Ο $\mathbf{X}$ λέγεται **πίνακας σχεδιασμού** (design matrix). Η στήλη με τις μονάδες αντιστοιχεί στον σταθερό όρο.
+
+## Η λύση
+
+Το άθροισμα τετραγώνων των σφαλμάτων είναι
+
+$$S(\boldsymbol\beta) = (\mathbf{Y} - \mathbf{X}\boldsymbol\beta)'(\mathbf{Y} - \mathbf{X}\boldsymbol\beta).$$
+
+Κάνουμε τις πράξεις. Οι δύο μεσαίοι όροι είναι αριθμοί, ο ένας ανάστροφος του άλλου, άρα ίσοι:
+
+$$S(\boldsymbol\beta) = \mathbf{Y}'\mathbf{Y} - 2\boldsymbol\beta'\mathbf{X}'\mathbf{Y} + \boldsymbol\beta'\mathbf{X}'\mathbf{X}\boldsymbol\beta.$$
+
+Μηδενίζουμε την παράγωγο ως προς το διάνυσμα $\boldsymbol\beta$,
+
+$$-2\mathbf{X}'\mathbf{Y} + 2\mathbf{X}'\mathbf{X}\boldsymbol\beta = \mathbf{0},$$
+
+και παίρνουμε τις **κανονικές εξισώσεις** $\mathbf{X}'\mathbf{X}\hat{\boldsymbol\beta} = \mathbf{X}'\mathbf{Y}$. Αν ο $\mathbf{X}'\mathbf{X}$ αντιστρέφεται,
+
+$$\boxed{\ \hat{\boldsymbol\beta} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}\ }$$
+
+## Παράδειγμα
+
+Για τα σημεία $(1,3)$, $(2,5)$, $(3,10)$:
+
+$$\mathbf{X}'\mathbf{X} = \begin{bmatrix} 3 & 6 \\ 6 & 14 \end{bmatrix}, \qquad \mathbf{X}'\mathbf{Y} = \begin{bmatrix} 18 \\ 43 \end{bmatrix}.$$
+
+Στον πρώτο πίνακα βλέπουμε τα $n$, $\sum x_i$, $\sum x_i^2$ και στον δεύτερο τα $\sum y_i$, $\sum x_i y_i$. Η ορίζουσα είναι $3 \cdot 14 - 6^2 = 6$, οπότε
+
+$$\hat{\boldsymbol\beta} = \frac16\begin{bmatrix} 14 & -6 \\ -6 & 3 \end{bmatrix}\begin{bmatrix} 18 \\ 43 \end{bmatrix} = \begin{bmatrix} -1 \\ 3{,}5 \end{bmatrix}.$$
+
+Βρήκαμε πάλι την ευθεία $\hat y = -1 + 3{,}5x$.
+
+## Βήμα-βήμα με δικά σας δεδομένα
+
+Γράψτε από 2 έως 6 ζεύγη και προχωρήστε με τον δείκτη των βημάτων.
+
+::: {.ix-panel}
+::: {.ix-title}
+Υπολογιστής πινάκων
+:::
+
+```{ojs}
+//| echo: false
+viewof xs117 = Inputs.text({label: "x", value: "1 2 3", width: 220})
+viewof ys117 = Inputs.text({label: "y", value: "3 5 10", width: 220})
+viewof st117 = Inputs.range([1, 6], {value: 1, step: 1, label: "Βήμα"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => { const r = Math.abs(v) < 5e-9 ? 0 : v; return (Math.abs(r - Math.round(r)) < 1e-9 ? String(Math.round(r)) : r.toFixed(3)).replace(".", dec).replace("-", "−"); };
+  const parse = s => s.trim().split(/[\s;]+/).filter(t => t !== "").map(t => Number(t.replace(/,$/, "").replace(",", ".").replace("−", "-"))), X = parse(xs117), Y = parse(ys117), bad = t => html`<div class="ix-note">${t}</div>`;
+  if ([...X, ...Y].some(v => !Number.isFinite(v)) || X.length !== Y.length) return bad("Τα x και y πρέπει να είναι αριθμοί, ισάριθμοι, χωρισμένοι με κενά.");
+  const n = X.length; if (n < 2 || n > 6) return bad("Γράψτε από 2 έως 6 ζεύγη.");
+  const sx = d3.sum(X), sq = d3.sum(X, v => v * v), sy = d3.sum(Y), sp = d3.sum(X, (v, i) => v * Y[i]), D = n * sq - sx * sx;
+  const M = (A, name, tint) => { const mxv = d3.max(A.flat(), Math.abs) || 1; const t = html`<table style="border-left:2px solid #333;border-right:2px solid #333;border-radius:6px;border-collapse:separate;border-spacing:0;margin:0"></table>`;
+    A.forEach(r => { const tr = document.createElement("tr"); r.forEach(v => { const td = document.createElement("td"); td.textContent = f(v); td.style.cssText = `padding:2px 9px;text-align:right;border:0;${tint ? `background:rgba(${v < 0 ? "242,142,43" : "78,121,167"},${0.55 * Math.abs(v) / mxv})` : ""}`; tr.append(td); }); t.append(tr); });
+    return html`<div style="display:inline-flex;align-items:center;gap:6px;margin:4px 14px 4px 0"><i>${name}</i> = ${t}</div>`; };
+  const col = v => v.map(d => [d]), step = (k, t, ...m) => st117 >= k ? html`<div style="padding:6px 0;border-top:1px solid #e3e8ee"><div><b>${k}.</b> ${t}</div><div style="overflow-x:auto">${m}</div></div>` : "";
+  if (Math.abs(D) < 1e-9) return html`<div>${step(1, "Ο πίνακας σχεδιασμού και το διάνυσμα των τιμών.", M(X.map(v => [1, v]), "X"), M(col(Y), "Y"))}${step(2, "Τα δύο γινόμενα.", M([[n, sx], [sx, sq]], "X′X"), M(col([sy, sp]), "X′Y"))}${bad("Η ορίζουσα του X′X είναι 0: ο πίνακας δεν αντιστρέφεται.")}</div>`;
+  const I = [[sq / D, -sx / D], [-sx / D, n / D]], b0 = (sq * sy - sx * sp) / D, b1 = (n * sp - sx * sy) / D, h = X.map(u => X.map(v => (sq - sx * (u + v) + n * u * v) / D)), fit = X.map(v => b0 + b1 * v);
+  return html`<div>${step(1, "Ο πίνακας σχεδιασμού και το διάνυσμα των τιμών.", M(X.map(v => [1, v]), "X"), M(col(Y), "Y"))}${step(2, "Τα δύο γινόμενα.", M([[n, sx], [sx, sq]], "X′X"), M(col([sy, sp]), "X′Y"))}
+    ${step(3, `Ο αντίστροφος. Ορίζουσα: ${f(D)}.`, M(I, "(X′X)⁻¹"))}${step(4, `Οι συντελεστές: ŷ = ${f(b0)} ${b1 < 0 ? "−" : "+"} ${f(Math.abs(b1))}x`, M(col([b0, b1]), "(X′X)⁻¹X′Y"))}
+    ${step(5, `Ο πίνακας H (μπλε: θετικά, πορτοκαλί: αρνητικά). Άθροισμα διαγωνίου: ${f(d3.sum(h, (r, i) => r[i]))}.`, M(h, "H", true))}${step(6, "Προβλέψεις και υπόλοιπα.", M(col(fit), "Ŷ = HY"), M(col(Y.map((v, i) => v - fit[i])), "e = Y − Ŷ"))}</div>`;
+}
+```
+:::
+
+Δοκιμάστε $x$: 2 2 2. Ο $\mathbf{X}'\mathbf{X}$ έχει ορίζουσα 0 και η κλίση δεν ορίζεται, γιατί η δεύτερη στήλη του $\mathbf{X}$ είναι πολλαπλάσιο της πρώτης. Το ίδιο πρόβλημα θα συναντήσουμε στην πολλαπλή παλινδρόμηση με το όνομα **συγγραμμικότητα**.
+
+## Ο πίνακας που βάζει το καπέλο
+
+Οι προβλέψεις είναι
+
+$$\hat{\mathbf{Y}} = \mathbf{X}\hat{\boldsymbol\beta} = \underbrace{\mathbf{X}(\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'}_{\mathbf{H}}\,\mathbf{Y}.$$
+
+Ο $\mathbf{H}$ λέγεται hat matrix, γιατί μετατρέπει το $\mathbf{Y}$ σε $\hat{\mathbf{Y}}$.
+
+- Είναι **συμμετρικός** και **ταυτοδύναμος**: $\mathbf{H}' = \mathbf{H}$ και $\mathbf{H}^2 = \mathbf{H}$.
+- Το στοιχείο $h_{ij}$ λέει πόσο αλλάζει η πρόβλεψη $\hat y_i$ αν το $y_j$ αυξηθεί κατά 1.
+- Τα διαγώνια στοιχεία $h_{ii}$ είναι οι [μοχλεύσεις](../r-squared-residuals/index.qmd), και το άθροισμά τους ισούται με το πλήθος των συντελεστών, εδώ 2.
+
+**Γεωμετρικά**, το $\mathbf{Y}$ είναι ένα σημείο του $\mathbb{R}^n$ και ο $\mathbf{H}$ το **προβάλλει κάθετα** στο επίπεδο που παράγουν οι στήλες του $\mathbf{X}$. Η προβολή είναι το κοντινότερο σημείο του επιπέδου, δηλαδή τα ελάχιστα τετράγωνα. Τα υπόλοιπα είναι κάθετα στο επίπεδο: $\mathbf{X}'\mathbf{e} = \mathbf{0}$, που είναι ακριβώς οι κανονικές εξισώσεις. Η σχέση TSS = ESS + RSS είναι το Πυθαγόρειο θεώρημα.
+
+## Διακύμανση των συντελεστών
+
+Αν τα σφάλματα είναι ασυσχέτιστα με διακύμανση $\sigma^2$, τότε
+
+$$\operatorname{Var}(\hat{\boldsymbol\beta}) = \sigma^2(\mathbf{X}'\mathbf{X})^{-1}.$$
+
+Στη διαγώνιο βρίσκονται οι διακυμάνσεις των $\hat\beta_0, \hat\beta_1$. Οι ρίζες τους, με $\hat\sigma^2$ στη θέση του $\sigma^2$, είναι τα [τυπικά σφάλματα](../regression-inference-t-f-tests/index.qmd) που τυπώνει η R.
+
+```{r}
+#| label: matrices
+x <- c(1, 2, 3)
+y <- c(3, 5, 10)
+X <- cbind(1, x)
+XtX <- t(X) %*% X
+solve(XtX, t(X) %*% y)
+H <- X %*% solve(XtX) %*% t(X)
+round(H, 3)
+```
+
+```{r}
+#| label: check-lm
+fit <- lm(y ~ x)
+s2 <- sum(resid(fit)^2) / (3 - 2)
+all.equal(unname(vcov(fit)), unname(s2 * solve(XtX)))
+```
+
+Στην πράξη η `lm()` δεν αντιστρέφει τον $\mathbf{X}'\mathbf{X}$. Χρησιμοποιεί την παραγοντοποίηση QR, που δίνει το ίδιο αποτέλεσμα με μικρότερα σφάλματα στρογγύλευσης.
+
+## Σύνοψη
+
+- $\hat{\boldsymbol\beta} = (\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{Y}$, για οποιοδήποτε πλήθος μεταβλητών.
+- Χρειάζεται οι στήλες του $\mathbf{X}$ να είναι γραμμικά ανεξάρτητες.
+- Ο $\mathbf{H}$ προβάλλει κάθετα το $\mathbf{Y}$ στον χώρο των στηλών του $\mathbf{X}$.
+- $\operatorname{Var}(\hat{\boldsymbol\beta}) = \sigma^2(\mathbf{X}'\mathbf{X})^{-1}$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz117 = [
+  {q: 'Έχουμε 50 παρατηρήσεις και μία μεταβλητή x, με σταθερό όρο. Ποιες είναι οι διαστάσεις του X;', opts: ['50 × 2', '2 × 50', '50 × 1'], ans: 0, why: 'Μία γραμμή ανά παρατήρηση, και δύο στήλες: οι μονάδες και το x.'},
+  {q: 'Τι θα συμβεί αν παραλείψουμε τη στήλη με τις μονάδες;', opts: ['Η ευθεία θα περνά υποχρεωτικά από το (0, 0)', 'Δεν αλλάζει τίποτα', 'Η κλίση γίνεται 0'], ans: 0, why: 'Χωρίς σταθερό όρο το μοντέλο είναι y = βx.'},
+  {q: 'Γιατί ισχύει H² = H;', opts: ['Η προβολή ενός ήδη προβεβλημένου σημείου είναι το ίδιο σημείο', 'Γιατί ο H είναι ο μοναδιαίος', 'Γιατί ο H έχει ορίζουσα 1'], ans: 0, why: 'Η δεύτερη προβολή δεν αλλάζει κάτι.'},
+  {q: 'Ποιο γινόμενο είναι πάντα το μηδενικό διάνυσμα;', opts: ['X′e', 'X′Y', 'HY'], ans: 0, why: 'Τα υπόλοιπα είναι κάθετα σε κάθε στήλη του X.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz117.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz117.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check117 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τέσσερα σημεία με $x = 1, 2, 3, 4$ βρήκαμε $\mathbf{X}'\mathbf{Y} = \begin{bmatrix} 20 \\ 57 \end{bmatrix}$.
+
+**2.** Πόση είναι η ορίζουσα του $\mathbf{X}'\mathbf{X}$;
+
+```{ojs}
+//| echo: false
+check117(20)
+```
+
+**3.** Πόση είναι η κλίση $\hat\beta_1$;
+
+```{ojs}
+//| echo: false
+check117(1.4)
+```
+
+**4.** Σε ένα μοντέλο με σταθερό όρο και 3 μεταβλητές, πόσο είναι το άθροισμα των διαγώνιων στοιχείων του $\mathbf{H}$;
+
+```{ojs}
+//| echo: false
+check117(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\mathbf{X}'\mathbf{X} = \begin{bmatrix} 4 & 10 \\ 10 & 30 \end{bmatrix}$, με ορίζουσα $120 - 100 = 20$.
+3. Η δεύτερη γραμμή του αντιστρόφου είναι $\frac{1}{20}[-10 \;\; 4]$, άρα $\hat\beta_1 = (-200 + 228)/20 = 1{,}4$.
+4. Όσοι και οι συντελεστές: $3 + 1 = 4$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Πολλαπλή παλινδρόμηση: προσαρμοσμένο R² και συγγραμμικότητα.*
