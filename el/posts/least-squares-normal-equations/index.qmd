@@ -1,0 +1,251 @@
+---
+title: "Η μέθοδος των ελαχίστων τετραγώνων: από την παράγωγο στις κανονικές εξισώσεις"
+description: "Πώς βρίσκουμε την καλύτερη ευθεία: μερικές παράγωγοι, κανονικές εξισώσεις, απόδειξη ότι πρόκειται για ελάχιστο και διαδραστικός χάρτης του αθροίσματος τετραγώνων."
+date: 2027-04-22
+image: thumbnail.png
+categories: [Στατιστική, Παλινδρόμηση, R, Διαδραστικό]
+keywords: [ελάχιστα τετράγωνα, κανονικές εξισώσεις, απόδειξη ελαχίστων τετραγώνων, ευθεία παλινδρόμησης, μερικές παράγωγοι, υπόλοιπα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+u <- c(4, 3, 7, 8, 10); v <- c(7, 6, 8, 7, 9); k5 <- coef(lm(v ~ u))
+```
+
+Όταν [προσαρμόσαμε μια ευθεία με το μάτι](../what-is-regression/index.qmd), ψάχναμε με δοκιμές το μικρότερο άθροισμα τετραγώνων. Χρειάζονται άραγε οι δοκιμές; Όχι: με δύο παραγώγους βρίσκουμε την ευθεία αμέσως.
+
+## Το πρόβλημα
+
+Έχουμε $n$ ζεύγη $(x_i, y_i)$ και ψάχνουμε $\alpha$ και $\beta$ που ελαχιστοποιούν το
+
+$$S(\alpha, \beta) = \sum_{i=1}^n (y_i - \alpha - \beta x_i)^2.$$
+
+Τα $x_i, y_i$ είναι γνωστοί αριθμοί. **Μεταβλητές είναι τα $\alpha$ και $\beta$**: κάθε ζεύγος τους αντιστοιχεί σε μία ευθεία.
+
+Γιατί τετράγωνα; Με το απλό άθροισμα των υπολοίπων τα θετικά ακυρώνουν τα αρνητικά. Οι απόλυτες τιμές θα έλυναν το πρόβλημα, αλλά δεν παραγωγίζονται στο μηδέν. Τα τετράγωνα παραγωγίζονται παντού και τιμωρούν περισσότερο τα μεγάλα σφάλματα, γι' αυτό και η μέθοδος είναι [ευαίσθητη στις ακραίες τιμές](../correlation-regression-anscombe-quartet/index.qmd).
+
+## Οι κανονικές εξισώσεις
+
+Στο ελάχιστο οι δύο μερικές παράγωγοι μηδενίζονται:
+
+$$\frac{\partial S}{\partial \alpha} = -2\sum (y_i - \alpha - \beta x_i) = 0,$$
+
+$$\frac{\partial S}{\partial \beta} = -2\sum x_i(y_i - \alpha - \beta x_i) = 0.$$
+
+Αναδιατάσσοντας τους όρους παίρνουμε ένα γραμμικό σύστημα $2 \times 2$, τις **κανονικές εξισώσεις**:
+
+$$\begin{aligned} n\,\alpha + \beta\sum x_i &= \sum y_i \\ \alpha\sum x_i + \beta\sum x_i^2 &= \sum x_i y_i \end{aligned}$$
+
+Διαιρώντας την πρώτη με $n$ βρίσκουμε $\hat\alpha = \bar y - \hat\beta\bar x$. Αντικαθιστώντας στη δεύτερη,
+
+$$\hat\beta = \frac{\sum x_i y_i - n\bar x\bar y}{\sum x_i^2 - n\bar x^2} = \frac{S_{xy}}{S_{xx}}.$$
+
+Ο παρονομαστής $S_{xx} = \sum (x_i - \bar x)^2$ μηδενίζεται μόνο όταν όλα τα $x_i$ είναι ίσα. Τότε τα σημεία βρίσκονται σε κατακόρυφη ευθεία και δεν ορίζεται κλίση.
+
+## Παράδειγμα με το χέρι
+
+Για τα σημεία $(1, 3)$, $(2, 5)$, $(3, 10)$ έχουμε $\sum x_i = 6$, $\sum x_i^2 = 14$, $\sum y_i = 18$ και $\sum x_i y_i = 43$. Το σύστημα είναι
+
+$$3\alpha + 6\beta = 18, \qquad 6\alpha + 14\beta = 43.$$
+
+Αφαιρώντας το διπλάσιο της πρώτης από τη δεύτερη, $2\beta = 7$. Άρα $\hat\beta = 3{,}5$, $\hat\alpha = 6 - 3{,}5 \cdot 2 = -1$ και
+
+$$\hat y = -1 + 3{,}5x.$$
+
+## Ο χάρτης του S
+
+Κάθε σημείο του χάρτη είναι μία ευθεία $(\alpha, \beta)$ και το σκούρο χρώμα σημαίνει μικρό $S$. Στο δεύτερο σχήμα βλέπετε την ίδια ευθεία πάνω στα δεδομένα. Η πορτοκαλί και η πράσινη γραμμή είναι οι δύο κανονικές εξισώσεις.
+
+::: {.ix-panel}
+::: {.ix-title}
+Κατεβαίνοντας στο ελάχιστο
+:::
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 2) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [1, 2, 3], Y = [3, 5, 10], S = (p, q) => d3.sum(X, (v, i) => (Y[i] - p - q * v) ** 2);
+  const dp = (p, q) => -2 * d3.sum(X, (v, i) => Y[i] - p - q * v), dq = (p, q) => -2 * d3.sum(X, (v, i) => v * (Y[i] - p - q * v));
+  let path = [[-6, 1]];
+  const W = 340, H = 290, x = d3.scaleLinear([-9, 9], [40, W - 10]), y = d3.scaleLinear([-1, 8], [H - 40, 10]);
+  const mk = () => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("flex", "1 1 280px").style("max-width", "440px").style("min-width", "0");
+  const map = mk().style("cursor", "crosshair").style("touch-action", "manipulation"), fig = mk();
+  const txt = (s, a, b, t, k = "middle", c = "#666") => s.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", c).text(t);
+  map.append("clipPath").attr("id", "cm113").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50);
+  // ισοϋψείς του S(α, β)
+  const n = 90, m = 90, g = []; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) g.push(S(-9 + 18 * (i + 0.5) / n, -1 + 9 * (j + 0.5) / m));
+  const lev = [0, 2.5, 5, 12, 25, 50, 100, 200, 400], col = d3.scaleOrdinal(lev, ["#2f5d8a", "#4e79a7", "#6d93bb", "#8badcb", "#a9c4da", "#c3d6e6", "#d8e5f0", "#e8f0f6", "#f5f8fb"]);
+  const pth = d3.geoPath(d3.geoTransform({point(a, b) { this.stream.point(40 + a * (W - 50) / n, H - 40 - b * (H - 50) / m); }}));
+  const base = map.append("g").attr("clip-path", "url(#cm113)");
+  base.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", col(400));
+  // οι «κάτω από το επίπεδο» περιοχές, από τη μεγαλύτερη στη μικρότερη
+  [...lev.slice(1)].reverse().forEach((v, k) => base.append("path").attr("d", pth(d3.contours().size([n, m]).thresholds([-v])(g.map(u => -u))[0])).attr("fill", col(lev[lev.length - 2 - k])));
+  const L = (fn, c) => base.append("line").attr("x1", x(fn(-1))).attr("y1", y(-1)).attr("x2", x(fn(8))).attr("y2", y(8)).attr("stroke", c).attr("stroke-width", 2.4);
+  L(q => (18 - 6 * q) / 3, "#f28e2b"); L(q => (43 - 14 * q) / 6, "#59a14f");
+  map.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", "none").attr("stroke", "#c9d1da");
+  [-8, -4, 0, 4, 8].forEach(v => txt(map, x(v), H - 23, String(v).replace("-", "−"))); [0, 2, 4, 6, 8].forEach(v => txt(map, 34, y(v) + 5, v, "end"));
+  txt(map, (W + 30) / 2, H - 5, "α"); txt(map, 9, (H - 30) / 2, "β");
+  const mv = map.append("g").attr("clip-path", "url(#cm113)");
+  const u = d3.scaleLinear([0, 4], [40, W - 10]), w = d3.scaleLinear([-2, 13], [H - 40, 10]);
+  fig.append("clipPath").attr("id", "cf113").append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50);
+  fig.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 50).attr("height", H - 50).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  [0, 1, 2, 3, 4].forEach(v => txt(fig, u(v), H - 23, v)); [0, 5, 10].forEach(v => txt(fig, 34, w(v) + 5, v, "end")); txt(fig, (W + 30) / 2, H - 5, "x"); txt(fig, 9, (H - 30) / 2, "y");
+  const fg = fig.append("g").attr("clip-path", "url(#cf113)"), out = html`<div></div>`;
+  const draw = () => {
+    const [p, q] = path[path.length - 1]; mv.selectAll("*").remove(); fg.selectAll("*").remove();
+    mv.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(path)).attr("fill", "none").attr("stroke", "#222").attr("stroke-width", 1.6);
+    mv.append("circle").attr("cx", x(p)).attr("cy", y(q)).attr("r", 6).attr("fill", "#c62828").attr("stroke", "#fff").attr("stroke-width", 1.5);
+    X.forEach((v, i) => fg.append("line").attr("x1", u(v)).attr("x2", u(v)).attr("y1", w(Y[i])).attr("y2", w(p + q * v)).attr("stroke", "#c62828").attr("stroke-width", 2.2));
+    fg.append("line").attr("x1", u(0)).attr("x2", u(4)).attr("y1", w(p)).attr("y2", w(p + 4 * q)).attr("stroke", "#222").attr("stroke-width", 2.4);
+    X.forEach((v, i) => fg.append("circle").attr("cx", u(v)).attr("cy", w(Y[i])).attr("r", 6).attr("fill", "#4e79a7"));
+    out.innerHTML = `<table class="ix-tbl"><tr><td>Η ευθεία</td><td>ŷ = ${f(p)} ${q < 0 ? "−" : "+"} ${f(Math.abs(q))}x</td></tr><tr><td>S(α, β)</td><td><b>${f(S(p, q))}</b></td></tr><tr><td><span style="color:#f28e2b">━</span> ∂S/∂α</td><td>${f(dp(p, q))}</td></tr><tr><td><span style="color:#59a14f">━</span> ∂S/∂β</td><td>${f(dq(p, q))}</td></tr></table>`;
+  };
+  const go = z => { path.push(z); if (path.length > 60) path.shift(); draw(); }, cur = () => path[path.length - 1];
+  map.on("click", e => { const [s, t] = d3.pointer(e, map.node()), p = x.invert(s), q = y.invert(t); if (p >= -9 && p <= 9 && q >= -1 && q <= 8) { path = [[p, q]]; draw(); } });
+  const B = (t, fn) => { const b = html`<button>${t}</button>`; b.onclick = fn; return b; };
+  const bar = html`<div>${B("Μηδενίστε το ∂S/∂α", () => go([(18 - 6 * cur()[1]) / 3, cur()[1]]))} ${B("Μηδενίστε το ∂S/∂β", () => go([cur()[0], (43 - 6 * cur()[0]) / 14]))} ${B("Λύστε το σύστημα", () => go([-1, 3.5]))} ${B("Από την αρχή", () => { path = [[-6, 1]]; draw(); })}</div>`;
+  draw();
+  return html`<div>${bar}<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${map.node()}${fig.node()}</div><div class="ix-note">Κλικ στον χάρτη: νέα αφετηρία.</div>${out}</div>`;
+}
+```
+:::
+
+Πατήστε εναλλάξ τα δύο πρώτα κουμπιά. Κάθε φορά μηδενίζεται η μία παράγωγος και χαλάει η άλλη, αλλά το $S$ μικραίνει συνεχώς. Και οι δύο μηδενίζονται μόνο στην τομή των γραμμών, στο $(-1,\ 3{,}5)$.
+
+## Είναι σίγουρα ελάχιστο;
+
+Μηδενική παράγωγος δεν σημαίνει πάντα ελάχιστο. Εδώ η απόδειξη γίνεται και χωρίς δεύτερες παραγώγους. Αν συμπληρώσουμε τετράγωνα, προκύπτει η ταυτότητα
+
+$$\begin{aligned} S(\alpha, \beta) ={}& S_{yy} - \frac{S_{xy}^2}{S_{xx}} \\ &+ n\,(\bar y - \alpha - \beta\bar x)^2 \\ &+ S_{xx}\Big(\beta - \frac{S_{xy}}{S_{xx}}\Big)^2. \end{aligned}$$
+
+Η πρώτη γραμμή δεν εξαρτάται από τα $\alpha, \beta$ και οι άλλες δύο είναι μη αρνητικές. Μηδενίζονται μαζί ακριβώς όταν $\beta = S_{xy}/S_{xx}$ και $\alpha = \bar y - \beta\bar x$. Άρα το ελάχιστο υπάρχει, είναι **μοναδικό**, και ισούται με $S_{yy} - S_{xy}^2/S_{xx} = S_{yy}(1 - r^2)$.
+
+## Τι μας λένε οι εξισώσεις
+
+Αν $e_i = y_i - \hat y_i$ είναι τα υπόλοιπα της ευθείας ελαχίστων τετραγώνων, οι κανονικές εξισώσεις γράφονται $\sum e_i = 0$ και $\sum x_i e_i = 0$. Επομένως:
+
+- τα υπόλοιπα έχουν πάντα μέσο όρο μηδέν,
+- είναι ασυσχέτιστα με το $x$, δηλαδή δεν μένει γραμμική τάση μέσα τους,
+- η ευθεία περνά πάντα από το σημείο $(\bar x, \bar y)$.
+
+```{r}
+#| label: normal-equations
+x <- c(1, 2, 3)
+y <- c(3, 5, 10)
+A <- rbind(c(length(x), sum(x)),
+           c(sum(x), sum(x^2)))
+solve(A, c(sum(y), sum(x * y)))
+fit <- lm(y ~ x)
+coef(fit)
+# και τα δύο αθροίσματα είναι μηδέν
+round(c(sum(resid(fit)), sum(x * resid(fit))), 10)
+```
+
+Για τους πέντε φοιτητές με τον ίδιο τρόπο προκύπτει $\hat y \approx `r fmm(k5[1])` + `r fmm(k5[2])`x$, η ευθεία που ψάχναμε με το μάτι.
+
+## Σύνοψη
+
+- Ελαχιστοποιούμε το $S(\alpha, \beta)$ ως προς $\alpha$ και $\beta$, όχι ως προς $x$.
+- Δύο παράγωγοι ίσες με μηδέν δίνουν τις κανονικές εξισώσεις.
+- $\hat\beta = S_{xy}/S_{xx}$ και $\hat\alpha = \bar y - \hat\beta\bar x$.
+- Η λύση είναι μοναδική, εκτός αν όλα τα $x_i$ είναι ίσα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz113 = [
+  {q: 'Ως προς τι παραγωγίζουμε το S;', opts: ['Ως προς α και β', 'Ως προς x και y', 'Ως προς τα υπόλοιπα'], ans: 0, why: 'Τα δεδομένα είναι σταθερά. Αναζητούμε την ευθεία.'},
+  {q: 'Αν x̄ = 10 και ȳ = 4, από ποιο σημείο περνά σίγουρα η ευθεία ελαχίστων τετραγώνων;', opts: ['Από το (10, 4)', 'Από το (0, 0)', 'Από το (4, 10)'], ans: 0, why: 'Αυτό λέει η πρώτη κανονική εξίσωση διαιρεμένη με n.'},
+  {q: 'Το άθροισμα των υπολοίπων της ευθείας ελαχίστων τετραγώνων είναι:', opts: ['πάντα 0', 'το μικρότερο δυνατό S', 'θετικό'], ans: 0, why: 'Είναι η πρώτη κανονική εξίσωση. Προσοχή: 0 είναι το άθροισμα, όχι το άθροισμα τετραγώνων.'},
+  {q: 'Πότε δεν υπάρχει μοναδική λύση;', opts: ['Όταν όλα τα x είναι ίσα', 'Όταν όλα τα y είναι ίσα', 'Όταν r < 0'], ans: 0, why: 'Τότε Sxx = 0. Αν όλα τα y είναι ίσα, η λύση είναι απλώς οριζόντια ευθεία.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz113.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz113.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check113 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για 5 ζεύγη δίνονται $\sum x_i = 25$, $\sum x_i^2 = 165$, $\sum y_i = 24$ και $\sum x_i y_i = 144$.
+
+**2.** Υπολογίστε την κλίση $\hat\beta$.
+
+```{ojs}
+//| echo: false
+check113(0.6)
+```
+
+**3.** Υπολογίστε τον σταθερό όρο $\hat\alpha$.
+
+```{ojs}
+//| echo: false
+check113(1.8)
+```
+
+**4.** Θέλουμε ευθεία που περνά από την αρχή των αξόνων, $\hat y = \beta x$. Βρείτε το $\beta$ που ελαχιστοποιεί το $\sum (y_i - \beta x_i)^2$ για τα σημεία $(1,3)$, $(2,5)$, $(3,10)$.
+
+```{ojs}
+//| echo: false
+check113(43 / 14)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $S_{xy} = 144 - 5 \cdot 5 \cdot 4{,}8 = 24$ και $S_{xx} = 165 - 5 \cdot 25 = 40$, άρα $\hat\beta = 0{,}6$.
+3. $\hat\alpha = 4{,}8 - 0{,}6 \cdot 5 = 1{,}8$.
+4. Μία μεταβλητή, μία εξίσωση: $\sum x_i(y_i - \beta x_i) = 0$, άρα $\beta = \sum x_i y_i/\sum x_i^2 = 43/14 \approx 3{,}07$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Απλή γραμμική παλινδρόμηση βήμα-βήμα σε R.*

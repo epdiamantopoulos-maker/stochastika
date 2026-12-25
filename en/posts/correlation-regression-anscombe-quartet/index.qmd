@@ -1,0 +1,237 @@
+---
+title: "Correlation and regression: lessons from Anscombe's quartet"
+description: "Four data sets with the same means, the same r and the same line, yet completely different pictures. How slope and correlation are related, and why the plot comes first."
+date: 2027-04-21
+image: thumbnail.png
+categories: [Statistics, Regression, R, Interactive]
+keywords: [Anscombe's quartet, correlation vs regression, slope and correlation coefficient, outliers, influential point, residual plot]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+stat <- sapply(1:4, function(i) {
+  x <- anscombe[[i]]; y <- anscombe[[i + 4]]; k <- coef(lm(y ~ x))
+  c(mean(x), mean(y), var(x), var(y), cor(x, y), k)
+})
+k3 <- coef(lm(y3 ~ x3, anscombe[-3, ]))
+u <- c(4, 3, 7, 8, 10); v <- c(7, 6, 8, 7, 9); r5 <- cor(u, v)
+s1 <- cov(u, v) / var(u); s2 <- cov(u, v) / var(v)
+```
+
+Four researchers send in their results. Same mean, same variance, same [correlation coefficient](../sample-correlation-coefficient/index.qmd), same [regression line](../what-is-regression/index.qmd). Did they study the same phenomenon? Let us first see how correlation and regression are connected, and then what both of them hide.
+
+## Two questions, two tools
+
+| | Correlation | Regression |
+|---|---|---|
+| Question | How close to a line are the points? | Which line predicts $y$ from $x$? |
+| Result | one number, $r$ | an equation $\hat y = \hat\alpha + \hat\beta x$ |
+| Units | none | the slope is in units of $y$ per unit of $x$ |
+| Symmetry | same for $(x,y)$ and $(y,x)$ | changes if the roles are swapped |
+
+A simple formula connects the two. For the least squares line
+
+$$\hat\beta = r\,\frac{s_y}{s_x}.$$
+
+- The slope and $r$ always have the **same sign**.
+- The size of the slope does **not** tell us how strong the relationship is. If we measure $x$ in metres instead of centimetres, the slope becomes 100 times larger and $r$ stays the same.
+- If $x$ is one standard deviation above its mean, the prediction for $y$ is only $r$ standard deviations above its own. That is regression to the mean.
+
+## The order matters
+
+In the example with the five students, the slope of the line that predicts the exam from the midterm is $\hat\beta_{y|x} \approx `r fmm(s1, 3)`$. The slope of the line that predicts the midterm from the exam is $\hat\beta_{x|y} \approx `r fmm(s2, 3)`$, and **not** $1/`r fmm(s1, 3)` \approx `r fmm(1 / s1, 2)`$. The two lines differ because the first minimises vertical distances and the second horizontal ones. What does hold is
+
+$$\hat\beta_{y|x}\cdot\hat\beta_{x|y} = r^2 \approx `r fmm(r5^2, 3)`.$$
+
+The two lines coincide only when $r = \pm 1$.
+
+## Four "identical" data sets
+
+In 1973 Francis Anscombe [constructed four data sets](https://doi.org/10.1080/00031305.1973.10478966) of 11 points each. They come with R under the name `anscombe`.
+
+| | I | II | III | IV |
+|---|---|---|---|---|
+| $\bar x$ | `r fmt(stat[1, 1], 2)` | `r fmt(stat[1, 2], 2)` | `r fmt(stat[1, 3], 2)` | `r fmt(stat[1, 4], 2)` |
+| $\bar y$ | `r fmt(stat[2, 1], 2)` | `r fmt(stat[2, 2], 2)` | `r fmt(stat[2, 3], 2)` | `r fmt(stat[2, 4], 2)` |
+| $s_x^2$ | `r fmt(stat[3, 1], 2)` | `r fmt(stat[3, 2], 2)` | `r fmt(stat[3, 3], 2)` | `r fmt(stat[3, 4], 2)` |
+| $s_y^2$ | `r fmt(stat[4, 1], 2)` | `r fmt(stat[4, 2], 2)` | `r fmt(stat[4, 3], 2)` | `r fmt(stat[4, 4], 2)` |
+| $r$ | `r fmt(stat[5, 1], 2)` | `r fmt(stat[5, 2], 2)` | `r fmt(stat[5, 3], 2)` | `r fmt(stat[5, 4], 2)` |
+| $\hat\alpha$ | `r fmt(stat[6, 1], 2)` | `r fmt(stat[6, 2], 2)` | `r fmt(stat[6, 3], 2)` | `r fmt(stat[6, 4], 2)` |
+| $\hat\beta$ | `r fmt(stat[7, 1], 2)` | `r fmt(stat[7, 2], 2)` | `r fmt(stat[7, 3], 2)` | `r fmt(stat[7, 4], 2)` |
+
+```{r}
+#| label: anscombe
+stats <- sapply(1:4, function(i) {
+  x <- anscombe[[i]]
+  y <- anscombe[[i + 4]]
+  c(mean_y = mean(y), var_y = var(y),
+    r = cor(x, y), coef(lm(y ~ x)))
+})
+round(stats, 2)
+```
+
+Judging by the numbers, the four sets cannot be told apart. Before you reveal the plot, try to imagine the points.
+
+::: {.ix-panel}
+::: {.ix-title}
+What do the numbers hide?
+:::
+
+```{ojs}
+//| echo: false
+viewof set112 = Inputs.radio([1, 2, 3, 4], {value: 1, label: "Data set", format: d => ["I", "II", "III", "IV"][d - 1]})
+viewof view112 = Inputs.radio(new Map([["Numbers only", "none"], ["Plot", "xy"], ["Residuals", "res"]]), {value: "none", label: "Show"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d) => v.toFixed(d).replace(".", dec).replace("-", "−");
+  const X = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5], X4 = [8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 8];
+  const Y = [[8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68], [9.14, 8.14, 8.74, 8.77, 9.26, 8.10, 6.13, 3.10, 9.13, 7.26, 4.74],
+    [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73], [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.50, 5.56, 7.91, 6.89]];
+  const P = Y[set112 - 1].map((v, i) => ({x: (set112 === 4 ? X4 : X)[i], y: v, on: true}));
+  const box = html`<div></div>`, out = html`<div></div>`, res = view112 === "res";
+  const draw = () => {
+    const Q = P.filter(d => d.on), n = Q.length, mx = d3.mean(Q, d => d.x), my = d3.mean(Q, d => d.y);
+    const sxx = d3.sum(Q, d => (d.x - mx) ** 2), syy = d3.sum(Q, d => (d.y - my) ** 2), sxy = d3.sum(Q, d => (d.x - mx) * (d.y - my));
+    const ok = n > 2 && sxx > 1e-9, slope = sxy / sxx, icpt = my - slope * mx, r = sxy / Math.sqrt(sxx * syy);
+    box.innerHTML = "";
+    if (view112 !== "none") {
+      const W = 460, H = 270, x = d3.scaleLinear([2, 20], [40, W - 12]), y = d3.scaleLinear(res ? [-4, 5] : [2, 14], [H - 38, 10]);
+      const svg = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px");
+      svg.append("rect").attr("x", 40).attr("y", 10).attr("width", W - 52).attr("height", H - 48).attr("fill", "#fff").attr("stroke", "#c9d1da");
+      const txt = (a, b, s, k) => svg.append("text").attr("x", a).attr("y", b).attr("text-anchor", k).style("font", "14px sans-serif").attr("fill", "#666").text(s);
+      [4, 8, 12, 16, 20].forEach(v => txt(x(v), H - 21, v, "middle"));
+      (res ? [-4, -2, 0, 2, 4] : [4, 8, 12]).forEach(v => txt(34, y(v) + 5, String(v).replace("-", "−"), "end"));
+      txt((W + 28) / 2, H - 4, "x", "middle"); 
+      if (ok) svg.append("line").attr("x1", x(2)).attr("x2", x(20)).attr("y1", y(res ? 0 : icpt + 2 * slope)).attr("y2", y(res ? 0 : icpt + 20 * slope)).attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+      P.forEach(d => { const v = res ? (ok ? d.y - icpt - slope * d.x : NaN) : d.y; if (!Number.isFinite(v) || v < y.domain()[0] || v > y.domain()[1]) return;
+        svg.append("circle").attr("cx", x(d.x)).attr("cy", y(v)).attr("r", 7).attr("fill", d.on ? "#4e79a7" : "#fff").attr("stroke", "#4e79a7").attr("stroke-width", 1.6).attr("opacity", 0.85).style("cursor", "pointer").on("click", () => { d.on = !d.on; draw(); }); });
+      box.append(svg.node(), html`<div class="ix-note">Click a point to remove it or bring it back.</div>`);
+    }
+    const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+    out.innerHTML = `<table class="ix-tbl">${row("n", n)}${row("Means x · y", `${f(mx, 2)} · ${f(my, 2)}`)}${row("Variances x · y", n > 1 ? `${f(sxx / (n - 1), 2)} · ${f(syy / (n - 1), 2)}` : "–")}${row("r", ok ? `<b>${f(r, 3)}</b>` : "–")}${row("Line", ok ? `ŷ = ${f(icpt, 2)} ${slope < 0 ? "−" : "+"} ${f(Math.abs(slope), 3)}x` : "undefined (all x equal)")}</table>`;
+  };
+  draw();
+  return html`<div>${box}${out}</div>`;
+}
+```
+:::
+
+- **I:** points scattered around a line. Here linear regression is a sensible choice.
+- **II:** a clear curve. The line is the wrong model, and the residual plot gives it away: the residuals form an arc.
+- **III:** a perfect line and **one** outlier. Remove it: the line becomes $\hat y \approx `r fmm(k3[1])` + `r fmm(k3[2], 3)`x$ and $r \approx 1$.
+- **IV:** the whole "relationship" rests on one point, at $x = 19$. Without it all the $x$ values are equal and no slope is even defined.
+
+The point in set IV is called an **influential point**: removing it changes the result drastically. Notice that its residual is almost zero, because it pulls the line towards itself. So looking for large residuals is not enough.
+
+## What to do with an outlier
+
+We do not delete it because it spoils the line. First we check whether it is a recording error. If it is not, we report the analysis with and without it, and say so clearly. Sometimes the outlier is the most interesting finding.
+
+Anscombe's idea lived on: in 2017 Matejka and Fitzmaurice [used a computer to build](https://doi.org/10.1145/3025453.3025912) data sets with nearly the same statistics and wildly different shapes, a dinosaur among them.
+
+## Summary
+
+- $\hat\beta = r\,s_y/s_x$: same sign, different meaning.
+- The line of $y$ on $x$ is not the inverse of the line of $x$ on $y$.
+- The same statistics can come from completely different data.
+- First the plot, then the line, then the residual plot.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz112 = [
+  {q: 'One study has slope 250 and another has slope 0.3. In which is the relationship stronger?', opts: ['We cannot tell', 'The first', 'The second'], ans: 0, why: 'The slope depends on the units. We need r and the plot.'},
+  {q: 'The residuals form a clear arc. What does that mean?', opts: ['The relationship is not linear', 'There is one outlier', 'r is zero'], ans: 0, why: 'As in set II: the line leaves a systematic error.'},
+  {q: 'Does an influential point always have a large residual?', opts: ['No, it may pull the line towards itself', 'Yes, always', 'Only when r < 0'], ans: 0, why: 'In set IV the residual at x = 19 is almost zero.'},
+  {q: 'If r = −0.7, the slope of the regression line is:', opts: ['negative', 'positive', 'equal to −0.7'], ans: 0, why: 'It has the sign of r. It equals −0.7 only if the standard deviations are equal.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz112.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz112.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check112 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Given $r = 0.8$, $s_x = 2$ and $s_y = 5$, what is the slope of the line of $y$ on $x$?
+
+```{ojs}
+//| echo: false
+check112(2)
+```
+
+**3.** The slopes of the two lines are $\hat\beta_{y|x} = 0.5$ and $\hat\beta_{x|y} = 1.28$. What is $r$?
+
+```{ojs}
+//| echo: false
+check112(0.8)
+```
+
+**4.** If $r = 0.6$ and a person's $x$ is two standard deviations above the mean, how many standard deviations above the mean do we predict for $y$?
+
+```{ojs}
+//| echo: false
+check112(1.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.8 \cdot 5/2 = 2$.
+3. $r^2 = 0.5 \cdot 1.28 = 0.64$ and the slopes are positive, so $r = 0.8$.
+4. $0.6 \cdot 2 = 1.2$.
+:::
+
+---
+
+**Next article:** *Least squares: from derivatives to the normal equations.*
