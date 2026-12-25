@@ -1,0 +1,229 @@
+---
+title: "The Chapman–Kolmogorov equation: the distribution after n steps"
+description: "How to find where a Markov chain will be after n steps: powers of the transition matrix, the initial distribution and the Chapman–Kolmogorov equation, with an interactive and R."
+date: 2027-05-14
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [Chapman–Kolmogorov equation, n-step transition matrix, Markov chain, matrix power, initial distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+The [transition matrix](../markov-chains-transition-matrix/index.qmd) of a Markov chain tells us what happens at the **next** step. But what happens after two, ten or a hundred steps? The answer is simple: we raise the matrix to a power.
+
+## Two steps
+
+The flea of the previous article hops among three positions with matrix
+
+$$\mathbf{P} = \begin{bmatrix} 0.6 & 0.2 & 0.2 \\ 0.4 & 0 & 0.6 \\ 0 & 0.8 & 0.2 \end{bmatrix}.$$
+
+It starts at position 1. What is the probability that it is at 3 after **two** hops? At the intermediate step it was somewhere: at 1, at 2 or at 3. We add the three routes:
+
+$$0.6 \cdot 0.2 + 0.2 \cdot 0.6 + 0.2 \cdot 0.2 = 0.28.$$
+
+This is the [law of total probability](../total-probability/index.qmd). But it is also something else: row 1 of $\mathbf{P}$ times its column 3, that is, the entry $(1, 3)$ of $\mathbf{P}^2$.
+
+## The n-step matrix
+
+Write $p_{ij}^{(n)} = P(X_n = j \mid X_0 = i)$ for the probability of moving from $i$ to $j$ in $n$ steps. The following holds:
+
+> The matrix of the probabilities $p_{ij}^{(n)}$ is the power $\mathbf{P}^n$.
+
+**Proof for $n = 2$.** We condition on the intermediate state $k$:
+
+$$p_{ij}^{(2)} = P(X_2 = j \mid X_0 = i)$$
+
+$$= \sum_{k} P(X_1 = k,\ X_2 = j \mid X_0 = i)$$
+
+$$= \sum_{k} \begin{aligned}[t] & P(X_1 = k \mid X_0 = i) \\ & \times P(X_2 = j \mid X_1 = k)\end{aligned}$$
+
+$$= \sum_{k} p_{ik}\,p_{kj}.$$
+
+The third equality uses the Markov property: once we know $X_1$, we do not need $X_0$. The last sum is matrix multiplication. For larger $n$ we continue by induction. $\square$
+
+**Careful:** $\mathbf{P}^2$ means $\mathbf{P}\cdot\mathbf{P}$, not the square of each entry. From position 2 the flea cannot stay where it is ($p_{22} = 0$), but it can come back in two hops: $p_{22}^{(2)} = 0.4 \cdot 0.2 + 0.6 \cdot 0.8 = 0.56$.
+
+## The Chapman–Kolmogorov equation
+
+In the same way, if we pause in our minds after $m$ steps,
+
+$$p_{ij}^{(m+n)} = \sum_{k} p_{ik}^{(m)}\,p_{kj}^{(n)}.$$
+
+To go from $i$ to $j$ in $m + n$ steps, the chain must be at some $k$ after $m$ steps and from there reach $j$ in $n$ steps. In matrix language it is just $\mathbf{P}^{m+n} = \mathbf{P}^m\,\mathbf{P}^n$.
+
+## When the start is random too
+
+Often we do not know where the chain starts, only with what probability it starts in each state. We write the **initial distribution** as a row $\mathbf{q}_0 = (P(X_0 = 1), P(X_0 = 2), \dots)$. Then the distribution of $X_n$ is
+
+$$\mathbf{q}_n = \mathbf{q}_0\,\mathbf{P}^n.$$
+
+The row goes to the **left** of the matrix. The $j$-th entry of $\mathbf{q}_0\mathbf{P}$ is $\sum_i P(X_0 = i)\,p_{ij}$: total probability once again.
+
+::: {.ix-panel}
+::: {.ix-title}
+Where will the chain be after n steps?
+:::
+
+```{ojs}
+//| echo: false
+viewof ch129 = Inputs.radio(new Map([["Flea", 0], ["Weather", 1], ["Cycle", 2]]), {value: 1, label: "Chain"})
+viewof st129 = Inputs.radio(new Map([["1", 0], ["2", 1], ["3", 2], ["equal probabilities", 3]]), {value: 0, label: "Start"})
+viewof nn129 = Inputs.range([0, 20], {value: 2, step: 1, label: "Steps n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = v => v.toFixed(3).replace(".", dec), P = [[[0.6, 0.2, 0.2], [0.4, 0, 0.6], [0, 0.8, 0.2]], [[0.7, 0.2, 0.1], [0.3, 0.4, 0.3], [0.2, 0.4, 0.4]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]]][ch129], n = nn129;
+  const mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])), pw = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]]]; for (let i = 0; i < 20; i++) pw.push(mul(pw[i], P));
+  const q0 = st129 === 3 ? [1 / 3, 1 / 3, 1 / 3] : [0, 1, 2].map(i => i === st129 ? 1 : 0), q = pw.map(M => mul([q0, q0, q0], M)[0]), cl = ["#4e79a7", "#f28e2b", "#59a14f"], ds = ["", "7 4", "2 4"];
+  const W = 460, H = 250, x = d3.scaleLinear([0, 20], [44, W - 14]), y = d3.scaleLinear([0, 1], [H - 42, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 58).attr("height", H - 56).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 5, 10, 15, 20].forEach(t => T(x(t), H - 24, t)); [0, 0.5, 1].forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); T((W + 30) / 2, H - 6, "n");
+  g.append("line").attr("x1", x(n)).attr("x2", x(n)).attr("y1", 14).attr("y2", H - 42).attr("stroke", "#c62828").attr("stroke-dasharray", "4 3");
+  [0, 1, 2].forEach(j => { g.append("path").attr("d", d3.line((v, i) => x(i), v => y(v[j]))(q)).attr("fill", "none").attr("stroke", cl[j]).attr("stroke-width", 2).attr("stroke-dasharray", ds[j]); q.forEach((v, i) => g.append("circle").attr("cx", x(i)).attr("cy", y(v[j])).attr("r", i === n ? 6 : 3).attr("fill", cl[j])); });
+  const M = pw[n], t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Matrix Pⁿ</td>${[1, 2, 3].map(j => `<td><b style="color:${cl[j - 1]}">${j}</b></td>`).join("")}</tr>${M.map((r, i) => `<tr><td><b>${i + 1}</b></td>${r.map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}<tr><td>Distribution after n steps</td>${q[n].map(v => `<td><b>${f(v)}</b></td>`).join("")}</tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Blue, orange, green: the probability of being in state 1, 2, 3.</div>${t}</div>`;
+}
+```
+:::
+
+Try different starts. For the flea and the weather (1 sun, 2 clouds, 3 rain) the curves end up at the same heights wherever we begin, and the rows of $\mathbf{P}^n$ become almost identical: the chain "forgets" its start. For the cycle this never happens. What makes the difference is a matter for the next articles.
+
+## Several moments in time
+
+The matrices $\mathbf{P}^n$ also give probabilities for several times together. For the flea starting at 1,
+
+$$P(X_2 = 3,\ X_4 = 2 \mid X_0 = 1)$$
+
+$$= p_{13}^{(2)}\,p_{32}^{(2)} = 0.28 \cdot 0.16 = 0.0448.$$
+
+We multiply probabilities for the *intervals* 0→2 and 2→4, not for the times.
+
+## Computing in R
+
+```{r}
+#| label: matrix-power
+P <- rbind(c(0.6, 0.2, 0.2),
+           c(0.4, 0.0, 0.6),
+           c(0.0, 0.8, 0.2))
+mat_power <- function(A, n) {
+  out <- diag(nrow(A))
+  for (i in seq_len(n)) out <- out %*% A
+  out
+}
+mat_power(P, 2)
+q0 <- c(1, 0, 0)                 # starts at position 1
+round(q0 %*% mat_power(P, 5), 3)
+all.equal(mat_power(P, 5),       # Chapman–Kolmogorov
+          mat_power(P, 2) %*% mat_power(P, 3))
+```
+
+Base R has no operator for matrix powers (`P^2` raises each entry separately), so we write a small function using the multiplication `%*%`.
+
+## Summary
+
+- The $n$-step transition probabilities are the entries of $\mathbf{P}^n$.
+- Chapman–Kolmogorov: $\mathbf{P}^{m+n} = \mathbf{P}^m\mathbf{P}^n$, a sum over the intermediate state.
+- With initial distribution $\mathbf{q}_0$ (a row), $X_n$ has distribution $\mathbf{q}_0\mathbf{P}^n$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz129 = [
+  {q: 'What does each row of the matrix P⁵ sum to?', opts: ['1', '5', 'It depends on the matrix'], ans: 0, why: 'Each row is a distribution: after 5 steps the chain is somewhere.'},
+  {q: 'If p₁₂ = 0, can the entry (1, 2) of P³ be positive?', opts: ['Yes, through other states', 'No, never', 'Only if the chain starts at 2'], ans: 0, why: 'The zero only rules out the direct step.'},
+  {q: 'Which gives the distribution after 3 steps?', opts: ['q₀P³, with q₀ a row', '3·q₀P', 'q₀ + P³'], ans: 0, why: 'Each step is one more multiplication by P on the right.'},
+  {q: 'Where is the Markov property used in the proof?', opts: ['When we drop X₀ because we know X₁', 'When we sum over k', 'Nowhere'], ans: 0, why: 'The sum is total probability and holds for any process.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz129.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz129.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check129 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+A chain with states 0 and 1 has matrix
+
+$$\mathbf{P} = \begin{bmatrix} 1/3 & 2/3 \\ 1/2 & 1/2 \end{bmatrix}.$$
+
+**2.** Find $P(X_2 = 0 \mid X_0 = 1)$.
+
+```{ojs}
+//| echo: false
+check129(5 / 12)
+```
+
+**3.** Find $P(X_3 = 0 \mid X_0 = 0)$.
+
+```{ojs}
+//| echo: false
+check129(23 / 54)
+```
+
+**4.** The flea starts at position 1 or position 2, with probability ½ each. What is $P(X_1 = 3)$?
+
+```{ojs}
+//| echo: false
+check129(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\frac12 \cdot \frac13 + \frac12 \cdot \frac12 = \frac5{12} \approx 0.417$.
+3. The first row of $\mathbf{P}^2$ is $(\frac49, \frac59)$. So $\frac49 \cdot \frac13 + \frac59 \cdot \frac12 = \frac{23}{54} \approx 0.426$.
+4. $\frac12 \cdot 0.2 + \frac12 \cdot 0.6 = 0.4$.
+:::
+
+---
+
+**Next article:** *Communicating states and classes.*

@@ -1,0 +1,233 @@
+---
+title: "Communicating states and classes"
+description: "Which states of a Markov chain communicate with one another? Communicating classes, closed classes, absorbing states and irreducible chains, with an interactive graph and R."
+date: 2027-05-17
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [communicating classes, accessible state, irreducible Markov chain, absorbing state, closed class, equivalence relation]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In a town of one-way streets, some neighbourhoods only have a way in: whoever enters never gets out. In others you drive around freely. To understand how a [Markov chain](../markov-chains-transition-matrix/index.qmd) behaves in the long run, the first thing to look at is exactly this: **from where we can get where**.
+
+## Accessible states
+
+State $j$ is **accessible** from $i$, written $i \to j$, when the chain can get from $i$ to $j$ in some number of steps:
+
+$$p_{ij}^{(n)} > 0 \quad \text{for some } n \ge 0.$$
+
+In the state diagram this means that there is a route of arrows. The exact probabilities do not matter, only whether they are positive or zero. Every state is accessible from itself, with $n = 0$.
+
+Two states **communicate**, written $i \leftrightarrow j$, when $i \to j$ **and** $j \to i$.
+
+## Communicating classes
+
+Communication is an **equivalence relation**:
+
+- *reflexive:* $i \leftrightarrow i$,
+- *symmetric:* if $i \leftrightarrow j$, then $j \leftrightarrow i$,
+- *transitive:* if $i \leftrightarrow j$ and $j \leftrightarrow k$, then $i \leftrightarrow k$.
+
+The first two are immediate. For the third, if $p_{ij}^{(m)} > 0$ and $p_{jk}^{(n)} > 0$, the [Chapman–Kolmogorov equation](../chapman-kolmogorov-equation/index.qmd) gives
+
+$$p_{ik}^{(m+n)} \ge p_{ij}^{(m)}\,p_{jk}^{(n)} > 0,$$
+
+so $i \to k$, and likewise $k \to i$.
+
+Every equivalence relation splits a set into disjoint pieces. So the state space splits into **communicating classes**: within a class everyone communicates with everyone, and no state belongs to two classes.
+
+::: {.ix-panel}
+::: {.ix-title}
+Build your own chain
+:::
+
+```{ojs}
+//| echo: false
+viewof pr130 = Inputs.select(new Map([["Example with six states", 0], ["Game with limits", 1], ["Cycle", 2], ["Three pairs", 3]]), {label: "Start from"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const E = [[[1, 4], [2, 3], [2, 3], [1, 4], [3, 4, 5], [1, 4, 6]], [[1], [1, 3], [2, 4], [3, 5], [4, 6], [6]], [[2], [3], [4], [5], [6], [1]], [[2], [1], [4], [3], [6], [5]]][pr130], n = 6;
+  const A = E.map(r => d3.range(n).map(j => r.includes(j + 1))), cl = ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1", "#e15759", "#76b7b2"], out = html`<div></div>`, W = 400, H = 330, R = 21;
+  const Q = d3.range(n).map(i => [W / 2 + 112 * Math.cos((i - 1.5) * Math.PI / 3 + Math.PI / 6 - Math.PI / 6), H / 2 + 108 * Math.sin((i - 1.5) * Math.PI / 3)]);
+  const draw = () => {
+    const B = A.map((r, i) => r.some(v => v) ? r.slice() : r.map((v, j) => i === j)), C = B.map((r, i) => r.map((v, j) => v || i === j));
+    for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (C[i][k] && C[k][j]) C[i][j] = true;
+    const id = Array(n).fill(-1), K = []; for (let i = 0; i < n; i++) if (id[i] < 0) { const m = d3.range(n).filter(j => C[i][j] && C[j][i]); m.forEach(j => { id[j] = K.length; }); K.push(m); }
+    const closed = K.map(m => m.every(i => B[i].every((v, j) => !v || m.includes(j)))), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "440px");
+    B.forEach((r, i) => r.forEach((v, j) => { if (!v) return; const [x1, y1] = Q[i], [x2, y2] = Q[j], c = id[i] === id[j] ? cl[id[i]] : "#9aa5b1", ds = id[i] === id[j] ? "" : "5 4";
+      if (i === j) { const dx = x1 - W / 2, dy = y1 - H / 2, L = Math.hypot(dx, dy); g.append("circle").attr("cx", x1 + dx / L * 30).attr("cy", y1 + dy / L * 30).attr("r", 13).attr("fill", "none").attr("stroke", c).attr("stroke-width", 2.2); return; }
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, o = B[j][i] ? 6 : 0, sx = x1 + ux * R - uy * o, sy = y1 + uy * R + ux * o, ex = x2 - ux * (R + 3) - uy * o, ey = y2 - uy * (R + 3) + ux * o;
+      g.append("line").attr("x1", sx).attr("y1", sy).attr("x2", ex - ux * 9).attr("y2", ey - uy * 9).attr("stroke", c).attr("stroke-width", 2.2).attr("stroke-dasharray", ds); g.append("path").attr("d", "M0,0L-12,5.5L-12,-5.5Z").attr("transform", `translate(${ex},${ey}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`).attr("fill", c); }));
+    Q.forEach(([x, y], i) => { const k = closed[id[i]]; g.append("circle").attr("cx", x).attr("cy", y).attr("r", R).attr("fill", k ? cl[id[i]] : "#fff").attr("stroke", cl[id[i]]).attr("stroke-width", 3); g.append("text").attr("x", x).attr("y", y + 6).attr("text-anchor", "middle").style("font", "600 17px sans-serif").attr("fill", k ? "#fff" : "#2c3e50").text(i + 1); });
+    const t = html`<table class="ix-tbl"></table>`; t.append(html`<tr><td>from ＼ to</td>${d3.range(n).map(j => html`<td><b>${j + 1}</b></td>`)}</tr>`);
+    A.forEach((r, i) => t.append(html`<tr><td><b>${i + 1}</b></td>${r.map((v, j) => { const b = html`<input type="checkbox" aria-label=${`${i + 1} → ${j + 1}`}>`; b.checked = v; b.onchange = e => { e.stopPropagation(); A[i][j] = b.checked; draw(); }; return html`<td>${b}</td>`; })}</tr>`));
+    const L = html`<div style="margin:6px 0"></div>`; L.innerHTML = `Classes: ${K.map((m, k) => `<b style="color:${cl[k]}">{${m.map(i => i + 1).join(", ")}}</b> ${closed[k] ? "closed" : "open"}`).join(" · ")}<br>${K.length === 1 ? "The chain is irreducible." : "The chain is not irreducible."}`;
+    out.replaceChildren(g.node(), L, html`<div class="ix-note">Same colour: same class. Filled circles: closed class. Dashed arrows: from one class to another. A state with no arrows is treated as absorbing.</div>`, t); };
+  draw(); return out;
+}
+```
+:::
+
+Add or remove arrows in the table. Notice that **a single arrow** can merge many classes into one, as long as it closes a cycle.
+
+## Closed and open classes
+
+A class is called **closed** when no arrow leaves it: whoever enters stays for ever. Otherwise it is open.
+
+If a closed class has only one state, then $p_{ii} = 1$ and the state is called **absorbing**. In the "game with limits" of the diagram, a player wins or loses 1 euro in each round and stops at either end. The classes are $\{1\}$, $\{2, 3, 4, 5\}$ and $\{6\}$, and both ends are absorbing.
+
+Between different classes, traffic is one-way. If we could go from one to the other and come back, they would be the same class. That is why a finite chain always has at least one closed class: if we keep leaving open classes, sooner or later we run out of classes.
+
+## Irreducible chains
+
+A chain is called **irreducible** when it has a single class: from every state we can reach every other. Such is the "cycle" of the diagram, even though only one arrow leaves each state.
+
+In chains that are not irreducible, the fate of the chain may depend on its start. In the "three pairs", if we start from 1 we will never see 3.
+
+## How to find the classes
+
+By hand:
+
+1. Start from a state and mark all the states accessible from it.
+2. Keep those from which we can return. This is its class.
+3. Continue with a state that has not yet been placed in a class.
+
+**Example.** In the "example with six states", from 1 we reach only 4 and back, so we have the class $\{1, 4\}$. Likewise we get $\{2, 3\}$. From 5 we go to 3 and 4, but nothing returns to 5, so $\{5\}$ stands alone, and so does $\{6\}$:
+
+$$S = \{1, 4\} \cup \{2, 3\} \cup \{5\} \cup \{6\}.$$
+
+Only the first two are closed.
+
+With R:
+
+```{r}
+#| label: classes
+P <- rbind(c(0.1, 0,   0,   0.9, 0,   0),
+           c(0,   0.6, 0.4, 0,   0,   0),
+           c(0,   0.7, 0.3, 0,   0,   0),
+           c(0.8, 0,   0,   0.2, 0,   0),
+           c(0,   0,   0.2, 0.4, 0.4, 0),
+           c(0.3, 0,   0,   0.4, 0,   0.3))
+reach <- diag(6) + P > 0              # an arrow or the same state
+for (i in 1:3) reach <- (reach %*% reach) > 0
+comm <- reach & t(reach)              # accessible both ways
+classes <- unique(apply(comm, 1, which))
+closed <- sapply(classes, function(s) all(!reach[s, -s]))
+for (k in seq_along(classes))         # class and type
+  cat(classes[[k]], if (closed[k]) "closed" else "open", "\n")
+```
+
+Each multiplication doubles the length of the routes being checked: 1, 2, 4, 8. With six states, routes of up to 5 steps are enough, because a longer one visits some state twice and can be shortened.
+
+## Summary
+
+- $i \to j$: there is a route of positive probability. $i \leftrightarrow j$: there is one in both directions.
+- Communication splits the states into disjoint classes.
+- Closed class: it has no exit. Absorbing state: a closed class with one element.
+- Irreducible chain: all states in a single class.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz130 = [
+  {q: 'We have 1 → 2 but not 2 → 1. States 1 and 2:', opts: ['belong to different classes', 'belong to the same class', 'are both absorbing'], ans: 0, why: 'Communication needs a route in both directions.'},
+  {q: 'All entries of P are positive. Then the chain:', opts: ['is irreducible', 'has as many classes as states', 'has an absorbing state'], ans: 0, why: 'Every state is accessible from every other in one step.'},
+  {q: 'Can an irreducible chain have zeros in its matrix P?', opts: ['Yes, as long as there are routes with more steps', 'No, never', 'Only on the diagonal'], ans: 0, why: 'The cycle 1 → 2 → … → 6 → 1 has 30 zeros in 36 places.'},
+  {q: 'A finite chain has exactly two classes. How many can be closed?', opts: ['One or two', 'None, one or two', 'Always two'], ans: 0, why: 'At least one is always closed.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz130.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz130.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check130 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+A chain with states 1 to 5 has matrix
+
+$$\mathbf{P} = \begin{bmatrix} 0 & 1 & 0 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 \\ 0.5 & 0 & 0 & 0.5 & 0 \\ 0 & 0 & 0 & 0 & 1 \\ 0 & 0 & 0 & 0 & 1 \end{bmatrix}.$$
+
+**2.** How many communicating classes does it have?
+
+```{ojs}
+//| echo: false
+check130(3)
+```
+
+**3.** How many of them are closed?
+
+```{ojs}
+//| echo: false
+check130(1)
+```
+
+**4.** We change the last row so that from 5 we always go to 1. How many classes does the chain have now?
+
+```{ojs}
+//| echo: false
+check130(1)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Three: $\{1, 2, 3\}$ (a cycle), $\{4\}$ and $\{5\}$.
+3. One: $\{5\}$, which is an absorbing state. From $\{1, 2, 3\}$ we leave towards 4, and from 4 towards 5.
+4. One. The new arrow 5 → 1 closes the cycle 1 → 2 → 3 → 4 → 5 → 1 and the chain becomes irreducible.
+:::
+
+---
+
+**Next article:** *Recurrent, transient and periodic states.*

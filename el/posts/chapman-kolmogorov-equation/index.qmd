@@ -1,0 +1,229 @@
+---
+title: "Η εξίσωση Chapman–Kolmogorov: η κατανομή μετά από n βήματα"
+description: "Πώς βρίσκουμε πού θα είναι μια Μαρκοβιανή αλυσίδα μετά από n βήματα: δυνάμεις του πίνακα μετάβασης, αρχική κατανομή και η εξίσωση Chapman–Kolmogorov, με διαδραστικό και R."
+date: 2027-05-14
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [εξίσωση Chapman–Kolmogorov, πίνακας μετάβασης n βημάτων, Μαρκοβιανή αλυσίδα, δύναμη πίνακα, αρχική κατανομή]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ο [πίνακας μετάβασης](../markov-chains-transition-matrix/index.qmd) μιας Μαρκοβιανής αλυσίδας μάς λέει τι γίνεται στο **επόμενο** βήμα. Τι γίνεται όμως μετά από δύο, δέκα ή εκατό βήματα; Η απάντηση είναι απλή: υψώνουμε τον πίνακα σε δύναμη.
+
+## Δύο βήματα
+
+Ο ψύλλος του προηγούμενου άρθρου πηδά ανάμεσα σε τρεις θέσεις με πίνακα
+
+$$\mathbf{P} = \begin{bmatrix} 0{,}6 & 0{,}2 & 0{,}2 \\ 0{,}4 & 0 & 0{,}6 \\ 0 & 0{,}8 & 0{,}2 \end{bmatrix}.$$
+
+Ξεκινά από τη θέση 1. Ποια είναι η πιθανότητα να βρίσκεται στην 3 μετά από **δύο** άλματα; Στο ενδιάμεσο βήμα ήταν κάπου: στην 1, στην 2 ή στην 3. Αθροίζουμε τις τρεις διαδρομές:
+
+$$0{,}6 \cdot 0{,}2 + 0{,}2 \cdot 0{,}6 + 0{,}2 \cdot 0{,}2 = 0{,}28.$$
+
+Αυτό είναι ο [νόμος της ολικής πιθανότητας](../total-probability/index.qmd). Είναι όμως και κάτι άλλο: η 1η γραμμή του $\mathbf{P}$ επί την 3η στήλη του, δηλαδή το στοιχείο $(1, 3)$ του $\mathbf{P}^2$.
+
+## Ο πίνακας n βημάτων
+
+Συμβολίζουμε $p_{ij}^{(n)} = P(X_n = j \mid X_0 = i)$ την πιθανότητα μετάβασης σε $n$ βήματα. Ισχύει το εξής:
+
+> Ο πίνακας των πιθανοτήτων $p_{ij}^{(n)}$ είναι η δύναμη $\mathbf{P}^n$.
+
+**Απόδειξη για $n = 2$.** Δεσμεύουμε ως προς την ενδιάμεση κατάσταση $k$:
+
+$$p_{ij}^{(2)} = P(X_2 = j \mid X_0 = i)$$
+
+$$= \sum_{k} P(X_1 = k,\ X_2 = j \mid X_0 = i)$$
+
+$$= \sum_{k} \begin{aligned}[t] & P(X_1 = k \mid X_0 = i) \\ & \times P(X_2 = j \mid X_1 = k)\end{aligned}$$
+
+$$= \sum_{k} p_{ik}\,p_{kj}.$$
+
+Στην τρίτη ισότητα χρησιμοποιήσαμε την ιδιότητα Markov: αφού ξέρουμε το $X_1$, το $X_0$ δεν χρειάζεται. Το τελευταίο άθροισμα είναι ο πολλαπλασιασμός πινάκων. Για μεγαλύτερο $n$ συνεχίζουμε επαγωγικά. $\square$
+
+**Προσοχή:** $\mathbf{P}^2$ σημαίνει $\mathbf{P}\cdot\mathbf{P}$, όχι τετράγωνο κάθε στοιχείου. Από τη θέση 2 ο ψύλλος δεν μπορεί να μείνει στη θέση του ($p_{22} = 0$), μπορεί όμως να επιστρέψει σε δύο άλματα: $p_{22}^{(2)} = 0{,}4 \cdot 0{,}2 + 0{,}6 \cdot 0{,}8 = 0{,}56$.
+
+## Η εξίσωση Chapman–Kolmogorov
+
+Με τον ίδιο τρόπο, αν σταματήσουμε νοητά μετά από $m$ βήματα,
+
+$$p_{ij}^{(m+n)} = \sum_{k} p_{ik}^{(m)}\,p_{kj}^{(n)}.$$
+
+Για να πάει η αλυσίδα από το $i$ στο $j$ σε $m + n$ βήματα, πρέπει μετά από $m$ βήματα να βρίσκεται σε κάποιο $k$ και από εκεί να φτάσει στο $j$ σε $n$ βήματα. Σε γλώσσα πινάκων είναι απλώς $\mathbf{P}^{m+n} = \mathbf{P}^m\,\mathbf{P}^n$.
+
+## Όταν και η αρχή είναι τυχαία
+
+Συχνά δεν ξέρουμε από πού ξεκινά η αλυσίδα, αλλά μόνο με ποια πιθανότητα ξεκινά από κάθε κατάσταση. Γράφουμε την **αρχική κατανομή** ως γραμμή $\mathbf{q}_0 = (P(X_0 = 1), P(X_0 = 2), \dots)$. Τότε η κατανομή της $X_n$ είναι
+
+$$\mathbf{q}_n = \mathbf{q}_0\,\mathbf{P}^n.$$
+
+Η γραμμή μπαίνει **αριστερά** από τον πίνακα. Το $j$-οστό στοιχείο του $\mathbf{q}_0\mathbf{P}$ είναι $\sum_i P(X_0 = i)\,p_{ij}$, δηλαδή πάλι ολική πιθανότητα.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πού θα είναι η αλυσίδα μετά από n βήματα;
+:::
+
+```{ojs}
+//| echo: false
+viewof ch129 = Inputs.radio(new Map([["Ψύλλος", 0], ["Καιρός", 1], ["Κύκλος", 2]]), {value: 1, label: "Αλυσίδα"})
+viewof st129 = Inputs.radio(new Map([["1", 0], ["2", 1], ["3", 2], ["ίσες πιθανότητες", 3]]), {value: 0, label: "Αρχή"})
+viewof nn129 = Inputs.range([0, 20], {value: 2, step: 1, label: "Βήματα n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => v.toFixed(3).replace(".", dec), P = [[[0.6, 0.2, 0.2], [0.4, 0, 0.6], [0, 0.8, 0.2]], [[0.7, 0.2, 0.1], [0.3, 0.4, 0.3], [0.2, 0.4, 0.4]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]]][ch129], n = nn129;
+  const mul = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j])), pw = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]]]; for (let i = 0; i < 20; i++) pw.push(mul(pw[i], P));
+  const q0 = st129 === 3 ? [1 / 3, 1 / 3, 1 / 3] : [0, 1, 2].map(i => i === st129 ? 1 : 0), q = pw.map(M => mul([q0, q0, q0], M)[0]), cl = ["#4e79a7", "#f28e2b", "#59a14f"], ds = ["", "7 4", "2 4"];
+  const W = 460, H = 250, x = d3.scaleLinear([0, 20], [44, W - 14]), y = d3.scaleLinear([0, 1], [H - 42, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 58).attr("height", H - 56).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 5, 10, 15, 20].forEach(t => T(x(t), H - 24, t)); [0, 0.5, 1].forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); T((W + 30) / 2, H - 6, "n");
+  g.append("line").attr("x1", x(n)).attr("x2", x(n)).attr("y1", 14).attr("y2", H - 42).attr("stroke", "#c62828").attr("stroke-dasharray", "4 3");
+  [0, 1, 2].forEach(j => { g.append("path").attr("d", d3.line((v, i) => x(i), v => y(v[j]))(q)).attr("fill", "none").attr("stroke", cl[j]).attr("stroke-width", 2).attr("stroke-dasharray", ds[j]); q.forEach((v, i) => g.append("circle").attr("cx", x(i)).attr("cy", y(v[j])).attr("r", i === n ? 6 : 3).attr("fill", cl[j])); });
+  const M = pw[n], t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Πίνακας Pⁿ</td>${[1, 2, 3].map(j => `<td><b style="color:${cl[j - 1]}">${j}</b></td>`).join("")}</tr>${M.map((r, i) => `<tr><td><b>${i + 1}</b></td>${r.map(v => `<td>${f(v)}</td>`).join("")}</tr>`).join("")}<tr><td>Κατανομή μετά από n βήματα</td>${q[n].map(v => `<td><b>${f(v)}</b></td>`).join("")}</tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Μπλε, πορτοκαλί, πράσινο: η πιθανότητα να είναι στην κατάσταση 1, 2, 3.</div>${t}</div>`;
+}
+```
+:::
+
+Δοκιμάστε διαφορετικές αρχές. Στον ψύλλο και στον καιρό (1 ήλιος, 2 σύννεφα, 3 βροχή) οι καμπύλες καταλήγουν στα ίδια ύψη απ' όπου κι αν ξεκινήσουμε, και οι γραμμές του $\mathbf{P}^n$ γίνονται σχεδόν ίδιες: η αλυσίδα «ξεχνά» την αρχή της. Στον κύκλο αυτό δεν συμβαίνει ποτέ. Τι κάνει τη διαφορά θα το δούμε στα επόμενα άρθρα.
+
+## Πολλές χρονικές στιγμές
+
+Με τους πίνακες $\mathbf{P}^n$ βρίσκουμε και πιθανότητες για περισσότερες στιγμές μαζί. Για τον ψύλλο που ξεκινά από την 1,
+
+$$P(X_2 = 3,\ X_4 = 2 \mid X_0 = 1)$$
+
+$$= p_{13}^{(2)}\,p_{32}^{(2)} = 0{,}28 \cdot 0{,}16 = 0{,}0448.$$
+
+Πολλαπλασιάζουμε πιθανότητες για τα *διαστήματα* 0→2 και 2→4, όχι για τις στιγμές.
+
+## Υπολογισμός σε R
+
+```{r}
+#| label: matrix-power
+P <- rbind(c(0.6, 0.2, 0.2),
+           c(0.4, 0.0, 0.6),
+           c(0.0, 0.8, 0.2))
+mat_power <- function(A, n) {
+  out <- diag(nrow(A))
+  for (i in seq_len(n)) out <- out %*% A
+  out
+}
+mat_power(P, 2)
+q0 <- c(1, 0, 0)                 # ξεκινά από τη θέση 1
+round(q0 %*% mat_power(P, 5), 3)
+all.equal(mat_power(P, 5),       # Chapman–Kolmogorov
+          mat_power(P, 2) %*% mat_power(P, 3))
+```
+
+Η βασική R δεν έχει τελεστή για δύναμη πίνακα (το `P^2` υψώνει κάθε στοιχείο χωριστά), γι' αυτό γράφουμε μια μικρή συνάρτηση με τον πολλαπλασιασμό `%*%`.
+
+## Σύνοψη
+
+- Οι πιθανότητες μετάβασης σε $n$ βήματα είναι τα στοιχεία του $\mathbf{P}^n$.
+- Chapman–Kolmogorov: $\mathbf{P}^{m+n} = \mathbf{P}^m\mathbf{P}^n$, άθροισμα ως προς την ενδιάμεση κατάσταση.
+- Με αρχική κατανομή $\mathbf{q}_0$ (γραμμή), η $X_n$ έχει κατανομή $\mathbf{q}_0\mathbf{P}^n$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz129 = [
+  {q: 'Τι άθροισμα έχει κάθε γραμμή του πίνακα P⁵;', opts: ['1', '5', 'Εξαρτάται από τον πίνακα'], ans: 0, why: 'Κάθε γραμμή είναι κατανομή: μετά από 5 βήματα η αλυσίδα είναι κάπου.'},
+  {q: 'Αν p₁₂ = 0, μπορεί το στοιχείο (1, 2) του P³ να είναι θετικό;', opts: ['Ναι, μέσα από άλλες καταστάσεις', 'Όχι, ποτέ', 'Μόνο αν η αλυσίδα ξεκινά από τη 2'], ans: 0, why: 'Το μηδέν αποκλείει μόνο το απευθείας βήμα.'},
+  {q: 'Ποιο δίνει την κατανομή μετά από 3 βήματα;', opts: ['q₀P³, με το q₀ γραμμή', '3·q₀P', 'q₀ + P³'], ans: 0, why: 'Κάθε βήμα είναι ένας ακόμη πολλαπλασιασμός με P από δεξιά.'},
+  {q: 'Πού χρησιμοποιείται η ιδιότητα Markov στην απόδειξη;', opts: ['Όταν παραλείπουμε το X₀ επειδή ξέρουμε το X₁', 'Όταν αθροίζουμε ως προς k', 'Πουθενά'], ans: 0, why: 'Το άθροισμα είναι ολική πιθανότητα και ισχύει για κάθε διεργασία.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz129.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz129.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check129 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Μια αλυσίδα με καταστάσεις 0 και 1 έχει πίνακα
+
+$$\mathbf{P} = \begin{bmatrix} 1/3 & 2/3 \\ 1/2 & 1/2 \end{bmatrix}.$$
+
+**2.** Βρείτε την $P(X_2 = 0 \mid X_0 = 1)$.
+
+```{ojs}
+//| echo: false
+check129(5 / 12)
+```
+
+**3.** Βρείτε την $P(X_3 = 0 \mid X_0 = 0)$.
+
+```{ojs}
+//| echo: false
+check129(23 / 54)
+```
+
+**4.** Για τον ψύλλο, η αρχή είναι η θέση 1 ή η θέση 2, με πιθανότητα ½ η καθεμία. Πόση είναι η $P(X_1 = 3)$;
+
+```{ojs}
+//| echo: false
+check129(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\frac12 \cdot \frac13 + \frac12 \cdot \frac12 = \frac5{12} \approx 0{,}417$.
+3. Η πρώτη γραμμή του $\mathbf{P}^2$ είναι $(\frac49, \frac59)$. Άρα $\frac49 \cdot \frac13 + \frac59 \cdot \frac12 = \frac{23}{54} \approx 0{,}426$.
+4. $\frac12 \cdot 0{,}2 + \frac12 \cdot 0{,}6 = 0{,}4$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Επικοινωνία καταστάσεων και κλάσεις.*

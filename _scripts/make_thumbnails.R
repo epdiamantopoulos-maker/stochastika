@@ -1221,6 +1221,33 @@ thumbs[["markov-chains-transition-matrix"]] <- function() {
   }
   points(X, Y, pch = 21, cex = 13, lwd = 6, bg = c(col["orange"], "white", "white"), col = ink)
 }
+thumbs[["chapman-kolmogorov-equation"]] <- function() {
+  blank(c(0, 10), c(0, 6)); Y <- c(1, 3, 5); w <- c(0.25, 0.8, 0.45)
+  for (k in 1:3) {
+    segments(1.4, 3, 5, Y[k], lwd = 4 + 14 * w[k], col = a(col["blue"], 0.75))
+    segments(5, Y[k], 8.6, 3, lwd = 4 + 14 * rev(w)[k], col = a(col["orange"], 0.8))
+  }
+  points(rep(5, 3), Y, pch = 21, cex = 8, lwd = 6, bg = "white", col = ink)
+  points(c(1.4, 8.6), c(3, 3), pch = 21, cex = 11, lwd = 6, bg = c(col["blue"], col["orange"]), col = ink)
+}
+thumbs[["communicating-classes-markov-chains"]] <- function() {
+  blank(c(0, 12), c(0, 7))
+  X <- c(1.6, 3.4, 5.2, 8.4, 10.6); Y <- c(1.6, 5.2, 1.6, 4.9, 2.2)
+  go <- function(i, j, k, l = 1) {
+    d <- c(X[j] - X[i], Y[j] - Y[i]); u <- d / sqrt(sum(d^2))
+    arrows(X[i] + 0.95 * u[1], Y[i] + 0.95 * u[2], X[j] - 1.05 * u[1], Y[j] - 1.05 * u[2], lwd = 7, lty = l, col = k, length = 0.25)
+  }
+  go(1, 2, col["blue"]); go(2, 3, col["blue"]); go(3, 1, col["blue"]); go(2, 4, grey(0.6), 2)
+  d <- c(X[5] - X[4], Y[5] - Y[4]); u <- d / sqrt(sum(d^2))
+  arrows(X[4] + 0.95 * u[1], Y[4] + 0.95 * u[2], X[5] - 1.05 * u[1], Y[5] - 1.05 * u[2], lwd = 7, col = col["orange"], length = 0.25, code = 3)
+  points(X, Y, pch = 21, cex = 11, lwd = 7, bg = c(rep("white", 3), rep(col["orange"], 2)), col = c(rep(col["blue"], 3), rep(col["orange"], 2)))
+}
+thumbs[["recurrent-transient-periodic-states"]] <- function() {
+  set.seed(18); s <- c(0, cumsum(sample(c(-1, 1), 70, TRUE))); r <- c(0, cumsum(sample(c(1, -1), 70, TRUE, c(0.68, 0.32))))
+  blank(c(0, 70), range(s, r)); abline(h = 0, lwd = 4, col = grey(0.6))
+  lines(0:70, r, lwd = 7, col = col["orange"]); lines(0:70, s, lwd = 7, col = col["blue"])
+  z <- which(s == 0)[-1] - 1; points(z, rep(0, length(z)), pch = 19, cex = 3.4, col = col["red"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

@@ -1,0 +1,245 @@
+---
+title: "Επαναληπτικές, παροδικές και περιοδικές καταστάσεις"
+description: "Θα ξαναγυρίσει η αλυσίδα εκεί απ' όπου ξεκίνησε; Επαναληπτικές και παροδικές καταστάσεις, το πλήθος των επιστροφών, το κριτήριο της σειράς και η περίοδος, με προσομοίωση τυχαίου περιπάτου."
+date: 2027-05-19
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [επαναληπτική κατάσταση, παροδική κατάσταση, περίοδος κατάστασης, τυχαίος περίπατος, Μαρκοβιανή αλυσίδα, απεριοδική αλυσίδα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Κάνουμε έναν περίπατο στην ευθεία, ένα βήμα δεξιά ή αριστερά κάθε φορά. Θα ξαναπεράσουμε από το σημείο απ' όπου ξεκινήσαμε; Αν ναι, θα γίνει μία φορά ή άπειρες; Και σε ποιες στιγμές μπορεί να συμβεί; Οι απαντήσεις χωρίζουν τις καταστάσεις κάθε [Μαρκοβιανής αλυσίδας](../markov-chains-transition-matrix/index.qmd) σε είδη.
+
+## Θα υπάρξει επιστροφή;
+
+Έστω $f_i$ η πιθανότητα η αλυσίδα, ξεκινώντας από την $i$, να επιστρέψει κάποτε σε αυτήν:
+
+$$f_i = P(\exists\, n \ge 1 : X_n = i \mid X_0 = i).$$
+
+- Αν $f_i = 1$, η $i$ λέγεται **επαναληπτική**: η επιστροφή είναι βέβαιη.
+- Αν $f_i < 1$, η $i$ λέγεται **παροδική**: με πιθανότητα $1 - f_i > 0$ δεν την ξαναβλέπουμε.
+
+## Πόσες φορές;
+
+Κάθε φορά που η αλυσίδα επιστρέφει στην $i$, λόγω της ιδιότητας Markov ξεκινά από την αρχή: η πιθανότητα να ξαναγυρίσει είναι πάλι $f_i$. Αν $N_i$ είναι το πλήθος των επιστροφών, τότε
+
+$$P(N_i \ge n \mid X_0 = i) = f_i^{\,n}.$$
+
+- **Επαναληπτική:** $f_i^{\,n} = 1$ για κάθε $n$, άρα γίνονται **άπειρες** επιστροφές.
+- **Παροδική:** το $N_i$ έχει [γεωμετρική κατανομή](../geometric-distribution/index.qmd) και γίνονται πεπερασμένες επιστροφές, κατά μέσο όρο $f_i/(1 - f_i)$.
+
+Ενδιάμεση περίπτωση δεν υπάρχει.
+
+## Ένα κριτήριο με τις πιθανότητες μετάβασης
+
+Το μέσο πλήθος επιστροφών υπολογίζεται και αλλιώς. Μετράμε 1 για κάθε στιγμή $n$ που η αλυσίδα είναι στην $i$, και παίρνουμε μέσες τιμές:
+
+$$E(N_i \mid X_0 = i) = \sum_{n=1}^{\infty} p_{ii}^{(n)}.$$
+
+Άρα η $i$ είναι επαναληπτική αν και μόνο αν $\sum_n p_{ii}^{(n)} = \infty$. Το κριτήριο είναι χρήσιμο γιατί τα $p_{ii}^{(n)}$ είναι στοιχεία των [δυνάμεων του πίνακα](../chapman-kolmogorov-equation/index.qmd).
+
+## Ο τυχαίος περίπατος
+
+Στους ακεραίους, πηγαίνουμε δεξιά με πιθανότητα $p$ και αριστερά με $1 - p$. Επιστροφή στο 0 σε $2n$ βήματα σημαίνει $n$ δεξιά και $n$ αριστερά, άρα
+
+$$p_{00}^{(2n)} = \binom{2n}{n}\,[p(1-p)]^n.$$
+
+Από τη γνωστή σειρά $\sum_{n \ge 0} \binom{2n}{n}x^n = 1/\sqrt{1 - 4x}$ για $0 \le x < \frac14$, και επειδή $1 - 4p(1-p) = (1 - 2p)^2$, το μέσο πλήθος επιστροφών είναι
+
+$$\frac{1}{|1 - 2p|} - 1.$$
+
+Για $p \ne \frac12$ είναι πεπερασμένο, άρα το 0 είναι **παροδικό**. Για $p = \frac12$ απειρίζεται, άρα είναι **επαναληπτικό**. Από τη σχέση με το $f_0/(1 - f_0)$ βρίσκουμε και την πιθανότητα επιστροφής:
+
+$$f_0 = 1 - |1 - 2p|.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Θα ξαναγυρίσει στο μηδέν;
+:::
+
+```{ojs}
+//| echo: false
+viewof pp131 = Inputs.range([0.5, 0.95], {value: 0.6, step: 0.05, label: "Πιθανότητα p"})
+viewof go131 = Inputs.button("Νέοι περίπατοι")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), p = pp131; let s = 99 + 7919 * go131;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const n = 200, K = 2000, ret = Array(n + 1).fill(0), back = []; let path;
+  for (let i = 0; i < K; i++) { let x = 0, first = 0, c = 0; const v = [0]; for (let t = 1; t <= n; t++) { x += U() < p ? 1 : -1; if (i === 0) v.push(x); if (x === 0) { c++; if (!first) first = t; } } if (first) ret[first]++; back.push(c); if (i === 0) path = v; }
+  const sim = d3.cumsum(ret).map(v => v / K), th = [0]; let a = 2 * p * (1 - p), F = 0; for (let k = 1; k <= n / 2; k++) { F += a / (2 * k - 1); th.push(F); a *= 2 * (2 * k + 1) / (k + 1) * p * (1 - p); }
+  const lim = 2 * (1 - p), W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), x = d3.scaleLinear([0, n], [48, W - 14]);
+  const base = (g, H, y, tk, fm) => { const T = (u, v, t, h = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t); g.append("rect").attr("x", 48).attr("y", 12).attr("width", W - 62).attr("height", H - 52).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 50, 100, 150, 200].forEach(t => T(x(t), H - 23, t)); tk.forEach(t => T(43, y(t) + 5, fm(t), "end")); T((W + 34) / 2, H - 6, "βήματα"); };
+  const g1 = svg(190), y1 = d3.scaleLinear([Math.min(-2, d3.min(path)), Math.max(2, d3.max(path))], [150, 14]).nice(); base(g1, 190, y1, y1.ticks(4), t => String(t).replace("-", "−")); g1.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y1(0)).attr("y2", y1(0)).attr("stroke", "#999"); g1.append("path").attr("d", d3.line((v, i) => x(i), v => y1(v))(path)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.6); path.forEach((v, i) => { if (v === 0 && i > 0) g1.append("circle").attr("cx", x(i)).attr("cy", y1(0)).attr("r", 4).attr("fill", "#c62828"); });
+  const g2 = svg(210), y2 = d3.scaleLinear([0, 1.02], [170, 12]); base(g2, 210, y2, [0, 0.5, 1], t => String(t).replace(".", dec)); g2.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y2(lim)).attr("y2", y2(lim)).attr("stroke", "#c62828").attr("stroke-dasharray", "6 4").attr("stroke-width", 1.8); g2.append("path").attr("d", d3.line((v, i) => x(i), v => y2(v)).curve(d3.curveStepAfter)(Array.from(sim))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 3.2); g2.append("path").attr("d", d3.line((v, i) => x(2 * i), v => y2(v))(th)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.4);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Επέστρεψαν ως το βήμα 200</td><td>${f(sim[n])}</td></tr><tr><td>Πιθανότητα επιστροφής f</td><td><b>${f(lim)}</b></td></tr><tr><td>Μέσες επιστροφές ως το βήμα 200</td><td>${f(d3.mean(back), 2)}</td></tr><tr><td>Θεωρητικές μέσες επιστροφές</td><td><b>${lim > 0.999 ? "∞" : f(lim / (1 - lim), 2)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Ένας περίπατος. Κόκκινα σημεία: επιστροφές στο 0.</div>${g1.node()}<div class="ix-note">Ποσοστό περιπάτων που έχουν ήδη επιστρέψει. Πορτοκαλί: 2000 περίπατοι. Μαύρο: ακριβής τιμή. Κόκκινο: το όριο f.</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+Για $p = 0{,}5$ η καμπύλη πλησιάζει το 1, αλλά **πολύ αργά**: μετά από 200 βήματα περίπου 6% των περιπάτων δεν έχει ακόμη επιστρέψει. Η επιστροφή είναι βέβαιη, όμως ο μέσος χρόνος αναμονής είναι άπειρος. Γι' αυτό και οι επιστροφές της προσομοίωσης είναι πεπερασμένες: σταματάμε στα 200 βήματα.
+
+## Ιδιότητα της κλάσης
+
+Οι καταστάσεις της ίδιας [κλάσης επικοινωνίας](../communicating-classes-markov-chains/index.qmd) είναι **όλες** επαναληπτικές ή **όλες** παροδικές. Σε πεπερασμένη αλυσίδα ο έλεγχος γίνεται με το μάτι:
+
+- **κλειστή** κλάση ⇔ επαναληπτικές καταστάσεις,
+- **ανοικτή** κλάση ⇔ παροδικές καταστάσεις.
+
+Από μια ανοικτή κλάση κάποτε βγαίνουμε, και δεν υπάρχει γυρισμός. Σε άπειρες καταστάσεις η πρώτη ισοδυναμία δεν ισχύει: ο περίπατος με $p = 0{,}7$ έχει μία μόνο κλάση, κλειστή, και όμως όλες οι καταστάσεις του είναι παροδικές.
+
+## Περίοδος
+
+Στον τυχαίο περίπατο επιστρέφουμε στο 0 μόνο σε **άρτιο** πλήθος βημάτων. Γενικά, **περίοδος** της $i$ είναι ο μέγιστος κοινός διαιρέτης όλων των $n \ge 1$ με $p_{ii}^{(n)} > 0$. Αν είναι 1, η κατάσταση λέγεται **απεριοδική**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Σε ποια βήματα μπορούμε να επιστρέψουμε στην 1;
+:::
+
+```{ojs}
+//| echo: false
+viewof cy131 = Inputs.radio(new Map([["1→2→3→4→1", 0], ["1→2→3→4→1, 3→1", 1], ["1↔2, 1↔3", 2], ["1→2→3→4→5→6→1, 4→1", 3]]), {value: 0, label: "Βέλη της αλυσίδας"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const E = [[[1], [2], [3], [0]], [[1], [2], [3, 0], [0]], [[1, 2], [0], [0]], [[1], [2], [3], [4, 0], [5], [0]]][cy131], ok = []; let S = new Set([0]);
+  for (let n = 1; n <= 24; n++) { S = new Set([...S].flatMap(i => E[i])); if (S.has(0)) ok.push(n); }
+  const gcd = (u, v) => v ? gcd(v, u % v) : u, d = ok.reduce(gcd), b = d3.range(1, 25).map(n => `<span style="display:inline-block;width:2.1em;text-align:center;margin:2px;padding:3px 0;border-radius:5px;border:1px solid ${ok.includes(n) ? "#4e79a7" : "#d5dbe2"};background:${ok.includes(n) ? "#4e79a7" : "#fff"};color:${ok.includes(n) ? "#fff" : "#6b7785"}">${n}</span>`).join("");
+  const o = html`<div></div>`; o.innerHTML = `<div class="ix-note">Μπλε: πλήθος βημάτων n με το οποίο γίνεται επιστροφή από την 1 στην 1.</div><div style="margin:6px 0">${b}</div><div>Μέγιστος κοινός διαιρέτης: <b>${d}</b>. ${d > 1 ? "Η κατάσταση 1 είναι περιοδική." : "Η κατάσταση 1 είναι απεριοδική."}</div>`; return o;
+}
+```
+:::
+
+Στη δεύτερη αλυσίδα η συντόμευση 3 → 1 επιτρέπει επιστροφές σε 3 ή 4 βήματα. Ο ΜΚΔ γίνεται 1 και από κάποιο σημείο και μετά **κάθε** πλήθος βημάτων είναι εφικτό. Προσέξτε και την τελευταία: δεν επιστρέφουμε σε 2 βήματα, κι όμως η περίοδος είναι 2, γιατί ΜΚΔ(4, 6) = 2.
+
+Και η περίοδος είναι ίδια για όλη την κλάση. Αν κάποια κατάσταση μιας κλάσης έχει $p_{ii} > 0$, ολόκληρη η κλάση είναι απεριοδική.
+
+## Έλεγχος με R
+
+```{r}
+#| label: returns
+set.seed(4)
+returns <- function(p, n = 1000) {
+  x <- cumsum(sample(c(1, -1), n, TRUE, c(p, 1 - p)))
+  sum(x == 0)
+}
+sim <- replicate(4000, returns(0.7))
+c(returned = mean(sim > 0), mean_returns = mean(sim))
+c(f = 2 * 0.3, expected = 0.6 / 0.4)
+```
+
+Η πρώτη γραμμή αποτελεσμάτων είναι η προσομοίωση με $p = 0{,}7$ και η δεύτερη η θεωρία.
+
+## Σύνοψη
+
+- Επαναληπτική: $f_i = 1$, άπειρες επιστροφές. Παροδική: $f_i < 1$, πεπερασμένες.
+- Κριτήριο: επαναληπτική ⇔ $\sum_n p_{ii}^{(n)} = \infty$.
+- Σε πεπερασμένη αλυσίδα: επαναληπτική ⇔ ανήκει σε κλειστή κλάση.
+- Περίοδος: ο ΜΚΔ των δυνατών χρόνων επιστροφής, ίδιος σε όλη την κλάση.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz131 = [
+  {q: 'Μια απορροφητική κατάσταση είναι:', opts: ['επαναληπτική και απεριοδική', 'παροδική', 'περιοδική με περίοδο 2'], ans: 0, why: 'Η αλυσίδα είναι ξανά εκεί στο επόμενο βήμα, με πιθανότητα 1.'},
+  {q: 'Από την i η αλυσίδα επιστρέφει κάποτε με πιθανότητα 0,99. Θα επισκεφθεί την i άπειρες φορές;', opts: ['Όχι, οι επιστροφές είναι πεπερασμένες', 'Ναι, αφού το 0,99 είναι σχεδόν 1', 'Εξαρτάται από την περίοδο'], ans: 0, why: 'P(N ≥ n) = 0,99ⁿ, που τείνει στο 0. Κατά μέσο όρο γίνονται 99 επιστροφές.'},
+  {q: 'Μια πεπερασμένη αδιαχώριστη αλυσίδα έχει καταστάσεις:', opts: ['όλες επαναληπτικές', 'όλες παροδικές', 'κάποιες από κάθε είδος'], ans: 0, why: 'Έχει μία μόνο κλάση, που είναι αναγκαστικά κλειστή.'},
+  {q: 'Μια αδιαχώριστη αλυσίδα έχει p₃₃ = 0,1. Ποια είναι η περίοδος της κατάστασης 1;', opts: ['1', '3', 'Δεν αρκούν τα δεδομένα'], ans: 0, why: 'Η 3 έχει περίοδο 1 και όλες οι καταστάσεις της κλάσης έχουν την ίδια.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz131.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz131.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check131 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Για μια κατάσταση είναι $f_i = 0{,}8$. Πόσες επιστροφές περιμένουμε κατά μέσο όρο;
+
+```{ojs}
+//| echo: false
+check131(4)
+```
+
+**3.** Στην ίδια κατάσταση, πόση είναι η πιθανότητα για τουλάχιστον 3 επιστροφές;
+
+```{ojs}
+//| echo: false
+check131(0.512)
+```
+
+**4.** Ένας τυχαίος περίπατος έχει $p = 0{,}9$. Πόση είναι η πιθανότητα να ξαναπεράσει από την αρχή του;
+
+```{ojs}
+//| echo: false
+check131(0.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $0{,}8/0{,}2 = 4$.
+3. $0{,}8^3 = 0{,}512$.
+4. $1 - |1 - 1{,}8| = 0{,}2$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Απορροφητικές αλυσίδες και ο θεμελιώδης πίνακας.*
