@@ -1185,6 +1185,20 @@ thumbs[["nonlinear-models-linearisation"]] <- function() {
   arrows(6.9, 13, 8.1, 13, lwd = 9, col = ink, length = 0.3)
   lines(8.4 + g, 8 * 0.55 * g + 1, lwd = 8, col = col["orange"]); points(8.4 + x, 8 * log(y) + 1, pch = 19, cex = 2.8, col = col["blue"])
 }
+thumbs[["nls-curve-fitting-r"]] <- function() {
+  x <- c(0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15); y <- c(83, 75.3, 65.1, 51.2, 49, 36.3, 27.1, 24.3, 23.6, 21.6); g <- seq(0, 16, 0.05)
+  blank(c(0, 16), c(5, 100))
+  for (p in list(c(45, 20, 0.9), c(36, 38, 0.6), c(27, 58, 0.4))) lines(g, p[1] + p[2] * exp(-p[3] * g), lwd = 5, col = grey(0.75))
+  lines(g, 18.9 + 72.6 * exp(-0.243 * g), lwd = 10, col = col["orange"])
+  points(x, y, pch = 19, cex = 4, col = col["blue"])
+}
+thumbs[["regression-exercises"]] <- function() {
+  x <- c(2, 4, 5, 7, 8, 10); y <- c(12, 17, 19, 26, 27, 34)
+  blank(c(0.5, 11.5), c(5, 40))
+  abline(lm(y ~ x), lwd = 9, col = col["orange"])
+  points(x, y, pch = 19, cex = 5, col = col["blue"])
+  text(3.2, 32, "?", cex = 11, font = 2, col = col["red"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

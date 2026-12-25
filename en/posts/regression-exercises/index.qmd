@@ -1,0 +1,253 @@
+---
+title: "Worked problems: regression and curve fitting"
+description: "Eight worked problems covering the whole section: least squares, R², testing the slope, adjusted R², partial correlation, logistic and exponential models, with a guide to choosing a model."
+date: 2027-05-06
+image: thumbnail.png
+categories: [Statistics, Regression, Exercises, R, Interactive]
+keywords: [regression exercises with solutions, least squares problem, coefficient of determination, logistic regression problem, which regression model to use]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+x <- c(2, 4, 5, 7, 8, 10); y <- c(12, 17, 19, 26, 27, 34)
+f <- lm(y ~ x); k <- coef(f); K <- coef(summary(f)); ci <- confint(f)
+rp <- (0.7 - 0.8 * 0.9) / sqrt((1 - 0.8^2) * (1 - 0.9^2))
+```
+
+This article closes the section on regression. We begin with a guide to choosing a model and continue with eight problems. Write your own answer first, then open the solution.
+
+## Which model fits?
+
+::: {.ix-panel}
+::: {.ix-title}
+Choosing a model
+:::
+
+```{ojs}
+//| echo: false
+viewof yy125 = Inputs.radio(new Map([["Numerical", "num"], ["Yes or no", "bin"]]), {value: "num", label: "Dependent variable"})
+viewof xx125 = Inputs.radio(new Map([["One", 1], ["Several", 2]]), {value: 1, label: "Independent variables"})
+viewof sh125 = Inputs.radio(new Map([["Line", "line"], ["Curve, no known formula", "curve"], ["Constant percentage change", "log"], ["Known formula that cannot be made a line", "nls"], ["The effect depends on another variable", "int"]]), {value: "line", label: "Shape of the relationship"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const T = {simple: ["Simple linear regression", "simple-linear-regression-r", "lm(y ~ x)"], multi: ["Multiple regression", "multiple-regression-multicollinearity", "lm(y ~ x1 + x2)"], poly: ["Polynomial regression", "polynomial-regression-overfitting", "lm(y ~ poly(x, 2))"], lg: ["Exponential model via a logarithm", "nonlinear-models-linearisation", "lm(log(y) ~ x)"], nl: ["Nonlinear least squares", "nls-curve-fitting-r", "nls(y ~ c * exp(-k * x) + m, start = list(…))"], int: ["Model with interaction", "mediation-moderation", "lm(y ~ x1 * x2)"], logi: ["Logistic regression", "logistic-regression", "glm(y ~ x, family = binomial)"], logm: ["Logistic regression", "logistic-regression", "glm(y ~ x1 + x2, family = binomial)"], logint: ["Logistic regression with interaction", "logistic-regression", "glm(y ~ x1 * x2, family = binomial)"]};
+  const s = sh125, many = xx125 === 2, bin = yy125 === "bin";
+  const key = s === "int" ? (many ? (bin ? "logint" : "int") : null) : bin ? (many ? "logm" : "logi") : s === "curve" ? "poly" : s === "log" ? "lg" : s === "nls" ? "nl" : many ? "multi" : "simple";
+  if (!key) return html`<div class="ix-note">An interaction needs at least two independent variables.</div>`;
+  const [n, slug, code] = T[key]; return html`<div style="margin-top:8px"><div>→ <b>${n}</b> &nbsp; <a href="../${slug}/">see the article</a></div><div style="margin-top:4px"><code style="white-space:normal">${code}</code></div>${bin && s !== "line" && s !== "int" ? html`<div class="ix-note" style="margin-top:4px">With a binary variable the shape refers to the log odds. If it is not a line, add a curved term, e.g. poly(x, 2).</div>` : ""}</div>`;
+}
+```
+:::
+
+Whatever you choose, the first step is a plot of the data and the last one is the [residual plot](../r-squared-residuals/index.qmd).
+
+```{ojs}
+//| echo: false
+check125 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Problems 1–4 share the same data. A courier recorded the distance $x$ (km) and the delivery time $y$ (minutes) for six orders:
+
+| $x$ | 2 | 4 | 5 | 7 | 8 | 10 |
+|---|---|---|---|---|---|---|
+| $y$ | 12 | 17 | 19 | 26 | 27 | 34 |
+
+We are given $\sum x_i = 36$, $\sum x_i^2 = 258$, $\sum y_i = 135$, $\sum y_i^2 = 3355$ and $\sum x_i y_i = 925$.
+
+## Problem 1: the line
+
+Find the slope of the [least squares](../least-squares-normal-equations/index.qmd) line.
+
+```{ojs}
+//| echo: false
+check125(115 / 42)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We have $\bar x = 6$ and $\bar y = 22.5$, so
+
+$$S_{xy} = 925 - 6 \cdot 6 \cdot 22.5 = 115,$$
+
+$$S_{xx} = 258 - 6 \cdot 36 = 42,$$
+
+$$\hat\beta = \frac{115}{42} \approx `r fmm(k[2])`, \qquad \hat\alpha = 22.5 - 6\hat\beta \approx `r fmm(k[1])`.$$
+
+Each extra kilometre adds about 2.7 minutes on average. The 6 minutes of the intercept look like preparation time, but $x = 0$ lies outside our data.
+:::
+
+## Problem 2: prediction and residual
+
+What is the residual of the order with $x = 7$?
+
+```{ojs}
+//| echo: false
+check125(26 - (22.5 + 115 / 42))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\hat y = `r fmm(k[1])` + `r fmm(k[2])` \cdot 7 \approx `r fmm(sum(k * c(1, 7)))`$ minutes. The residual is $26 - `r fmm(sum(k * c(1, 7)))` \approx `r fmm(26 - sum(k * c(1, 7)))`$: the delivery took slightly longer than the line predicts.
+:::
+
+## Problem 3: how good is the fit?
+
+Compute [$R^2$](../r-squared-residuals/index.qmd) to three decimals.
+
+```{ojs}
+//| echo: false
+check125(115 * 115 / (42 * 317.5))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$S_{yy} = 3355 - 6 \cdot 22.5^2 = 317.5$ and
+
+$$R^2 = \frac{S_{xy}^2}{S_{xx}S_{yy}} = \frac{115^2}{42 \cdot 317.5} \approx `r fmm(summary(f)$r.squared, 3)`.$$
+
+Distance explains about 99% of the variability of the time in these data.
+:::
+
+## Problem 4: testing the slope
+
+Compute the [statistic $t_0$](../regression-inference-t-f-tests/index.qmd) for $H_0: \beta = 0$.
+
+```{ojs}
+//| echo: false
+check125(115 / 42 / Math.sqrt((317.5 - 115 * 115 / 42) / 4 / 42))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$\text{RSS} = S_{yy} - \frac{S_{xy}^2}{S_{xx}} \approx `r fmm(deviance(f), 3)`,$$
+
+$$\hat\sigma = \sqrt{\text{RSS}/4} \approx `r fmm(sigma(f), 3)`,$$
+
+$$SE(\hat\beta) = \hat\sigma/\sqrt{42} \approx `r fmm(K[2, 2], 3)`,$$
+
+$$t_0 = \hat\beta/SE(\hat\beta) \approx `r fmm(K[2, 3], 1)`.$$
+
+With 4 degrees of freedom $p < 0.001$ and we reject $H_0$. The 95% interval for the slope, with $t_{4;\,0.025} = 2.776$, runs from `r fmt(ci[2, 1])` to `r fmt(ci[2, 2])` minutes per kilometre.
+:::
+
+## Problem 5: two variables or five?
+
+With $n = 30$, a model with 2 variables has $R^2 = 0.70$ and one with 5 variables $R^2 = 0.72$. Compute the [adjusted $R^2$](../multiple-regression-multicollinearity/index.qmd) of the second. Which do you prefer?
+
+```{ojs}
+//| echo: false
+check125(1 - 0.28 * 29 / 24)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$R^2_{adj} = 1 - 0.28 \cdot \frac{29}{24} \approx `r fmm(1 - 0.28 * 29 / 24, 3)`$$
+
+for the second and $1 - 0.30 \cdot \frac{29}{27} \approx `r fmm(1 - 0.3 * 29 / 27, 3)`$ for the first. We prefer the **smaller** model: the three extra variables add very little.
+:::
+
+## Problem 6: a third variable
+
+In a sample of primary-school children, shoe size $X$ and reading ability $Y$ have $r_{xy} = 0.7$. With age $Z$ we have $r_{xz} = 0.8$ and $r_{yz} = 0.9$. Find the [partial correlation](../partial-correlation/index.qmd).
+
+```{ojs}
+//| echo: false
+check125(-0.02 / Math.sqrt(0.36 * 0.19))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$r_{xy\cdot z} = \frac{0.7 - 0.8 \cdot 0.9}{\sqrt{0.36 \cdot 0.19}} \approx `r fmm(rp, 3)`.$$
+
+The correlation almost vanishes. Age is a common cause: older children have bigger feet and read better.
+:::
+
+## Problem 7: probability of passing
+
+For passing an exam, the following [logistic model](../logistic-regression/index.qmd) was estimated:
+
+$$\ln\frac{p}{1-p} = -4 + 0.08x,$$
+
+where $x$ is hours of study. What is the probability of passing with 60 hours?
+
+```{ojs}
+//| echo: false
+check125(1 / (1 + Math.exp(-0.8)))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$-4 + 0.08 \cdot 60 = 0.8$, so $p = 1/(1 + e^{-0.8}) \approx `r fmm(plogis(0.8), 3)`$. Ten more hours multiply the odds by $e^{0.8} \approx `r fmm(exp(0.8))`$. The probability is 50% at $4/0.08 = 50$ hours.
+:::
+
+## Problem 8: the value of a car
+
+For the value $y$ (thousands of euros) of a car model against its age $x$ (years), the fit was $\widehat{\ln y} = 3 - 0.15x$. What percentage of its value does the car lose each year? Give the answer in %.
+
+```{ojs}
+//| echo: false
+check125(100 * (1 - Math.exp(-0.15)))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The [model](../nonlinear-models-linearisation/index.qmd) is $\hat y = e^3 e^{-0.15x} \approx `r fmm(exp(3), 1)`\,e^{-0.15x}$. Each year the value is multiplied by $e^{-0.15} \approx `r fmm(exp(-0.15), 3)`$, so it loses about `r fmt(100 * (1 - exp(-0.15)), 1)`%. The value halves in $\ln 2/0.15 \approx `r fmm(log(2) / 0.15, 1)`$ years.
+:::
+
+## Checking in R
+
+```{r}
+#| label: check-r
+x <- c(2, 4, 5, 7, 8, 10)
+y <- c(12, 17, 19, 26, 27, 34)
+fit <- lm(y ~ x)
+round(coef(summary(fit)), 3)
+c(R2 = summary(fit)$r.squared)
+confint(fit)["x", ]
+```
+
+## Summary
+
+- First the plot and the type of outcome, then the model.
+- Five sums give the slope, $R^2$ and the $t$-test.
+- A larger $R^2$ does not mean a better model.
+- Regression shows association. Causation needs design or knowledge of the problem.
+
+---
+
+**Next article:** *The bivariate and multivariate normal distributions.*

@@ -54,7 +54,8 @@ lectures <- list(
                  "simple-linear-regression-r", "r-squared-residuals",
                  "regression-inference-t-f-tests", "linear-regression-matrix-form",
                  "multiple-regression-multicollinearity", "partial-correlation", "mediation-moderation",
-                 "logistic-regression", "polynomial-regression-overfitting", "nonlinear-models-linearisation"))
+                 "logistic-regression", "polynomial-regression-overfitting", "nonlinear-models-linearisation",
+                 "nls-curve-fitting-r", "regression-exercises"))
 )
 
 course_list <- function(lang) {
