@@ -1116,6 +1116,33 @@ thumbs[["simple-linear-regression-r"]] <- function() {
   lines(g, p[, 1], lwd = 7, col = col["orange"])
   points(x, y, pch = 19, cex = 4, col = col["blue"])
 }
+thumbs[["r-squared-residuals"]] <- function() {
+  set.seed(12); x <- seq(0.5, 10, length.out = 46); y <- rnorm(46, 0, 0.08 + 0.17 * x)
+  blank(c(0, 10.5), c(-4.6, 4.6))
+  polygon(c(0, 10.5, 10.5, 0), c(-0.3, -4.4, 4.4, 0.3), col = a(col["orange"], 0.22), border = NA)
+  segments(0, 0, 10.5, 0, lwd = 6, col = col["orange"])
+  points(x, y, pch = 19, cex = 2.6, col = col["blue"])
+}
+thumbs[["regression-inference-t-f-tests"]] <- function() {
+  set.seed(5); x <- seq(1, 10, length.out = 10)
+  blank(c(0, 11), c(1, 12))
+  for (i in 1:45) abline(lm(I(4 + 0.5 * x + rnorm(10, 0, 1.5)) ~ x), lwd = 3, col = a(col["blue"], 0.3))
+  abline(4, 0.5, lwd = 9, col = col["orange"])
+}
+thumbs[["linear-regression-matrix-form"]] <- function() {
+  X <- cbind(1, 1:7); H <- X %*% solve(t(X) %*% X) %*% t(X)
+  blank(c(-0.7, 7.7), c(-0.4, 7.4))
+  for (i in 1:7) for (j in 1:7) {
+    h <- H[i, j]
+    rect(j - 1 + 0.04, 7 - i + 0.04, j - 0.04, 8 - i - 0.04, border = NA,
+         col = a(col[if (h < 0) "orange" else "blue"], min(1, 0.12 + 1.9 * abs(h))))
+  }
+  for (s in c(-0.35, 7.35)) {
+    segments(s, -0.2, s, 7.2, lwd = 8, col = ink)
+    k <- if (s < 0) 0.35 else -0.35
+    segments(s, c(-0.2, 7.2), s + k, c(-0.2, 7.2), lwd = 8, col = ink)
+  }
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

@@ -51,7 +51,8 @@ lectures <- list(
   list(el = "Συσχέτιση και παλινδρόμηση", en = "Correlation and regression",
        posts = c("what-is-regression", "sample-correlation-coefficient",
                  "correlation-regression-anscombe-quartet", "least-squares-normal-equations",
-                 "simple-linear-regression-r"))
+                 "simple-linear-regression-r", "r-squared-residuals",
+                 "regression-inference-t-f-tests", "linear-regression-matrix-form"))
 )
 
 course_list <- function(lang) {
