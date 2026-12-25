@@ -1,0 +1,222 @@
+---
+title: "Απορροφητικές αλυσίδες και ο θεμελιώδης πίνακας"
+description: "Πού θα καταλήξει μια απορροφητική Μαρκοβιανή αλυσίδα και πόσο θα κάνει; Ο θεμελιώδης πίνακας N = (I − Q)⁻¹, οι πιθανότητες απορρόφησης και το πρόβλημα της χρεοκοπίας του παίκτη."
+date: 2027-05-21
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [απορροφητική Μαρκοβιανή αλυσίδα, θεμελιώδης πίνακας, βασικός πίνακας, χρεοκοπία του παίκτη, πιθανότητα απορρόφησης]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ένας παίκτης έχει 2 € και ποντάρει 1 € σε κάθε γύρο. Σταματά όταν φτάσει τα 5 € ή όταν χάσει τα πάντα. Με ποια πιθανότητα θα χρεοκοπήσει; Και πόσους γύρους θα κρατήσει το παιχνίδι; Και τα δύο απαντώνται με **έναν** πίνακα.
+
+## Απορροφητικές αλυσίδες
+
+Μια κατάσταση $i$ είναι **απορροφητική** όταν $p_{ii} = 1$: όποιος μπει δεν βγαίνει. Μια πεπερασμένη αλυσίδα λέγεται **απορροφητική** όταν από κάθε κατάσταση μπορούμε να φτάσουμε σε κάποια απορροφητική. Στο παιχνίδι, απορροφητικές είναι οι καταστάσεις 0 € και 5 €.
+
+Οι υπόλοιπες καταστάσεις είναι [παροδικές](../recurrent-transient-periodic-states/index.qmd): με πιθανότητα 1 κάποτε τις εγκαταλείπουμε οριστικά. Δύο ερωτήματα μένουν:
+
+1. **Πόσο** θα περιπλανηθεί η αλυσίδα πριν απορροφηθεί;
+2. **Πού** θα απορροφηθεί, αν υπάρχουν πολλές απορροφητικές καταστάσεις;
+
+## Χωρίζουμε τον πίνακα
+
+Γράφουμε πρώτα τις παροδικές καταστάσεις και μετά τις απορροφητικές. Ο [πίνακας μετάβασης](../markov-chains-transition-matrix/index.qmd) παίρνει τη μορφή
+
+$$\mathbf{P} = \begin{bmatrix} \mathbf{Q} & \mathbf{R} \\ \mathbf{0} & \mathbf{I} \end{bmatrix}.$$
+
+Ο $\mathbf{Q}$ έχει τις μεταβάσεις ανάμεσα σε παροδικές καταστάσεις και ο $\mathbf{R}$ τις μεταβάσεις από παροδική σε απορροφητική.
+
+## Ο θεμελιώδης πίνακας
+
+Έστω $n_{ij}$ το αναμενόμενο πλήθος επισκέψεων στην παροδική $j$ πριν από την απορρόφηση, αν ξεκινήσουμε από την παροδική $i$. Μετράμε και την αρχική θέση, άρα $n_{ii} \ge 1$. Σκεφτόμαστε το **πρώτο βήμα**: είμαστε ήδη στην $j$ αν $i = j$, και μετά συνεχίζουμε από κάποια παροδική $k$ με πιθανότητα $q_{ik}$:
+
+$$n_{ij} = \mathbf{1}\{i = j\} + \sum_k q_{ik}\,n_{kj}.$$
+
+Σε μορφή πινάκων $\mathbf{N} = \mathbf{I} + \mathbf{Q}\mathbf{N}$, άρα
+
+$$\mathbf{N} = (\mathbf{I} - \mathbf{Q})^{-1}.$$
+
+Ο $\mathbf{N}$ λέγεται **θεμελιώδης** (ή βασικός) πίνακας. Είναι και το άθροισμα $\mathbf{I} + \mathbf{Q} + \mathbf{Q}^2 + \cdots$, μια γεωμετρική σειρά πινάκων: ο όρος $\mathbf{Q}^n$ μετρά τις επισκέψεις στο βήμα $n$. Συγκλίνει γιατί $\mathbf{Q}^n \to \mathbf{0}$.
+
+Από τον $\mathbf{N}$ παίρνουμε όλα τα υπόλοιπα:
+
+- **Διάρκεια:** το άθροισμα της γραμμής $i$ του $\mathbf{N}$ είναι το αναμενόμενο πλήθος βημάτων ως την απορρόφηση.
+- **Κατάληξη:** το στοιχείο $(i, j)$ του $\mathbf{B} = \mathbf{N}\mathbf{R}$ είναι η πιθανότητα απορρόφησης στη $j$.
+
+Για το δεύτερο, η απορρόφηση στη $j$ γίνεται από κάποια τελευταία παροδική κατάσταση $k$. Αθροίζοντας ως προς το $k$ και ως προς το βήμα παίρνουμε $\sum_k n_{ik}\,r_{kj}$.
+
+## Ένα παράδειγμα με το χέρι
+
+Ένα δίκαιο παιχνίδι με στόχο τα 3 € έχει παροδικές καταστάσεις 1 και 2:
+
+$$\mathbf{Q} = \begin{bmatrix} 0 & \frac12 \\ \frac12 & 0 \end{bmatrix}, \qquad \mathbf{N} = \begin{bmatrix} \frac43 & \frac23 \\ \frac23 & \frac43 \end{bmatrix}.$$
+
+Ξεκινώντας με 1 €, περιμένουμε $\frac43 + \frac23 = 2$ γύρους. Χρεοκοπούμε μόνο από το 1 €, με πιθανότητα ½ σε κάθε επίσκεψη, άρα η πιθανότητα χρεοκοπίας είναι $\frac43 \cdot \frac12 = \frac23$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η χρεοκοπία του παίκτη
+:::
+
+```{ojs}
+//| echo: false
+viewof pw132 = Inputs.range([0.3, 0.7], {value: 0.5, step: 0.01, label: "Πιθανότητα νίκης p"})
+viewof gm132 = Inputs.range([3, 10], {value: 5, step: 1, label: "Στόχος (€)"})
+viewof gs132 = Inputs.range([1, 9], {value: 2, step: 1, label: "Αρχικό ποσό (€)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), p = pw132, M = gm132, st = Math.min(gs132, M - 1), k = M - 1; let s = 777;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // N = (I − Q)⁻¹ με απαλοιφή Gauss–Jordan
+  const A = d3.range(k).map(i => d3.range(2 * k).map(j => j === i ? 1 : j === i + 1 && j < k ? -p : j === i - 1 ? p - 1 : j === k + i ? 1 : 0));
+  for (let c = 0; c < k; c++) { const d = A[c][c]; A[c] = A[c].map(v => v / d); for (let r = 0; r < k; r++) if (r !== c) { const m = A[r][c]; A[r] = A[r].map((v, j) => v - m * A[c][j]); } }
+  const v = A[st - 1].slice(k), win = v[k - 1] * p, lose = v[0] * (1 - p), dur = d3.sum(v), K = 4000; let w = 0, steps = 0; const cnt = Array(M + 1).fill(0);
+  for (let g = 0; g < K; g++) { let x = st; while (x > 0 && x < M) { cnt[x]++; steps++; x += U() < p ? 1 : -1; } if (x === M) w++; }
+  const W = 460, H = 240, x = d3.scaleBand(d3.range(1, M), [44, W - 14]).padding(0.25), y = d3.scaleLinear([0, d3.max(v) * 1.12], [H - 42, 12]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 12).attr("width", W - 58).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); T((W + 30) / 2, H - 5, "ποσό (€)");
+  v.forEach((t, i) => { g.append("rect").attr("x", x(i + 1)).attr("y", y(t)).attr("width", x.bandwidth()).attr("height", H - 42 - y(t)).attr("fill", i + 1 === st ? "#f28e2b" : "#4e79a7"); T(x(i + 1) + x.bandwidth() / 2, H - 24, i + 1); g.append("circle").attr("cx", x(i + 1) + x.bandwidth() / 2).attr("cy", y(cnt[i + 1] / K)).attr("r", 4.5).attr("fill", "#c62828").attr("stroke", "#fff"); });
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Αρχή: ${st} €</td><td>Θεωρία</td><td>4000 παιχνίδια</td></tr><tr><td>Φτάνει τα ${M} €</td><td><b>${f(win)}</b></td><td>${f(w / K)}</td></tr><tr><td>Χρεοκοπεί</td><td><b>${f(lose)}</b></td><td>${f(1 - w / K)}</td></tr><tr><td>Μέση διάρκεια (γύροι)</td><td><b>${f(dur, 2)}</b></td><td>${f(steps / K, 2)}</td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Στήλες: αναμενόμενες επισκέψεις σε κάθε ποσό (μια γραμμή του N). Κόκκινα σημεία: προσομοίωση. Πορτοκαλί: το αρχικό ποσό.</div>${t}</div>`;
+}
+```
+:::
+
+Αλλάξτε λίγο το $p$ γύρω από το 0,5 με στόχο τα 10 €. Ένα **μικρό** μειονέκτημα σε κάθε γύρο γίνεται μεγάλο στο τέλος. Με αρχή 5 €, $p = 0{,}5$ δίνει πιθανότητα επιτυχίας 0,5, ενώ $p = 0{,}45$ δίνει μόλις `r fmt((1 - (0.55 / 0.45)^5) / (1 - (0.55 / 0.45)^10), 3)`.
+
+## Ο τύπος για τον παίκτη
+
+Στο συγκεκριμένο πρόβλημα υπάρχει και κλειστός τύπος. Με αρχή $i$, στόχο $M$ και $r = (1-p)/p$, η πιθανότητα να φτάσουμε τον στόχο είναι
+
+$$\frac{1 - r^i}{1 - r^M} \ \ (p \ne \tfrac12), \quad \frac{i}{M} \ \ (p = \tfrac12).$$
+
+Η μέθοδος του πίνακα όμως λειτουργεί σε **κάθε** απορροφητική αλυσίδα, όχι μόνο σε αυτήν.
+
+## Υπολογισμός σε R
+
+Παιχνίδι με $p = 0{,}4$ και στόχο τα 5 €:
+
+```{r}
+#| label: fundamental
+p <- 0.4
+Q <- matrix(0, 4, 4)  # 1, 2, 3, 4
+Q[cbind(1:3, 2:4)] <- p
+Q[cbind(2:4, 1:3)] <- 1 - p
+R <- cbind(ruin = c(1 - p, 0, 0, 0), goal = c(0, 0, 0, p))
+N <- solve(diag(4) - Q)
+round(N, 3)  # αναμενόμενες επισκέψεις
+round(N %*% R, 3)  # πιθανότητες απορρόφησης
+round(rowSums(N), 2)  # αναμενόμενη διάρκεια
+```
+
+Οι γραμμές αντιστοιχούν σε αρχικό ποσό 1, 2, 3 και 4 €. Με 3 € ο παίκτης χρεοκοπεί με πιθανότητα 64%, παρόλο που ξεκινά πιο κοντά στον στόχο παρά στο μηδέν.
+
+## Σύνοψη
+
+- Απορροφητική αλυσίδα: από παντού φτάνουμε σε κάποια απορροφητική κατάσταση, και αυτό συμβαίνει με πιθανότητα 1.
+- $\mathbf{N} = (\mathbf{I} - \mathbf{Q})^{-1}$: αναμενόμενες επισκέψεις στις παροδικές καταστάσεις.
+- Άθροισμα γραμμής του $\mathbf{N}$: αναμενόμενη διάρκεια.
+- $\mathbf{N}\mathbf{R}$: πιθανότητες για το πού θα καταλήξει.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz132 = [
+  {q: 'Τι δείχνει το στοιχείο (i, j) του πίνακα N;', opts: ['Αναμενόμενες επισκέψεις στην j ξεκινώντας από την i', 'Πιθανότητα να πάμε από την i στην j', 'Βήματα από την i ως την j'], ans: 0, why: 'Γι’ αυτό μπορεί να είναι και μεγαλύτερο από 1.'},
+  {q: 'Τι άθροισμα έχει κάθε γραμμή του πίνακα NR;', opts: ['1', '0', 'Όσο η αναμενόμενη διάρκεια'], ans: 0, why: 'Η αλυσίδα απορροφάται σίγουρα κάπου.'},
+  {q: 'Μια αλυσίδα έχει μία μόνο απορροφητική κατάσταση, προσιτή από όλες. Με ποια πιθανότητα καταλήγει εκεί;', opts: ['1', 'Εξαρτάται από την αρχή', '½'], ans: 0, why: 'Δεν υπάρχει άλλη κατάληξη. Μόνο η διάρκεια εξαρτάται από την αρχή.'},
+  {q: 'Γιατί τα διαγώνια στοιχεία του N είναι τουλάχιστον 1;', opts: ['Μετράμε και την αρχική θέση ως επίσκεψη', 'Επειδή είναι πιθανότητες', 'Επειδή η αλυσίδα επιστρέφει πάντα'], ans: 0, why: 'Ο πρώτος όρος της σειράς είναι ο I.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz132.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz132.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check132 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Δίκαιο παιχνίδι ($p = 0{,}5$) με στόχο τα 8 € και αρχή τα 2 €. Πόση είναι η πιθανότητα χρεοκοπίας;
+
+```{ojs}
+//| echo: false
+check132(0.75)
+```
+
+**3.** Μια μηχανή λειτουργεί, και κάθε μέρα χαλάει οριστικά με πιθανότητα 0,05. Πόσες μέρες περιμένουμε να περάσουν μέχρι να χαλάσει;
+
+```{ojs}
+//| echo: false
+check132(20)
+```
+
+**4.** Σε μια σχολή, κάθε χρόνο ένας φοιτητής προχωρά στο επόμενο έτος με πιθανότητα 0,7, επαναλαμβάνει το ίδιο με 0,1 και εγκαταλείπει με 0,2. Με ποια πιθανότητα ένας δευτεροετής θα ολοκληρώσει και τα τρία έτη που του μένουν;
+
+```{ojs}
+//| echo: false
+check132(343 / 729)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Επιτυχία με πιθανότητα $2/8$, άρα χρεοκοπία με $0{,}75$.
+3. Υπάρχει μία παροδική κατάσταση, με $\mathbf{Q} = [0{,}95]$. Άρα $\mathbf{N} = 1/(1 - 0{,}95) = 20$.
+4. Από κάθε έτος, κάποτε προχωρά με πιθανότητα $0{,}7/(1 - 0{,}1) = \frac79$. Για τρία έτη, $(\frac79)^3 \approx 0{,}471$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Στάσιμη και οριακή κατανομή.*

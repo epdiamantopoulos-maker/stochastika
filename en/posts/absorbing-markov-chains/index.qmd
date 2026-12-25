@@ -1,0 +1,222 @@
+---
+title: "Absorbing chains and the fundamental matrix"
+description: "Where will an absorbing Markov chain end up, and how long will it take? The fundamental matrix N = (I − Q)⁻¹, absorption probabilities and the gambler's ruin problem."
+date: 2027-05-21
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [absorbing Markov chain, fundamental matrix, gambler's ruin, absorption probability, expected time to absorption]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A player has €2 and bets €1 in each round. They stop on reaching €5 or on losing everything. With what probability will they be ruined? And how many rounds will the game last? **One** matrix answers both.
+
+## Absorbing chains
+
+A state $i$ is **absorbing** when $p_{ii} = 1$: whoever enters never leaves. A finite chain is called **absorbing** when from every state we can reach some absorbing state. In the game, the absorbing states are €0 and €5.
+
+The other states are [transient](../recurrent-transient-periodic-states/index.qmd): with probability 1 we eventually leave them for good. Two questions remain:
+
+1. **How long** will the chain wander before being absorbed?
+2. **Where** will it be absorbed, if there are several absorbing states?
+
+## Splitting the matrix
+
+We list the transient states first and then the absorbing ones. The [transition matrix](../markov-chains-transition-matrix/index.qmd) takes the form
+
+$$\mathbf{P} = \begin{bmatrix} \mathbf{Q} & \mathbf{R} \\ \mathbf{0} & \mathbf{I} \end{bmatrix}.$$
+
+$\mathbf{Q}$ holds the transitions between transient states and $\mathbf{R}$ those from a transient to an absorbing state.
+
+## The fundamental matrix
+
+Let $n_{ij}$ be the expected number of visits to the transient state $j$ before absorption, starting from the transient state $i$. We count the starting position too, so $n_{ii} \ge 1$. Think about the **first step**: we are already at $j$ if $i = j$, and then we carry on from some transient $k$ with probability $q_{ik}$:
+
+$$n_{ij} = \mathbf{1}\{i = j\} + \sum_k q_{ik}\,n_{kj}.$$
+
+In matrix form $\mathbf{N} = \mathbf{I} + \mathbf{Q}\mathbf{N}$, so
+
+$$\mathbf{N} = (\mathbf{I} - \mathbf{Q})^{-1}.$$
+
+$\mathbf{N}$ is called the **fundamental matrix**. It is also the sum $\mathbf{I} + \mathbf{Q} + \mathbf{Q}^2 + \cdots$, a geometric series of matrices: the term $\mathbf{Q}^n$ counts the visits at step $n$. It converges because $\mathbf{Q}^n \to \mathbf{0}$.
+
+Everything else follows from $\mathbf{N}$:
+
+- **Duration:** the sum of row $i$ of $\mathbf{N}$ is the expected number of steps until absorption.
+- **Destination:** the entry $(i, j)$ of $\mathbf{B} = \mathbf{N}\mathbf{R}$ is the probability of absorption at $j$.
+
+For the second, absorption at $j$ happens from some last transient state $k$. Summing over $k$ and over the step gives $\sum_k n_{ik}\,r_{kj}$.
+
+## An example by hand
+
+A fair game with a target of €3 has transient states 1 and 2:
+
+$$\mathbf{Q} = \begin{bmatrix} 0 & \frac12 \\ \frac12 & 0 \end{bmatrix}, \qquad \mathbf{N} = \begin{bmatrix} \frac43 & \frac23 \\ \frac23 & \frac43 \end{bmatrix}.$$
+
+Starting with €1, we expect $\frac43 + \frac23 = 2$ rounds. Ruin can only come from €1, with probability ½ at each visit, so the probability of ruin is $\frac43 \cdot \frac12 = \frac23$.
+
+::: {.ix-panel}
+::: {.ix-title}
+The gambler's ruin
+:::
+
+```{ojs}
+//| echo: false
+viewof pw132 = Inputs.range([0.3, 0.7], {value: 0.5, step: 0.01, label: "Probability of winning p"})
+viewof gm132 = Inputs.range([3, 10], {value: 5, step: 1, label: "Target (€)"})
+viewof gs132 = Inputs.range([1, 9], {value: 2, step: 1, label: "Starting amount (€)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), p = pw132, M = gm132, st = Math.min(gs132, M - 1), k = M - 1; let s = 777;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // N = (I − Q)⁻¹ με απαλοιφή Gauss–Jordan
+  const A = d3.range(k).map(i => d3.range(2 * k).map(j => j === i ? 1 : j === i + 1 && j < k ? -p : j === i - 1 ? p - 1 : j === k + i ? 1 : 0));
+  for (let c = 0; c < k; c++) { const d = A[c][c]; A[c] = A[c].map(v => v / d); for (let r = 0; r < k; r++) if (r !== c) { const m = A[r][c]; A[r] = A[r].map((v, j) => v - m * A[c][j]); } }
+  const v = A[st - 1].slice(k), win = v[k - 1] * p, lose = v[0] * (1 - p), dur = d3.sum(v), K = 4000; let w = 0, steps = 0; const cnt = Array(M + 1).fill(0);
+  for (let g = 0; g < K; g++) { let x = st; while (x > 0 && x < M) { cnt[x]++; steps++; x += U() < p ? 1 : -1; } if (x === M) w++; }
+  const W = 460, H = 240, x = d3.scaleBand(d3.range(1, M), [44, W - 14]).padding(0.25), y = d3.scaleLinear([0, d3.max(v) * 1.12], [H - 42, 12]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 12).attr("width", W - 58).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); T((W + 30) / 2, H - 5, "amount (€)");
+  v.forEach((t, i) => { g.append("rect").attr("x", x(i + 1)).attr("y", y(t)).attr("width", x.bandwidth()).attr("height", H - 42 - y(t)).attr("fill", i + 1 === st ? "#f28e2b" : "#4e79a7"); T(x(i + 1) + x.bandwidth() / 2, H - 24, i + 1); g.append("circle").attr("cx", x(i + 1) + x.bandwidth() / 2).attr("cy", y(cnt[i + 1] / K)).attr("r", 4.5).attr("fill", "#c62828").attr("stroke", "#fff"); });
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Start: ${st} €</td><td>Theory</td><td>4000 games</td></tr><tr><td>Reaches ${M} €</td><td><b>${f(win)}</b></td><td>${f(w / K)}</td></tr><tr><td>Is ruined</td><td><b>${f(lose)}</b></td><td>${f(1 - w / K)}</td></tr><tr><td>Mean duration (rounds)</td><td><b>${f(dur, 2)}</b></td><td>${f(steps / K, 2)}</td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Bars: expected visits to each amount (one row of N). Red points: simulation. Orange: the starting amount.</div>${t}</div>`;
+}
+```
+:::
+
+Change $p$ slightly around 0.5 with a target of €10. A **small** disadvantage in each round becomes a large one in the end. Starting with €5, $p = 0.5$ gives a probability of success of 0.5, while $p = 0.45$ gives only `r fmt((1 - (0.55 / 0.45)^5) / (1 - (0.55 / 0.45)^10), 3)`.
+
+## The gambler's formula
+
+For this particular problem there is also a closed formula. With start $i$, target $M$ and $r = (1-p)/p$, the probability of reaching the target is
+
+$$\frac{1 - r^i}{1 - r^M} \ \ (p \ne \tfrac12), \quad \frac{i}{M} \ \ (p = \tfrac12).$$
+
+The matrix method, however, works for **every** absorbing chain, not just this one.
+
+## Computing in R
+
+A game with $p = 0.4$ and a target of €5:
+
+```{r}
+#| label: fundamental
+p <- 0.4
+Q <- matrix(0, 4, 4)  # 1, 2, 3, 4
+Q[cbind(1:3, 2:4)] <- p
+Q[cbind(2:4, 1:3)] <- 1 - p
+R <- cbind(ruin = c(1 - p, 0, 0, 0), goal = c(0, 0, 0, p))
+N <- solve(diag(4) - Q)
+round(N, 3)  # expected visits
+round(N %*% R, 3)  # absorption probabilities
+round(rowSums(N), 2)  # expected duration
+```
+
+The rows correspond to a starting amount of 1, 2, 3 and 4 euros. With €3 the player is ruined with probability 64%, even though they start closer to the target than to zero.
+
+## Summary
+
+- Absorbing chain: from everywhere we can reach some absorbing state, and this happens with probability 1.
+- $\mathbf{N} = (\mathbf{I} - \mathbf{Q})^{-1}$: expected visits to the transient states.
+- Row sum of $\mathbf{N}$: expected duration.
+- $\mathbf{N}\mathbf{R}$: probabilities of where it will end up.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz132 = [
+  {q: 'What does the entry (i, j) of the matrix N show?', opts: ['Expected visits to j starting from i', 'Probability of going from i to j', 'Steps from i to j'], ans: 0, why: 'That is why it can be greater than 1.'},
+  {q: 'What does each row of the matrix NR sum to?', opts: ['1', '0', 'The expected duration'], ans: 0, why: 'The chain is certainly absorbed somewhere.'},
+  {q: 'A chain has a single absorbing state, accessible from all. With what probability does it end there?', opts: ['1', 'It depends on the start', '½'], ans: 0, why: 'There is no other destination. Only the duration depends on the start.'},
+  {q: 'Why are the diagonal entries of N at least 1?', opts: ['We count the starting position as a visit', 'Because they are probabilities', 'Because the chain always returns'], ans: 0, why: 'The first term of the series is I.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz132.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz132.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check132 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A fair game ($p = 0.5$) with a target of €8 and a start of €2. What is the probability of ruin?
+
+```{ojs}
+//| echo: false
+check132(0.75)
+```
+
+**3.** A machine is working, and each day it breaks down for good with probability 0.05. How many days do we expect to pass until it breaks?
+
+```{ojs}
+//| echo: false
+check132(20)
+```
+
+**4.** At a school, each year a student moves on to the next year with probability 0.7, repeats the same one with 0.1 and drops out with 0.2. With what probability will a second-year student complete the three years that remain?
+
+```{ojs}
+//| echo: false
+check132(343 / 729)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Success with probability $2/8$, so ruin with $0.75$.
+3. There is one transient state, with $\mathbf{Q} = [0.95]$. So $\mathbf{N} = 1/(1 - 0.95) = 20$.
+4. From each year, the student eventually moves on with probability $0.7/(1 - 0.1) = \frac79$. For three years, $(\frac79)^3 \approx 0.471$.
+:::
+
+---
+
+**Next article:** *Stationary and limiting distributions.*
