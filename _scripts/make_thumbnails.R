@@ -1248,6 +1248,26 @@ thumbs[["recurrent-transient-periodic-states"]] <- function() {
   lines(0:70, r, lwd = 7, col = col["orange"]); lines(0:70, s, lwd = 7, col = col["blue"])
   z <- which(s == 0)[-1] - 1; points(z, rep(0, length(z)), pch = 19, cex = 3.4, col = col["red"])
 }
+thumbs[["absorbing-markov-chains"]] <- function() {
+  blank(c(0, 100), c(-0.3, 10.3)); rect(0, 10, 100, 10.5, col = col["green"], border = NA); rect(0, -0.5, 100, 0, col = col["red"], border = NA)
+  set.seed(23)
+  for (k in 1:5) {
+    x <- 5; while (tail(x, 1) > 0 && tail(x, 1) < 10 && length(x) < 100) x <- c(x, tail(x, 1) + sample(c(-1, 1), 1))
+    h <- tail(x, 1); g <- if (h == 10) "green" else if (h == 0) "red" else "blue"
+    lines(seq_along(x), x, lwd = 6, col = a(col[g], 0.85)); points(length(x), h, pch = 19, cex = 3.4, col = col[g])
+  }
+}
+thumbs[["stationary-distribution-markov-chains"]] <- function() {
+  f <- function(v) { for (i in 1:22) v <- c(v, tail(v, 1) * 0.94 + (1 - tail(v, 1)) * 0.12); v }
+  blank(c(0, 22), c(0, 1)); abline(h = 2 / 3, lwd = 5, lty = 2, col = grey(0.55))
+  s <- c(1, 0.85, 0.45, 0.2, 0); k <- col[c("blue", "green", "orange", "red", "blue")]
+  for (i in 1:5) lines(0:22, f(s[i]), lwd = 8, col = k[i])
+}
+thumbs[["markov-chains-exercises"]] <- function() {
+  blank(c(0, 10), c(0, 10)); set.seed(9); M <- matrix(runif(16), 4); M <- M / rowSums(M)
+  for (i in 1:4) for (j in 1:4) rect(1.2 + 1.9 * (j - 1), 8.8 - 1.9 * i, 3 + 1.9 * (j - 1), 10.6 - 1.9 * i, col = a(col["blue"], min(1, 0.12 + 1.7 * M[i, j])), border = "white", lwd = 4)
+  rect(1.2, 8.8 - 1.9 * 2, 1.2 + 1.9 * 3 + 1.8, 10.6 - 1.9 * 2, border = col["orange"], lwd = 9)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
