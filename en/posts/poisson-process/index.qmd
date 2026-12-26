@@ -1,0 +1,230 @@
+---
+title: "The Poisson process: counting events in time"
+description: "Customer arrivals, phone calls, radioactive decays: the Poisson process, the exponential times between events, the memoryless property and the uniform distribution of arrivals."
+date: 2027-06-09
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [Poisson process, exponential distribution, waiting time, Erlang distribution, memoryless property, counting process]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A shop gets 10 customers an hour on average. No one has synchronised them: they come at random and independently of one another. How many will come in the next twenty minutes? How long will we wait for the next one? The Poisson process answers both.
+
+## The definition
+
+Let $N(t)$ be the number of events in the interval $(0, t]$, with $N(0) = 0$. $\{N(t),\ t \ge 0\}$ is a **Poisson process with rate $\lambda$** when
+
+1. it has [independent increments](../stochastic-processes-increments/index.qmd): the counts in disjoint intervals are independent,
+2. the count in any interval of length $h$ has a [Poisson distribution](../poisson-distribution/index.qmd) with parameter $\lambda h$.
+
+By the second assumption, only the length of the interval matters, not when it starts. Moreover
+
+$$E(N(t)) = \operatorname{Var}(N(t)) = \lambda t.$$
+
+**Example.** With $\lambda = 10$ customers an hour, in 20 minutes we expect $\lambda h = \frac{10}{3}$. The probability that exactly 2 come is
+
+$$e^{-10/3}\,\frac{(10/3)^2}{2!} \approx `r fmm(dpois(2, 10/3), 3)`.$$
+
+Mind the **units**: if the rate is per hour, the interval must be in hours too.
+
+::: {.ix-panel}
+::: {.ix-title}
+Events in time
+:::
+
+```{ojs}
+//| echo: false
+viewof rt140 = Inputs.range([0.5, 5], {value: 2, step: 0.5, label: "Rate λ"})
+viewof sa140 = Inputs.range([0, 7], {value: 3, step: 0.5, label: "Window start"})
+viewof ln140 = Inputs.range([0.5, 3], {value: 2, step: 0.5, label: "Window length h"})
+viewof ag140 = Inputs.button("New process")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => v.toFixed(d).replace(".", dec), L = rt140, a = sa140, h = ln140, H0 = 10, K = 5000; let s = 77 + 7919 * ag140;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const run = () => { const v = []; let t = 0; for (;;) { t -= Math.log(U()) / L; if (t > H0) return v; v.push(t); } }, one = run(), cnt = d3.range(K).map(() => run().filter(t => t > a && t <= a + h).length), mu = L * h;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(230), T = tx(g), x = d3.scaleLinear([0, H0], [40, W - 14]), y = d3.scaleLinear([0, Math.max(5, one.length)], [170, 14]); g.append("rect").attr("x", 40).attr("y", 14).attr("width", W - 54).attr("height", 156).attr("fill", "#fff").attr("stroke", "#c9d1da"); g.append("rect").attr("x", x(a)).attr("y", 14).attr("width", x(a + h) - x(a)).attr("height", 156).attr("fill", "#f28e2b").attr("opacity", 0.2);
+  [0, 2, 4, 6, 8, 10].forEach(t => T(x(t), 204, t)); y.ticks(4).forEach(t => T(35, y(t) + 5, t, "end")); T((W + 26) / 2, 224, "time t"); g.append("line").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(H0)).attr("y2", y(Math.min(L * H0, y.domain()[1]))).attr("x2", x(Math.min(H0, y.domain()[1] / L))).attr("stroke", "#999").attr("stroke-dasharray", "5 4");
+  const pts = [[0, 0], ...one.map((t, i) => [t, i + 1]), [H0, one.length]]; g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1])).curve(d3.curveStepAfter)(pts)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4); one.forEach(t => g.append("line").attr("x1", x(t)).attr("x2", x(t)).attr("y1", 172).attr("y2", 185).attr("stroke", "#c62828").attr("stroke-width", 1.8));
+  const M = Math.max(8, Math.ceil(mu + 4 * Math.sqrt(mu))), p = [Math.exp(-mu)]; for (let k = 1; k <= M; k++) p.push(p[k - 1] * mu / k); const fr = d3.range(M + 1).map(k => cnt.filter(c => c === k).length / K), g2 = svg(200), T2 = tx(g2), x2 = d3.scaleBand(d3.range(M + 1), [40, W - 14]).padding(0.2), y2 = d3.scaleLinear([0, d3.max([...p, ...fr]) * 1.08], [156, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 156).attr("y2", 156).attr("stroke", "#888"); y2.ticks(4).forEach(t => T2(35, y2(t) + 5, String(t).replace(".", dec), "end")); fr.forEach((v, k) => { g2.append("rect").attr("x", x2(k)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 156 - y2(v)).attr("fill", "#f28e2b").attr("opacity", 0.75); g2.append("circle").attr("cx", x2(k) + x2.bandwidth() / 2).attr("cy", y2(p[k])).attr("r", 4).attr("fill", "#2c3e50"); if (M < 16 || k % 2 === 0) T2(x2(k) + x2.bandwidth() / 2, 174, k); }); T2((W + 26) / 2, 194, "number of events in the window");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Events in the window, in this process</td><td>${one.filter(v => v > a && v <= a + h).length}</td></tr><tr><td>Expected λh</td><td><b>${f(mu, 1)}</b></td></tr><tr><td>Mean / variance over the 5000</td><td>${f(d3.mean(cnt))} / ${f(d3.variance(cnt))}</td></tr>`;
+  return html`<div><div class="ix-note">One process. Red ticks: the events. Blue: N(t). Dashed: the mean λt.</div>${g.node()}<div class="ix-note">The same window in 5000 processes (bars) and the Poisson(λh) (dots).</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+Move the start of the window: the count in this particular experiment changes, but its distribution stays the same.
+
+When intervals **overlap**, their counts are not independent. For $s < t$ we write $N(t) = N(s) + (N(t) - N(s))$ and find
+
+$$\operatorname{Cov}(N(s), N(t)) = \operatorname{Var}(N(s)) = \lambda s.$$
+
+## How long will we wait?
+
+Let $T_1$ be the time until the first event. $T_1$ exceeds $t$ exactly when nothing has happened in $(0, t]$:
+
+$$P(T_1 > t) = P(N(t) = 0) = e^{-\lambda t}.$$
+
+So the time is [exponential](../exponential-distribution/index.qmd) with mean $1/\lambda$. After each event the process starts afresh, so **all** the times between consecutive events are independent and exponential with the same rate.
+
+With 10 customers an hour, the mean time until the next one is 6 minutes. And by the [memoryless property](../memoryless-property/index.qmd), it is still 6 minutes even if we have already waited a quarter of an hour. No customer is "due".
+
+## The n-th event
+
+The time $T_n$ until the $n$-th event is a sum of $n$ independent exponential times. It has a [Gamma distribution](../gamma-distribution/index.qmd) (for integer $n$ also called [Erlang](../erlang-arrival-times/index.qmd)), with
+
+$$E(T_n) = \frac{n}{\lambda}, \qquad \operatorname{Var}(T_n) = \frac{n}{\lambda^2}.$$
+
+To find probabilities we need no integral. The $n$-th event comes after time $t$ exactly when fewer than $n$ events have happened by time $t$:
+
+$$P(T_n > t) = P(N(t) \le n - 1)$$
+
+$$= \sum_{k=0}^{n-1} e^{-\lambda t}\frac{(\lambda t)^k}{k!}.$$
+
+This "translation" from times to counts and back is the most useful trick with the Poisson process.
+
+## When did it come?
+
+We learn that **exactly one** customer came in $(0, t]$. When? For $x \le t$,
+
+$$P(T_1 \le x \mid N(t) = 1)$$
+
+$$= \frac{\lambda x e^{-\lambda x} \cdot e^{-\lambda(t - x)}}{\lambda t e^{-\lambda t}} = \frac{x}{t}.$$
+
+The arrival time is **uniform** on $(0, t]$: no moment is favoured. In general, if $n$ came, their times are like $n$ independent uniform points placed in order. This explains why random arrivals appear in "clusters" without any cause.
+
+## Simulation in R
+
+It is enough to add up exponential times.
+
+```{r}
+#| label: poisson-process
+set.seed(15)
+rate <- 2
+arrivals <- function(t_max) {
+  t <- cumsum(rexp(100, rate))     # event times
+  t[t <= t_max]
+}
+runs <- replicate(20000, arrivals(5), simplify = FALSE)
+early <- sapply(runs, function(t) sum(t <= 1))
+late <- sapply(runs, function(t) sum(t > 3 & t <= 5))
+round(c(mean(late), var(late), cor(early, late)), 2)
+one <- runs[early == 1]            # one event in (0, 1]
+u <- sapply(one, function(t) t[1])
+# uniform: 0.25, 0.5, 0.75
+round(quantile(u, c(0.25, 0.5, 0.75)), 2)
+```
+
+In $(3, 5]$ the mean and the variance are close to $\lambda h = 4$, and the count is uncorrelated with that of $(0, 1]$.
+
+## Summary
+
+- Poisson process: independent increments, with a $\text{Poisson}(\lambda h)$ count in an interval of length $h$.
+- The times between events are independent, exponential with mean $1/\lambda$.
+- $P(T_n > t) = P(N(t) < n)$: from times to counts.
+- If we know the count, the times are uniformly scattered.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz140 = [
+  {q: 'The bus passes exactly every 10 minutes. Is it a Poisson process?', opts: ['No, the times are not exponential', 'Yes, with rate 6 an hour', 'Only at rush hour'], ans: 0, why: 'Fixed intervals mean that the past predicts the future exactly.'},
+  {q: 'We have already waited 5 minutes in a Poisson process with mean time 6 minutes. How much longer do we wait on average?', opts: ['6 minutes', '1 minute', '3 minutes'], ans: 0, why: 'The memoryless property.'},
+  {q: 'Which event is the same as {T₃ > t}?', opts: ['{N(t) ≤ 2}', '{N(t) = 3}', '{N(t) ≥ 3}'], ans: 0, why: 'The third event has not come, so at most two happened by time t.'},
+  {q: 'The counts in the intervals (0, 2] and (1, 4] are:', opts: ['dependent', 'independent', 'equal'], ans: 0, why: 'The events of (1, 2] count in both.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz140.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz140.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check140 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Calls arrive at a rate of 5 a minute. What is the probability that more than half a minute passes without a call?
+
+```{ojs}
+//| echo: false
+check140(Math.exp(-2.5))
+```
+
+**3.** Questions arrive at a rate of 15 a minute. In how many **seconds** do we expect the 10th?
+
+```{ojs}
+//| echo: false
+check140(40)
+```
+
+**4.** Only one customer came in the first hour. What is the probability that they came between minute 25 and minute 40?
+
+```{ojs}
+//| echo: false
+check140(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $e^{-5 \cdot 0.5} = e^{-2.5} \approx 0.082$.
+3. $10/15$ of a minute, that is 40 seconds.
+4. Uniform distribution: $15/60 = 0.25$.
+:::
+
+---
+
+**Next article:** *Merging and splitting Poisson processes.*

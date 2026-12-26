@@ -1288,6 +1288,23 @@ thumbs[["extinction-probability-branching"]] <- function() {
   for (i in 1:7) { w <- G(v); lines(c(v, v, w), c(v, w, w), lwd = 6, col = col["orange"]); v <- w }
   points((sqrt(3) - 1) / 2, (sqrt(3) - 1) / 2, pch = 19, cex = 5, col = col["red"])
 }
+thumbs[["time-to-extinction-branching"]] <- function() {
+  g <- cumsum(c(0, 0.5, 1 / 6, 1 / 12, 1 / 20, 1 / 30, 1 / 42, 1 / 56, 1 / 72)); p <- diff(g)
+  blank(c(0.3, 8.7), c(0, 0.55))
+  for (i in 1:8) rect(i - 0.36, 0, i + 0.36, p[i], border = NA, col = if (i == 1) col["orange"] else col["blue"])
+  s <- seq(1, 8.6, 0.1); lines(s, 0.5 / s + 0.06, lwd = 7, lty = 2, col = col["red"]); segments(0.4, 0, 8.7, 0, lwd = 6, col = ink)
+}
+thumbs[["branching-processes-exercises"]] <- function() {
+  blank(c(-0.4, 4.4), c(-0.5, 4.5)); y <- list(2, c(0.6, 3.4), c(0, 1.2, 2.8, 4), seq(-0.3, 4.3, length.out = 8))
+  for (g in 1:3) for (i in seq_along(y[[g]])) for (j in 0:1) segments((g - 1) * 1.4, y[[g]][i], g * 1.4, y[[g + 1]][2 * i - j], lwd = 6, col = grey(0.65))
+  k <- col[c("orange", "green", "blue", "red")]; for (g in 1:4) points(rep((g - 1) * 1.4, length(y[[g]])), y[[g]], pch = 19, cex = c(8, 6, 4.6, 3.2)[g], col = k[g])
+}
+thumbs[["poisson-process"]] <- function() {
+  set.seed(5); t <- cumsum(rexp(9, 1)); m <- max(t) + 0.6
+  blank(c(0, m), c(-1.6, 9.3)); segments(0, 0, m, 9 * m / max(t) * 0.92, lwd = 5, lty = 2, col = grey(0.6))
+  lines(c(0, rep(t, each = 2), m), rep(0:9, each = 2), lwd = 8, col = col["blue"])
+  segments(0, -1, m, -1, lwd = 6, col = ink); points(t, rep(-1, 9), pch = 19, cex = 3.2, col = col["red"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

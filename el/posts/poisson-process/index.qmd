@@ -1,0 +1,230 @@
+---
+title: "Η διαδικασία Poisson: μετρώντας γεγονότα στον χρόνο"
+description: "Αφίξεις πελατών, τηλεφωνικές κλήσεις, ραδιενεργές διασπάσεις: η διαδικασία Poisson, οι εκθετικοί χρόνοι ανάμεσα στα γεγονότα, η έλλειψη μνήμης και η ομοιόμορφη κατανομή των αφίξεων."
+date: 2027-06-09
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [διαδικασία Poisson, διεργασία Poisson, εκθετική κατανομή, χρόνος αναμονής, κατανομή Erlang, έλλειψη μνήμης]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Σε ένα κατάστημα μπαίνουν κατά μέσο όρο 10 πελάτες την ώρα. Κανείς δεν τους έχει συγχρονίσει: έρχονται τυχαία και ανεξάρτητα ο ένας από τον άλλο. Πόσοι θα έρθουν στο επόμενο εικοσάλεπτο; Πόση ώρα θα περιμένουμε τον επόμενο; Η διαδικασία Poisson απαντά και στα δύο.
+
+## Ο ορισμός
+
+Έστω $N(t)$ το πλήθος των γεγονότων στο διάστημα $(0, t]$, με $N(0) = 0$. Η $\{N(t),\ t \ge 0\}$ είναι **διαδικασία Poisson με ρυθμό $\lambda$** όταν
+
+1. έχει [ανεξάρτητες προσαυξήσεις](../stochastic-processes-increments/index.qmd): τα πλήθη σε ξένα διαστήματα είναι ανεξάρτητα,
+2. το πλήθος σε κάθε διάστημα μήκους $h$ ακολουθεί [κατανομή Poisson](../poisson-distribution/index.qmd) με παράμετρο $\lambda h$.
+
+Από τη δεύτερη υπόθεση, σημασία έχει μόνο το μήκος του διαστήματος και όχι το πότε αρχίζει. Επίσης
+
+$$E(N(t)) = \operatorname{Var}(N(t)) = \lambda t.$$
+
+**Παράδειγμα.** Με $\lambda = 10$ πελάτες την ώρα, σε 20 λεπτά περιμένουμε $\lambda h = \frac{10}{3}$. Η πιθανότητα να έρθουν ακριβώς 2 είναι
+
+$$e^{-10/3}\,\frac{(10/3)^2}{2!} \approx `r fmm(dpois(2, 10/3), 3)`.$$
+
+Προσέξτε τις **μονάδες**: αν ο ρυθμός είναι ανά ώρα, και το διάστημα πρέπει να είναι σε ώρες.
+
+::: {.ix-panel}
+::: {.ix-title}
+Γεγονότα στον χρόνο
+:::
+
+```{ojs}
+//| echo: false
+viewof rt140 = Inputs.range([0.5, 5], {value: 2, step: 0.5, label: "Ρυθμός λ"})
+viewof sa140 = Inputs.range([0, 7], {value: 3, step: 0.5, label: "Αρχή παραθύρου"})
+viewof ln140 = Inputs.range([0.5, 3], {value: 2, step: 0.5, label: "Μήκος παραθύρου h"})
+viewof ag140 = Inputs.button("Νέα διαδικασία")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 2) => v.toFixed(d).replace(".", dec), L = rt140, a = sa140, h = ln140, H0 = 10, K = 5000; let s = 77 + 7919 * ag140;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const run = () => { const v = []; let t = 0; for (;;) { t -= Math.log(U()) / L; if (t > H0) return v; v.push(t); } }, one = run(), cnt = d3.range(K).map(() => run().filter(t => t > a && t <= a + h).length), mu = L * h;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(230), T = tx(g), x = d3.scaleLinear([0, H0], [40, W - 14]), y = d3.scaleLinear([0, Math.max(5, one.length)], [170, 14]); g.append("rect").attr("x", 40).attr("y", 14).attr("width", W - 54).attr("height", 156).attr("fill", "#fff").attr("stroke", "#c9d1da"); g.append("rect").attr("x", x(a)).attr("y", 14).attr("width", x(a + h) - x(a)).attr("height", 156).attr("fill", "#f28e2b").attr("opacity", 0.2);
+  [0, 2, 4, 6, 8, 10].forEach(t => T(x(t), 204, t)); y.ticks(4).forEach(t => T(35, y(t) + 5, t, "end")); T((W + 26) / 2, 224, "χρόνος t"); g.append("line").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(H0)).attr("y2", y(Math.min(L * H0, y.domain()[1]))).attr("x2", x(Math.min(H0, y.domain()[1] / L))).attr("stroke", "#999").attr("stroke-dasharray", "5 4");
+  const pts = [[0, 0], ...one.map((t, i) => [t, i + 1]), [H0, one.length]]; g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1])).curve(d3.curveStepAfter)(pts)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4); one.forEach(t => g.append("line").attr("x1", x(t)).attr("x2", x(t)).attr("y1", 172).attr("y2", 185).attr("stroke", "#c62828").attr("stroke-width", 1.8));
+  const M = Math.max(8, Math.ceil(mu + 4 * Math.sqrt(mu))), p = [Math.exp(-mu)]; for (let k = 1; k <= M; k++) p.push(p[k - 1] * mu / k); const fr = d3.range(M + 1).map(k => cnt.filter(c => c === k).length / K), g2 = svg(200), T2 = tx(g2), x2 = d3.scaleBand(d3.range(M + 1), [40, W - 14]).padding(0.2), y2 = d3.scaleLinear([0, d3.max([...p, ...fr]) * 1.08], [156, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 156).attr("y2", 156).attr("stroke", "#888"); y2.ticks(4).forEach(t => T2(35, y2(t) + 5, String(t).replace(".", dec), "end")); fr.forEach((v, k) => { g2.append("rect").attr("x", x2(k)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 156 - y2(v)).attr("fill", "#f28e2b").attr("opacity", 0.75); g2.append("circle").attr("cx", x2(k) + x2.bandwidth() / 2).attr("cy", y2(p[k])).attr("r", 4).attr("fill", "#2c3e50"); if (M < 16 || k % 2 === 0) T2(x2(k) + x2.bandwidth() / 2, 174, k); }); T2((W + 26) / 2, 194, "πλήθος γεγονότων στο παράθυρο");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Γεγονότα στο παράθυρο, σε αυτή τη διαδικασία</td><td>${one.filter(v => v > a && v <= a + h).length}</td></tr><tr><td>Αναμενόμενα λh</td><td><b>${f(mu, 1)}</b></td></tr><tr><td>Μέση τιμή / διακύμανση στις 5000</td><td>${f(d3.mean(cnt))} / ${f(d3.variance(cnt))}</td></tr>`;
+  return html`<div><div class="ix-note">Μία διαδικασία. Κόκκινες γραμμές: τα γεγονότα. Μπλε: το N(t). Διακεκομμένη: η μέση τιμή λt.</div>${g.node()}<div class="ix-note">Το ίδιο παράθυρο σε 5000 διαδικασίες (στήλες) και η Poisson(λh) (σημεία).</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+Μετακινήστε την αρχή του παραθύρου: το πλήθος στο συγκεκριμένο πείραμα αλλάζει, η κατανομή του όμως μένει ίδια.
+
+Όταν τα διαστήματα **επικαλύπτονται**, τα πλήθη τους δεν είναι ανεξάρτητα. Για $s < t$ γράφουμε $N(t) = N(s) + (N(t) - N(s))$ και βρίσκουμε
+
+$$\operatorname{Cov}(N(s), N(t)) = \operatorname{Var}(N(s)) = \lambda s.$$
+
+## Πόσο θα περιμένουμε;
+
+Έστω $T_1$ ο χρόνος μέχρι το πρώτο γεγονός. Το $T_1$ ξεπερνά το $t$ ακριβώς όταν δεν έχει συμβεί τίποτα στο $(0, t]$:
+
+$$P(T_1 > t) = P(N(t) = 0) = e^{-\lambda t}.$$
+
+Ο χρόνος είναι λοιπόν [εκθετικός](../exponential-distribution/index.qmd) με μέση τιμή $1/\lambda$. Μετά από κάθε γεγονός η διαδικασία ξεκινά από την αρχή, άρα **όλοι** οι χρόνοι ανάμεσα σε διαδοχικά γεγονότα είναι ανεξάρτητοι και εκθετικοί με τον ίδιο ρυθμό.
+
+Με τους 10 πελάτες την ώρα, ο μέσος χρόνος ως τον επόμενο είναι 6 λεπτά. Και λόγω της [έλλειψης μνήμης](../memoryless-property/index.qmd), είναι πάλι 6 λεπτά ακόμη κι αν έχουμε ήδη περιμένει ένα τέταρτο. Κανένας πελάτης δεν «χρωστάει» να έρθει.
+
+## Το n-οστό γεγονός
+
+Ο χρόνος $T_n$ ως το $n$-οστό γεγονός είναι άθροισμα $n$ ανεξάρτητων εκθετικών χρόνων. Ακολουθεί [κατανομή Γάμμα](../gamma-distribution/index.qmd) (που για ακέραιο $n$ λέγεται και [Erlang](../erlang-arrival-times/index.qmd)), με
+
+$$E(T_n) = \frac{n}{\lambda}, \qquad \operatorname{Var}(T_n) = \frac{n}{\lambda^2}.$$
+
+Για να βρούμε πιθανότητες δεν χρειάζεται ολοκλήρωμα. Το $n$-οστό γεγονός έρχεται μετά τη στιγμή $t$ ακριβώς όταν ως τη στιγμή $t$ έχουν συμβεί λιγότερα από $n$:
+
+$$P(T_n > t) = P(N(t) \le n - 1)$$
+
+$$= \sum_{k=0}^{n-1} e^{-\lambda t}\frac{(\lambda t)^k}{k!}.$$
+
+Αυτή η «μετάφραση» από χρόνους σε πλήθη και αντίστροφα είναι το πιο χρήσιμο κόλπο στη διαδικασία Poisson.
+
+## Πότε ήρθε;
+
+Μαθαίνουμε ότι στο $(0, t]$ ήρθε **ακριβώς ένας** πελάτης. Πότε; Για $x \le t$,
+
+$$P(T_1 \le x \mid N(t) = 1)$$
+
+$$= \frac{\lambda x e^{-\lambda x} \cdot e^{-\lambda(t - x)}}{\lambda t e^{-\lambda t}} = \frac{x}{t}.$$
+
+Η στιγμή της άφιξης είναι **ομοιόμορφη** στο $(0, t]$: καμία στιγμή δεν προτιμάται. Γενικά, αν ήρθαν $n$, οι στιγμές τους είναι σαν $n$ ανεξάρτητα ομοιόμορφα σημεία, βαλμένα σε σειρά. Αυτό εξηγεί γιατί οι τυχαίες αφίξεις εμφανίζονται σε «συστάδες», χωρίς κάποια αιτία.
+
+## Προσομοίωση σε R
+
+Αρκεί να αθροίσουμε εκθετικούς χρόνους.
+
+```{r}
+#| label: poisson-process
+set.seed(15)
+rate <- 2
+arrivals <- function(t_max) {
+  t <- cumsum(rexp(100, rate))     # χρόνοι των γεγονότων
+  t[t <= t_max]
+}
+runs <- replicate(20000, arrivals(5), simplify = FALSE)
+early <- sapply(runs, function(t) sum(t <= 1))
+late <- sapply(runs, function(t) sum(t > 3 & t <= 5))
+round(c(mean(late), var(late), cor(early, late)), 2)
+one <- runs[early == 1]            # ένα γεγονός
+u <- sapply(one, function(t) t[1])
+# ομοιόμορφη: 0,25, 0,5, 0,75
+round(quantile(u, c(0.25, 0.5, 0.75)), 2)
+```
+
+Στο $(3, 5]$ η μέση τιμή και η διακύμανση είναι κοντά στο $\lambda h = 4$, και το πλήθος είναι ασυσχέτιστο με αυτό του $(0, 1]$.
+
+## Σύνοψη
+
+- Διαδικασία Poisson: ανεξάρτητες προσαυξήσεις, με πλήθος $\text{Poisson}(\lambda h)$ σε διάστημα μήκους $h$.
+- Οι χρόνοι ανάμεσα στα γεγονότα είναι ανεξάρτητοι, εκθετικοί με μέση τιμή $1/\lambda$.
+- $P(T_n > t) = P(N(t) < n)$: από χρόνους σε πλήθη.
+- Αν γνωρίζουμε το πλήθος, οι στιγμές είναι ομοιόμορφα σκορπισμένες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz140 = [
+  {q: 'Το λεωφορείο περνά ακριβώς κάθε 10 λεπτά. Είναι διαδικασία Poisson;', opts: ['Όχι, οι χρόνοι δεν είναι εκθετικοί', 'Ναι, με ρυθμό 6 την ώρα', 'Μόνο τις ώρες αιχμής'], ans: 0, why: 'Σταθερά διαστήματα σημαίνουν ότι το παρελθόν προβλέπει ακριβώς το μέλλον.'},
+  {q: 'Περιμένουμε ήδη 5 λεπτά σε διαδικασία Poisson με μέσο χρόνο 6 λεπτά. Πόσο ακόμη περιμένουμε κατά μέσο όρο;', opts: ['6 λεπτά', '1 λεπτό', '3 λεπτά'], ans: 0, why: 'Έλλειψη μνήμης.'},
+  {q: 'Ποιο ενδεχόμενο είναι ίδιο με το {T₃ > t};', opts: ['{N(t) ≤ 2}', '{N(t) = 3}', '{N(t) ≥ 3}'], ans: 0, why: 'Το τρίτο γεγονός δεν έχει έρθει, άρα ως τη στιγμή t έγιναν το πολύ δύο.'},
+  {q: 'Τα πλήθη στα διαστήματα (0, 2] και (1, 4] είναι:', opts: ['εξαρτημένα', 'ανεξάρτητα', 'ίσα'], ans: 0, why: 'Τα γεγονότα του (1, 2] μετράνε και στα δύο.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz140.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz140.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check140 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Κλήσεις φτάνουν με ρυθμό 5 το λεπτό. Πόση είναι η πιθανότητα να περάσει πάνω από μισό λεπτό χωρίς κλήση;
+
+```{ojs}
+//| echo: false
+check140(Math.exp(-2.5))
+```
+
+**3.** Ερωτήσεις φτάνουν με ρυθμό 15 το λεπτό. Σε πόσα **δευτερόλεπτα** περιμένουμε τη 10η;
+
+```{ojs}
+//| echo: false
+check140(40)
+```
+
+**4.** Την πρώτη ώρα λειτουργίας ήρθε ένας μόνο πελάτης. Πόση είναι η πιθανότητα να ήρθε ανάμεσα στο 25ο και στο 40ό λεπτό;
+
+```{ojs}
+//| echo: false
+check140(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $e^{-5 \cdot 0{,}5} = e^{-2{,}5} \approx 0{,}082$.
+3. $10/15$ του λεπτού, δηλαδή 40 δευτερόλεπτα.
+4. Ομοιόμορφη κατανομή: $15/60 = 0{,}25$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Συγχώνευση και διαίρεση διαδικασιών Poisson.*

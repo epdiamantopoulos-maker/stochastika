@@ -1,0 +1,221 @@
+---
+title: "The time to extinction"
+description: "In which generation does a population die out? The distribution of the extinction time of a branching process, and why extinction can be certain while the mean time is infinite."
+date: 2027-06-04
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [extinction time, branching process, probability generating function, infinite mean, critical process]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We already know how to compute [whether a population will die out](../extinction-probability-branching/index.qmd). But for a doctor following a chain of cases, **when** is just as important. The good news is that we already have the answer in our hands.
+
+## The distribution of the time
+
+Let $T$ be the first generation with no individuals: $T = \min\{n : Z_n = 0\}$, with $T = \infty$ if the population never dies out. Whoever is extinct stays extinct, so the events $\{T \le n\}$ and $\{Z_n = 0\}$ are the same thing:
+
+$$P(T \le n) = P(Z_n = 0) = \gamma_n.$$
+
+So the recursion $\gamma_n = G(\gamma_{n-1})$, with $\gamma_0 = 0$, gives the whole [distribution function](../cumulative-distribution-function/index.qmd) of $T$. The probability of dying out **exactly** at generation $n$ is the difference
+
+$$P(T = n) = \gamma_n - \gamma_{n-1}.$$
+
+**Mind the difference:** $\gamma_n$ answers "has it died out by generation $n$?", not "does it die out at generation $n$?".
+
+## An example
+
+Each individual leaves 0, 1 or 3 offspring with probabilities $\frac16, \frac12, \frac13$, so $G(s) = \frac16(1 + 3s + 2s^3)$. We compute step by step:
+
+$$\gamma_1 = G(0) = \tfrac16 \approx 0.1667,$$
+
+$$\gamma_2 = G(\gamma_1) \approx 0.2515,$$
+
+$$\gamma_3 = G(\gamma_2) \approx 0.2977.$$
+
+The probability of dying out exactly at generation 3 is $0.2977 - 0.2515 = 0.0462$.
+
+Overall the population dies out with probability $\gamma \approx 0.366$. The first three generations already account for 81% of this probability. **If it is going to die out, it will do so early.**
+
+::: {.ix-panel}
+::: {.ix-title}
+When will it die out?
+:::
+
+```{ojs}
+//| echo: false
+viewof lw138 = Inputs.radio(new Map([["Poisson", 0], ["Geometric", 1], ["Binomial, up to 2", 2]]), {value: 1, label: "Offspring distribution"})
+viewof mu138 = Inputs.range([0.5, 1.8], {value: 1, step: 0.05, label: "Mean number μ"})
+viewof z0138 = Inputs.range([1, 10], {value: 1, step: 1, label: "Initial individuals k"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), m = mu138, k = z0138, G = [t => Math.exp(m * (t - 1)), t => 1 / (1 + m - m * t), t => (1 - m / 2 + m * t / 2) ** 2][lw138];
+  const c = [0]; for (let i = 1; i <= 20000; i++) c.push(G(c[i - 1])); const F = c.map(v => v ** k), lim = m <= 1 ? 1 : F[20000], n = 25, p = d3.range(1, n + 1).map(i => F[i] - F[i - 1]);
+  const mean = m === 1 ? Infinity : d3.sum(F, v => 1 - v / lim), med = F.findIndex(v => v >= 0.5 * lim);
+  const W = 460, H = 250, x = d3.scaleBand(d3.range(1, n + 1), [44, W - 14]).padding(0.18), y = d3.scaleLinear([0, d3.max(p) * 1.08], [H - 44, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 58).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); [1, 5, 10, 15, 20, 25].forEach(t => T(x(t) + x.bandwidth() / 2, H - 26, t)); T((W + 30) / 2, H - 7, "generation of extinction n");
+  p.forEach((v, i) => g.append("rect").attr("x", x(i + 1)).attr("y", y(v)).attr("width", x.bandwidth()).attr("height", H - 44 - y(v)).attr("fill", i + 1 <= med ? "#f28e2b" : "#4e79a7"));
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Extinct by generation 5</td><td>${f(F[5])}</td></tr><tr><td>Extinct by generation 25</td><td>${f(F[25])}</td></tr><tr><td>Ever dies out</td><td><b>${f(lim)}</b></td></tr><tr><td>Median time, if it dies out</td><td><b>${med}</b></td></tr><tr><td>Mean time, if it dies out</td><td><b>${mean === Infinity ? "∞" : f(mean, 1)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Bars: P(T = n). Orange: up to the median.</div>${t}<div style="margin-top:6px">${m === 1 ? "μ = 1: certain extinction, but with an infinite mean time." : m < 1 ? "μ < 1: certain and quick extinction." : "μ > 1: the population may never die out. If it does, it will do so early."}</div></div>`;
+}
+```
+:::
+
+With more initial individuals all the lines must die out, so $P(T \le n) = \gamma_n^k$. The peak moves to the right.
+
+## The mean time
+
+For a variable with values $1, 2, \dots$ we have the [tail sum](../law-of-large-numbers/index.qmd) $E(T) = \sum_{n \ge 0} P(T > n)$, which here means
+
+$$E(T) = \sum_{n=0}^{\infty} (1 - \gamma_n).$$
+
+**Subcritical process, $\mu < 1$.** Since $Z_n$ is an integer, $P(Z_n \ge 1) \le E(Z_n) = \mu^n$. So
+
+$$E(T) \le 1 + \mu + \mu^2 + \cdots = \frac{1}{1 - \mu}.$$
+
+The population dies out quickly, and the probability that it holds on decreases exponentially.
+
+**Supercritical, $\mu > 1$.** With positive probability $T = \infty$, so $E(T) = \infty$. But the mean time **given that** the population dies out does make sense, and it is finite.
+
+**Critical, $\mu = 1$.** Here lies the surprise. For geometric offspring with $p = \frac12$ we have $G(s) = \frac{1}{2 - s}$. The recursion gives $\gamma_1 = \frac12$, $\gamma_2 = \frac23$, $\gamma_3 = \frac34$ and in general
+
+$$\gamma_n = \frac{n}{n+1}, \qquad P(T > n) = \frac{1}{n+1}.$$
+
+The survival probability tends to 0, so the population **certainly** dies out. But the mean time is
+
+$$E(T) = 1 + \tfrac12 + \tfrac13 + \tfrac14 + \cdots = \infty.$$
+
+Extinction is certain, and yet the expected time is infinite. Half the populations vanish at once, but a few hold on for so long that they drag the average to infinity. The **median**, which here is 1, describes far better what usually happens.
+
+## A check in R
+
+For the example with 0, 1 or 3 offspring we compare the exact computation with 20,000 simulated populations.
+
+```{r}
+#| label: extinction-time
+G <- function(s) (1 + 3 * s + 2 * s^3) / 6    # G(s)
+cdf <- numeric(9)
+for (n in 1:8) cdf[n + 1] <- G(cdf[n])
+round(diff(cdf), 4)
+set.seed(9)
+time_out <- function(max_gen = 8) {
+  z <- 1
+  for (n in 1:max_gen) {
+    z <- sum(sample(c(0, 1, 3), z, TRUE, c(1, 3, 2)))
+    if (z == 0) return(n)
+  }
+  Inf
+}
+t_ext <- replicate(20000, time_out())
+round(table(factor(t_ext, 1:8)) / 20000, 4)
+```
+
+For the extinction time, a few iterations of a simple function are enough. Computing the whole distribution of $Z_n$ would be much harder.
+
+## Summary
+
+- $P(T \le n) = \gamma_n$ and $P(T = n) = \gamma_n - \gamma_{n-1}$.
+- With $k$ initial individuals: $P(T \le n) = \gamma_n^k$.
+- $\mu < 1$: the mean time is at most $1/(1-\mu)$.
+- $\mu = 1$ (with finite variance): certain extinction, but an infinite mean time.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz138 = [
+  {q: 'If γ₄ = 0.30 and γ₅ = 0.34, what is P(T = 5)?', opts: ['0.04', '0.34', '0.64'], ans: 0, why: 'Exactly at generation 5: γ₅ − γ₄.'},
+  {q: 'Extinction is certain. Then the mean extinction time:', opts: ['may be infinite', 'is always finite', 'is always 1/μ'], ans: 0, why: 'In the critical case T < ∞ with probability 1, but E(T) = ∞.'},
+  {q: 'Which event is the same as {T > 3}?', opts: ['{Z₃ > 0}', '{Z₃ = 0}', '{Z₄ > 0}'], ans: 0, why: 'It has not died out by generation 3, so someone is there at generation 3.'},
+  {q: 'What is P(T = 1) when we start with one individual?', opts: ['P(X = 0)', 'P(X = 1)', '1 − μ'], ans: 0, why: 'The initial individual leaves no offspring: γ₁ = G(0).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz138.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz138.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check138 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The offspring are geometric with $p = \frac12$, and we start with one individual. What is the probability that the population still exists at generation 9?
+
+```{ojs}
+//| echo: false
+check138(0.1)
+```
+
+**3.** Each individual leaves 0 or 2 offspring with probability ½. What is the probability of dying out exactly at generation 2?
+
+```{ojs}
+//| echo: false
+check138(0.125)
+```
+
+**4.** In question 3 we start with 2 individuals. What is the probability that all have died out by generation 2?
+
+```{ojs}
+//| echo: false
+check138(25 / 64)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P(T > 9) = \frac{1}{10}$.
+3. $G(s) = \frac12 + \frac12 s^2$, so $\gamma_1 = \frac12$, $\gamma_2 = \frac58$ and $\gamma_2 - \gamma_1 = \frac18$.
+4. $\left(\frac58\right)^2 = \frac{25}{64} \approx 0.391$.
+:::
+
+---
+
+**Next article:** *Worked problems: branching processes.*

@@ -1,0 +1,224 @@
+---
+title: "Worked problems: branching processes"
+description: "Seven worked problems: random sums, the size of generation n, extinction probability, a dice game and how much vaccination stops an epidemic."
+date: 2027-06-07
+image: thumbnail.png
+categories: [Probability, Stochastic processes, Exercises, R, Interactive]
+keywords: [branching process worked problems, extinction probability exercise, total variance exercise, herd immunity, probability generating function]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Seven problems close the unit on branching processes. Write your own answer first, then open the solution.
+
+| Question | Tool |
+|---|---|
+| Variance with two sources of uncertainty | [total variance](../law-of-total-variance-random-sums/index.qmd) |
+| How many individuals at generation $n$? | [$\mu^n$ and the variance formula](../branching-processes-mean-variance/index.qmd) |
+| Will it ever die out? | [smallest solution of $G(s) = s$](../extinction-probability-branching/index.qmd) |
+| When will it die out? | [$\gamma_n = G(\gamma_{n-1})$](../time-to-extinction-branching/index.qmd) |
+
+```{ojs}
+//| echo: false
+check139 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: a die and some coins
+
+We roll a die and then toss as many fair coins as it showed. Let $K$ be the number of heads. Find $\operatorname{Var}(K)$.
+
+```{ojs}
+//| echo: false
+check139(77 / 48)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$K$ is a sum of $N$ Bernoulli variables with $\mu = \frac12$, $\sigma^2 = \frac14$, where $E(N) = \frac72$ and $\operatorname{Var}(N) = \frac{35}{12}$:
+
+$$\operatorname{Var}(K) = \tfrac14 \cdot \tfrac72 + \tfrac14 \cdot \tfrac{35}{12} = \tfrac{77}{48} \approx 1.604.$$
+:::
+
+## Problem 2: the ninth generation
+
+Each individual leaves 0, 1 or 3 offspring with probabilities $\frac16, \frac12, \frac13$, and $Z_0 = 1$. What is the **standard deviation** of $Z_9$?
+
+```{ojs}
+//| echo: false
+check139(48.98)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\mu = \frac12 + 1 = \frac32$ and $E(X^2) = \frac12 + 3 = \frac72$, so $\sigma^2 = \frac72 - \frac94 = \frac54$. Then
+
+$$\operatorname{Var}(Z_9) = \tfrac54\left(\tfrac32\right)^8 \frac{(3/2)^9 - 1}{1/2} \approx 2399,$$
+
+and the standard deviation is about 49. The mean is $(\frac32)^9 \approx 38.4$: the uncertainty is larger than the prediction itself.
+:::
+
+## Problem 3: six individuals
+
+Each individual leaves 0, 1 or 2 offspring with probabilities 0.375, 0.125 and 0.5. Today there are 6 individuals. What is the probability of eventual extinction?
+
+```{ojs}
+//| echo: false
+check139(0.75 ** 6)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+For one individual we solve $\frac18(3 + s + 4s^2) = s$, that is $4s^2 - 7s + 3 = 0$, with solutions $\frac34$ and $1$. So $\gamma = \frac34$. The six lines die out independently, so
+
+$$\left(\tfrac34\right)^6 \approx 0.178.$$
+
+Each line on its own will probably die out. All of them together, probably not.
+:::
+
+## Problem 4: the dice game
+
+There are €3 on the table. In each round we roll a die: with 1 or 2 we remove €1, with 3 nothing changes, with 4 we add €1 and with 5 or 6 we add €2. The game ends when the table is empty. With what probability will it end?
+
+```{ojs}
+//| echo: false
+check139(0.125)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+An "individual" is each euro. One roll corresponds to the reproduction of one euro: it is replaced by 0, 1, 2 or 3 euros with probabilities $\frac13, \frac16, \frac16, \frac13$. The order in which the euros "play" does not affect whether they will run out.
+
+$G(s) = s$ becomes $2s^3 + s^2 - 5s + 2 = 0$, that is $(s - 1)(2s - 1)(s + 2) = 0$. So $\gamma = \frac12$, and with 3 euros the probability is $\frac18$.
+:::
+
+## Problem 5: all the bacteria double
+
+Each bacterium dies with probability ¼, stays as it is with ¼ and doubles with ½. We start with one. What is the probability that there are 8 bacteria after 3 generations, that is, as many as possible?
+
+```{ojs}
+//| echo: false
+check139(1 / 128)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+They must all double, every time: 1 in the first generation, 2 in the second, 4 in the third. That is $1 + 2 + 4 = 7$ doublings, so $(\frac12)^7 = \frac1{128} \approx 0.0078$.
+:::
+
+## Problem 6: how many will fall ill?
+
+Each case infects 0.8 people on average, and we start with 10 cases. How many cases do we expect **in total**, including the initial ones?
+
+```{ojs}
+//| echo: false
+check139(50)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+From each initial case we expect $1 + 0.8 + 0.8^2 + \cdots = \frac{1}{1 - 0.8} = 5$ cases, so 50 in total. We used only the [additivity](../expected-value/index.qmd) of the mean, not independence.
+:::
+
+## Problem 7: how much vaccination is enough?
+
+Without a vaccine, each case of a disease infects 3 people on average. We vaccinate a share $v$ of the population with a vaccine that protects completely. What is the smallest $v$ for which every chain of cases is certain to die out?
+
+```{ojs}
+//| echo: false
+check139(2 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Each contact that would lead to an infection meets a vaccinated person with probability $v$, so the new mean is $\mu = 3(1 - v)$. Extinction is certain exactly when $\mu \le 1$, that is $v \ge \frac23$.
+
+In general the threshold is $1 - 1/R_0$, where $R_0$ is the initial mean. The model is simplified: it assumes that everyone has similar contacts and that the vaccinated are spread at random.
+:::
+
+## Try your own distributions
+
+The weights define the probabilities of 0, 1, 2 and 3 offspring. At first the tool shows the game of problem 4.
+
+::: {.ix-panel}
+::: {.ix-title}
+Branching calculator
+:::
+
+```{ojs}
+//| echo: false
+viewof wt139 = Inputs.form([Inputs.range([0, 10], {value: 2, step: 1, label: "Weight: 0 offspring"}), Inputs.range([0, 10], {value: 1, step: 1, label: "Weight: 1"}), Inputs.range([0, 10], {value: 1, step: 1, label: "Weight: 2"}), Inputs.range([0, 10], {value: 2, step: 1, label: "Weight: 3"})])
+viewof kk139 = Inputs.range([1, 10], {value: 3, step: 1, label: "Initial individuals"})
+viewof gn139 = Inputs.range([1, 20], {value: 5, step: 1, label: "Generation n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), S = d3.sum(wt139), k = kk139, n = gn139; if (!S) return html`<div class="ix-note">Give a positive weight to at least one value.</div>`;
+  const p = wt139.map(v => v / S), m = p[1] + 2 * p[2] + 3 * p[3], v = p[1] + 4 * p[2] + 9 * p[3] - m * m, G = s => p[0] + s * (p[1] + s * (p[2] + s * p[3])); let c = 0, cn = 0; for (let i = 1; i <= 40000; i++) { c = G(c); if (i === n) cn = c; } if (p[0] > 0 && m <= 1) c = 1; if (p[0] === 0) c = 0;
+  let q = 0; for (let i = 0; i < n; i++) q += m ** i; const Vn = n > 0 ? k * v * m ** (n - 1) * q : 0, big = t => t >= 1e6 ? "> 10⁶" : f(t, 2);
+  const W = 420, H = 170, x = d3.scaleBand([0, 1, 2, 3], [40, W - 12]).padding(0.3), y = d3.scaleLinear([0, 1], [H - 30, 12]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "460px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#555").text(t);
+  g.append("line").attr("x1", 40).attr("x2", W - 12).attr("y1", H - 30).attr("y2", H - 30).attr("stroke", "#888"); p.forEach((t, i) => { g.append("rect").attr("x", x(i)).attr("y", y(t)).attr("width", x.bandwidth()).attr("height", H - 30 - y(t)).attr("fill", i ? "#4e79a7" : "#e15759"); T(x(i) + x.bandwidth() / 2, H - 11, i); T(x(i) + x.bandwidth() / 2, Math.max(12, y(t) - 5), f(t)); });
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Mean number μ</td><td><b>${f(m)}</b></td></tr><tr><td>Variance σ²</td><td>${f(v)}</td></tr><tr><td>Expected individuals at generation ${n}</td><td>${big(k * m ** n)}</td></tr><tr><td>Standard deviation at generation ${n}</td><td>${big(Math.sqrt(Vn))}</td></tr><tr><td>Extinct by generation ${n}</td><td>${f(cn ** k, 4)}</td></tr><tr><td>Eventual extinction</td><td><b>${f(c ** k, 4)}</b></td></tr>`; return html`<div>${g.node()}<div class="ix-note">The offspring distribution of one individual.</div>${t}</div>`;
+}
+```
+:::
+
+## A check in R
+
+```{r}
+#| label: check-r
+mu <- 1.5; s2 <- 1.25; n <- 9                  # Problem 2
+v <- s2 * mu^(n - 1) * sum(mu^(0:(n - 1)))
+c(mean = mu^n, sd = sqrt(v))
+G <- function(s) (3 + s + 4 * s^2) / 8         # Problem 3
+s <- 0
+for (i in 1:2000) s <- G(s)
+round(s^6, 4)
+set.seed(2)                                    # Problem 1
+h <- replicate(50000, rbinom(1, sample(1:6, 1), 0.5))
+round(c(mean(h), var(h)), 3)
+```
+
+## Summary
+
+- First define what the "individual" is and what the "offspring". It may be a case, a euro or a bacterium.
+- The value $\mu = 1$ is the border between certain extinction and a possible explosion.
+- Several initial individuals: raise the extinction probability to a power.
+- Expected total when $\mu < 1$: $1/(1-\mu)$ for each initial individual.
+
+---
+
+**Next article:** *The Poisson process: counting events in time.*
