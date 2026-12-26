@@ -1,0 +1,225 @@
+---
+title: "Branching processes: mean and variance of generation n"
+description: "How does a population evolve when each individual has a random number of offspring? The Galton–Watson process, the mean μⁿ, the variance and the three cases, with a simulation."
+date: 2027-05-31
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [branching process, Galton–Watson process, mean number of offspring, exponential population growth, critical process]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+sdz <- function(p, n = 10) { m <- (1 - p) / p; v <- (1 - p) / p^2; sqrt(v * m^(n - 1) * sum(m^(0:(n - 1)))) }
+```
+In the 19th century Francis Galton posed a question about family surnames: why do some of them disappear? If each man passes his name on to a random number of sons, the name survives or dies out by chance. The same model describes an epidemic in its first cases, a nuclear chain reaction or a post that spreads.
+
+## The model
+
+The **branching process** (Galton–Watson) has three assumptions:
+
+1. We start with one individual: $Z_0 = 1$.
+2. Each individual lives for one generation and leaves $X$ offspring, where $X$ takes values $0, 1, 2, \dots$
+3. All individuals reproduce independently and with the same distribution.
+
+The size of generation $n$ is the sum of the offspring of all individuals of the previous one:
+
+$$Z_n = X_1 + X_2 + \dots + X_{Z_{n-1}}.$$
+
+It is a [random sum](../law-of-total-variance-random-sums/index.qmd). It is also a [Markov chain](../markov-chains-transition-matrix/index.qmd): the size of the next generation depends only on the current one. State 0 is absorbing.
+
+## The mean
+
+Let $\mu = E(X)$ and $\sigma^2 = \operatorname{Var}(X)$, both finite. By the formula for random sums, $E(Z_n) = \mu\,E(Z_{n-1})$. Applying it $n$ times,
+
+$$E(Z_n) = \mu^n.$$
+
+Three cases arise:
+
+- $\mu < 1$ (**subcritical**): the expected population dies out exponentially.
+- $\mu = 1$ (**critical**): it stays constant at 1.
+- $\mu > 1$ (**supercritical**): it grows exponentially.
+
+## The variance
+
+The same formula gives
+
+$$\operatorname{Var}(Z_n) = \sigma^2\mu^{n-1} + \mu^2\operatorname{Var}(Z_{n-1}).$$
+
+Start from $\operatorname{Var}(Z_0) = 0$ and substitute repeatedly: $\sigma^2$, then $\sigma^2\mu(1 + \mu)$, then $\sigma^2\mu^2(1 + \mu + \mu^2)$. In general,
+
+$$\operatorname{Var}(Z_n) = \sigma^2\mu^{n-1}\sum_{k=0}^{n-1}\mu^k.$$
+
+For $\mu = 1$ this is $n\sigma^2$, and for $\mu \ne 1$ it is
+
+$$\operatorname{Var}(Z_n) = \sigma^2\mu^{n-1}\,\frac{\mu^n - 1}{\mu - 1}.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Forty populations, ten generations
+:::
+
+```{ojs}
+//| echo: false
+viewof lw136 = Inputs.radio(new Map([["Poisson", 0], ["Geometric", 1], ["Binomial, up to 2", 2]]), {value: 0, label: "Offspring distribution"})
+viewof mu136 = Inputs.range([0.5, 1.8], {value: 1.2, step: 0.05, label: "Mean number μ"})
+viewof ag136 = Inputs.button("New populations")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => v.toFixed(d).replace(".", dec), L = lw136, m = mu136, n = 10, K = 3000; let s = 11 + 7919 * ag136;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const e0 = Math.exp(-m), q = Math.log(m / (1 + m)), kid = [() => { let c = 0, p = U(); while (p > e0) { c++; p *= U(); } return c; }, () => Math.floor(Math.log(U()) / q), () => (U() < m / 2 ? 1 : 0) + (U() < m / 2 ? 1 : 0)][L], v = [m, m * (1 + m), m * (1 - m / 2)][L];
+  const show = [], last = []; for (let i = 0; i < K; i++) { let z = 1; const p = [1]; for (let t = 0; t < n; t++) { let k = 0; for (let j = 0; j < z; j++) k += kid(); z = k; p.push(z); } if (i < 40) show.push(p); last.push(z); }
+  const W = 460, H = 250, top = Math.max(4, d3.max(show.flat())), x = d3.scaleLinear([0, n], [48, W - 14]), y = d3.scaleLinear([0, top], [H - 44, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 48).attr("y", 14).attr("width", W - 62).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 2, 4, 6, 8, 10].forEach(t => T(x(t), H - 26, t)); y.ticks(4).forEach(t => T(43, y(t) + 5, t, "end")); T((W + 34) / 2, H - 7, "generation n");
+  const ln = d3.line((_, i) => x(i), t => y(t)); show.forEach(p => g.append("path").attr("d", ln(p)).attr("fill", "none").attr("stroke", p[n] ? "#4e79a7" : "#e15759").attr("stroke-width", 1.4).attr("opacity", 0.55)); g.append("path").attr("d", ln(d3.range(n + 1).map(t => m ** t))).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 3);
+  const E = m ** n, V = Math.abs(m - 1) < 1e-9 ? v * n : v * m ** (n - 1) * (m ** n - 1) / (m - 1), dead = last.filter(z => z === 0).length / K, t = html`<table class="ix-tbl"></table>`;
+  t.innerHTML = `<tr><td></td><td>Formula</td><td>3000 populations</td></tr><tr><td>E(Z₁₀)</td><td><b>${f(E)}</b></td><td>${f(d3.mean(last))}</td></tr><tr><td>Standard deviation</td><td><b>${f(Math.sqrt(V))}</b></td><td>${f(d3.deviation(last))}</td></tr><tr><td>Already extinct</td><td></td><td>${f(100 * dead, 1)}%</td></tr><tr><td>Mean size of the survivors</td><td></td><td>${dead < 1 ? f(d3.mean(last.filter(z => z > 0)), 1) : "–"}</td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Red: died out by generation 10. Blue: survived. Black curve: the mean μⁿ.</div>${t}</div>`;
+}
+```
+:::
+
+No population follows the black curve. Some take off, many die out early, and $\mu^n$ is the average of them all.
+
+## The trap of the average
+
+In the critical case the expected population is always 1. It looks like equilibrium, but it is not. Let $X$ be geometric with $P(X = k) = (1-p)^k p$, for $k = 0, 1, 2, \dots$ and $p = \frac12$. Then $\mu = \frac{1-p}{p} = 1$ and $\sigma^2 = \frac{1-p}{p^2} = 2$, so
+
+$$E(Z_{10}) = 1, \qquad \operatorname{Var}(Z_{10}) = 20.$$
+
+For this distribution it can be shown that $P(Z_n = 0) = \frac{n}{n+1}$. So by generation 10, 10 out of 11 populations have already vanished, and those that survived have 11 individuals on average. The average of 1 describes **neither** group.
+
+```{r}
+#| label: branching
+set.seed(10)
+gen10 <- function(p) {
+  z <- 1
+  for (i in 1:10) z <- sum(rgeom(z, p))
+  z
+}
+z <- replicate(20000, gen10(0.5))
+round(c(mean = mean(z), var = var(z),
+        extinct = mean(z == 0)), 3)
+round(mean(z[z > 0]), 1)
+```
+
+
+## Three numerical examples
+
+For geometric offspring, at generation 10:
+
+| $p$ | $\mu$ | $E(Z_{10})$ | Standard deviation |
+|---|---|---|---|
+| 0.3 | 2.33 | `r fmt((7/3)^10, 0)` | `r fmt(sdz(0.3), 0)` |
+| 0.5 | 1 | 1 | `r fmt(sdz(0.5), 2)` |
+| 0.6 | 0.67 | `r fmt((2/3)^10, 3)` | `r fmt(sdz(0.6), 2)` |
+
+In the supercritical case the standard deviation grows at the same rate $\mu^n$ as the mean. That is why the first generations largely determine what follows: a lucky start is multiplied.
+
+## Summary
+
+- Each generation is a random sum: one term for each individual of the previous one.
+- $E(Z_n) = \mu^n$: 1 is the border between dying out and exponential growth.
+- For $\mu = 1$ the variance is $n\sigma^2$ and grows without bound.
+- The average can hide two very different fates: extinction or strong growth.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz136 = [
+  {q: 'If Z₅ = 0, what is Z₆?', opts: ['0', '1', 'It depends on μ'], ans: 0, why: 'Without individuals there are no offspring: 0 is an absorbing state.'},
+  {q: 'In a critical process with σ² > 0, as n grows, the variance:', opts: ['grows linearly', 'stays constant', 'tends to 0'], ans: 0, why: 'It is nσ², even though the mean stays 1.'},
+  {q: 'We start with 5 individuals instead of 1. What is E(Zₙ)?', opts: ['5μⁿ', 'μ⁵ⁿ', '(5μ)ⁿ'], ans: 0, why: 'Five independent processes, each with mean μⁿ.'},
+  {q: 'Each case of a disease infects 0.9 people on average. The expected number of new cases per generation:', opts: ['decreases exponentially', 'stays constant', 'grows slowly'], ans: 0, why: 'μ < 1: a subcritical process.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz136.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz136.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check136 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** If $\mu = 1.5$, what is $E(Z_4)$?
+
+```{ojs}
+//| echo: false
+check136(5.0625)
+```
+
+**3.** If $\mu = 2$ and $\sigma^2 = 1$, what is $\operatorname{Var}(Z_2)$?
+
+```{ojs}
+//| echo: false
+check136(6)
+```
+
+**4.** If $\mu = \frac12$, how many individuals do we expect **in total** over all generations, including the first one?
+
+```{ojs}
+//| echo: false
+check136(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1.5^4 = 5.0625$.
+3. $\sigma^2\mu(1 + \mu) = 1 \cdot 2 \cdot 3 = 6$.
+4. $1 + \frac12 + \frac14 + \cdots = \frac{1}{1 - 1/2} = 2$.
+:::
+
+---
+
+**Next article:** *The extinction probability of a population.*

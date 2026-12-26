@@ -1,0 +1,223 @@
+---
+title: "Νόμος ολικής διακύμανσης και αθροίσματα τυχαίου πλήθους"
+description: "Πώς η διακύμανση χωρίζεται σε «μέσα στις ομάδες» και «ανάμεσα στις ομάδες», και τι συμβαίνει όταν αθροίζουμε τυχαίο πλήθος τυχαίων μεταβλητών. Με διαδραστικό διάγραμμα και R."
+date: 2027-05-28
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [νόμος ολικής διακύμανσης, άθροισμα τυχαίου πλήθους, σύνθετη κατανομή Poisson, δεσμευμένη διακύμανση, ταυτότητα Wald]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Σε ένα κατάστημα μπαίνουν κάθε μέρα άγνωστο πλήθος πελατών, και ο καθένας ξοδεύει άγνωστο ποσό. Η είσπραξη της ημέρας είναι άθροισμα με **τυχαίο πλήθος** τυχαίων όρων. Πόσο μεταβάλλεται από μέρα σε μέρα; Υπάρχουν δύο πηγές αβεβαιότητας, και ο νόμος ολικής διακύμανσης μας λέει πώς προστίθενται.
+
+## Δύο πηγές μεταβλητότητας
+
+Για τη μέση τιμή γνωρίζουμε ήδη ότι $E(Y) = E\big(E(Y \mid X)\big)$: παίρνουμε τη [δεσμευμένη μέση τιμή](../conditional-expectation/index.qmd) και μετά τον μέσο όρο της. Για τη διακύμανση χρειάζονται **δύο** όροι:
+
+$$\operatorname{Var}(Y) = E\big(\operatorname{Var}(Y \mid X)\big)$$
+
+$$+ \operatorname{Var}\big(E(Y \mid X)\big).$$
+
+- Ο πρώτος είναι η μέση διακύμανση **μέσα** σε κάθε ομάδα που ορίζει το $X$.
+- Ο δεύτερος είναι η διακύμανση **ανάμεσα** στις μέσες τιμές των ομάδων.
+
+Είναι η ίδια ιδέα με την [ανάλυση διακύμανσης](../one-way-anova/index.qmd), όπου το συνολικό άθροισμα τετραγώνων χωρίζεται σε «εντός» και «μεταξύ».
+
+**Απόδειξη.** Συμβολίζουμε $M = E(Y \mid X)$. Από τον ορισμό της διακύμανσης, για κάθε τιμή του $X$ ισχύει $E(Y^2 \mid X) = \operatorname{Var}(Y \mid X) + M^2$. Παίρνουμε μέσες τιμές:
+
+$$E(Y^2) = E\big(\operatorname{Var}(Y \mid X)\big) + E(M^2).$$
+
+Αφαιρούμε το $E(Y)^2 = E(M)^2$, και η διαφορά $E(M^2) - E(M)^2$ είναι η $\operatorname{Var}(M)$. $\square$
+
+**Παράδειγμα.** Με καλό καιρό (πιθανότητα 0,8) ένα κατάστημα έχει πωλήσεις με μέση τιμή 50 και διακύμανση 10. Με κακό καιρό, 10 και 2. Η μέση τιμή συνολικά είναι $0{,}8 \cdot 50 + 0{,}2 \cdot 10 = 42$. Για τη διακύμανση,
+
+- μέσα στις ομάδες: $0{,}8 \cdot 10 + 0{,}2 \cdot 2 = 8{,}4$,
+- ανάμεσα: $0{,}8 \cdot 8^2 + 0{,}2 \cdot 32^2 = 256$, αφού οι δύο μέσες τιμές απέχουν 8 και 32 από το 42.
+
+Σύνολο 264,4. Σχεδόν όλη η μεταβλητότητα οφείλεται στον καιρό.
+
+## Αθροίσματα τυχαίου πλήθους
+
+Έστω $X_1, X_2, \dots$ ανεξάρτητες και ισόνομες με μέση τιμή $\mu$ και διακύμανση $\sigma^2$, και $N$ ένα τυχαίο πλήθος $0, 1, 2, \dots$, **ανεξάρτητο** από αυτές. Για το $S_N = X_1 + \dots + X_N$ ισχύει
+
+$$E(S_N) = \mu\,E(N),$$
+
+$$\operatorname{Var}(S_N) = \sigma^2 E(N) + \mu^2 \operatorname{Var}(N).$$
+
+**Απόδειξη.** Αν ξέρουμε ότι $N = n$, το άθροισμα έχει $n$ όρους, άρα μέση τιμή $n\mu$ και διακύμανση $n\sigma^2$. Δηλαδή $E(S_N \mid N) = \mu N$ και $\operatorname{Var}(S_N \mid N) = \sigma^2 N$. Βάζουμε αυτά στους δύο νόμους. $\square$
+
+Ο πρώτος όρος προέρχεται από την αβεβαιότητα των **ποσών**, ο δεύτερος από την αβεβαιότητα του **πλήθους**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η είσπραξη μιας ημέρας
+:::
+
+```{ojs}
+//| echo: false
+viewof nl135 = Inputs.radio(new Map([["Σταθερό", 0], ["Poisson", 1], ["Γεωμετρικό", 2]]), {value: 1, label: "Πλήθος πελατών N"})
+viewof en135 = Inputs.range([2, 30], {value: 10, step: 1, label: "Μέσο πλήθος E(N)"})
+viewof mx135 = Inputs.range([1, 20], {value: 10, step: 1, label: "Μέσο ποσό μ (€)"})
+viewof sx135 = Inputs.range([0, 10], {value: 5, step: 0.5, label: "Τυπική απόκλιση σ (€)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 1) => v.toFixed(d).replace(".", dec), L = nl135, e = en135, m = mx135, sd = sx135; let s = 321;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const vn = [0, e, e * (1 + e)][L], draw = () => { if (L === 0) return e; if (L === 1) { const q = Math.exp(-e); let c = 0, p = U(); while (p > q) { c++; p *= U(); } return c; } return Math.floor(Math.log(U()) / Math.log(e / (1 + e))); };
+  // άθροισμα n κανονικών N(m, sd²): N(nm, n·sd²)
+  const S = d3.range(20000).map(() => { const n = draw(); return n * m + Math.sqrt(n) * sd * Z(); }), v1 = sd * sd * e, v2 = m * m * vn, tot = v1 + v2, sh = Math.sqrt(tot);
+  const W = 460, H = 230, lo = Math.min(0, d3.quantile(S.slice().sort(d3.ascending), 0.001)), hi = Math.max(d3.quantile(S.slice().sort(d3.ascending), 0.995), e * m * 1.5), x = d3.scaleLinear([lo, hi], [14, W - 14]).nice(), h = d3.bin().domain(x.domain()).thresholds(x.ticks(45))(S), y = d3.scaleLinear([0, d3.max(h, d => d.length)], [H - 42, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), T = (a, b, t) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  h.forEach(d => g.append("rect").attr("x", x(d.x0)).attr("y", y(d.length)).attr("width", Math.max(0, x(d.x1) - x(d.x0) - 0.6)).attr("height", H - 42 - y(d.length)).attr("fill", "#4e79a7")); g.append("line").attr("x1", 14).attr("x2", W - 14).attr("y1", H - 42).attr("y2", H - 42).attr("stroke", "#888"); x.ticks(6).forEach(t => T(x(t), H - 24, String(t).replace(".", dec))); T(W / 2, H - 6, "είσπραξη (€), 20.000 μέρες"); g.append("line").attr("x1", x(e * m)).attr("x2", x(e * m)).attr("y1", 14).attr("y2", H - 42).attr("stroke", "#c62828").attr("stroke-width", 2);
+  const w = tot > 0 ? 100 * v1 / tot : 0, bar = html`<div></div>`; bar.innerHTML = tot > 0 ? `<div style="display:flex;height:22px;border-radius:5px;overflow:hidden;margin:6px 0"><div style="width:${w}%;background:#59a14f"></div><div style="width:${100 - w}%;background:#f28e2b"></div></div>` : "";
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td><span style="color:#59a14f">■</span> Από τα ποσά: σ²·E(N)</td><td>${f(v1)}</td></tr><tr><td><span style="color:#f28e2b">■</span> Από το πλήθος: μ²·Var(N)</td><td>${f(v2)}</td></tr><tr><td>Διακύμανση</td><td><b>${f(tot)}</b></td></tr><tr><td>Τυπική απόκλιση: τύπος / προσομοίωση</td><td>${f(sh)} / ${f(d3.deviation(S))}</td></tr>`;
+  return html`<div>${g.node()}${bar}${t}</div>`;
+}
+```
+:::
+
+Με σταθερό πλήθος ο πορτοκαλί όρος μηδενίζεται. Με μεταβλητό πλήθος συνήθως κυριαρχεί, γιατί το $\operatorname{Var}(N)$ πολλαπλασιάζεται επί $\mu^2$. Αν λοιπόν θέλουμε σταθερές εισπράξεις, βοηθά περισσότερο να σταθεροποιήσουμε την προσέλευση παρά το ποσό ανά πελάτη.
+
+**Συχνό λάθος:** το $S_N$ δεν είναι το ίδιο με το $N \cdot X_1$. Στο $N X_1$ όλοι οι πελάτες ξοδεύουν το ίδιο τυχαίο ποσό, και η διακύμανση είναι μεγαλύτερη.
+
+## Ολόκληρη η κατανομή, με πιθανογεννήτρια
+
+Αν οι $X_i$ παίρνουν τιμές $0, 1, 2, \dots$, με τον ίδιο τρόπο βρίσκουμε την [πιθανογεννήτρια](../probability-generating-function/index.qmd) του αθροίσματος. Δεδομένου $N = n$ είναι $G_X(z)^n$, άρα
+
+$$G_{S_N}(z) = E\big(G_X(z)^N\big) = G_N\big(G_X(z)\big).$$
+
+**Εφαρμογή: αραίωση.** Σε έναν ιστότοπο έρχονται $N \sim \text{Poisson}(\lambda)$ επισκέπτες, και ο καθένας αγοράζει με πιθανότητα $p$. Εδώ $G_X(z) = 1 - p + pz$ και $G_N(z) = e^{\lambda(z-1)}$, άρα το πλήθος των αγορών έχει πιθανογεννήτρια
+
+$$e^{\lambda(1 - p + pz - 1)} = e^{\lambda p(z - 1)}.$$
+
+Είναι λοιπόν ακριβώς $\text{Poisson}(\lambda p)$.
+
+## Έλεγχος με προσομοίωση
+
+Ρίχνουμε ένα ζάρι, και μετά ρίχνουμε τόσα ζάρια όσα έδειξε. Ποιο είναι το άθροισμα; Κάθε ζάρι έχει μέση τιμή 3,5 και διακύμανση $35/12$.
+
+```{r}
+#| label: random-sum
+set.seed(8)
+sum_one <- function() {
+  n <- sample(1:6, 1)                  # πόσα ζάρια
+  sum(sample(1:6, n, replace = TRUE))  # το άθροισμά τους
+}
+s <- replicate(50000, sum_one())
+round(c(mean = mean(s), var = var(s)), 2)
+v <- 35 / 12
+round(c(mean = 3.5^2, var = v * 3.5 + 3.5^2 * v), 2)
+```
+
+Η προσομοίωση (πρώτη γραμμή αποτελεσμάτων) συμφωνεί με τους τύπους (δεύτερη).
+
+Η επόμενη στάση είναι οι διαδικασίες διακλάδωσης. Εκεί κάθε γενιά ενός πληθυσμού είναι άθροισμα τυχαίου πλήθους: τόσοι όροι όσα τα άτομα της προηγούμενης.
+
+## Σύνοψη
+
+- Ολική διακύμανση = μέση διακύμανση μέσα στις ομάδες + διακύμανση των μέσων τιμών τους.
+- $E(S_N) = \mu E(N)$ και $\operatorname{Var}(S_N) = \sigma^2 E(N) + \mu^2 \operatorname{Var}(N)$.
+- Οι τύποι χρειάζονται το $N$ ανεξάρτητο από τους όρους.
+- $G_{S_N} = G_N \circ G_X$, πρώτα η $G_X$ και μετά η $G_N$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz135 = [
+  {q: 'Όλες οι ομάδες έχουν την ίδια μέση τιμή. Ποιος όρος μηδενίζεται;', opts: ['Η διακύμανση των δεσμευμένων μέσων τιμών', 'Η μέση δεσμευμένη διακύμανση', 'Κανένας'], ans: 0, why: 'Αν η E(Y | X) είναι σταθερή, έχει διακύμανση 0.'},
+  {q: 'Η Y είναι συνάρτηση της X, Y = h(X). Πόσο είναι το E(Var(Y | X));', opts: ['0', 'Var(Y)', 'Var(X)'], ans: 0, why: 'Μόλις μάθουμε το X, η Y δεν έχει πια καμία αβεβαιότητα.'},
+  {q: 'Αν το N είναι σταθερό, N = n, η διακύμανση του αθροίσματος είναι:', opts: ['nσ²', 'n²σ²', 'nσ² + μ²'], ans: 0, why: 'Var(N) = 0, και μένει ο γνωστός τύπος για άθροισμα ανεξάρτητων.'},
+  {q: 'Από 100 κατά μέσο όρο επισκέπτες (Poisson) αγοράζει ο καθένας με πιθανότητα 0,05. Το πλήθος των αγορών είναι:', opts: ['Poisson(5)', 'Διωνυμική(100, 0,05)', 'Poisson(100)'], ans: 0, why: 'Αραίωση: λp = 5. Διωνυμική θα ήταν αν το πλήθος ήταν ακριβώς 100.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz135.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz135.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check135 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Η πραγματική ταχύτητα $X$ ενός αυτοκινήτου είναι ομοιόμορφη στο $(80, 120)$. Το ραντάρ δείχνει $Y$ με $E(Y \mid X) = X$ και $\operatorname{Var}(Y \mid X) = X/100$. Βρείτε τη $\operatorname{Var}(Y)$.
+
+```{ojs}
+//| echo: false
+check135(1 + 400 / 3)
+```
+
+**3.** Οι πελάτες μιας ημέρας είναι $\text{Poisson}(20)$ και ο καθένας ξοδεύει κατά μέσο όρο 10 €, με τυπική απόκλιση 5 €. Πόση είναι η **τυπική απόκλιση** της είσπραξης;
+
+```{ojs}
+//| echo: false
+check135(50)
+```
+
+**4.** Στο παράδειγμα με τα ζάρια, ποιο είναι το αναμενόμενο άθροισμα;
+
+```{ojs}
+//| echo: false
+check135(12.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $E(X)/100 + \operatorname{Var}(X) = 1 + \frac{40^2}{12} \approx 134{,}3$.
+3. $\operatorname{Var} = 25 \cdot 20 + 100 \cdot 20 = 2500$, άρα 50 €.
+4. $3{,}5 \cdot 3{,}5 = 12{,}25$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Διαδικασίες διακλάδωσης: μέση τιμή και διακύμανση της n-οστής γενιάς.*

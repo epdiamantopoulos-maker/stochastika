@@ -1268,6 +1268,26 @@ thumbs[["markov-chains-exercises"]] <- function() {
   for (i in 1:4) for (j in 1:4) rect(1.2 + 1.9 * (j - 1), 8.8 - 1.9 * i, 3 + 1.9 * (j - 1), 10.6 - 1.9 * i, col = a(col["blue"], min(1, 0.12 + 1.7 * M[i, j])), border = "white", lwd = 4)
   rect(1.2, 8.8 - 1.9 * 2, 1.2 + 1.9 * 3 + 1.8, 10.6 - 1.9 * 2, border = col["orange"], lwd = 9)
 }
+thumbs[["law-of-total-variance-random-sums"]] <- function() {
+  blank(c(-4, 12), c(0, 0.62)); x <- seq(-4, 12, length.out = 400); m <- c(-1, 4, 8.6); s <- c(0.8, 1.1, 0.75); k <- col[c("blue", "orange", "green")]
+  for (i in 1:3) { polygon(c(x, rev(x)), c(dnorm(x, m[i], s[i]), 0 * x), col = a(k[i], 0.35), border = k[i], lwd = 7); segments(m[i], 0, m[i], dnorm(0, 0, s[i]), lwd = 5, col = k[i]) }
+  arrows(m[1], 0.58, m[3], 0.58, code = 3, lwd = 7, col = ink, length = 0.25)
+}
+thumbs[["branching-processes-mean-variance"]] <- function() {
+  blank(c(-0.3, 4.3), c(-0.3, 8.3)); kid <- list(c(1, 2), c(2, 0, 3), c(1, 2, 0, 2, 1), c(0, 1, 2, 0, 1, 1)); y <- 4; k <- col[c("orange", "blue", "blue", "blue", "blue")]
+  for (g in 1:4) {
+    z <- if (g == 1) 2 else kid[[g]]; tot <- sum(z); yn <- seq(0, 8, length.out = tot + 2)[2:(tot + 1)]; p <- rep(seq_along(z), z)
+    segments(g - 1, y[p], g, yn, lwd = 7, col = grey(0.65)); points(rep(g - 1, length(y)), y, pch = 19, cex = 5, col = ifelse(z[seq_along(y)] == 0, col["red"], k[g])); y <- yn
+    if (g < 4) kid[[g + 1]] <- rep_len(kid[[g + 1]], tot)
+  }
+  points(rep(4, length(y)), y, pch = 19, cex = 5, col = col["blue"])
+}
+thumbs[["extinction-probability-branching"]] <- function() {
+  G <- function(s) (1 + 3 * s + 2 * s^3) / 6; blank(c(0, 1), c(0, 1)); s <- seq(0, 1, 0.01)
+  segments(0, 0, 1, 1, lwd = 6, col = grey(0.6)); lines(s, G(s), lwd = 9, col = col["blue"]); v <- 0
+  for (i in 1:7) { w <- G(v); lines(c(v, v, w), c(v, w, w), lwd = 6, col = col["orange"]); v <- w }
+  points((sqrt(3) - 1) / 2, (sqrt(3) - 1) / 2, pch = 19, cex = 5, col = col["red"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

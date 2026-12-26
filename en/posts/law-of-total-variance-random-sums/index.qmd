@@ -1,0 +1,223 @@
+---
+title: "The law of total variance and random sums"
+description: "How variance splits into 'within groups' and 'between groups', and what happens when we add a random number of random variables. With an interactive plot and R."
+date: 2027-05-28
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [law of total variance, random sum, compound Poisson distribution, conditional variance, Wald's identity]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Every day an unknown number of customers enter a shop, and each of them spends an unknown amount. The day's takings are a sum with a **random number** of random terms. How much do they vary from day to day? There are two sources of uncertainty, and the law of total variance tells us how they add up.
+
+## Two sources of variability
+
+For the mean we already know that $E(Y) = E\big(E(Y \mid X)\big)$: we take the [conditional expectation](../conditional-expectation/index.qmd) and then average it. For the variance we need **two** terms:
+
+$$\operatorname{Var}(Y) = E\big(\operatorname{Var}(Y \mid X)\big)$$
+
+$$+ \operatorname{Var}\big(E(Y \mid X)\big).$$
+
+- The first is the average variance **within** each group defined by $X$.
+- The second is the variance **between** the group means.
+
+It is the same idea as in [analysis of variance](../one-way-anova/index.qmd), where the total sum of squares splits into "within" and "between".
+
+**Proof.** Write $M = E(Y \mid X)$. By the definition of variance, for every value of $X$ we have $E(Y^2 \mid X) = \operatorname{Var}(Y \mid X) + M^2$. Take expectations:
+
+$$E(Y^2) = E\big(\operatorname{Var}(Y \mid X)\big) + E(M^2).$$
+
+Subtract $E(Y)^2 = E(M)^2$, and the difference $E(M^2) - E(M)^2$ is $\operatorname{Var}(M)$. $\square$
+
+**Example.** In good weather (probability 0.8) a shop has sales with mean 50 and variance 10. In bad weather, 10 and 2. The overall mean is $0.8 \cdot 50 + 0.2 \cdot 10 = 42$. For the variance,
+
+- within groups: $0.8 \cdot 10 + 0.2 \cdot 2 = 8.4$,
+- between: $0.8 \cdot 8^2 + 0.2 \cdot 32^2 = 256$, since the two means lie 8 and 32 away from 42.
+
+The total is 264.4. Almost all the variability is due to the weather.
+
+## Random sums
+
+Let $X_1, X_2, \dots$ be independent and identically distributed with mean $\mu$ and variance $\sigma^2$, and let $N$ be a random number $0, 1, 2, \dots$, **independent** of them. For $S_N = X_1 + \dots + X_N$ we have
+
+$$E(S_N) = \mu\,E(N),$$
+
+$$\operatorname{Var}(S_N) = \sigma^2 E(N) + \mu^2 \operatorname{Var}(N).$$
+
+**Proof.** If we know that $N = n$, the sum has $n$ terms, so mean $n\mu$ and variance $n\sigma^2$. That is, $E(S_N \mid N) = \mu N$ and $\operatorname{Var}(S_N \mid N) = \sigma^2 N$. Put these into the two laws. $\square$
+
+The first term comes from the uncertainty of the **amounts**, the second from the uncertainty of the **number**.
+
+::: {.ix-panel}
+::: {.ix-title}
+One day's takings
+:::
+
+```{ojs}
+//| echo: false
+viewof nl135 = Inputs.radio(new Map([["Fixed", 0], ["Poisson", 1], ["Geometric", 2]]), {value: 1, label: "Number of customers N"})
+viewof en135 = Inputs.range([2, 30], {value: 10, step: 1, label: "Mean number E(N)"})
+viewof mx135 = Inputs.range([1, 20], {value: 10, step: 1, label: "Mean amount μ (€)"})
+viewof sx135 = Inputs.range([0, 10], {value: 5, step: 0.5, label: "Standard deviation σ (€)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 1) => v.toFixed(d).replace(".", dec), L = nl135, e = en135, m = mx135, sd = sx135; let s = 321;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const vn = [0, e, e * (1 + e)][L], draw = () => { if (L === 0) return e; if (L === 1) { const q = Math.exp(-e); let c = 0, p = U(); while (p > q) { c++; p *= U(); } return c; } return Math.floor(Math.log(U()) / Math.log(e / (1 + e))); };
+  // άθροισμα n κανονικών N(m, sd²): N(nm, n·sd²)
+  const S = d3.range(20000).map(() => { const n = draw(); return n * m + Math.sqrt(n) * sd * Z(); }), v1 = sd * sd * e, v2 = m * m * vn, tot = v1 + v2, sh = Math.sqrt(tot);
+  const W = 460, H = 230, lo = Math.min(0, d3.quantile(S.slice().sort(d3.ascending), 0.001)), hi = Math.max(d3.quantile(S.slice().sort(d3.ascending), 0.995), e * m * 1.5), x = d3.scaleLinear([lo, hi], [14, W - 14]).nice(), h = d3.bin().domain(x.domain()).thresholds(x.ticks(45))(S), y = d3.scaleLinear([0, d3.max(h, d => d.length)], [H - 42, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "560px"), T = (a, b, t) => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", "middle").style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  h.forEach(d => g.append("rect").attr("x", x(d.x0)).attr("y", y(d.length)).attr("width", Math.max(0, x(d.x1) - x(d.x0) - 0.6)).attr("height", H - 42 - y(d.length)).attr("fill", "#4e79a7")); g.append("line").attr("x1", 14).attr("x2", W - 14).attr("y1", H - 42).attr("y2", H - 42).attr("stroke", "#888"); x.ticks(6).forEach(t => T(x(t), H - 24, String(t).replace(".", dec))); T(W / 2, H - 6, "takings (€), 20,000 days"); g.append("line").attr("x1", x(e * m)).attr("x2", x(e * m)).attr("y1", 14).attr("y2", H - 42).attr("stroke", "#c62828").attr("stroke-width", 2);
+  const w = tot > 0 ? 100 * v1 / tot : 0, bar = html`<div></div>`; bar.innerHTML = tot > 0 ? `<div style="display:flex;height:22px;border-radius:5px;overflow:hidden;margin:6px 0"><div style="width:${w}%;background:#59a14f"></div><div style="width:${100 - w}%;background:#f28e2b"></div></div>` : "";
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td><span style="color:#59a14f">■</span> From the amounts: σ²·E(N)</td><td>${f(v1)}</td></tr><tr><td><span style="color:#f28e2b">■</span> From the number: μ²·Var(N)</td><td>${f(v2)}</td></tr><tr><td>Variance</td><td><b>${f(tot)}</b></td></tr><tr><td>Standard deviation: formula / simulation</td><td>${f(sh)} / ${f(d3.deviation(S))}</td></tr>`;
+  return html`<div>${g.node()}${bar}${t}</div>`;
+}
+```
+:::
+
+With a fixed number the orange term vanishes. With a variable number it usually dominates, because $\operatorname{Var}(N)$ is multiplied by $\mu^2$. So if we want steady takings, it helps more to stabilise the number of customers than the amount per customer.
+
+**A common mistake:** $S_N$ is not the same as $N \cdot X_1$. In $N X_1$ all customers spend the same random amount, and the variance is larger.
+
+## The whole distribution, with the generating function
+
+If the $X_i$ take values $0, 1, 2, \dots$, in the same way we find the [probability generating function](../probability-generating-function/index.qmd) of the sum. Given $N = n$ it is $G_X(z)^n$, so
+
+$$G_{S_N}(z) = E\big(G_X(z)^N\big) = G_N\big(G_X(z)\big).$$
+
+**Application: thinning.** A website gets $N \sim \text{Poisson}(\lambda)$ visitors, and each buys with probability $p$. Here $G_X(z) = 1 - p + pz$ and $G_N(z) = e^{\lambda(z-1)}$, so the number of purchases has generating function
+
+$$e^{\lambda(1 - p + pz - 1)} = e^{\lambda p(z - 1)}.$$
+
+It is therefore exactly $\text{Poisson}(\lambda p)$.
+
+## A check by simulation
+
+We roll a die, and then roll as many dice as it showed. What is their sum? Each die has mean 3.5 and variance $35/12$.
+
+```{r}
+#| label: random-sum
+set.seed(8)
+sum_one <- function() {
+  n <- sample(1:6, 1)                  # how many dice
+  sum(sample(1:6, n, replace = TRUE))  # their sum
+}
+s <- replicate(50000, sum_one())
+round(c(mean = mean(s), var = var(s)), 2)
+v <- 35 / 12
+round(c(mean = 3.5^2, var = v * 3.5 + 3.5^2 * v), 2)
+```
+
+The simulation (first line of results) agrees with the formulas (second).
+
+The next stop is branching processes. There, each generation of a population is a random sum: as many terms as there were individuals in the previous one.
+
+## Summary
+
+- Total variance = average variance within groups + variance of their means.
+- $E(S_N) = \mu E(N)$ and $\operatorname{Var}(S_N) = \sigma^2 E(N) + \mu^2 \operatorname{Var}(N)$.
+- The formulas need $N$ to be independent of the terms.
+- $G_{S_N} = G_N \circ G_X$, first $G_X$ and then $G_N$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz135 = [
+  {q: 'All groups have the same mean. Which term vanishes?', opts: ['The variance of the conditional means', 'The mean conditional variance', 'Neither'], ans: 0, why: 'If E(Y | X) is constant, its variance is 0.'},
+  {q: 'Y is a function of X, Y = h(X). What is E(Var(Y | X))?', opts: ['0', 'Var(Y)', 'Var(X)'], ans: 0, why: 'Once we know X, there is no uncertainty left in Y.'},
+  {q: 'If N is constant, N = n, the variance of the sum is:', opts: ['nσ²', 'n²σ²', 'nσ² + μ²'], ans: 0, why: 'Var(N) = 0, leaving the familiar formula for a sum of independent variables.'},
+  {q: 'Out of 100 visitors on average (Poisson), each buys with probability 0.05. The number of purchases is:', opts: ['Poisson(5)', 'Binomial(100, 0.05)', 'Poisson(100)'], ans: 0, why: 'Thinning: λp = 5. It would be binomial if the number were exactly 100.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz135.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz135.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check135 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The true speed $X$ of a car is uniform on $(80, 120)$. The radar shows $Y$ with $E(Y \mid X) = X$ and $\operatorname{Var}(Y \mid X) = X/100$. Find $\operatorname{Var}(Y)$.
+
+```{ojs}
+//| echo: false
+check135(1 + 400 / 3)
+```
+
+**3.** A day's customers are $\text{Poisson}(20)$ and each spends €10 on average, with standard deviation €5. What is the **standard deviation** of the takings?
+
+```{ojs}
+//| echo: false
+check135(50)
+```
+
+**4.** In the dice example, what is the expected sum?
+
+```{ojs}
+//| echo: false
+check135(12.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $E(X)/100 + \operatorname{Var}(X) = 1 + \frac{40^2}{12} \approx 134.3$.
+3. $\operatorname{Var} = 25 \cdot 20 + 100 \cdot 20 = 2500$, so €50.
+4. $3.5 \cdot 3.5 = 12.25$.
+:::
+
+---
+
+**Next article:** *Branching processes: mean and variance of generation n.*
