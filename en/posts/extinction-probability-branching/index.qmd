@@ -1,0 +1,222 @@
+---
+title: "The extinction probability of a population"
+description: "With what probability will a population eventually die out? The equation G(s) = s, why its smallest root is the one that counts, and why extinction is certain when μ ≤ 1. Interactive plot and R."
+date: 2027-06-02
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [extinction probability, branching process, probability generating function, fixed point, Galton–Watson, critical value]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+gp <- function(m) { s <- 0; for (i in 1:2000) s <- exp(m * (s - 1)); s }
+```
+A new case of a disease infects 1.5 people on average. Is an epidemic bound to break out? No: the first case may infect no one. The probability that the chain dies out by itself can be found with one curve and one line.
+
+## The question
+
+In a [branching process](../branching-processes-mean-variance/index.qmd) with $Z_0 = 1$, let $\gamma_n = P(Z_n = 0)$ be the probability that the population has died out **by** generation $n$. Whoever is extinct stays extinct, so $\gamma_0 \le \gamma_1 \le \gamma_2 \le \cdots \le 1$. An increasing bounded sequence converges, and its limit
+
+$$\gamma = \lim_{n \to \infty} \gamma_n$$
+
+is the **probability of eventual extinction**.
+
+## The recursion
+
+Let $G(s) = E(s^X)$ be the [probability generating function](../probability-generating-function/index.qmd) of the number of offspring of one individual. Then
+
+$$\gamma_n = G(\gamma_{n-1}), \qquad \gamma_0 = 0.$$
+
+**Why?** Condition on the first generation. If the initial individual leaves $k$ offspring, each starts its own independent process, and **all** of them must die out within $n - 1$ generations. This has probability $\gamma_{n-1}^k$, so
+
+$$\gamma_n = \sum_{k \ge 0} P(X = k)\,\gamma_{n-1}^k = G(\gamma_{n-1}).$$
+
+For zero offspring the term is $P(X = 0)$, as it should be.
+
+## The equation G(s) = s
+
+Take limits in the recursion. $G$ is continuous on $[0, 1]$, so $\gamma = G(\gamma)$. But $s = 1$ is always a solution too, since $G(1) = 1$. Which solution is the right one?
+
+> $\gamma$ is the **smallest** solution of $G(s) = s$ in $[0, 1]$.
+
+**Proof.** Let $s$ be any solution in $[0, 1]$. We have $\gamma_0 = 0 \le s$. $G$ is increasing, so if $\gamma_{n-1} \le s$, then $\gamma_n = G(\gamma_{n-1}) \le G(s) = s$. By induction $\gamma_n \le s$ for every $n$, and in the limit $\gamma \le s$. $\square$
+
+::: {.ix-panel}
+::: {.ix-title}
+Climbing to the root
+:::
+
+```{ojs}
+//| echo: false
+viewof lw137 = Inputs.radio(new Map([["Poisson", 0], ["Geometric", 1], ["Binomial, up to 2", 2]]), {value: 0, label: "Offspring distribution"})
+viewof mu137 = Inputs.range([0.5, 2], {value: 1.5, step: 0.05, label: "Mean number μ"})
+viewof ng137 = Inputs.range([0, 20], {value: 4, step: 1, label: "Generations n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = v => v.toFixed(3).replace(".", dec), m = mu137, n = ng137, G = [t => Math.exp(m * (t - 1)), t => 1 / (1 + m - m * t), t => (1 - m / 2 + m * t / 2) ** 2][lw137];
+  let c = 0; if (m <= 1) c = 1; else for (let i = 0; i < 5000; i++) c = G(c);
+  const W = 420, H = 380, x = d3.scaleLinear([0, 1], [44, W - 16]), y = d3.scaleLinear([0, 1], [H - 44, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "460px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 60).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 0.5, 1].forEach(t => { T(x(t), H - 26, String(t).replace(".", dec)); T(39, y(t) + 5, String(t).replace(".", dec), "end"); }); T((W + 28) / 2, H - 7, "s");
+  g.append("line").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(1)).attr("y2", y(1)).attr("stroke", "#8a96a3").attr("stroke-width", 1.8); g.append("path").attr("d", d3.line(t => x(t), t => y(G(t)))(d3.range(0, 1.001, 0.01))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  const P = [[0, 0]], v = [0]; for (let i = 0; i < n; i++) { const a = v[i], b = G(a); P.push([a, b], [b, b]); v.push(b); } g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(P)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 1.9);
+  g.append("circle").attr("cx", x(c)).attr("cy", y(c)).attr("r", 6.5).attr("fill", "#c62828"); g.append("circle").attr("cx", x(v[n])).attr("cy", y(v[n])).attr("r", 4.5).attr("fill", "#f28e2b").attr("stroke", "#fff");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>P(X = 0)</td><td>${f(G(0))}</td></tr><tr><td>Extinct by generation ${n}</td><td><b style="color:#d9720f">${f(v[n])}</b></td></tr><tr><td>Eventual extinction γ</td><td><b style="color:#c62828">${f(c)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Blue: G(s). Grey: the diagonal. Orange: the recursion. Red: the smallest solution.</div>${t}<div style="margin-top:6px">${m > 1 ? "μ > 1: the curve crosses the diagonal before 1." : m === 1 ? "μ = 1: the curve touches the diagonal at 1. Extinction is certain, but slow." : "μ < 1: the only intersection is at 1. Extinction is certain."}</div></div>`;
+}
+```
+:::
+
+The orange staircase is the recursion: vertically to the curve, horizontally to the diagonal. It starts from 0 and stops at the **first** intersection it meets.
+
+## When is extinction certain?
+
+Assume that $P(X = 0) > 0$. (Otherwise the population never dies out.) Then:
+
+- If $\mu \le 1$, extinction is certain: $\gamma = 1$.
+- If $\mu > 1$, then $0 < \gamma < 1$.
+
+The plot shows why. $G$ is convex, passes through $(1, 1)$ and has slope $G'(1) = \mu$ there. If $\mu > 1$, just before 1 it lies **below** the diagonal. At 0, however, it is above, because $G(0) = P(X = 0) > 0$. So it crosses it somewhere in between. If $\mu \le 1$, the curve stays above the diagonal all the way to 1, and there is no other intersection.
+
+The striking case is the critical one: with $\mu = 1$ the expected population stays 1 for ever, and yet **every** population eventually dies out.
+
+## Examples
+
+**Geometric offspring.** If $P(X = k) = (1-p)^k p$ for $k \ge 0$, then $G(s) = \frac{p}{1 - (1-p)s}$. For $p = \frac14$ the equation $G(s) = s$ becomes
+
+$$\frac{1}{4 - 3s} = s \iff 3s^2 - 4s + 1 = 0,$$
+
+with solutions $s = \frac13$ and $s = 1$. So $\gamma = \frac13$, even though each individual leaves 3 offspring on average.
+
+**Poisson.** For $X \sim \text{Poisson}(\mu)$ the equation is $e^{\mu(s-1)} = s$ and is solved numerically. For $\mu = 1.5$ the root is about `r fmt(gp(1.5), 3)`. So the chain of cases in the introduction dies out by itself with probability about 42%, if the number of infections is Poisson.
+
+**Several initial individuals.** With $Z_0 = k$ we have $k$ independent processes, so the extinction probability is $\gamma^k$. With 10 initial cases, $0.417^{10} \approx 0.0002$: luck no longer saves the situation.
+
+## Computing in R
+
+Each individual leaves 0, 1 or 3 offspring with probabilities $\frac16, \frac12, \frac13$. We find $\gamma$ in three ways: recursion, roots of the polynomial $2s^3 - 3s + 1$ and simulation.
+
+```{r}
+#| label: extinction
+G <- function(s) (1 + 3 * s + 2 * s^3) / 6  # G(s)
+s <- numeric(31)
+for (n in 1:30) s[n + 1] <- G(s[n])
+round(s[c(2, 3, 4, 6, 11, 31)], 4)
+polyroot(c(1, -3, 0, 2))
+set.seed(6)
+dies <- function() {
+  z <- 1
+  while (z > 0 && z < 200)
+    z <- sum(sample(c(0, 1, 3), z, TRUE, c(1, 3, 2)))
+  z == 0
+}
+mean(replicate(10000, dies()))
+```
+
+The smallest root in $[0, 1]$ is $(\sqrt3 - 1)/2 \approx 0.366$. In the simulation we stop when the population reaches 200 individuals, because from there the probability of dying out is practically zero.
+
+## Summary
+
+- $\gamma_n = G(\gamma_{n-1})$ with $\gamma_0 = 0$: probability of extinction by generation $n$.
+- $\gamma$: the smallest solution of $G(s) = s$ in $[0, 1]$.
+- With $P(X = 0) > 0$: extinction is certain exactly when $\mu \le 1$.
+- With $k$ initial individuals: $\gamma^k$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz137 = [
+  {q: 'Why is s = 1 always a solution of G(s) = s?', opts: ['The probabilities sum to 1', 'Extinction is always certain', 'Because μ = 1'], ans: 0, why: 'G(1) is the sum of all P(X = k).'},
+  {q: 'Every individual leaves at least one offspring. What is γ?', opts: ['0', '1', 'It depends on μ'], ans: 0, why: 'P(X = 0) = 0, so G(0) = 0 and the smallest solution is 0.'},
+  {q: 'For μ = 1 and P(X = 0) > 0, the probability of eventual extinction is:', opts: ['1', '½', '0'], ans: 0, why: 'The curve touches the diagonal at 1 and does not cross it elsewhere.'},
+  {q: 'The solutions of G(s) = s are 0.4, 1 and −2. Then:', opts: ['γ = 0.4', 'γ = 1', 'γ = −2'], ans: 0, why: 'The smallest solution inside [0, 1].'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz137.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz137.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check137 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Each cell leaves 0, 1 or 2 offspring with probabilities $\frac14, \frac14, \frac12$. Find the probability of eventual extinction.
+
+```{ojs}
+//| echo: false
+check137(0.5)
+```
+
+**3.** In the same model we start with 3 cells. What is the extinction probability now?
+
+```{ojs}
+//| echo: false
+check137(0.125)
+```
+
+**4.** If the offspring are $B(3, p)$, what is the largest $p$ for which extinction is certain?
+
+```{ojs}
+//| echo: false
+check137(1 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\frac14 + \frac14 s + \frac12 s^2 = s$, that is $2s^2 - 3s + 1 = 0$, with solutions $\frac12$ and $1$. So $\gamma = \frac12$.
+3. $(\frac12)^3 = 0.125$.
+4. $\mu = 3p \le 1$, so $p = \frac13$.
+:::
+
+---
+
+**Next article:** *The time to extinction.*

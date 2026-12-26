@@ -1,0 +1,222 @@
+---
+title: "Η πιθανότητα εξάλειψης ενός πληθυσμού"
+description: "Με ποια πιθανότητα θα σβήσει τελικά ένας πληθυσμός; Η εξίσωση G(s) = s, γιατί μετράει η μικρότερη ρίζα της, και γιατί η εξάλειψη είναι βέβαιη όταν μ ≤ 1. Με διαδραστικό διάγραμμα και R."
+date: 2027-06-02
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [πιθανότητα εξάλειψης, διαδικασία διακλάδωσης, πιθανογεννήτρια, σταθερό σημείο, Galton–Watson, κρίσιμη τιμή]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+gp <- function(m) { s <- 0; for (i in 1:2000) s <- exp(m * (s - 1)); s }
+```
+Ένα νέο κρούσμα μολύνει κατά μέσο όρο 1,5 άτομα. Θα ξεσπάσει οπωσδήποτε επιδημία; Όχι: μπορεί το πρώτο κρούσμα να μη μολύνει κανέναν. Η πιθανότητα να σβήσει μόνη της η αλυσίδα βρίσκεται με μία καμπύλη και μία ευθεία.
+
+## Το ερώτημα
+
+Σε μια [διαδικασία διακλάδωσης](../branching-processes-mean-variance/index.qmd) με $Z_0 = 1$, έστω $\gamma_n = P(Z_n = 0)$ η πιθανότητα ο πληθυσμός να έχει χαθεί **έως και** τη γενιά $n$. Όποιος χάθηκε μένει χαμένος, άρα $\gamma_0 \le \gamma_1 \le \gamma_2 \le \cdots \le 1$. Μια αύξουσα και φραγμένη ακολουθία συγκλίνει, και το όριό της
+
+$$\gamma = \lim_{n \to \infty} \gamma_n$$
+
+είναι η **πιθανότητα τελικής εξάλειψης**.
+
+## Η αναδρομή
+
+Έστω $G(s) = E(s^X)$ η [πιθανογεννήτρια](../probability-generating-function/index.qmd) του πλήθους των απογόνων ενός ατόμου. Ισχύει
+
+$$\gamma_n = G(\gamma_{n-1}), \qquad \gamma_0 = 0.$$
+
+**Γιατί;** Δεσμεύουμε ως προς την πρώτη γενιά. Αν το αρχικό άτομο αφήσει $k$ απογόνους, καθένας ξεκινά τη δική του ανεξάρτητη διαδικασία, και πρέπει να σβήσουν **όλες** μέσα σε $n - 1$ γενιές. Αυτό έχει πιθανότητα $\gamma_{n-1}^k$, άρα
+
+$$\gamma_n = \sum_{k \ge 0} P(X = k)\,\gamma_{n-1}^k = G(\gamma_{n-1}).$$
+
+Για μηδέν απογόνους ο όρος είναι $P(X = 0)$, όπως πρέπει.
+
+## Η εξίσωση G(s) = s
+
+Παίρνουμε όρια στην αναδρομή. Η $G$ είναι συνεχής στο $[0, 1]$, άρα $\gamma = G(\gamma)$. Όμως και το $s = 1$ είναι πάντα λύση, αφού $G(1) = 1$. Ποια από τις λύσεις είναι η σωστή;
+
+> Η $\gamma$ είναι η **μικρότερη** λύση της $G(s) = s$ στο $[0, 1]$.
+
+**Απόδειξη.** Έστω $s$ μια οποιαδήποτε λύση στο $[0, 1]$. Είναι $\gamma_0 = 0 \le s$. Η $G$ είναι αύξουσα, άρα αν $\gamma_{n-1} \le s$, τότε $\gamma_n = G(\gamma_{n-1}) \le G(s) = s$. Επαγωγικά $\gamma_n \le s$ για κάθε $n$, και στο όριο $\gamma \le s$. $\square$
+
+::: {.ix-panel}
+::: {.ix-title}
+Ανεβαίνοντας ως τη ρίζα
+:::
+
+```{ojs}
+//| echo: false
+viewof lw137 = Inputs.radio(new Map([["Poisson", 0], ["Γεωμετρική", 1], ["Διωνυμική, έως 2", 2]]), {value: 0, label: "Κατανομή απογόνων"})
+viewof mu137 = Inputs.range([0.5, 2], {value: 1.5, step: 0.05, label: "Μέσο πλήθος μ"})
+viewof ng137 = Inputs.range([0, 20], {value: 4, step: 1, label: "Γενιές n"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = v => v.toFixed(3).replace(".", dec), m = mu137, n = ng137, G = [t => Math.exp(m * (t - 1)), t => 1 / (1 + m - m * t), t => (1 - m / 2 + m * t / 2) ** 2][lw137];
+  let c = 0; if (m <= 1) c = 1; else for (let i = 0; i < 5000; i++) c = G(c);
+  const W = 420, H = 380, x = d3.scaleLinear([0, 1], [44, W - 16]), y = d3.scaleLinear([0, 1], [H - 44, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "460px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 60).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 0.5, 1].forEach(t => { T(x(t), H - 26, String(t).replace(".", dec)); T(39, y(t) + 5, String(t).replace(".", dec), "end"); }); T((W + 28) / 2, H - 7, "s");
+  g.append("line").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(1)).attr("y2", y(1)).attr("stroke", "#8a96a3").attr("stroke-width", 1.8); g.append("path").attr("d", d3.line(t => x(t), t => y(G(t)))(d3.range(0, 1.001, 0.01))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 3);
+  const P = [[0, 0]], v = [0]; for (let i = 0; i < n; i++) { const a = v[i], b = G(a); P.push([a, b], [b, b]); v.push(b); } g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(P)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 1.9);
+  g.append("circle").attr("cx", x(c)).attr("cy", y(c)).attr("r", 6.5).attr("fill", "#c62828"); g.append("circle").attr("cx", x(v[n])).attr("cy", y(v[n])).attr("r", 4.5).attr("fill", "#f28e2b").attr("stroke", "#fff");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>P(X = 0)</td><td>${f(G(0))}</td></tr><tr><td>Εξάλειψη έως τη γενιά ${n}</td><td><b style="color:#d9720f">${f(v[n])}</b></td></tr><tr><td>Τελική εξάλειψη γ</td><td><b style="color:#c62828">${f(c)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Μπλε: η G(s). Γκρι: η διαγώνιος. Πορτοκαλί: η αναδρομή. Κόκκινο: η μικρότερη λύση.</div>${t}<div style="margin-top:6px">${m > 1 ? "μ > 1: η καμπύλη τέμνει τη διαγώνιο πριν από το 1." : m === 1 ? "μ = 1: η καμπύλη εφάπτεται στη διαγώνιο στο 1. Η εξάλειψη είναι βέβαιη, αλλά αργεί." : "μ < 1: η μόνη τομή είναι στο 1. Η εξάλειψη είναι βέβαιη."}</div></div>`;
+}
+```
+:::
+
+Η πορτοκαλί σκάλα είναι η αναδρομή: κάθετα ως την καμπύλη, οριζόντια ως τη διαγώνιο. Ξεκινά από το 0 και σταματά στην **πρώτη** τομή που συναντά.
+
+## Πότε είναι βέβαιη η εξάλειψη;
+
+Υποθέτουμε ότι $P(X = 0) > 0$. (Αλλιώς ο πληθυσμός δεν χάνεται ποτέ.) Τότε:
+
+- Αν $\mu \le 1$, η εξάλειψη είναι βέβαιη: $\gamma = 1$.
+- Αν $\mu > 1$, τότε $0 < \gamma < 1$.
+
+Η εξήγηση φαίνεται στο διάγραμμα. Η $G$ είναι κυρτή, περνά από το $(1, 1)$ και έχει εκεί κλίση $G'(1) = \mu$. Αν $\mu > 1$, λίγο πριν από το 1 βρίσκεται **κάτω** από τη διαγώνιο. Στο 0 όμως είναι πάνω, γιατί $G(0) = P(X = 0) > 0$. Άρα κάπου ενδιάμεσα την τέμνει. Αν $\mu \le 1$, η καμπύλη μένει πάνω από τη διαγώνιο ως το 1, και άλλη τομή δεν υπάρχει.
+
+Το εντυπωσιακό είναι η κρίσιμη περίπτωση: με $\mu = 1$ ο αναμενόμενος πληθυσμός μένει για πάντα 1, και όμως **κάθε** πληθυσμός κάποτε χάνεται.
+
+## Παραδείγματα
+
+**Γεωμετρικοί απόγονοι.** Αν $P(X = k) = (1-p)^k p$ για $k \ge 0$, τότε $G(s) = \frac{p}{1 - (1-p)s}$. Για $p = \frac14$ η $G(s) = s$ γράφεται
+
+$$\frac{1}{4 - 3s} = s \iff 3s^2 - 4s + 1 = 0,$$
+
+με λύσεις $s = \frac13$ και $s = 1$. Άρα $\gamma = \frac13$, αν και κάθε άτομο αφήνει κατά μέσο όρο 3 απογόνους.
+
+**Poisson.** Για $X \sim \text{Poisson}(\mu)$ η εξίσωση είναι $e^{\mu(s-1)} = s$ και λύνεται αριθμητικά. Για $\mu = 1{,}5$ η ρίζα είναι περίπου `r fmt(gp(1.5), 3)`. Η αλυσίδα κρουσμάτων της εισαγωγής λοιπόν σβήνει μόνη της με πιθανότητα περίπου 42%, αν το πλήθος των μολύνσεων είναι Poisson.
+
+**Πολλά αρχικά άτομα.** Με $Z_0 = k$ έχουμε $k$ ανεξάρτητες διαδικασίες, άρα η πιθανότητα εξάλειψης είναι $\gamma^k$. Με 10 αρχικά κρούσματα, $0{,}417^{10} \approx 0{,}0002$: η τύχη δεν σώζει πια την κατάσταση.
+
+## Υπολογισμός σε R
+
+Κάθε άτομο αφήνει 0, 1 ή 3 απογόνους με πιθανότητες $\frac16, \frac12, \frac13$. Βρίσκουμε τη $\gamma$ με τρεις τρόπους: αναδρομή, ρίζες του πολυωνύμου $2s^3 - 3s + 1$ και προσομοίωση.
+
+```{r}
+#| label: extinction
+G <- function(s) (1 + 3 * s + 2 * s^3) / 6  # η G(s)
+s <- numeric(31)
+for (n in 1:30) s[n + 1] <- G(s[n])
+round(s[c(2, 3, 4, 6, 11, 31)], 4)
+polyroot(c(1, -3, 0, 2))
+set.seed(6)
+dies <- function() {
+  z <- 1
+  while (z > 0 && z < 200)
+    z <- sum(sample(c(0, 1, 3), z, TRUE, c(1, 3, 2)))
+  z == 0
+}
+mean(replicate(10000, dies()))
+```
+
+Η μικρότερη ρίζα στο $[0, 1]$ είναι $(\sqrt3 - 1)/2 \approx 0{,}366$. Στην προσομοίωση σταματάμε όταν ο πληθυσμός φτάσει τα 200 άτομα, γιατί από εκεί η πιθανότητα να χαθεί είναι ουσιαστικά μηδέν.
+
+## Σύνοψη
+
+- $\gamma_n = G(\gamma_{n-1})$ με $\gamma_0 = 0$: πιθανότητα εξάλειψης έως τη γενιά $n$.
+- $\gamma$: η μικρότερη λύση της $G(s) = s$ στο $[0, 1]$.
+- Με $P(X = 0) > 0$: βέβαιη εξάλειψη ακριβώς όταν $\mu \le 1$.
+- Με $k$ αρχικά άτομα: $\gamma^k$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz137 = [
+  {q: 'Γιατί το s = 1 είναι πάντα λύση της G(s) = s;', opts: ['Οι πιθανότητες έχουν άθροισμα 1', 'Η εξάλειψη είναι πάντα βέβαιη', 'Επειδή μ = 1'], ans: 0, why: 'G(1) είναι το άθροισμα όλων των P(X = k).'},
+  {q: 'Κάθε άτομο αφήνει τουλάχιστον έναν απόγονο. Πόσο είναι το γ;', opts: ['0', '1', 'Εξαρτάται από το μ'], ans: 0, why: 'P(X = 0) = 0, άρα G(0) = 0 και η μικρότερη λύση είναι το 0.'},
+  {q: 'Για μ = 1 και P(X = 0) > 0, η πιθανότητα τελικής εξάλειψης είναι:', opts: ['1', '½', '0'], ans: 0, why: 'Η καμπύλη εφάπτεται στη διαγώνιο στο 1 και δεν την τέμνει αλλού.'},
+  {q: 'Οι λύσεις της G(s) = s είναι 0,4, 1 και −2. Τότε:', opts: ['γ = 0,4', 'γ = 1', 'γ = −2'], ans: 0, why: 'Μικρότερη λύση μέσα στο [0, 1].'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz137.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz137.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check137 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Κάθε κύτταρο αφήνει 0, 1 ή 2 απογόνους με πιθανότητες $\frac14, \frac14, \frac12$. Βρείτε την πιθανότητα τελικής εξάλειψης.
+
+```{ojs}
+//| echo: false
+check137(0.5)
+```
+
+**3.** Στο ίδιο μοντέλο ξεκινάμε με 3 κύτταρα. Ποια είναι τώρα η πιθανότητα εξάλειψης;
+
+```{ojs}
+//| echo: false
+check137(0.125)
+```
+
+**4.** Αν οι απόγονοι είναι $B(3, p)$, ποιο είναι το μεγαλύτερο $p$ για το οποίο η εξάλειψη είναι βέβαιη;
+
+```{ojs}
+//| echo: false
+check137(1 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\frac14 + \frac14 s + \frac12 s^2 = s$, δηλαδή $2s^2 - 3s + 1 = 0$, με λύσεις $\frac12$ και $1$. Άρα $\gamma = \frac12$.
+3. $(\frac12)^3 = 0{,}125$.
+4. $\mu = 3p \le 1$, άρα $p = \frac13$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Ο χρόνος εξάλειψης.*
