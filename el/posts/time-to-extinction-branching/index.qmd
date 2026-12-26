@@ -1,0 +1,221 @@
+---
+title: "Ο χρόνος εξάλειψης"
+description: "Σε ποια γενιά σβήνει ένας πληθυσμός; Η κατανομή του χρόνου εξάλειψης σε μια διαδικασία διακλάδωσης, και γιατί μπορεί η εξάλειψη να είναι βέβαιη αλλά ο μέσος χρόνος άπειρος."
+date: 2027-06-04
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [χρόνος εξάλειψης, διαδικασία διακλάδωσης, πιθανογεννήτρια, άπειρη μέση τιμή, κρίσιμη διαδικασία]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ξέρουμε ήδη να υπολογίζουμε [αν θα σβήσει](../extinction-probability-branching/index.qmd) ένας πληθυσμός. Για έναν γιατρό που παρακολουθεί μια αλυσίδα κρουσμάτων όμως, εξίσου σημαντικό είναι το **πότε**. Το ευχάριστο είναι ότι την απάντηση την έχουμε ήδη στα χέρια μας.
+
+## Η κατανομή του χρόνου
+
+Έστω $T$ η πρώτη γενιά χωρίς κανένα άτομο: $T = \min\{n : Z_n = 0\}$, και $T = \infty$ αν ο πληθυσμός δεν χαθεί ποτέ. Όποιος χάθηκε μένει χαμένος, άρα τα ενδεχόμενα $\{T \le n\}$ και $\{Z_n = 0\}$ είναι το ίδιο πράγμα:
+
+$$P(T \le n) = P(Z_n = 0) = \gamma_n.$$
+
+Η αναδρομή $\gamma_n = G(\gamma_{n-1})$, με $\gamma_0 = 0$, δίνει λοιπόν ολόκληρη την [αθροιστική συνάρτηση](../cumulative-distribution-function/index.qmd) του $T$. Η πιθανότητα να σβήσει **ακριβώς** στη γενιά $n$ είναι η διαφορά
+
+$$P(T = n) = \gamma_n - \gamma_{n-1}.$$
+
+**Προσοχή στη διαφορά:** το $\gamma_n$ απαντά στο «έχει ήδη σβήσει ως τη γενιά $n$;», όχι στο «σβήνει στη γενιά $n$;».
+
+## Ένα παράδειγμα
+
+Κάθε άτομο αφήνει 0, 1 ή 3 απογόνους με πιθανότητες $\frac16, \frac12, \frac13$, άρα $G(s) = \frac16(1 + 3s + 2s^3)$. Υπολογίζουμε διαδοχικά:
+
+$$\gamma_1 = G(0) = \tfrac16 \approx 0{,}1667,$$
+
+$$\gamma_2 = G(\gamma_1) \approx 0{,}2515,$$
+
+$$\gamma_3 = G(\gamma_2) \approx 0{,}2977.$$
+
+Η πιθανότητα να σβήσει ακριβώς στην 3η γενιά είναι $0{,}2977 - 0{,}2515 = 0{,}0462$.
+
+Συνολικά ο πληθυσμός σβήνει με πιθανότητα $\gamma \approx 0{,}366$. Ήδη από τις τρεις πρώτες γενιές έχει μαζευτεί το 81% αυτής της πιθανότητας. **Αν είναι να σβήσει, θα σβήσει νωρίς.**
+
+::: {.ix-panel}
+::: {.ix-title}
+Πότε θα σβήσει;
+:::
+
+```{ojs}
+//| echo: false
+viewof lw138 = Inputs.radio(new Map([["Poisson", 0], ["Γεωμετρική", 1], ["Διωνυμική, έως 2", 2]]), {value: 1, label: "Κατανομή απογόνων"})
+viewof mu138 = Inputs.range([0.5, 1.8], {value: 1, step: 0.05, label: "Μέσο πλήθος μ"})
+viewof z0138 = Inputs.range([1, 10], {value: 1, step: 1, label: "Αρχικά άτομα k"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), m = mu138, k = z0138, G = [t => Math.exp(m * (t - 1)), t => 1 / (1 + m - m * t), t => (1 - m / 2 + m * t / 2) ** 2][lw138];
+  const c = [0]; for (let i = 1; i <= 20000; i++) c.push(G(c[i - 1])); const F = c.map(v => v ** k), lim = m <= 1 ? 1 : F[20000], n = 25, p = d3.range(1, n + 1).map(i => F[i] - F[i - 1]);
+  const mean = m === 1 ? Infinity : d3.sum(F, v => 1 - v / lim), med = F.findIndex(v => v >= 0.5 * lim);
+  const W = 460, H = 250, x = d3.scaleBand(d3.range(1, n + 1), [44, W - 14]).padding(0.18), y = d3.scaleLinear([0, d3.max(p) * 1.08], [H - 44, 14]), g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (a, b, t, h = "middle") => g.append("text").attr("x", a).attr("y", b).attr("text-anchor", h).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  g.append("rect").attr("x", 44).attr("y", 14).attr("width", W - 58).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => T(39, y(t) + 5, String(t).replace(".", dec), "end")); [1, 5, 10, 15, 20, 25].forEach(t => T(x(t) + x.bandwidth() / 2, H - 26, t)); T((W + 30) / 2, H - 7, "γενιά εξάλειψης n");
+  p.forEach((v, i) => g.append("rect").attr("x", x(i + 1)).attr("y", y(v)).attr("width", x.bandwidth()).attr("height", H - 44 - y(v)).attr("fill", i + 1 <= med ? "#f28e2b" : "#4e79a7"));
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Έχει σβήσει ως τη γενιά 5</td><td>${f(F[5])}</td></tr><tr><td>Έχει σβήσει ως τη γενιά 25</td><td>${f(F[25])}</td></tr><tr><td>Σβήνει κάποτε</td><td><b>${f(lim)}</b></td></tr><tr><td>Διάμεσος χρόνος, αν σβήσει</td><td><b>${med}</b></td></tr><tr><td>Μέσος χρόνος, αν σβήσει</td><td><b>${mean === Infinity ? "∞" : f(mean, 1)}</b></td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">Στήλες: P(T = n). Πορτοκαλί: ως τη διάμεσο.</div>${t}<div style="margin-top:6px">${m === 1 ? "μ = 1: σίγουρη εξάλειψη, αλλά με άπειρο μέσο χρόνο." : m < 1 ? "μ < 1: σίγουρη και γρήγορη εξάλειψη." : "μ > 1: ο πληθυσμός μπορεί να μη σβήσει ποτέ. Αν σβήσει, θα σβήσει νωρίς."}</div></div>`;
+}
+```
+:::
+
+Με περισσότερα αρχικά άτομα πρέπει να σβήσουν όλες οι γραμμές, άρα $P(T \le n) = \gamma_n^k$. Η κορυφή μετακινείται δεξιά.
+
+## Ο μέσος χρόνος
+
+Για μια μεταβλητή με τιμές $1, 2, \dots$ ισχύει το [άθροισμα ουρών](../law-of-large-numbers/index.qmd) $E(T) = \sum_{n \ge 0} P(T > n)$, δηλαδή εδώ
+
+$$E(T) = \sum_{n=0}^{\infty} (1 - \gamma_n).$$
+
+**Υποκρίσιμη διαδικασία, $\mu < 1$.** Επειδή το $Z_n$ είναι ακέραιο, $P(Z_n \ge 1) \le E(Z_n) = \mu^n$. Άρα
+
+$$E(T) \le 1 + \mu + \mu^2 + \cdots = \frac{1}{1 - \mu}.$$
+
+Ο πληθυσμός σβήνει γρήγορα, και η πιθανότητα να αντέξει μειώνεται εκθετικά.
+
+**Υπερκρίσιμη, $\mu > 1$.** Με θετική πιθανότητα $T = \infty$, άρα $E(T) = \infty$. Έχει όμως νόημα ο μέσος χρόνος **δεδομένου ότι** ο πληθυσμός σβήνει, και αυτός είναι πεπερασμένος.
+
+**Κρίσιμη, $\mu = 1$.** Εδώ κρύβεται η έκπληξη. Για γεωμετρικούς απογόνους με $p = \frac12$ είναι $G(s) = \frac{1}{2 - s}$. Η αναδρομή δίνει $\gamma_1 = \frac12$, $\gamma_2 = \frac23$, $\gamma_3 = \frac34$ και γενικά
+
+$$\gamma_n = \frac{n}{n+1}, \qquad P(T > n) = \frac{1}{n+1}.$$
+
+Η πιθανότητα επιβίωσης τείνει στο 0, άρα ο πληθυσμός **σίγουρα** σβήνει. Ο μέσος χρόνος όμως είναι
+
+$$E(T) = 1 + \tfrac12 + \tfrac13 + \tfrac14 + \cdots = \infty.$$
+
+Η εξάλειψη είναι βέβαιη, κι όμως ο αναμενόμενος χρόνος είναι άπειρος. Οι μισοί πληθυσμοί χάνονται αμέσως, αλλά λίγοι αντέχουν τόσο πολύ, ώστε παρασύρουν τον μέσο όρο στο άπειρο. Η **διάμεσος**, που εδώ είναι 1, περιγράφει πολύ καλύτερα τι συμβαίνει συνήθως.
+
+## Έλεγχος σε R
+
+Για το παράδειγμα με τους 0, 1 ή 3 απογόνους συγκρίνουμε τον ακριβή υπολογισμό με 20.000 προσομοιωμένους πληθυσμούς.
+
+```{r}
+#| label: extinction-time
+G <- function(s) (1 + 3 * s + 2 * s^3) / 6    # G(s)
+cdf <- numeric(9)
+for (n in 1:8) cdf[n + 1] <- G(cdf[n])
+round(diff(cdf), 4)
+set.seed(9)
+time_out <- function(max_gen = 8) {
+  z <- 1
+  for (n in 1:max_gen) {
+    z <- sum(sample(c(0, 1, 3), z, TRUE, c(1, 3, 2)))
+    if (z == 0) return(n)
+  }
+  Inf
+}
+t_ext <- replicate(20000, time_out())
+round(table(factor(t_ext, 1:8)) / 20000, 4)
+```
+
+Για τον χρόνο εξάλειψης αρκούν λίγες επαναλήψεις μιας απλής συνάρτησης. Ο υπολογισμός ολόκληρης της κατανομής του $Z_n$ θα ήταν πολύ δυσκολότερος.
+
+## Σύνοψη
+
+- $P(T \le n) = \gamma_n$ και $P(T = n) = \gamma_n - \gamma_{n-1}$.
+- Με $k$ αρχικά άτομα: $P(T \le n) = \gamma_n^k$.
+- $\mu < 1$: ο μέσος χρόνος είναι το πολύ $1/(1-\mu)$.
+- $\mu = 1$ (με πεπερασμένη διακύμανση): βέβαιη εξάλειψη, αλλά άπειρος μέσος χρόνος.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz138 = [
+  {q: 'Αν γ₄ = 0,30 και γ₅ = 0,34, πόσο είναι το P(T = 5);', opts: ['0,04', '0,34', '0,64'], ans: 0, why: 'Ακριβώς στη γενιά 5: γ₅ − γ₄.'},
+  {q: 'Η εξάλειψη είναι βέβαιη. Τότε ο μέσος χρόνος εξάλειψης:', opts: ['μπορεί να είναι άπειρος', 'είναι πάντα πεπερασμένος', 'είναι πάντα 1/μ'], ans: 0, why: 'Στην κρίσιμη περίπτωση T < ∞ με πιθανότητα 1, αλλά E(T) = ∞.'},
+  {q: 'Ποιο ενδεχόμενο είναι ίδιο με το {T > 3};', opts: ['{Z₃ > 0}', '{Z₃ = 0}', '{Z₄ > 0}'], ans: 0, why: 'Δεν έχει σβήσει ως την 3η γενιά, άρα στην 3η υπάρχει κάποιος.'},
+  {q: 'Πόσο είναι το P(T = 1) όταν ξεκινάμε με ένα άτομο;', opts: ['P(X = 0)', 'P(X = 1)', '1 − μ'], ans: 0, why: 'Το αρχικό άτομο δεν αφήνει κανέναν απόγονο: γ₁ = G(0).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz138.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz138.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check138 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Οι απόγονοι είναι γεωμετρικοί με $p = \frac12$, και ξεκινάμε με ένα άτομο. Πόση είναι η πιθανότητα ο πληθυσμός να υπάρχει ακόμη στη γενιά 9;
+
+```{ojs}
+//| echo: false
+check138(0.1)
+```
+
+**3.** Κάθε άτομο αφήνει 0 ή 2 απογόνους με πιθανότητα ½. Πόση είναι η πιθανότητα να σβήσει ακριβώς στη 2η γενιά;
+
+```{ojs}
+//| echo: false
+check138(0.125)
+```
+
+**4.** Στην ερώτηση 3 ξεκινάμε με 2 άτομα. Πόση είναι η πιθανότητα να έχουν σβήσει όλοι ως τη 2η γενιά;
+
+```{ojs}
+//| echo: false
+check138(25 / 64)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $P(T > 9) = \frac{1}{10}$.
+3. $G(s) = \frac12 + \frac12 s^2$, άρα $\gamma_1 = \frac12$, $\gamma_2 = \frac58$ και $\gamma_2 - \gamma_1 = \frac18$.
+4. $\left(\frac58\right)^2 = \frac{25}{64} \approx 0{,}391$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: διαδικασίες διακλάδωσης.*
