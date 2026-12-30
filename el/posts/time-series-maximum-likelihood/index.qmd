@@ -1,0 +1,239 @@
+---
+title: "Εκτίμηση παραμέτρων με μεγιστοποίηση της πιθανοφάνειας"
+description: "Πώς γράφεται η πιθανοφάνεια όταν οι παρατηρήσεις εξαρτώνται η μία από την άλλη: δεσμευμένη και ακριβής πιθανοφάνεια του AR(1), σύγκριση με τα ελάχιστα τετράγωνα και υλοποίηση σε R."
+date: 2027-08-30
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [μέγιστη πιθανοφάνεια, χρονοσειρές, AR(1), ακριβής πιθανοφάνεια, δεσμευμένη πιθανοφάνεια, arima, LakeHuron]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στη [μέγιστη πιθανοφάνεια](../maximum-likelihood/index.qmd) πολλαπλασιάζαμε τις πυκνότητες των παρατηρήσεων, επειδή ήταν ανεξάρτητες. Σε μια χρονοσειρά δεν είναι. Το χθες επηρεάζει το σήμερα, και αυτό ακριβώς θέλουμε να μετρήσουμε. Πώς γράφεται τότε η πιθανοφάνεια;
+
+## Ένας παράγοντας για κάθε βήμα
+
+Ο [πολλαπλασιαστικός κανόνας](../multiplication-rule/index.qmd) ισχύει πάντα, με ή χωρίς ανεξαρτησία. Για την κοινή πυκνότητα $L = f(x_1, \dots, x_n)$ δίνει
+
+$$L = f(x_1) \prod_{t=2}^{n} f(x_t \mid \text{παρελθόν}).$$
+
+Κάθε παράγοντας απαντά σε μια απλή ερώτηση: με όσα ξέραμε ως χθες, πόσο αναμενόμενη ήταν η σημερινή τιμή;
+
+Στο AR(1) με κανονικό θόρυβο, $X_t - \mu = \phi(X_{t-1} - \mu) + w_t$ με $w_t \sim N(0, \sigma^2)$, από όλο το παρελθόν μετρά μόνο το χθες:
+
+$$X_t \mid x_{t-1} \sim N\big(\mu + \phi(x_{t-1} - \mu),\ \sigma^2\big).$$
+
+## Δεσμευμένη πιθανοφάνεια: πάλι ελάχιστα τετράγωνα
+
+Αν θεωρήσουμε την πρώτη τιμή δεδομένη και αγνοήσουμε το $f(x_1)$, ο λογάριθμος γίνεται
+
+$$\ell_c = -\frac{n-1}{2}\ln(2\pi\sigma^2) - \frac{S(\mu, \phi)}{2\sigma^2},$$
+
+όπου $S$ είναι το άθροισμα τετραγώνων των σφαλμάτων πρόβλεψης. Τα $\mu$ και $\phi$ εμφανίζονται μόνο μέσα στο $S$, με αρνητικό πρόσημο. Άρα η μεγιστοποίηση του $\ell_c$ είναι ελαχιστοποίηση του $S$: βρίσκουμε ακριβώς τις εκτιμήσεις των [ελαχίστων τετραγώνων](../time-series-least-squares/index.qmd). Για τη διακύμανση παίρνουμε $\hat\sigma^2 = S/(n-1)$, δηλαδή διαιρούμε με το πλήθος των σφαλμάτων.
+
+## Ακριβής πιθανοφάνεια: μετράει και η πρώτη τιμή
+
+Σε στάσιμη σειρά ξέρουμε και την κατανομή της πρώτης τιμής, $X_1 \sim N(\mu, v_1)$ με $v_1 = \sigma^2/(1-\phi^2)$. Προσθέτοντας τον παράγοντά της παίρνουμε
+
+$$\ell = \ell_c - \frac12 \ln(2\pi v_1) - \frac{(x_1-\mu)^2}{2v_1}.$$
+
+Μέσα στο $\ln v_1$ κρύβεται ένας όρος $\frac12\ln(1-\phi^2)$, που πέφτει στο $-\infty$ όταν το $\phi$ πλησιάζει το $\pm 1$. Λειτουργεί σαν φράχτης: η ακριβής πιθανοφάνεια δίνει **πάντα στάσιμο** μοντέλο, ενώ τα ελάχιστα τετράγωνα μπορούν να βγάλουν $\hat\phi > 1$. Το τίμημα είναι ότι δεν υπάρχει κλειστός τύπος και χρειάζεται [αριθμητική βελτιστοποίηση](../maximum-likelihood-optim/index.qmd).
+
+::: {.ix-panel}
+::: {.ix-title}
+Η πιθανοφάνεια του φ
+:::
+
+```{ojs}
+//| echo: false
+viewof tr153 = Inputs.range([-0.95, 0.95], {value: 0.9, step: 0.05, label: "Αληθινό φ"})
+viewof nn153 = Inputs.range([10, 400], {value: 20, step: 5, label: "Παρατηρήσεις n"})
+viewof ag153 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", b = tr153, n = nn153, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 41 + 7919 * ag153;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  // 400 τιμές AR(1) με μέση τιμή 0, από τις οποίες βλέπουμε τις πρώτες n
+  d3.range(20).forEach(() => U()); let u = Z() / Math.sqrt(1 - b * b); const all = d3.range(400).map(i => i ? (u = b * u + Z()) : u), x = all.slice(0, n);
+  const S = c => { let q = 0; for (let i = 1; i < n; i++) q += (x[i] - c * x[i - 1]) ** 2; return q; };
+  // λογαριθμικές πιθανοφάνειες με το σ² στην καλύτερη τιμή του για κάθε φ
+  const exact = c => -n / 2 * Math.log((S(c) + (1 - c * c) * x[0] * x[0]) / n) + 0.5 * Math.log(1 - c * c), cond = c => -(n - 1) / 2 * Math.log(S(c) / (n - 1));
+  const gr = d3.range(-0.998, 0.9985, 0.002), wide = d3.range(-0.998, 1.15, 0.002), E = gr.map(exact), be = gr[d3.maxIndex(E)], me = d3.max(E); let q1 = 0, q2 = 0; for (let i = 1; i < n; i++) { q1 += x[i] * x[i - 1]; q2 += x[i - 1] ** 2; } const bc = q1 / q2, mc = cond(bc), inside = gr.filter((c, i) => me - E[i] <= 1.92), lo = d3.min(inside), hi = d3.max(inside);
+  const H = 236, g = svg(H), T = tx(g), X = d3.scaleLinear([-1, 1.15], [46, W - 14]), Y = d3.scaleLinear([-6, 0.4], [H - 46, 12]); g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); g.append("rect").attr("x", X(lo)).attr("y", 12).attr("width", Math.max(1, X(hi) - X(lo))).attr("height", H - 58).attr("fill", "#4e79a7").attr("opacity", 0.14);
+  [0, -2, -4, -6].forEach(v => T(41, Y(v) + 5, v, "end")); [-1, -0.5, 0, 0.5, 1].forEach(v => T(X(v), H - 28, v)); T((W + 32) / 2, H - 6, "τιμή του φ"); g.append("line").attr("x1", X(1)).attr("x2", X(1)).attr("y1", 12).attr("y2", H - 46).attr("stroke", "#888"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(-1.92)).attr("y2", Y(-1.92)).attr("stroke", "#999").attr("stroke-dasharray", "3 3");
+  const dr = (v, F, k, q, w) => g.append("path").attr("d", d3.line().defined(d => d[1] >= -6).x(d => X(d[0])).y(d => Y(d[1]))(v.map(c => [c, F(c)]))).attr("fill", "none").attr("stroke", k).attr("stroke-width", w).attr("stroke-dasharray", q);
+  dr(wide, c => cond(c) - mc, "#f28e2b", "7 4", 2.2); dr(gr, c => exact(c) - me, "#4e79a7", "", 2.6); g.append("line").attr("x1", X(b)).attr("x2", X(b)).attr("y1", 12).attr("y2", H - 46).attr("stroke", "#59a14f").attr("stroke-width", 1.8).attr("stroke-dasharray", "5 4");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Δεσμευμένη εκτίμηση</td><td>${f(bc)}</td></tr><tr><td>Ακριβής εκτίμηση</td><td><b>${f(be)}</b></td></tr><tr><td>Διάστημα 95% (ακριβής)</td><td>${f(lo, 2)} έως ${f(hi, 2)}</td></tr>`;
+  return html`<div><div class="ix-note">Λογάριθμος πιθανοφάνειας, με μέγιστο στο 0. Μπλε: ακριβής. Πορτοκαλί: δεσμευμένη. Πράσινο: η αλήθεια.</div>${g.node()}${t}<div class="ix-note">Οι n πρώτες τιμές της σειράς</div>${drawTs(x, "χρόνος t", 150).node()}</div>`;
+}
+```
+:::
+
+Ξεκινήστε με $n = 20$ και πατήστε αρκετές φορές το κουμπί. Η κορυφή μετακινείται πολύ, και κάποιες φορές η δεσμευμένη εκτίμηση ξεπερνά το 1. Μετά μεγαλώστε το $n$: η καμπύλη στενεύει και οι δύο μέθοδοι ταυτίζονται, αφού ένας παράγοντας ανάμεσα σε εκατοντάδες δεν αλλάζει πολλά.
+
+## Η καμπυλότητα δίνει την ακρίβεια
+
+Μια μυτερή κορυφή σημαίνει ότι λίγο πιο πέρα τα δεδομένα γίνονται πολύ λιγότερο πιθανά, άρα ξέρουμε καλά το $\phi$. Μια πλατιά κορυφή σημαίνει αβεβαιότητα. Τα τυπικά σφάλματα βγαίνουν από τη δεύτερη παράγωγο στο μέγιστο. Για μεγάλα δείγματα καταλήγουμε στον γνωστό τύπο $\sqrt{(1-\phi^2)/n}$.
+
+Το γαλάζιο διάστημα του διαγράμματος κρατά τις τιμές του $\phi$ των οποίων ο λογάριθμος πιθανοφάνειας είναι έως 1,92 μονάδες κάτω από το μέγιστο. Είναι ένα κατά προσέγγιση διάστημα εμπιστοσύνης 95% (το 1,92 είναι το μισό του 3,84, του ποσοστημορίου 95% της $\chi^2$ με έναν βαθμό ελευθερίας). Κοντά στο 1 δεν είναι συμμετρικό, και σωστά.
+
+## Σε R: η στάθμη της λίμνης Huron
+
+Η σειρά `LakeHuron` δίνει την ετήσια στάθμη της λίμνης σε πόδια, 1875–1972. Γράφουμε την ακριβή πιθανοφάνεια με το χέρι και τη συγκρίνουμε με την `arima()`.
+
+```{r}
+#| label: exact-likelihood
+x <- as.numeric(LakeHuron)
+n <- length(x)
+minus_loglik <- function(p) {
+  mu <- p[1]; phi <- p[2]
+  sigma <- exp(p[3])            # ώστε σ > 0
+  if (abs(phi) >= 1) return(1e10)
+  z <- x - mu
+  first <- dnorm(z[1], 0, sigma / sqrt(1 - phi^2),
+                 log = TRUE)
+  rest <- dnorm(z[-1], phi * z[-n], sigma,
+                log = TRUE)     # ένας όρος ανά βήμα
+  -(first + sum(rest))
+}
+own <- optim(c(mean(x), 0.5, 0), minus_loglik,
+             control = list(reltol = 1e-12))
+fit <- arima(x, order = c(1, 0, 0),
+             method = "ML")     # ακριβής
+rbind(own = c(phi = own$par[2], mu = own$par[1],
+              sigma2 = exp(2 * own$par[3]),
+              loglik = -own$value),
+      arima = c(coef(fit), fit$sigma2, fit$loglik))
+```
+
+Οι δύο γραμμές συμφωνούν. Η στάθμη έχει ισχυρή μνήμη: το 84% περίπου της απόκλισης από τη μέση τιμή περνά στον επόμενο χρόνο. Τα τυπικά σφάλματα των $\hat\phi$ και $\hat\mu$ είναι:
+
+```{r}
+#| label: lake-se
+round(sqrt(diag(vcov(fit))), 3)
+```
+
+## Και στα MA και ARMA;
+
+Η ιδέα μένει ίδια. Για κάθε $t$ χρειαζόμαστε την πρόβλεψη ενός βήματος και τη διακύμανση του σφάλματός της, $v_t$. Αν $e_t$ είναι το σφάλμα, τότε
+
+$$\ell = -\frac12 \sum_{t=1}^{n} \left[\ln(2\pi v_t) + \frac{e_t^2}{v_t}\right].$$
+
+Τα $e_t$ και $v_t$ τα υπολογίζει ένα προς ένα το **φίλτρο Kalman**, που θα το γνωρίσουμε στα μοντέλα χώρου καταστάσεων. Αυτό κάνει και η `arima()`: με τις προεπιλογές της ξεκινά από τα δεσμευμένα ελάχιστα τετράγωνα και συνεχίζει με την ακριβή πιθανοφάνεια.
+
+Κι αν ο θόρυβος δεν είναι κανονικός; Η μέθοδος δίνει συνήθως λογικές εκτιμήσεις των $\phi$ και $\theta$, γιατί κατά βάση ελαχιστοποιεί τετράγωνα σφαλμάτων.
+
+## Σύνοψη
+
+- Η πιθανοφάνεια μιας χρονοσειράς είναι γινόμενο δεσμευμένων πυκνοτήτων, μία για κάθε βήμα.
+- Με κανονικό θόρυβο, η δεσμευμένη πιθανοφάνεια του AR ταυτίζεται με τα ελάχιστα τετράγωνα.
+- Η ακριβής πιθανοφάνεια χρησιμοποιεί και την πρώτη τιμή και δίνει πάντα στάσιμο AR(1).
+- Όσο πιο μυτερή η κορυφή, τόσο μικρότερο το τυπικό σφάλμα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz153 = [
+  {q: 'Γιατί δεν πολλαπλασιάζουμε απλώς τις πυκνότητες των παρατηρήσεων;', opts: ['Γιατί οι παρατηρήσεις είναι εξαρτημένες', 'Γιατί ο θόρυβος είναι κανονικός', 'Γιατί η σειρά είναι στάσιμη'], ans: 0, why: 'Χωρίς ανεξαρτησία χρησιμοποιούμε δεσμευμένες πυκνότητες.'},
+  {q: 'Σε AR(1) με κανονικό θόρυβο, η δεσμευμένη πιθανοφάνεια δίνει για το φ:', opts: ['την εκτίμηση των ελαχίστων τετραγώνων', 'πάντα μικρότερη τιμή από τα ελάχιστα τετράγωνα', 'πάντα τιμή μικρότερη από 1'], ans: 0, why: 'Το φ εμφανίζεται μόνο μέσα στο άθροισμα τετραγώνων.'},
+  {q: 'Με ποιο n διαφέρουν περισσότερο η ακριβής και η δεσμευμένη πιθανοφάνεια;', opts: ['n = 15', 'n = 150', 'n = 1500'], ans: 0, why: 'Διαφέρουν κατά έναν παράγοντα, που βαραίνει περισσότερο στα μικρά δείγματα.'},
+  {q: 'Μια πολύ πλατιά κορυφή της πιθανοφάνειας σημαίνει:', opts: ['μεγάλο τυπικό σφάλμα', 'μικρό τυπικό σφάλμα', 'μη στάσιμη σειρά'], ans: 0, why: 'Πολλές τιμές της παραμέτρου εξηγούν τα δεδομένα σχεδόν εξίσου καλά.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz153.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz153.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check153 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε στάσιμο AR(1) με $\phi = 0{,}6$ και $\sigma^2 = 1$, ποια διακύμανση χρησιμοποιεί η ακριβής πιθανοφάνεια για την πρώτη τιμή;
+
+```{ojs}
+//| echo: false
+check153(1.5625)
+```
+
+**3.** Μια σειρά με γνωστή μέση τιμή 0 έδωσε τις τιμές 2, 1, 1. Με δεσμευμένη πιθανοφάνεια βρίσκουμε $\hat\phi = 0{,}6$. Πόσο είναι το $\hat\sigma^2$;
+
+```{ojs}
+//| echo: false
+check153(0.1)
+```
+
+**4.** Από 144 παρατηρήσεις βρήκαμε $\hat\phi = 0{,}8$. Ποιο είναι το **κάτω** άκρο του κατά προσέγγιση διαστήματος εμπιστοσύνης 95%, με τον τύπο των μεγάλων δειγμάτων;
+
+```{ojs}
+//| echo: false
+check153(0.702)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\sigma^2/(1 - \phi^2) = 1/0{,}64 = 1{,}5625$.
+3. Τα σφάλματα είναι $1 - 0{,}6 \cdot 2 = -0{,}2$ και $1 - 0{,}6 \cdot 1 = 0{,}4$. Άρα $\hat\sigma^2 = (0{,}04 + 0{,}16)/2 = 0{,}1$. (Επαλήθευση: $\hat\phi = (2 \cdot 1 + 1 \cdot 1)/(4 + 1) = 0{,}6$.)
+4. Το τυπικό σφάλμα είναι $\sqrt{0{,}36/144} = 0{,}05$, άρα $0{,}8 - 1{,}96 \cdot 0{,}05 = 0{,}702$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Προβλέψεις μικρής διάρκειας και διαστήματα πρόβλεψης.*

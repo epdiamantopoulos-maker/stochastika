@@ -1,0 +1,249 @@
+---
+title: "Short-term forecasting and prediction intervals"
+description: "How to forecast with AR, MA and ARIMA, how uncertainty grows as the horizon moves away and why the computer's intervals often come out narrower than they should."
+date: 2027-09-01
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [forecasting, prediction interval, time series, AR, MA, ARIMA, predict, coverage]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We have a model and the values $x_1, \dots, x_n$. What will happen tomorrow? And ten steps ahead? A useful answer has two parts: a number, and how far off we may be.
+
+## The best forecast
+
+If we measure the error by the mean squared error, the best forecast is the [conditional expectation](../conditional-expectation/index.qmd):
+
+$$\hat X_{n+h} = E(X_{n+h} \mid X_1, \dots, X_n).$$
+
+In practice the computation is simple. We write the model equation for time $n+h$ and substitute:
+
+- observed values by themselves,
+- future values by their forecasts,
+- future shocks by 0,
+- past shocks by the residuals of the model.
+
+## Three models, three behaviours
+
+**AR(1).** From $X_{n+1} - \mu = \phi(X_n - \mu) + w_{n+1}$ we get, step by step,
+
+$$\hat X_{n+h} = \mu + \phi^h (x_n - \mu).$$
+
+The forecast gradually returns to the mean. The larger $|\phi|$, the more slowly.
+
+**MA(1).** We have $\hat X_{n+1} = \mu + \theta \hat w_n$ and then $\hat X_{n+h} = \mu$. The model remembers one step, so it forecasts one step.
+
+**Random walk with drift** $\delta$. We have $\hat X_{n+h} = x_n + h\delta$. There is no mean to return to.
+
+## How far off we may be
+
+In the AR(1) future shocks accumulate with weights $1, \phi, \phi^2, \dots$ The forecast error $e_h = X_{n+h} - \hat X_{n+h}$ is
+
+$$e_h = \sum_{j=0}^{h-1} \phi^j \, w_{n+h-j}.$$
+
+The shocks are uncorrelated, so their variances add up:
+
+$$V_h = \sigma^2 \sum_{j=0}^{h-1} \phi^{2j} = \sigma^2 \, \frac{1 - \phi^{2h}}{1 - \phi^2}.$$
+
+For large $h$, $V_h$ approaches the variance $\sigma^2/(1-\phi^2)$ of the series itself. Far in the future, the model knows nothing beyond the mean and the spread. In the [random walk](../white-noise-random-walk/index.qmd), by contrast, $V_h = h\sigma^2$ and uncertainty grows without limit.
+
+With normal noise, the 95% **prediction interval** is
+
+$$\hat X_{n+h} \pm 1.96 \sqrt{V_h}.$$
+
+It is not a [confidence interval](../confidence-intervals-meaning/index.qmd). That one concerns a fixed parameter and narrows as we collect data. The prediction interval concerns a future value, and its shock does not disappear no matter how much data we have.
+
+::: {.ix-panel}
+::: {.ix-title}
+The forecast fan
+:::
+
+```{ojs}
+//| echo: false
+viewof md154 = Inputs.radio(new Map([["AR(1)", "ar"], ["MA(1)", "ma"], ["random walk", "rw"]]), {value: "ar", label: "Model"})
+viewof pa154 = Inputs.range([-0.95, 0.95], {value: 0.8, step: 0.05, label: "φ, θ or drift δ"})
+viewof hh154 = Inputs.range([1, 30], {value: 5, step: 1, label: "Horizon h"})
+viewof sh154 = Inputs.toggle({label: "Reveal the future", value: false})
+viewof ag154 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", md = md154, b = pa154, h = hh154, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec), n = 60, K = 30; let s = 29 + 7919 * ag154;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  // σ = 1 και μέση τιμή 0: n τιμές για την πρόβλεψη και K μελλοντικές
+  d3.range(20).forEach(() => U()); const x = []; let u = 0, e0 = 0, wn = 0; for (let i = md === "rw" ? 0 : -100; i < n + K; i++) { const w = Z(); u = md === "ar" ? b * u + w : md === "ma" ? w + b * e0 : u + b + w; e0 = w; if (i === n - 1) wn = w; if (i >= 0) x.push(u); }
+  const last = x[n - 1], mean = j => md === "ar" ? b ** j * last : md === "ma" ? (j === 1 ? b * wn : 0) : last + j * b, va = j => md === "ar" ? (1 - b ** (2 * j)) / (1 - b * b) : md === "ma" ? (j === 1 ? 1 : 1 + b * b) : j;
+  const F = d3.range(1, K + 1).map(j => ({j, m: mean(j), r: 1.96 * Math.sqrt(va(j))})), q = F[h - 1], fut = x.slice(n), hit = d3.sum(F, d => Math.abs(fut[d.j - 1] - d.m) <= d.r);
+  const H = 262, g = svg(H), T = tx(g), X = d3.scaleLinear([-n + 1, K], [46, W - 14]), Y = d3.scaleLinear(d3.extent([...x, ...F.flatMap(d => [d.m - d.r, d.m + d.r])]), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(v => { T(41, Y(v) + 5, v, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(v)).attr("y2", Y(v)).attr("stroke", "#eee"); }); [-50, -40, -30, -20, -10, 0, 10, 20, 30].forEach(v => T(X(v), H - 29, v)); T((W + 32) / 2, H - 7, "steps from today");
+  const P = [{j: 0, m: last, r: 0}, ...F], ln = (v, k, w, da = "") => g.append("path").attr("d", d3.line(d => X(d[0]), d => Y(d[1]))(v)).attr("fill", "none").attr("stroke", k).attr("stroke-width", w).attr("stroke-dasharray", da);
+  g.append("path").attr("d", d3.area(d => X(d.j), d => Y(d.m - d.r), d => Y(d.m + d.r))(P)).attr("fill", "#f28e2b").attr("opacity", 0.2); ln(x.slice(0, n).map((v, i) => [i - n + 1, v]), "#4e79a7", 1.8); ln(P.map(d => [d.j, d.m]), "#c62828", 2.2); if (sh154) ln([[0, last], ...fut.map((v, i) => [i + 1, v])], "#59a14f", 1.8);
+  g.append("line").attr("x1", X(h)).attr("x2", X(h)).attr("y1", Y(q.m - q.r)).attr("y2", Y(q.m + q.r)).attr("stroke", "#c62828").attr("stroke-width", 2.4); g.append("circle").attr("cx", X(h)).attr("cy", Y(q.m)).attr("r", 5).attr("fill", "#c62828");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Last value</td><td>${f(last)}</td></tr><tr><td>h-step forecast</td><td><b>${f(q.m)}</b></td></tr><tr><td>Standard deviation of error</td><td>${f(Math.sqrt(va(h)))}</td></tr><tr><td>95% prediction interval</td><td>${f(q.m - q.r)} to ${f(q.m + q.r)}</td></tr>` + (sh154 ? `<tr><td>Future values inside the band</td><td>${hit} / ${K}</td></tr>` : "");
+  return html`<div><div class="ix-note">Blue: the past. Red: the forecast. Orange band: 95% prediction interval (σ = 1). Green: the future.</div>${g.node()}${t}</div>`;
+}
+```
+:::
+
+Compare the three models with the same parameter. In the AR(1) the fan opens and settles, in the MA(1) it settles from the second step, in the random walk it keeps opening. Reveal the future and press the button a few times. The red line is smooth, the future is not: the forecast shows the centre, not a possible path.
+
+## In R: Lake Huron
+
+We fit an AR(1) to the annual level of the lake, as in the [previous article](../time-series-maximum-likelihood/index.qmd), and forecast the years after 1972, by hand and with `predict()`.
+
+```{r}
+#| label: huron-forecast
+fit <- arima(LakeHuron, order = c(1, 0, 0))
+phi <- coef(fit)[["ar1"]]
+mu <- coef(fit)[["intercept"]]
+s2 <- fit$sigma2
+last <- as.numeric(tail(LakeHuron, 1))
+h <- c(1, 2, 5, 10)
+hand <- mu + phi^h * (last - mu)       # the AR(1) formula
+se <- sqrt(s2 * (1 - phi^(2 * h)) / (1 - phi^2))
+auto <- predict(fit, n.ahead = 10)     # R
+round(cbind(h, hand, auto = auto$pred[h],
+            se, low = hand - 1.96 * se,
+            high = hand + 1.96 * se), 2)
+```
+
+The last value was above the mean, so the forecasts come down little by little. The standard error almost doubles within ten years and after that hardly changes.
+
+## Why the intervals are too narrow
+
+The formula treats $\mu$, $\phi$, $\sigma$ as known. We estimated them. Let us measure how often a "95%" interval really contains the future value, when the model is correct with $\phi = 0.8$:
+
+```{r}
+#| label: coverage
+set.seed(5)
+inside <- function(n, h) {
+  x <- as.numeric(arima.sim(list(ar = 0.8), n + h))
+  fit <- arima(x[1:n], order = c(1, 0, 0))
+  p <- predict(fit, h)
+  abs(x[n + h] - p$pred[h]) <= 1.96 * p$se[h]
+}
+cover <- function(n, h) mean(replicate(1000, inside(n, h)))
+sizes <- c(20, 50, 200)
+tab <- rbind("h = 1" = sapply(sizes, cover, h = 1),
+             "h = 5" = sapply(sizes, cover, h = 5))
+colnames(tab) <- paste("n =", sizes)
+round(tab, 2)
+```
+
+With 20 observations the coverage is clearly below 95%, and worse at five steps. With 200 observations the problem almost disappears. In practice there are other reasons too: the model may be wrong, the noise may have heavy tails or the mechanism may change. That is why we mainly trust **short-term** forecasts.
+
+The most honest check is to hold out the last values, forecast them and compare. A useful benchmark is the naive forecast "tomorrow the same as today": if the model does not beat it, it is not worth the trouble.
+
+## Summary
+
+- The forecast with the smallest mean squared error is the conditional expectation.
+- In stationary models it returns to the mean and uncertainty has a limit.
+- In the random walk the error variance is $h\sigma^2$ and has no limit.
+- The intervals ignore parameter uncertainty, so in small samples they are too narrow.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz154 = [
+  {q: 'We forecast 50 steps ahead with a stationary AR(1) and φ = 0.7. The forecast is about:', opts: ['the mean of the series', 'the last value', 'zero, whatever the mean is'], ans: 0, why: '0.7 to the 50th power is practically 0.'},
+  {q: 'In which model does the prediction interval widen without limit?', opts: ['in the random walk', 'in the MA(1)', 'in the stationary AR(1)'], ans: 0, why: 'There the error variance is hσ².'},
+  {q: 'We double the amount of data. The one-step prediction interval:', opts: ['changes little, because the future shock remains', 'halves', 'shrinks by √2'], ans: 0, why: 'Data improve the parameters, not the shock that has not happened yet.'},
+  {q: 'In an MA(1), what do we need from the past for the two-step forecast?', opts: ['only the mean', 'the last shock', 'the last two values'], ans: 0, why: 'The shocks up to today do not affect the day after tomorrow.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz154.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz154.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check154 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** AR(1) with $\mu = 10$, $\phi = 0.5$ and last value 18. What is the three-step forecast?
+
+```{ojs}
+//| echo: false
+check154(11)
+```
+
+**3.** AR(1) with $\phi = 0.6$ and $\sigma^2 = 1$. What is the variance of the two-step forecast error?
+
+```{ojs}
+//| echo: false
+check154(1.36)
+```
+
+**4.** Random walk without drift, with normal noise and $\sigma = 2$. What is the **half-width** of the 95% prediction interval nine steps ahead?
+
+```{ojs}
+//| echo: false
+check154(11.76)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $10 + 0.5^3 \cdot 8 = 11$.
+3. $1 + 0.6^2 = 1.36$.
+4. $1.96 \cdot \sqrt{9 \cdot 4} = 1.96 \cdot 6 = 11.76$.
+:::
+
+---
+
+**Next article:** *Model identification: ACF, PACF, AIC and BIC.*
