@@ -1,0 +1,240 @@
+---
+title: "Μοντέλα ARMA και ARIMA"
+description: "Αυτοπαλινδρόμηση, κινητός μέσος και διαφορές σε ένα μοντέλο: ο τελεστής υστέρησης B, η ACF του ARMA(1,1), η απαλοιφή κοινών παραγόντων και η εκθετική εξομάλυνση ως ARIMA(0,1,1)."
+date: 2027-08-25
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [ARMA, ARIMA, τελεστής υστέρησης, κοινές ρίζες, εκθετική εξομάλυνση, διαφορές, Νείλος]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Έχουμε μοντέλα που θυμούνται τις παλιές **τιμές** ([AR](../autoregressive-models-ar/index.qmd)) και μοντέλα που θυμούνται τα παλιά **σοκ** ([MA](../moving-average-models-ma/index.qmd)). Έχουμε και τις διαφορές, που διώχνουν την τάση. Το ARIMA είναι απλώς και τα τρία μαζί.
+
+## Το ARMA(p, q)
+
+$$X_t = c + \sum_{i=1}^{p} \phi_i X_{t-i} + \sum_{j=0}^{q} \theta_j w_{t-j},$$
+
+με $\theta_0 = 1$. Γιατί να μπλέξουμε και τα δύο; Για **οικονομία**. Μια σειρά που θα ήθελε AR με 8 συντελεστές, συχνά περιγράφεται εξίσου καλά από ένα ARMA(1,1) με δύο.
+
+## Ο τελεστής υστέρησης
+
+Οι τύποι απλοποιούνται με τον **τελεστή υστέρησης** $B$, που γυρίζει τη σειρά ένα βήμα πίσω: $BX_t = X_{t-1}$, $B^2X_t = X_{t-2}$. Η διαφορά γράφεται $\Delta X_t = (1 - B)X_t$, και το ARMA (με $c = 0$)
+
+$$\phi(B)X_t = \theta(B)w_t,$$
+
+με τα γνωστά πολυώνυμα $\phi(z) = 1 - \phi_1 z - \cdots$ και $\theta(z) = 1 + \theta_1 z + \cdots$
+
+Οι συνθήκες μοιράζονται: το **AR μέρος** αποφασίζει για τη στασιμότητα (ρίζες της $\phi(z)$ έξω από τον μοναδιαίο κύκλο) και το **MA μέρος** για την αντιστρεψιμότητα (το ίδιο για τη $\theta(z)$).
+
+## Η ACF του ARMA(1,1)
+
+Για $X_t = \phi X_{t-1} + w_t + \theta w_{t-1}$ προκύπτει
+
+$$\rho(1) = \frac{(\phi + \theta)(1 + \phi\theta)}{1 + 2\phi\theta + \theta^2},$$
+
+$$\rho(h) = \phi\,\rho(h-1), \quad h \ge 2.$$
+
+Το MA μέρος καθορίζει την πρώτη τιμή, και από εκεί και πέρα η ACF σβήνει εκθετικά, όπως στο AR(1).
+
+## Όταν τα δύο μέρη αλληλοεξουδετερώνονται
+
+Δείτε τον αριθμητή: αν $\theta = -\phi$, τότε $\rho(1) = 0$ και μαζί μηδενίζονται όλες. Πράγματι, η εξίσωση γίνεται
+
+$$(1 - \phi B)X_t = (1 - \phi B)w_t,$$
+
+και ο κοινός παράγοντας απαλείφεται: $X_t = w_t$. Το «ARMA(1,1)» ήταν λευκός θόρυβος μεταμφιεσμένος. Όταν ένα εκτιμημένο μοντέλο δίνει $\hat\theta \approx -\hat\phi$, είναι συνήθως σημάδι ότι βάλαμε **περισσότερους όρους** απ' όσους χρειάζονται.
+
+## Το ARIMA(p, d, q)
+
+Η σειρά $X_t$ είναι **ARIMA(p, d, q)** όταν μετά από $d$ διαφορές γίνεται στάσιμη ARMA(p, q):
+
+$$\phi(B)(1 - B)^d X_t = c + \theta(B)w_t.$$
+
+Το I σημαίνει *integrated*: για να πάρουμε τη $X_t$, αθροίζουμε τη στάσιμη σειρά $d$ φορές. Γνωστές ειδικές περιπτώσεις:
+
+| Μοντέλο | Τι είναι |
+|---|---|
+| ARIMA(0,0,0) | λευκός θόρυβος |
+| ARIMA(0,1,0) | [τυχαίος περίπατος](../white-noise-random-walk/index.qmd) |
+| ARIMA(1,0,0) | AR(1) |
+| ARIMA(0,1,1) | εκθετική εξομάλυνση |
+
+Στην πράξη σχεδόν ποτέ δεν χρειάζεται $d > 2$. Η σταθερά $c$ αλλάζει ρόλο: με $d = 0$ καθορίζει το επίπεδο, με $d = 1$ την **τάση**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Αθροίζοντας μια στάσιμη σειρά
+:::
+
+```{ojs}
+//| echo: false
+viewof ph151 = Inputs.range([-0.95, 0.95], {value: 0.7, step: 0.05, label: "φ"})
+viewof te151 = Inputs.range([-0.95, 0.95], {value: 0.4, step: 0.05, label: "θ"})
+viewof dd151 = Inputs.radio([0, 1, 2], {value: 1, label: "d"})
+viewof ag151 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", p = ph151, q = te151, d = dd151, n = 200; let s = 71 + 7919 * ag151;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  let u = [], x0 = 0, w0 = 0; for (let i = -200; i < n; i++) { const w = Z(); x0 = p * x0 + w + q * w0; w0 = w; if (i >= 0) u.push(x0); }
+  const cum = v => { let c = 0; return v.map(t => c += t); }, x = d === 0 ? u : d === 1 ? cum(u) : cum(cum(u)), r1 = (p + q) * (1 + p * q) / (1 + 2 * p * q + q * q), th = [1, ...d3.range(20).map(k => r1 * p ** k)];
+  const out = html`<div><div class="ix-note">Μία σειρά από ARIMA(1, ${d}, 1)</div>${drawTs(x, "t", 186, 1).node()}</div>`; if (d) out.append(html`<div class="ix-note">Η ACF της ίδιας της σειράς</div>`, drawAcf(acf(x, 20), n, null, "υστέρηση h", 160).node());
+  out.append(html`<div class="ix-note">${d === 0 ? "Η ACF της σειράς." : d === 1 ? "Η ACF των διαφορών." : "Η ACF των δεύτερων διαφορών."} Σημεία: η θεωρία του ARMA(1,1).</div>`, drawAcf(acf(u, 20), n, th, "υστέρηση h", 170).node()); if (Math.abs(p + q) < 1e-9 && p) out.append(html`<div class="ix-note"><b>θ = −φ: οι δύο παράγοντες απαλείφονται και μένει λευκός θόρυβος.</b></div>`); return out;
+}
+```
+:::
+
+Αλλάξτε το $d$ από 0 σε 1 και σε 2: η σειρά γίνεται όλο και πιο ομαλή, ενώ η ACF της λέει μόνο ότι δεν είναι στάσιμη. Η πληροφορία για τα $\phi$ και $\theta$ φαίνεται στις **διαφορές**. Δοκιμάστε και $\theta = -\phi$.
+
+## Ένα παλιό εργαλείο με νέο όνομα
+
+Στο ARIMA(0,1,1) είναι $X_{t+1} = X_t + w_{t+1} + \theta w_t$. Η πρόβλεψη για αύριο, $F_{t+1}$, παραλείπει το άγνωστο $w_{t+1}$, και το $w_t$ είναι το σημερινό σφάλμα πρόβλεψης $X_t - F_t$. Άρα
+
+$$F_{t+1} = F_t + (1 + \theta)(X_t - F_t).$$
+
+Διορθώνουμε την προηγούμενη πρόβλεψη κατά ένα ποσοστό του λάθους της. Είναι η **απλή εκθετική εξομάλυνση**, που χρησιμοποιείται στις επιχειρήσεις από τη δεκαετία του 1950.
+
+## Παράδειγμα σε R: ο Νείλος
+
+Η σειρά `Nile` δίνει την ετήσια ροή του Νείλου στο Ασουάν, 1871–1970.
+
+```{r}
+#| label: nile-arima
+#| fig-width: 7
+#| fig-height: 3.6
+fit <- arima(Nile, order = c(0, 1, 1))
+round(c(coef(fit), se = sqrt(fit$var.coef[1])), 3)
+theta <- coef(fit)
+smooth <- numeric(100)
+smooth[1] <- Nile[1]
+for (t in 2:100) {                     # εξομάλυνση
+  error <- Nile[t] - smooth[t - 1]
+  smooth[t] <- smooth[t - 1] + (1 + theta) * error
+}
+plot(Nile, col = "grey50", xlab = "",
+     ylab = "ροή (10^8 m^3)")
+lines(1871:1970, smooth, col = "#e15759", lwd = 3)
+# πρόβλεψη για το 1971
+round(c(arima = predict(fit, 1)$pred,
+        smooth = smooth[100]), 1)
+```
+
+Το $\hat\theta$ είναι περίπου $-0{,}73$, άρα κάθε χρόνο διορθώνουμε κατά 27% του σφάλματος. Οι δύο προβλέψεις συμπίπτουν, αφού πρόκειται για το ίδιο μοντέλο. Το διάγραμμα δείχνει και κάτι που κανένα ARIMA δεν ξέρει: γύρω στο 1898 το επίπεδο **έπεσε απότομα**. Η εξομάλυνση το ακολουθεί με καθυστέρηση μερικών ετών.
+
+## Σύνοψη
+
+- ARMA(p, q): AR και MA μαζί, για λιγότερες παραμέτρους.
+- Στασιμότητα από τη $\phi(z)$, αντιστρεψιμότητα από τη $\theta(z)$. Κοινοί παράγοντες απαλείφονται.
+- ARIMA(p, d, q): ARMA(p, q) μετά από $d$ διαφορές.
+- Το ARIMA(0,1,1) είναι η απλή εκθετική εξομάλυνση, με βάρος $1 + \theta$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz151 = [
+  {q: 'Ένα πρόγραμμα εκτιμά ARMA(1,1) με φ = 0,82 και θ = −0,80. Τι υποψιάζεστε;', opts: ['ότι οι δύο όροι σχεδόν απαλείφονται', 'ότι η σειρά έχει πολύ ισχυρή μνήμη', 'ότι η σειρά δεν είναι στάσιμη'], ans: 0, why: '(1 − 0,82B) και (1 − 0,80B) είναι σχεδόν ίδιοι παράγοντες.'},
+  {q: 'Ο τυχαίος περίπατος με τάση είναι:', opts: ['ARIMA(0,1,0) με σταθερά', 'ARIMA(1,0,0) με σταθερά', 'ARIMA(0,0,1)'], ans: 0, why: 'Οι διαφορές του είναι σταθερά συν λευκός θόρυβος.'},
+  {q: 'Η σειρά (1 − B)²Xₜ είναι ίση με:', opts: ['Xₜ − 2Xₜ₋₁ + Xₜ₋₂', 'Xₜ − Xₜ₋₂', 'Xₜ + Xₜ₋₂'], ans: 0, why: 'Ανάπτυγμα του (1 − B)². Η Xₜ − Xₜ₋₂ είναι διαφορά υστέρησης 2.'},
+  {q: 'Ποιο μέρος του ARMA αποφασίζει αν είναι στάσιμο;', opts: ['το AR', 'το MA', 'και τα δύο εξίσου'], ans: 0, why: 'Ένα MA είναι πάντα στάσιμο.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz151.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz151.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check151 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για το ARMA(1,1) με $\phi = 0{,}6$ και $\theta = 0{,}4$:
+
+**2.** Πόσο είναι το $\rho(1)$;
+
+```{ojs}
+//| echo: false
+check151(1.24 / 1.64)
+```
+
+**3.** Πόσο είναι το $\rho(3)$;
+
+```{ojs}
+//| echo: false
+check151(0.36 * 1.24 / 1.64)
+```
+
+**4.** Σε ARIMA(0,1,1) με $\theta = -0{,}7$ η πρόβλεψη για σήμερα ήταν 100, και η τιμή που ήρθε είναι 110. Ποια είναι η πρόβλεψη για αύριο;
+
+```{ojs}
+//| echo: false
+check151(103)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\frac{1 \cdot 1{,}24}{1 + 0{,}48 + 0{,}16} = \frac{1{,}24}{1{,}64} \approx 0{,}756$.
+3. $0{,}6^2 \cdot 0{,}756 \approx 0{,}272$.
+4. $100 + 0{,}3 \cdot 10 = 103$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εκτίμηση παραμέτρων με τη μέθοδο των ελαχίστων τετραγώνων.*

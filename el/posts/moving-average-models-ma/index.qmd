@@ -1,0 +1,236 @@
+---
+title: "Μοντέλα κινητού μέσου MA(q)"
+description: "Όταν ένα σοκ επηρεάζει τη σειρά για λίγο και μετά ξεχνιέται εντελώς: το MA(1), το MA(q), η ACF που κόβεται απότομα και η αντιστρεψιμότητα."
+date: 2027-08-23
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [μοντέλο κινητού μέσου, MA(1), MA(q), ACF, αντιστρεψιμότητα, υπερδιαφόριση]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Μια απεργία στο λιμάνι αφήνει τα ράφια μισοάδεια αυτή την εβδομάδα και την επόμενη. Την τρίτη εβδομάδα όλα είναι όπως πριν. Στα [αυτοπαλίνδρομα μοντέλα](../autoregressive-models-ar/index.qmd) κάθε σοκ σβήνει σιγά σιγά, αλλά δεν μηδενίζεται ποτέ. Εδώ θέλουμε μνήμη που **τελειώνει**.
+
+## Το MA(1)
+
+Το **μοντέλο κινητού μέσου πρώτης τάξης** είναι
+
+$$X_t = \mu + w_t + \theta w_{t-1},$$
+
+όπου $w_t$ [λευκός θόρυβος](../white-noise-random-walk/index.qmd) με διακύμανση $\sigma^2$. Το σημερινό σοκ μετρά ολόκληρο, το χθεσινό κατά $\theta$, και τα παλαιότερα καθόλου.
+
+Επειδή τα $w_t$ είναι [ασυσχέτιστα](../covariance/index.qmd),
+
+$$E(X_t) = \mu, \quad \operatorname{Var}(X_t) = \sigma^2(1 + \theta^2).$$
+
+Οι $X_t$ και $X_{t-1}$ έχουν κοινό μόνο το $w_{t-1}$, με συντελεστές $\theta$ και 1. Άρα $\gamma(1) = \theta\sigma^2$ και
+
+$$\rho(1) = \frac{\theta}{1 + \theta^2},$$
+
+ενώ $\rho(h) = 0$ για κάθε $h \ge 2$.
+
+Τίποτε από αυτά δεν εξαρτάται από το $t$: ένα MA είναι **πάντα** [στάσιμο](../time-series-stationarity-autocorrelation/index.qmd), για οποιοδήποτε $\theta$.
+
+## Το MA(q)
+
+Με $q$ προηγούμενα σοκ και $\theta_0 = 1$,
+
+$$X_t = \mu + \sum_{i=0}^{q} \theta_i w_{t-i}.$$
+
+Δύο τιμές που απέχουν περισσότερο από $q$ βήματα δεν μοιράζονται κανένα σοκ, άρα είναι ασυσχέτιστες. Η ACF **κόβεται** μετά την υστέρηση $q$. Για $h \le q$ είναι
+
+$$\rho(h) = \frac{\sum_{i=0}^{q-h} \theta_i \theta_{i+h}}{\sum_{i=0}^{q} \theta_i^2}.$$
+
+Αυτή είναι η πρώτη διαγνωστική ένδειξη που αποκτάμε: ACF που σβήνει σταδιακά θυμίζει AR, ACF που κόβεται απότομα θυμίζει MA.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μνήμη που τελειώνει
+:::
+
+```{ojs}
+//| echo: false
+viewof t1150 = Inputs.range([-2, 2], {value: 0.8, step: 0.05, label: "θ₁"})
+viewof t2150 = Inputs.range([-2, 2], {value: 0, step: 0.05, label: "θ₂"})
+viewof ag150 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", a = t1150, b = t2150, n = 200, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 53 + 7919 * ag150;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const w = d3.range(n + 2).map(Z), x = d3.range(n).map(i => w[i + 2] + a * w[i + 1] + b * w[i]), v = 1 + a * a + b * b, th = [1, (a + a * b) / v, b / v, ...new Array(18).fill(0)];
+  // αντιστρέψιμο: ρίζες της 1 + θ₁z + θ₂z² έξω από τον μοναδιαίο κύκλο
+  const inv = a + b > -1 + 1e-9 && b - a > -1 + 1e-9 && Math.abs(b) < 1 - 1e-9, t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Διακύμανση</td><td>${f(v, 2)}</td></tr><tr><td>ρ(1)</td><td><b>${f(th[1])}</b></td></tr><tr><td>ρ(2)</td><td><b>${f(th[2])}</b></td></tr><tr><td>Αντιστρέψιμο;</td><td>${inv ? "ναι" : "όχι"}</td></tr>`;
+  return html`<div><div class="ix-note">Σειρά 200 τιμών, με σ = 1.</div>${drawTs(x, "t", 186, 1).node()}<div class="ix-note">Η ACF. Ράβδοι: από τη σειρά. Σημεία: θεωρία.</div>${drawAcf(acf(x, 20), n, th, "υστέρηση h").node()}${t}</div>`;
+}
+```
+:::
+
+Βάλτε $\theta_1 = 0{,}5$ και μετά $\theta_1 = 2$, με $\theta_2 = 0$. Το $\rho(1)$ είναι το ίδιο! Όσο κι αν ψάξετε, με $\theta_2 = 0$ δεν θα ξεπεράσει ποτέ το 0,5.
+
+## Τα δίδυμα μοντέλα
+
+Αν αντικαταστήσουμε το $\theta$ με $1/\theta$, το $\rho(1)$ δεν αλλάζει:
+
+$$\frac{1/\theta}{1 + 1/\theta^2} = \frac{\theta}{\theta^2 + 1}.$$
+
+Με κατάλληλο $\sigma$ συμπίπτει και η διακύμανση. Δύο διαφορετικά μοντέλα έχουν λοιπόν **ακριβώς** ίδια μέση τιμή, διακύμανση και ACF. Ποιο να διαλέξουμε;
+
+Λύνουμε ως προς το σοκ, με $\mu = 0$: $w_t = X_t - \theta w_{t-1}$. Αντικαθιστώντας προς τα πίσω,
+
+$$w_t = X_t - \theta X_{t-1} + \theta^2 X_{t-2} - \cdots$$
+
+Αυτό έχει νόημα μόνο αν $|\theta| < 1$. Τότε τα σοκ υπολογίζονται από τις παρατηρήσεις, και το μοντέλο λέγεται **αντιστρέψιμο**. Από τα δύο δίδυμα κρατάμε πάντα το αντιστρέψιμο. Γενικά ζητάμε όλες οι ρίζες της
+
+$$\theta(z) = 1 + \theta_1 z + \cdots + \theta_q z^q$$
+
+να έχουν μέτρο μεγαλύτερο από 1.
+
+Προσοχή στα **πρόσημα**. Κάποια βιβλία γράφουν $X_t = w_t - \theta w_{t-1}$. Εδώ ακολουθούμε τη σύμβαση της R, με $+\theta$.
+
+## Έλεγχος σε R
+
+Παράγουμε μία σειρά με $\theta = 5$, $\sigma = 1$ και μία με $\theta = 0{,}2$, $\sigma = 5$. Μπορεί η R να τις ξεχωρίσει;
+
+```{r}
+#| label: ma-twins
+set.seed(3)
+n <- 500
+x <- arima.sim(list(ma = 5), n, sd = 1)   # θ = 5, σ = 1
+y <- arima.sim(list(ma = 0.2), n, sd = 5) # θ = 0,2, σ = 5
+r1 <- function(v) acf(v, 1, plot = FALSE)$acf[2]
+fit <- function(v) {
+  m <- arima(v, order = c(0, 0, 1))
+  c(r1 = r1(v), theta = unname(coef(m)[1]),
+    sigma = sqrt(m$sigma2))
+}
+round(rbind(x = fit(x), y = fit(y)), 2)
+```
+
+Και στις δύο βρίσκει $\theta$ κοντά στο 0,2 και $\sigma$ κοντά στο 5. Δεν κάνει λάθος: τα δεδομένα δεν περιέχουν πληροφορία που να ξεχωρίζει τα δίδυμα, και η R επιστρέφει το αντιστρέψιμο.
+
+## Όταν παίρνουμε διαφορές χωρίς λόγο
+
+Έστω $X_t = c + bt + w_t$: μια ευθεία και λευκός θόρυβος. Αν πάρουμε διαφορές,
+
+$$\Delta X_t = b + w_t - w_{t-1}.$$
+
+Φτιάξαμε ένα MA(1) με $\theta = -1$, ακριβώς στο όριο της αντιστρεψιμότητας, και $\rho(1) = -0{,}5$. Οι διαφορές έσβησαν την τάση αλλά πρόσθεσαν εξάρτηση που δεν υπήρχε. Αυτό λέγεται **υπερδιαφόριση**. Όταν βλέπετε $r_1$ κοντά στο $-0{,}5$ μετά από διαφορές, ίσως πήρατε μία παραπάνω.
+
+## Και ο κινητός μέσος που ξέρουμε;
+
+Το όνομα μπερδεύει. Ο «κινητός μέσος 7 ημερών» είναι ένας τρόπος να **εξομαλύνουμε** παρατηρήσεις. Το μοντέλο MA περιγράφει πώς **γεννιούνται** οι παρατηρήσεις από σοκ που δεν βλέπουμε. Τα δύο συναντιούνται σε ένα σημείο: ο κινητός μέσος 7 τιμών λευκού θορύβου είναι σειρά MA(6), άρα δείχνει «μοτίβα» εκεί που δεν υπάρχει τίποτα.
+
+## Σύνοψη
+
+- MA(q): σταθερά συν γραμμικός συνδυασμός του τωρινού και των $q$ προηγούμενων σοκ.
+- Είναι πάντα στάσιμο, και η ACF του κόβεται μετά την υστέρηση $q$.
+- Στο MA(1) είναι $\rho(1) = \theta/(1 + \theta^2)$, με $|\rho(1)| \le 0{,}5$.
+- Ανάμεσα σε μοντέλα με ίδια ACF διαλέγουμε το αντιστρέψιμο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz150 = [
+  {q: 'Η ACF μιας μεγάλης σειράς είναι 0,45 στην υστέρηση 1, 0,30 στη 2 και πρακτικά 0 από εκεί και πέρα. Πρώτη σκέψη:', opts: ['MA(2)', 'AR(1)', 'τυχαίος περίπατος'], ans: 0, why: 'Κόβεται μετά την υστέρηση 2.'},
+  {q: 'Μπορεί ένα MA(1) να έχει ρ(1) = 0,7;', opts: ['Όχι, το μέγιστο είναι 0,5', 'Ναι, με θ = 0,7', 'Ναι, με θ αρκετά μεγάλο'], ans: 0, why: 'Η θ/(1 + θ²) έχει μέγιστο 1/2, για θ = 1.'},
+  {q: 'Για ποιες τιμές του θ είναι στάσιμο το MA(1);', opts: ['για όλες', 'μόνο για |θ| < 1', 'μόνο για θ > 0'], ans: 0, why: 'Το |θ| < 1 αφορά την αντιστρεψιμότητα, όχι τη στασιμότητα.'},
+  {q: 'Η σειρά έχει r₁ ≈ −0,5 μετά από διαφορές, ενώ πριν ήταν ευθεία με θόρυβο. Τι συνέβη;', opts: ['υπερδιαφόριση', 'χρειάζεται κι άλλη διαφορά', 'η σειρά είναι τυχαίος περίπατος'], ans: 0, why: 'Οι διαφορές δημιούργησαν MA(1) με θ = −1.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz150.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz150.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check150 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Πόσο είναι το $\rho(1)$ ενός MA(1) με $\theta = 0{,}5$;
+
+```{ojs}
+//| echo: false
+check150(0.4)
+```
+
+**3.** Πόση είναι η διακύμανση του $X_t = w_t + 0{,}6w_{t-1} - 0{,}3w_{t-2}$, όταν $\sigma^2 = 4$;
+
+```{ojs}
+//| echo: false
+check150(5.8)
+```
+
+**4.** Ένα MA(1) έχει $\rho(1) = 0{,}3$. Ποιο είναι το **αντιστρέψιμο** $\theta$;
+
+```{ojs}
+//| echo: false
+check150(1 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $0{,}5/1{,}25 = 0{,}4$.
+3. $4(1 + 0{,}36 + 0{,}09) = 5{,}8$.
+4. Η $0{,}3\theta^2 - \theta + 0{,}3 = 0$ έχει λύσεις $\frac13$ και 3. Κρατάμε το $\frac13$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μοντέλα ARMA και ARIMA.*
