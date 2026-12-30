@@ -1,0 +1,221 @@
+---
+title: "White noise and the random walk"
+description: "The two basic models of time series: white noise, which remembers nothing, and the random walk, which forgets nothing. Variance, forecasting and false correlations."
+date: 2027-08-18
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [white noise, random walk, drift, unit root, spurious correlation, forecasting]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Looking at the chart of a stock, we see rises, falls, "support levels". But similar shapes come from a coin tossed again and again. To tell pattern from chance, we must first know what chance looks like.
+
+## White noise
+
+The sequence $w_t$ is called **white noise** when
+
+- $E(w_t) = 0$ and $\operatorname{Var}(w_t) = \sigma^2$ for every $t$,
+- $\operatorname{Cov}(w_s, w_t) = 0$ for $s \ne t$.
+
+It is [stationary](../time-series-stationarity-autocorrelation/index.qmd), with $\rho(h) = 0$ for every $h \ge 1$. The past does not help any linear forecast: the best one is always 0.
+
+The definition asks for **uncorrelated** values, not independent ones, nor normal ones. In our examples they will also be independent, unless we say otherwise.
+
+White noise does not often describe a real series. It is the **material** from which the other models are made, and what we hope will be left as a residual when our model has explained everything.
+
+## The random walk
+
+If we add up the noise instead of seeing it afresh each time, we get the **random walk**:
+
+$$X_t = X_{t-1} + w_t, \qquad X_0 = 0.$$
+
+So $X_t = w_1 + w_2 + \cdots + w_t$. (We met it with [steps of $\pm 1$](../stochastic-processes-increments/index.qmd). Here the steps are any white noise.) Then
+
+$$E(X_t) = 0, \qquad \operatorname{Var}(X_t) = t\sigma^2.$$
+
+The variance grows with time, so the random walk **is not stationary**. Each shock $w_t$ stays in the sum for ever. For $s < t$ the values $X_s$ and $X_t$ share the first $s$ steps, hence
+
+$$\operatorname{Corr}(X_s, X_t) = \frac{s\sigma^2}{\sqrt{s\sigma^2 \cdot t\sigma^2}} = \sqrt{\frac st}.$$
+
+Neighbouring values are almost perfectly correlated. And yet the **steps** $\Delta X_t = w_t$ are white noise. One difference is enough to make it stationary.
+
+## With drift
+
+If each step has mean $\mu$ (the *drift*),
+
+$$X_t = \mu + X_{t-1} + w_t,$$
+
+then $E(X_t) = \mu t$ and again $\operatorname{Var}(X_t) = t\sigma^2$. The drift grows in proportion to $t$, the randomness in proportion to $\sqrt t$. Over a few steps chance dominates, over many the drift.
+
+::: {.ix-panel}
+::: {.ix-title}
+Sixty-one walks
+:::
+
+```{ojs}
+//| echo: false
+viewof mu148 = Inputs.range([-0.5, 0.5], {value: 0, step: 0.05, label: "Drift μ"})
+viewof sg148 = Inputs.range([0.5, 3], {value: 1, step: 0.5, label: "Standard deviation σ"})
+viewof ag148 = Inputs.button("New walks")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", m = mu148, q = sg148, n = 200; let s = 83 + 7919 * ag148;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const walk = () => { const v = [0]; for (let i = 0; i < n; i++) v.push(v[i] + m + q * Z()); return v; }, main = walk(), more = d3.range(60).map(walk), w = d3.pairs(main, (a, b) => b - a), lo = t => m * t - 1.96 * q * Math.sqrt(t), hi = t => m * t + 1.96 * q * Math.sqrt(t);
+  const H = 250, g = svg(H), T = tx(g), x = d3.scaleLinear([0, n], [46, W - 14]), y = d3.scaleLinear([Math.min(lo(n), d3.min(more.flat()), d3.min(main)), Math.max(hi(n), d3.max(more.flat()), d3.max(main))], [H - 46, 12]).nice(5);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(5).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [0, 50, 100, 150, 200].forEach(t => T(x(t), H - 28, t)); T((W + 32) / 2, H - 6, "step t");
+  const line = d3.line((_, i) => x(i), t => y(t)); more.forEach(v => g.append("path").attr("d", line(v)).attr("fill", "none").attr("stroke", "#9aa5b1").attr("stroke-width", 0.8).attr("opacity", 0.45)); [lo, hi].forEach(k => g.append("path").attr("d", line(d3.range(n + 1).map(k))).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4")); g.append("path").attr("d", line(main)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  const f = v => v.toFixed(1).replace("-", "−").replace(".", dec), inside = more.filter(v => v[n] >= lo(n) && v[n] <= hi(n)).length, t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Mean at t = 200</td><td>${f(m * n)}</td></tr><tr><td>Standard deviation at t = 200</td><td><b>${f(q * Math.sqrt(n))}</b></td></tr><tr><td>Grey walks within the limits, at t = 200</td><td>${inside} / 60</td></tr>`;
+  return html`<div><div class="ix-note">Blue: one walk. Grey: 60 others. Red: μt ± 1.96σ√t.</div>${g.node()}${t}<div class="ix-note">ACF of the blue walk</div>${drawAcf(acf(main, 25), n + 1, null, "lag h", 160).node()}<div class="ix-note">ACF of its steps</div>${drawAcf(acf(w, 25), n, null, "lag h", 160).node()}</div>`;
+}
+```
+:::
+
+Leave the drift at 0 and press the button a few times. The blue line will show "bull markets" and "crises" that have no cause at all.
+
+## Forecasting
+
+We are at time $n$ and want $X_{n+h}$. From now on $h$ steps will be added:
+
+$$X_{n+h} = X_n + h\mu + \sum_{k=1}^{h} w_{n+k}.$$
+
+The forecast is **today's value** plus the drift, $X_n + h\mu$. With normal noise, the 95% prediction interval is
+
+$$X_n + h\mu \pm 1.96\,\sigma\sqrt h.$$
+
+It opens like a funnel, without limit. The history before $X_n$ is not needed: the process has the Markov property.
+
+## Correlations that are not there
+
+Two **independent** random walks have nothing to do with each other. How often does their correlation coefficient look large?
+
+```{r}
+#| label: spurious-correlation
+set.seed(5)
+n <- 200
+pair <- function(f) cor(f(rnorm(n)), f(rnorm(n)))
+noise <- replicate(5000, pair(identity))   # white noise
+walk <- replicate(5000, pair(cumsum))      # random walks
+round(c(noise = mean(abs(noise) > 0.5),
+        walk = mean(abs(walk) > 0.5)), 2)
+```
+
+With independent data a coefficient above 0.5 is practically impossible. With walks it appears about 4 times in 10. This is **spurious correlation**: two wandering series will often happen to rise or fall together. The usual p-values do not hold here, because they assume independent observations.
+
+The practical rule: before correlating two such series, compare their **differences**.
+
+## Summary
+
+- White noise: mean 0, constant variance, no autocorrelation.
+- Random walk: a sum of white noise, with variance $t\sigma^2$, hence not stationary.
+- Its differences are white noise (with mean $\mu$, if there is a drift).
+- Forecast: $X_n + h\mu$, with uncertainty that grows like $\sqrt h$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz148 = [
+  {q: 'A random walk without drift has fallen 5 days in a row. For tomorrow we expect:', opts: ['the same as if it had not fallen: mean change 0', 'a rise, to balance out', 'another fall'], ans: 0, why: 'The steps are uncorrelated with mean 0.'},
+  {q: 'The ACF of a series is almost 1 at the first lags, while that of its differences is almost 0. The series looks like:', opts: ['a random walk', 'white noise', 'a seasonal series'], ans: 0, why: 'The differences are white noise.'},
+  {q: 'We make the forecast horizon four times longer. The width of the interval:', opts: ['doubles', 'becomes four times larger', 'stays the same'], ans: 0, why: 'It grows in proportion to √h.'},
+  {q: 'Must white noise be normally distributed?', opts: ['No', 'Yes', 'Only if the series is long'], ans: 0, why: 'The definition concerns only the mean, the variance and the covariances.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz148.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz148.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check148 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The steps of a random walk have standard deviation 2. What is the standard deviation of its position after 25 steps?
+
+```{ojs}
+//| echo: false
+check148(10)
+```
+
+**3.** What is the correlation of $X_{25}$ and $X_{100}$ in a random walk with $X_0 = 0$?
+
+```{ojs}
+//| echo: false
+check148(0.5)
+```
+
+**4.** Today $X_n = 50$, with $\mu = 0.3$, $\sigma = 1$ and normal noise. What is the **upper** end of the 95% prediction interval 16 steps ahead?
+
+```{ojs}
+//| echo: false
+check148(62.64)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2\sqrt{25} = 10$.
+3. $\sqrt{25/100} = 0.5$.
+4. $50 + 16 \cdot 0.3 + 1.96 \cdot \sqrt{16} = 54.8 + 7.84 = 62.64$.
+:::
+
+---
+
+**Next article:** *Autoregressive models AR(p).*

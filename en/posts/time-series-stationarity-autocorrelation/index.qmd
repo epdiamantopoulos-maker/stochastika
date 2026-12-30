@@ -1,0 +1,225 @@
+---
+title: "What is a time series? Stationarity and autocorrelation"
+description: "Why observations over time are not a sample like any other: trend, seasonality, weak stationarity, the autocorrelation function (ACF) and how to read it."
+date: 2027-08-16
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [time series, stationarity, autocorrelation, ACF, trend, seasonality, differencing]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+If we shuffle the heights of 100 students, we lose nothing. If we shuffle the temperatures of 100 consecutive days, we lose what matters most: **the order**. A time series is data in which the order is information.
+
+## The definition
+
+A **time series** is a sequence of observations $x_1, x_2, \ldots, x_n$ at successive points in time. We view it as **one** realisation of a [stochastic process](../stochastic-processes-increments/index.qmd) $X_1, X_2, \ldots$
+
+The word "one" hides the difficulty. For height we have 100 observations of the same variable. For inflation in March we have only one, and we will never have a second. How can we estimate a mean from a single observation?
+
+The solution is to assume that something **stays the same** over time. Then different moments can play the role of repetitions.
+
+## Stationarity
+
+$X_t$ is called (weakly) **stationary** when
+
+1. $E(X_t) = \mu$ is the same for every $t$,
+2. $\operatorname{Var}(X_t)$ is finite and the same for every $t$,
+3. the [covariance](../covariance/index.qmd) of $X_t$ and $X_{t+h}$ depends only on the **lag** $h$, not on $t$.
+
+It does not mean that the series is constant, nor that the values are independent. It means that two different windows of the series look alike **statistically**.
+
+Most real series are not stationary:
+
+- they have a **trend**: the level goes up or down,
+- they have **seasonality**: a pattern that repeats with a fixed period,
+- their variance changes, often together with the level.
+
+## Autocorrelation
+
+For a stationary series we write $\gamma(h) = \operatorname{Cov}(X_t, X_{t+h})$. The **autocorrelation function** (ACF) is
+
+$$\rho(h) = \frac{\gamma(h)}{\gamma(0)}.$$
+
+It is the familiar [correlation coefficient](../correlation-coefficient/index.qmd), between the series and itself $h$ steps earlier. Always $\rho(0) = 1$. From the data we estimate it by
+
+$$r_h = \frac{\sum_{t=1}^{n-h} (x_t - \bar x)(x_{t+h} - \bar x)}{\sum_{t=1}^{n} (x_t - \bar x)^2}.$$
+
+If the series has no dependence at all, the $r_h$ are approximately $N(0, 1/n)$. That is why software draws a band at $\pm 1.96/\sqrt n$. Careful: even with no dependence, about **1 in 20** bars will fall outside the band.
+
+::: {.ix-panel}
+::: {.ix-title}
+Build a time series
+:::
+
+```{ojs}
+//| echo: false
+viewof tr147 = Inputs.range([0, 2], {value: 1, step: 0.1, label: "Trend per year"})
+viewof se147 = Inputs.range([0, 3], {value: 1.5, step: 0.1, label: "Seasonality"})
+viewof ph147 = Inputs.range([0, 0.95], {value: 0.4, step: 0.05, label: "Memory of noise φ"})
+viewof df147 = Inputs.radio(new Map([["none", 0], ["1", 1], ["12", 12]]), {value: 0, label: "Difference"})
+viewof ag147 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = "."; let s = 61 + 7919 * ag147;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const n = 144, p = ph147, u = []; let e = Z() / Math.sqrt(1 - p * p); for (let i = 0; i < n; i++) { u.push(e); e = p * e + Z(); }
+  const x = u.map((v, i) => v + tr147 * i / 12 + se147 * 1.6 * Math.sin(2 * Math.PI * i / 12)), d = df147, y = d ? x.slice(d).map((v, i) => v - x[i]) : x;
+  return html`<div><div class="ix-note">The series (or its differences): 12 years of monthly values.</div>${drawTs(y, "month", 200, d + 1).node()}<div class="ix-note">Its ACF. Shade: the ±1.96/√n band. Red: outside the band.</div>${drawAcf(acf(y, 30), y.length, null, "lag h (months)").node()}</div>`;
+}
+```
+:::
+
+Try in turn:
+
+- Trend only: the ACF dies out very slowly, almost in a straight line.
+- Seasonality only: the ACF goes up and down, with peaks at lags 12 and 24.
+- Both, and then "Lag-12 difference": the pattern disappears, and the trend becomes a mere constant.
+
+## From non-stationary to stationary
+
+The most useful tool is **differencing**:
+
+$$\Delta X_t = X_t - X_{t-1}.$$
+
+If $X_t = c + bt + U_t$ with $U_t$ stationary, then $\Delta X_t = b + \Delta U_t$: the trend has become a constant. For monthly seasonality we take the difference from the same month of the previous year, $X_t - X_{t-12}$. When the fluctuations grow with the level, the **logarithm** comes first.
+
+## An example in R
+
+The series `AirPassengers` is built into R: monthly international airline passengers, 1949–1960.
+
+```{r}
+#| label: ts-acf
+#| fig-width: 7
+#| fig-height: 5.6
+y <- log(AirPassengers)
+z <- diff(diff(y), lag = 12)           # trend and season
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot(y, main = "log(passengers)", ylab = "")
+acf(as.numeric(y), 30, main = "")
+plot(z, main = "after differencing", ylab = "")
+acf(as.numeric(z), 30, main = "")
+r <- function(v) acf(v, 12, plot = FALSE)$acf[c(2, 13)]
+round(rbind(y = r(as.numeric(y)), z = r(as.numeric(z))), 2)
+```
+
+In the original series the autocorrelations at lags 1 and 12 are large, because trend and seasonality dominate. After the two differences the series moves around zero and both values have become **negative**: dependence remains, but now it is visible and can be modelled.
+
+## What the ACF does not see
+
+The ACF measures only **linear** dependence and makes sense for stationary series. In a series with a trend, a large value of $r_1$ does not reveal the mechanism. It simply says that the trend is there. That is why we look first at the **time plot** and then at the ACF.
+
+## Summary
+
+- A time series is one realisation of a stochastic process, and the order of the values is information.
+- Stationarity: constant mean and variance, covariance that depends only on the lag.
+- The ACF $\rho(h)$ measures the correlation of the series with its own past.
+- Logarithms and differences bring many series close to stationarity.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz147 = [
+  {q: 'The ACF decays very slowly, almost linearly. Most likely the series:', opts: ['has a trend or is not stationary', 'consists of independent observations', 'has period 12'], ans: 0, why: 'Neighbouring and distant values lie on the same side of the mean.'},
+  {q: 'Over 20 lags of independent data, how many bars do we expect outside the 95% band?', opts: ['about one', 'none', 'about ten'], ans: 0, why: '5% of 20.'},
+  {q: 'Is the daily temperature of a city over 10 years stationary?', opts: ['No, the mean changes with the season', 'Yes, because it has no strong trend', 'Yes, because the climate is stable'], ans: 0, why: 'The mean in July differs from that in January.'},
+  {q: 'In a stationary series, Cov(X₃, X₇) equals:', opts: ['Cov(X₁₀, X₁₄)', 'Cov(X₃, X₈)', '0'], ans: 0, why: 'The lag is 4 in both.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz147.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz147.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check147 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Compute $r_1$ by hand for the series 1, 2, 3, 4.
+
+```{ojs}
+//| echo: false
+check147(0.25)
+```
+
+**3.** A stationary series has variance 4 and $\rho(1) = 0.7$. What is $\operatorname{Var}(X_t - X_{t-1})$?
+
+```{ojs}
+//| echo: false
+check147(2.4)
+```
+
+**4.** A series has 400 observations. What is the upper limit of the 95% band in the ACF plot?
+
+```{ojs}
+//| echo: false
+check147(0.098)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Deviations from the mean: $-1.5, -0.5, 0.5, 1.5$. Numerator $0.75 - 0.25 + 0.75 = 1.25$, denominator 5, so $r_1 = 0.25$. A perfect straight line gives a small $r_1$ when $n$ is this small.
+3. $4 + 4 - 2 \cdot 0.7 \cdot 4 = 2.4$.
+4. $1.96/\sqrt{400} = 0.098$.
+:::
+
+---
+
+**Next article:** *White noise and the random walk.*

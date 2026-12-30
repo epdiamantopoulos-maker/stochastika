@@ -1340,6 +1340,21 @@ thumbs[["poisson-queues-exercises"]] <- function() {
   for (i in 1:12) rect(x[i], 0, x[i + 1], y[i], border = NA, col = a(col["blue"], 0.25))
   lines(c(0, rep(x[2:12], each = 2), 10), rep(y, each = 2), lwd = 9, col = col["blue"]); segments(0, 1.95, 10, 1.95, lwd = 6, lty = 2, col = col["red"]); segments(0, 0, 10, 0, lwd = 6, col = ink)
 }
+thumbs[["time-series-stationarity-autocorrelation"]] <- function() {
+  set.seed(4); t <- 1:72; y <- 0.05 * t + 1.1 * sin(2 * pi * t / 12) + rnorm(72, 0, 0.18)
+  blank(c(0, 73), c(min(y) - 0.3, max(y) + 0.3)); lines(t, 0.05 * t, lwd = 7, lty = 2, col = col["red"]); lines(t, y, lwd = 9, col = col["blue"])
+}
+thumbs[["white-noise-random-walk"]] <- function() {
+  set.seed(12); n <- 150; blank(c(0, n), c(-28, 28)); s <- 0:n
+  for (i in 1:14) lines(s, c(0, cumsum(rnorm(n))), lwd = 3, col = grey(0.8))
+  lines(s, 2 * sqrt(s), lwd = 6, lty = 2, col = col["red"]); lines(s, -2 * sqrt(s), lwd = 6, lty = 2, col = col["red"])
+  lines(s, c(0, cumsum(rnorm(n))), lwd = 9, col = col["blue"])
+}
+thumbs[["autoregressive-models-ar"]] <- function() {
+  blank(c(-2.1, 2.1), c(-1.1, 1.1)); polygon(c(-2, 2, 0), c(-1, -1, 1), border = NA, col = a(col["green"], 0.45))
+  s <- seq(-2, 2, 0.05); polygon(c(s, 2, -2), c(-s^2 / 4, -1, -1), border = NA, col = a(col["blue"], 0.75))
+  polygon(c(-2, 2, 0), c(-1, -1, 1), border = ink, lwd = 7); points(1.3, -0.7, pch = 19, cex = 6, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
