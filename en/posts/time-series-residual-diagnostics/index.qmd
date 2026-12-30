@@ -1,0 +1,257 @@
+---
+title: "Diagnostic checking: residuals, residual ACF and the Ljung–Box test"
+description: "How to check whether an ARIMA model is adequate: what the residuals should look like, how the Ljung–Box test works, how many degrees of freedom it has and what it cannot see."
+date: 2027-09-06
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [diagnostic checking, residuals, Ljung–Box, Box–Pierce, residual ACF, ARIMA, ARCH, Box.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+The model with the [smallest AIC](../time-series-model-identification/index.qmd) is the best of those we tried. But is it good enough? The answer lies in what the model did **not** explain, that is, in the residuals.
+
+## What we ask of the residuals
+
+The residual $\hat w_t = x_t - \hat x_t$ is the one-step forecast error. If the model has captured all the correlation in the series, the residuals look like [white noise](../white-noise-random-walk/index.qmd). If they still have memory, then yesterday's error predicts today's, so the forecast can be improved.
+
+We look in turn at:
+
+1. **The plot of the residuals.** Mean close to 0, constant spread, no extreme value that needs an explanation.
+2. **The ACF of the residuals.** Almost all bars inside the band $\pm 1.96/\sqrt n$.
+3. **Their distribution**, with a [histogram or a Q–Q plot](../normality-tests-qq-plot/index.qmd). Normality is needed mainly for the prediction intervals.
+
+## The Ljung–Box test
+
+With 20 bars we expect about one outside the band by chance. Instead of judging each bar separately, we test them all together. The null hypothesis is that there is no autocorrelation up to lag $h$, and the statistic is
+
+$$Q = n(n+2) \sum_{k=1}^{h} \frac{r_k^2}{n-k},$$
+
+where $r_k$ are the autocorrelations of the residuals. Each $r_k$ has variance about $\frac{n-k}{n(n+2)}$, so $Q$ is a sum of $h$ standardised squares and approximately follows a [$\chi^2$ distribution](../chi-square-goodness-of-fit-independence/index.qmd). A large $Q$, that is, a small p, means that some structure is left.
+
+The older **Box–Pierce** test uses $n\sum r_k^2$. For large samples they coincide, for small ones we prefer Ljung–Box.
+
+## How many degrees of freedom?
+
+If we test an original series, there are $h$. If we test residuals from an ARMA(p, q), the $p + q$ parameters we estimated have already shrunk the autocorrelations, leaving
+
+$$h - p - q$$
+
+degrees of freedom. In R we state this with the argument `fitdf`. The constant and the variance are not subtracted. Let us see what happens if we forget it: we simulate **correct** AR(1) models, with $h = 3$, and count how often they are rejected at 5%.
+
+```{r}
+#| label: degrees-of-freedom
+set.seed(8)
+Q3 <- replicate(2000, {
+  x <- arima.sim(list(ar = 0.6), 200)
+  e <- residuals(arima(x, order = c(1, 0, 0)))
+  Box.test(e, 3, "Ljung-Box")$statistic
+})
+round(c(df3 = mean(Q3 > qchisq(0.95, 3)),
+        df2 = mean(Q3 > qchisq(0.95, 2))), 3)
+```
+
+With 2 degrees of freedom the rate is close to 5%. With 3 the test becomes far too lenient and lets bad models through.
+
+## In R: two models for Lake Huron
+
+```{r}
+#| label: huron-two-models
+#| fig-width: 7
+#| fig-height: 5
+look <- function(order) {
+  fit <- arima(LakeHuron, order = order)
+  e <- residuals(fit)
+  name <- paste(order, collapse = ",")
+  acf(e, lag.max = 15,
+      main = paste0("ARIMA(", name, ")"))
+  test <- Box.test(e, lag = 10, type = "Ljung-Box",
+                   fitdf = sum(order))
+  c(r1 = acf(e, plot = FALSE)$acf[2],
+    Q = unname(test$statistic), p = test$p.value)
+}
+par(mfrow = c(2, 1), mar = c(4, 4, 3.5, 1))
+round(rbind("AR(1)" = look(c(1, 0, 0)),
+            "ARMA(1,1)" = look(c(1, 0, 1))), 3)
+```
+
+In the AR(1) the first bar is slightly outside the band, even though the test does not reject at 5%. In the ARMA(1,1) nothing is left, which agrees with the AIC. The two tools complement each other: Ljung–Box spreads its attention over 10 lags, so a single suspicious bar can escape it. A bar at lag 1 or at the seasonal lag always deserves our attention.
+
+::: {.ix-panel}
+::: {.ix-title}
+Examine the residuals
+:::
+
+```{ojs}
+//| echo: false
+viewof tm156 = Inputs.radio(new Map([["AR(1)", "ar1"], ["AR(2)", "ar2"], ["MA(1)", "ma1"], ["AR(1) with ARCH noise", "arch"]]), {value: "ar2", label: "True model"})
+viewof fm156 = Inputs.radio(new Map([["mean only", "c"], ["AR(1)", "ar1"], ["AR(2)", "ar2"], ["MA(1)", "ma1"]]), {value: "ar1", label: "We fit"})
+viewof nn156 = Inputs.range([50, 500], {value: 200, step: 10, label: "Series length n"})
+viewof hh156 = Inputs.range([3, 20], {value: 10, step: 1, label: "Lags h"})
+viewof sq156 = Inputs.toggle({label: "Test the squares", value: false})
+viewof ag156 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = nn156, h = hh156, tm = tm156, fm = fm156, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 31 + 7919 * ag156;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  // P(χ² > x) με v βαθμούς ελευθερίας
+  const chi = (x, v) => { if (x <= 0) return 1; const a = v / 2, z = x / 2; let t = 1, q = 1; for (let i = 1; i < 2000; i++) { t *= z / (a + i); q += t; if (t < 1e-14 * q) break; } return Math.max(0, 1 - Math.exp(-z + a * Math.log(z) - lgam(a + 1)) * q); };
+  d3.range(20).forEach(() => U()); const x0 = []; let p1 = 0, p2 = 0, e0 = 0;
+  for (let i = -100; i < n; i++) { const z = Z(), w = tm === "arch" ? z * Math.sqrt(0.3 + 0.65 * e0 * e0) : z, v = tm === "ar1" || tm === "arch" ? 0.6 * p1 + w : tm === "ar2" ? 0.5 * p1 + 0.35 * p2 + w : w + 0.8 * e0; p2 = p1; p1 = v; e0 = w; if (i >= 0) x0.push(v); }
+  const m = d3.mean(x0), y = x0.map(v => v - m), c = (i, j) => { let q = 0; for (let t = 2; t < n; t++) q += y[t - i] * y[t - j]; return q; };
+  // υπόλοιπα του μοντέλου που προσαρμόζουμε με ελάχιστα τετράγωνα
+  const ma = b => { let p = 0; return y.map(v => p = v - b * p); }; let r, k = 0, est = "";
+  if (fm === "c") r = y; else if (fm === "ar1") { const a = c(0, 1) / c(1, 1); r = y.slice(1).map((v, i) => v - a * y[i]); k = 1; est = `φ = ${f(a, 2)}`; } else if (fm === "ar2") { const D = c(1, 1) * c(2, 2) - c(1, 2) ** 2, a = (c(0, 1) * c(2, 2) - c(0, 2) * c(1, 2)) / D, b = (c(0, 2) * c(1, 1) - c(0, 1) * c(1, 2)) / D; r = y.slice(2).map((v, i) => v - a * y[i + 1] - b * y[i]); k = 2; est = `φ₁ = ${f(a, 2)}, φ₂ = ${f(b, 2)}`; } else { const g = d3.range(-0.98, 0.981, 0.01), b = g[d3.minIndex(g, t => d3.sum(ma(t), v => v * v))]; r = ma(b); k = 1; est = `θ = ${f(b, 2)}`; }
+  const sq = sq156, z = sq ? r.map(v => v * v) : r, a = acf(z, 20), N = z.length, Q = N * (N + 2) * d3.sum(d3.range(1, h + 1), j => a[j] ** 2 / (N - j)), df = sq ? h : h - k, pv = chi(Q, df);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = (est ? `<tr><td>Estimates</td><td>${est}</td></tr>` : "") + `<tr><td>Ljung–Box Q</td><td>${f(Q, 2)}</td></tr><tr><td>Degrees of freedom</td><td>${df}</td></tr><tr><td>p</td><td><b>${pv < 0.001 ? "< " + f(0.001) : f(pv)}</b></td></tr>`;
+  return html`<div><div class="ix-note">The residuals</div>${drawTs(r, "time t", 150).node()}<div class="ix-note">${sq ? "ACF of the squared residuals" : "ACF of the residuals"}</div>${drawAcf(a, N, null, "lag", 176).node()}${t}<div class="ix-note">${pv < 0.05 ? "Structure is left: the model does not explain everything." : "The test finds no structure. This is not proof that the model is correct."}</div></div>`;
+}
+```
+:::
+
+At first we fit an AR(1) to an AR(2) series. Change the fitted model and watch the residuals "clean up". Then try a small $n$: the wrong model often passes the test, simply because the data are not enough for us to notice.
+
+## Uncorrelated does not mean independent
+
+In many financial series large changes come together. In the ARCH model below the **variance** depends on yesterday's shock, while the values themselves are uncorrelated.
+
+```{r}
+#| label: arch-residuals
+set.seed(4)
+w <- numeric(500)
+for (t in 2:500)                 # the variance has memory
+  w[t] <- rnorm(1) * sqrt(0.3 + 0.6 * w[t - 1]^2)
+round(c(p_w = Box.test(w, 10, "Ljung-Box")$p.value,
+        p_w2 = Box.test(w^2, 10, "Ljung-Box")$p.value), 3)
+```
+
+The test sees nothing in the $w_t$, but in their squares the dependence is obvious. Forecasts of the mean remain correct, but the prediction intervals will sometimes be too narrow and sometimes too wide. In the interactive panel, try the option "AR(1) with ARCH noise" with and without squares.
+
+## What to do when something is wrong
+
+| What we see | What we try |
+|---|---|
+| A bar at lag 1 or 2 | one more AR or MA term |
+| A bar at lag 12 (monthly data) | a seasonal term |
+| An ACF that dies out very slowly | one difference |
+| A spread that grows | the logarithm of the series |
+| Correlation in the squares | a model for the variance (ARCH, GARCH) |
+
+And the other way round: if we add a term and its coefficient comes out about 0 with a large standard error, it was probably not needed.
+
+## Summary
+
+- The residuals of an adequate model look like white noise.
+- Ljung–Box tests $h$ autocorrelations together, with $h - p - q$ degrees of freedom.
+- A large p does not prove that the model is correct, especially in small samples.
+- The ACF of the squares reveals volatility with memory.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz156 = [
+  {q: 'The Ljung–Box test on the residuals gave p = 0.002. What do we conclude?', opts: ['Some autocorrelation is left that the model did not explain', 'The model is adequate', 'The residuals are not normal'], ans: 0, why: 'A small p means rejecting the hypothesis of no autocorrelation.'},
+  {q: 'Among 40 autocorrelations of white noise, how many do we expect outside the 95% band?', opts: ['about 2', 'none', 'about 10'], ans: 0, why: '5% of 40 is 2.'},
+  {q: 'The test gave p = 0.60 in a sample of 40 values. The model:', opts: ['is not rejected, perhaps because the sample is small', 'is certainly the correct one', 'is correct with probability 60%'], ans: 0, why: 'Failure to reject is not proof.'},
+  {q: 'The ACF of the residuals is clean, the ACF of their squares is not. The problem concerns:', opts: ['the variance', 'the mean', 'the choice of d'], ans: 0, why: 'The variance has memory, so the prediction intervals are unreliable.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz156.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz156.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check156 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** We fitted an ARMA(1,1) and test the residuals with $h = 12$. How many degrees of freedom does the test have?
+
+```{ojs}
+//| echo: false
+check156(10)
+```
+
+**3.** From $n = 100$ residuals we found $r_1 = 0.2$ and $r_2 = -0.1$. What is the Ljung–Box $Q$ for $h = 2$?
+
+```{ojs}
+//| echo: false
+check156(100 * 102 * (0.04 / 99 + 0.01 / 98))
+```
+
+**4.** We have 400 residuals. What is the **upper** limit of the 95% band in the ACF?
+
+```{ojs}
+//| echo: false
+check156(0.098)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $12 - 1 - 1 = 10$.
+3. $100 \cdot 102 \cdot \left(\frac{0.04}{99} + \frac{0.01}{98}\right) \approx 5.16$.
+4. $1.96/\sqrt{400} = 0.098$.
+:::
+
+---
+
+**Next article:** *Case study: a complete real-world time-series analysis in R.*

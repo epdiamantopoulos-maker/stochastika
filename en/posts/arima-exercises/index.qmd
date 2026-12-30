@@ -1,0 +1,287 @@
+---
+title: "Worked problems: ARIMA models"
+description: "Eight worked problems on ARIMA models: identifying the order, common factors, autocorrelation, invertibility, forecasts, intervals, AIC and Ljung–Box, together with a problem generator."
+date: 2027-09-10
+image: thumbnail.png
+categories: [Time series, Stochastic processes, Exercises, R, Interactive]
+keywords: [ARIMA worked problems, time-series exercises, ARMA, invertibility, forecasting, AIC, Ljung–Box]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We close the ARIMA unit with eight problems. Write your own answer first and then open the solution. Throughout, $w_t$ is normal white noise with variance $\sigma^2$.
+
+| Question | Tool |
+|---|---|
+| What are p, d, q? | [backshift operator](../arma-arima-models/index.qmd) |
+| What is the autocorrelation? | [MA](../moving-average-models-ma/index.qmd) and [ARMA](../arma-arima-models/index.qmd) |
+| What will happen tomorrow? | [forecasts](../time-series-forecasting-intervals/index.qmd) |
+| Which model? | [AIC and BIC](../time-series-model-identification/index.qmd) |
+| Is it adequate? | [Ljung–Box](../time-series-residual-diagnostics/index.qmd) |
+
+```{ojs}
+//| echo: false
+check158 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+
+## Problem 1: a hidden d
+
+Let $X_t = 1.5 X_{t-1} - 0.5 X_{t-2} + w_t$. It looks like an AR(2), but it is not stationary. Write it as an ARIMA(p, d, q). What is the $\phi$ of the differences?
+
+```{ojs}
+//| echo: false
+check158(0.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The polynomial factorises: $1 - 1.5B + 0.5B^2 = (1 - 0.5B)(1 - B)$. The factor $1 - B$ is one difference, so
+
+$$\Delta X_t = 0.5\, \Delta X_{t-1} + w_t.$$
+
+It is an ARIMA(1,1,0) with $\phi = 0.5$. A quick check: when the AR coefficients add up to 1, there is always a factor $1 - B$.
+:::
+
+## Problem 2: the redundant part
+
+Consider the model
+
+$$X_t = 0.7 X_{t-1} - 0.1 X_{t-2} + u_t,$$
+
+$$u_t = w_t - 0.5 w_{t-1}.$$
+
+What is $\rho(1)$?
+
+```{ojs}
+//| echo: false
+check158(0.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$1 - 0.7B + 0.1B^2 = (1 - 0.5B)(1 - 0.2B)$, and $u_t = (1 - 0.5B)w_t$. The common factor cancels, leaving
+
+$$X_t = 0.2 X_{t-1} + w_t.$$
+
+It is just an AR(1), with $\rho(1) = 0.2$. Before computing anything in an ARMA, we look for common factors.
+:::
+
+## Problem 3: two steps back
+
+In the ARMA(1,1) with $\phi = 0.5$ and $\theta = 0.4$, that is, $X_t = 0.5X_{t-1} + w_t + 0.4w_{t-1}$, what is $\rho(2)$?
+
+```{ojs}
+//| echo: false
+check158(0.5 * 0.9 * 1.2 / 1.56)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$\rho(1) = \frac{(\phi + \theta)(1 + \phi\theta)}{1 + 2\phi\theta + \theta^2} = \frac{0.9 \cdot 1.2}{1.56} \approx 0.692.$$
+
+From there on each step multiplies by $\phi$, so $\rho(2) = 0.5 \cdot 0.692 \approx 0.346$. In a plain AR(1) with the same $\phi$ it would be 0.25.
+:::
+
+## Problem 4: from the ACF to θ
+
+An MA(1) series has $\rho(1) = 0.4$. What is the **invertible** $\theta$?
+
+```{ojs}
+//| echo: false
+check158(0.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We solve $\frac{\theta}{1 + \theta^2} = 0.4$, that is, $0.4\theta^2 - \theta + 0.4 = 0$. The roots are $\theta = 2$ and $\theta = 0.5$, reciprocals of each other. The model with $|\theta| < 1$ is invertible, so $\theta = 0.5$.
+
+If we were given $\rho(1) = 0.6$, there would be no solution: in an MA(1) we always have $|\rho(1)| \le 0.5$.
+:::
+
+## Problem 5: where will it stop?
+
+In an ARIMA(1,1,0) with $\phi = 0.5$ the last two values are 100 and 104. What value does the forecast approach as the horizon grows?
+
+```{ojs}
+//| echo: false
+check158(108)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The last difference is 4. The forecasts of the next differences are $2, 1, 0.5, \dots$, so the forecasts of the series are $106, 107, 107.5, \dots$ The sum of the differences is a geometric series:
+
+$$104 + 4 \cdot \frac{0.5}{1 - 0.5} = 108.$$
+
+The forecast settles, but its uncertainty grows without limit.
+:::
+
+## Problem 6: the width of the interval
+
+In an ARIMA(0,1,1) with $\theta = -0.6$ and $\sigma = 2$, what is the **half-width** of the 95% prediction interval 5 steps ahead?
+
+```{ojs}
+//| echo: false
+check158(1.96 * Math.sqrt(6.56))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Each future shock $w$ enters the series in full when it happens. From the next step on, a share $1 + \theta = 0.4$ of it remains permanently. Of the 5 future shocks, the last counts with weight 1 and the other four with 0.4:
+
+$$V_5 = 4\,(1 + 4 \cdot 0.4^2) = 6.56.$$
+
+The half-width is $1.96\sqrt{6.56} \approx 5.02$. For a random walk with the same $\sigma$ it would be $1.96\sqrt{20} \approx 8.77$.
+:::
+
+## Problem 7: which one do we keep?
+
+For a stationary series with $n = 120$ we tried four models, all with a constant:
+
+| Model | $\ln L$ |
+|---|---|
+| AR(1) | −150.2 |
+| AR(2) | −147.9 |
+| ARMA(1,1) | −147.6 |
+| AR(3) | −147.1 |
+
+By how much is the AIC of the best model smaller than that of the AR(1)?
+
+```{ojs}
+//| echo: false
+check158(3.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We count the constant and the variance too, so $k = 3, 4, 4, 5$. The AIC values are $306.4$, $303.8$, $303.2$, $304.2$. The best is the ARMA(1,1), by $306.4 - 303.2 = 3.2$ units.
+
+With the BIC the penalty is $\ln 120 \approx 4.79$ per parameter and the values become $314.8$, $314.9$, $314.3$, $318.1$. The ARMA(1,1) stays first, but the AR(1) is now only 0.4 behind. With such differences a simple AR(1) is perfectly defensible, as long as it passes the diagnostic check.
+:::
+
+## Problem 8: does it pass?
+
+We fitted an ARMA(1,1) and from 200 residuals we found $r_1 = 0.05$, $r_2 = -0.10$, $r_3 = 0.12$, $r_4 = 0.15$. Compute the Ljung–Box $Q$ for $h = 4$. Is the model rejected at 5%?
+
+```{ojs}
+//| echo: false
+check158(200 * 202 * (0.0025 / 199 + 0.01 / 198 + 0.0144 / 197 + 0.0225 / 196))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$$Q = 200 \cdot 202 \left(\tfrac{0.0025}{199} + \tfrac{0.01}{198} + \tfrac{0.0144}{197} + \tfrac{0.0225}{196}\right) \approx 10.14.$$
+
+The degrees of freedom are $4 - 1 - 1 = 2$ and the critical value is 5.99. The model is rejected, although only $r_4$ exceeds the band $\pm 0.139$.
+
+With 4 degrees of freedom the critical value would be 9.49 and p would rise from 0.006 to 0.038. Here the conclusion would not change, but in borderline cases it does.
+:::
+
+## Practise some more
+
+::: {.ix-panel}
+::: {.ix-title}
+Problem generator
+:::
+
+```{ojs}
+//| echo: false
+viewof ty158 = Inputs.radio(new Map([["Autocorrelation", 0], ["Forecast", 1], ["Prediction interval", 2], ["AIC", 3]]), {value: 0, label: "Topic"})
+viewof ag158 = Inputs.button("New problem")
+```
+
+```{ojs}
+//| echo: false
+gen158 = {
+  const dec = ".", ty = ty158, f = (v, d = 2) => String(+v.toFixed(d)).replace("-", "−").replace(".", dec), sg = v => v < 0 ? " − " + f(-v) : " + " + f(v); let s = 61 + 7919 * ag158 + 104729 * ty;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  d3.range(20).forEach(() => U()); const pick = v => v[Math.floor(v.length * U())];
+  if (ty === 0) { const a = pick([0.3, 0.4, 0.5, 0.6, 0.7, 0.8]), b = pick([-0.9, -0.2, 0.2, 0.3, 0.5, 0.6]), r = (a + b) * (1 + a * b) / (1 + 2 * a * b + b * b); return {q: `Given the model Xₜ = ${f(a)} Xₜ₋₁ + wₜ${sg(b)} wₜ₋₁. What is ρ(1)?`, v: r, s: `ρ(1) = (φ + θ)(1 + φθ) / (1 + 2φθ + θ²) = ${f(r, 3)}`}; }
+  if (ty === 1) { const a = pick([0.2, 0.4, 0.5, 0.6, 0.8]), x1 = pick([50, 80, 100, 120]), d = pick([-10, -5, 5, 10, 20]), r = x1 + d + d * a + d * a * a; return {q: `In an ARIMA(1,1,0) without drift, φ = ${f(a)}. The last two values are ${x1} and ${x1 + d}. What is the two-step forecast?`, v: r, s: `Last difference and forecasts of the next two: ${f(d)}, ${f(d * a)}, ${f(d * a * a)}. ${x1 + d}${sg(d * a)}${sg(d * a * a)} = ${f(r, 3)}`}; }
+  if (ty === 2) { const b = pick([-0.8, -0.7, -0.5, -0.4, 0.3]), g = pick([1, 2, 3, 5]), h = pick([2, 3, 5, 10]), V = g * g * (1 + (h - 1) * (1 + b) ** 2), r = 1.96 * Math.sqrt(V); return {q: `In an ARIMA(0,1,1), θ = ${f(b)} and σ = ${g}. What is the half-width of the 95% prediction interval ${h} steps ahead?`, v: r, s: `V = σ²[1 + (h − 1)(1 + θ)²] = ${f(V, 3)}, 1${dec}96 · √V = ${f(r, 3)}`}; }
+  const n = pick([80, 100, 150, 200]), k = pick([2, 3]), l = -pick([140, 180, 210, 250]), g = pick([0.4, 0.8, 1.7, 2.6, 3.5]), r = 2 * g - 2; return {q: `A model with ${k} parameters has ln L = ${f(l)}. With one more parameter it becomes ${f(l + g)}. By how much does the AIC decrease? (negative if it increases)`, v: r, s: `2 · ${f(g)} − 2 = ${f(r)}. ${r > 0 ? "The new term is worth it." : "The new term is not worth it."}`};
+}
+```
+
+```{ojs}
+//| echo: false
+html`<div>${gen158.q}</div>`
+```
+
+```{ojs}
+//| echo: false
+check158(gen158.v)
+```
+
+```{ojs}
+//| echo: false
+viewof so158 = { gen158; return Inputs.toggle({label: "Show the solution", value: false}); }
+so158 ? html`<div class="ix-note">${gen158.s}</div>` : html`<div></div>`
+```
+:::
+
+## Check in R
+
+```{r}
+#| label: check-r
+# Problem 1
+round(1 / Mod(polyroot(c(1, -1.5, 0.5))), 2)
+# Problem 2
+round(1 / Re(polyroot(c(1, -0.7, 0.1))), 2)
+# Problem 3
+round(ARMAacf(ar = 0.5, ma = 0.4, lag.max = 2), 3)
+# Problem 6
+psi <- ARMAtoMA(ar = 1, ma = -0.6, lag.max = 4)
+round(1.96 * 2 * sqrt(1 + sum(psi^2)), 2)
+# Problem 8
+r <- c(0.05, -0.10, 0.12, 0.15)
+Q <- 200 * 202 * sum(r^2 / (200 - 1:4))
+round(c(Q = Q, p = 1 - pchisq(Q, 2)), 3)
+```
+
+In problems 1 and 2 R gives the coefficients of the factors: 1 and 0.5 in the first, 0.5 and 0.2 in the second.
+
+## Summary
+
+- We factorise first: $1 - B$ gives $d$, common factors go away.
+- Of the two solutions for $\theta$ we keep the invertible one.
+- In models with $d = 1$ we forecast the differences and add them up.
+- In the AIC we count all parameters, in the Ljung–Box degrees of freedom only $p$ and $q$.
+
+---
+
+**Next article:** *The general state-space model.*
