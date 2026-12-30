@@ -1,0 +1,239 @@
+---
+title: "Stationary distributions in continuous time"
+description: "What share of the time a continuous-time Markov chain spends in each state: the balance equations, the link with the embedded chain and birth-death processes."
+date: 2027-06-16
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [continuous-time stationary distribution, balance equations, generator matrix, birth-death process, embedded chain]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A machine passes through the states "good", "worn" and "out of order". In the long run, **what share of the time** is it out of order? And how often does it break down? In [discrete time](../stationary-distribution-markov-chains/index.qmd) the two questions have the same answer. In continuous time they do not.
+
+## The definition and the simple equation
+
+A distribution $\pi$ is **stationary** when, if we start from it, it never changes:
+
+$$\pi P(t) = \pi \quad \text{for every } t \ge 0.$$
+
+These are infinitely many equations, one for each $t$. The [generator](../continuous-time-markov-chains/index.qmd) turns them into one. Differentiating at $t = 0$, where $P'(0) = G$, we find
+
+$$\pi G = 0.$$
+
+And conversely: if $\pi G = 0$, then $(\pi P(t))' = \pi G P(t) = 0$, so $\pi P(t)$ stays constant and equal to $\pi P(0) = \pi$. (Here we assume finitely many states.)
+
+## Balance of flows
+
+Written for state $j$, the equation says
+
+$$\pi_j \lambda_j = \sum_{i \ne j} \pi_i\, g_{ij}.$$
+
+On the left is how often we **leave** $j$, on the right how often we **enter** it. In equilibrium the two are equal. That is why these are called **balance equations**.
+
+**Example.** For the machine the rates per day are: wear $1 \to 2$ at 0.3, service $2 \to 1$ at 0.2, breakdown $2 \to 3$ at 0.4 and repair $3 \to 1$ at 1. The balances for states 2 and 3 are
+
+$$0.6\,\pi_2 = 0.3\,\pi_1, \qquad \pi_3 = 0.4\,\pi_2.$$
+
+So $\pi_2 = 0.5\,\pi_1$ and $\pi_3 = 0.2\,\pi_1$. The three probabilities sum to 1, hence
+
+$$\pi = \left(\tfrac{10}{17},\ \tfrac{5}{17},\ \tfrac{2}{17}\right)$$
+
+$$\approx (0.588,\ 0.294,\ 0.118).$$
+
+The machine is out of order about 12% of the time.
+
+## Time or visits?
+
+The embedded chain counts **visits**. Its stationary distribution, let us write it $\nu$, is here $\nu = (\frac38, \frac38, \frac28)$: one visit in four is to state 3. But each visit there lasts only 1 day, while in state 1 it lasts $1/0.3 \approx 3.3$ days.
+
+To go from visits to time, we weight each visit by its mean duration:
+
+$$\pi_i = \frac{\nu_i/\lambda_i}{\sum_k \nu_k/\lambda_k}.$$
+
+## Do we always get there?
+
+In discrete time, [periodicity](../recurrent-transient-periodic-states/index.qmd) may prevent convergence. In continuous time this never happens: the holding times are random and "blur" every rhythm. If there are finitely many states and they all communicate, then
+
+$$\lim_{t \to \infty} p_{ij}(t) = \pi_j$$
+
+wherever we start, and $\pi_j$ is also the share of time spent in $j$. With infinitely many states there may be no stationary distribution: a queue may grow without limit.
+
+## Births and deaths
+
+Often the state is a **count** that changes by 1: it goes up from $n$ at rate $\lambda_n$ and down at rate $\mu_n$. (Here $\lambda_n$ is only the upward rate.) Then we cross from $n$ to $n+1$ as often as we cross back:
+
+$$\pi_n \lambda_n = \pi_{n+1}\,\mu_{n+1}.$$
+
+**Example.** A station has 3 chargers. Cars arrive as a Poisson process at a rate of 2 an hour, and each charge takes an exponential time with mean 1 hour. Whoever finds the station full leaves. With $n$ cars the departure rate is $n$, so
+
+$$\pi_1 = 2\pi_0, \quad \pi_2 = \tfrac{2}{2}\pi_1, \quad \pi_3 = \tfrac{2}{3}\pi_2.$$
+
+The proportions are $1 : 2 : 2 : \frac43$, with sum $\frac{19}{3}$. The station is full with probability $\pi_3 = \frac{4}{19} \approx `r fmm(4/19, 3)`$.
+
+::: {.ix-panel}
+::: {.ix-title}
+The charging station
+:::
+
+```{ojs}
+//| echo: false
+viewof la143 = Inputs.range([0.5, 6], {value: 2, step: 0.5, label: "Arrivals per hour"})
+viewof du143 = Inputs.range([0.25, 3], {value: 1, step: 0.25, label: "Mean charge (hours)"})
+viewof kk143 = Inputs.range([1, 8], {value: 3, step: 1, label: "Chargers"})
+viewof ag143 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la143, D = du143, C = kk143, R = L * D, E = 60000; let s = 19 + 7919 * ag143;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const w = [1]; for (let n = 1; n <= C; n++) w.push(w[n - 1] * R / n); const sw = d3.sum(w), pi = w.map(v => v / sw);
+  const time = new Array(C + 1).fill(0), jump = new Array(C + 1).fill(0); let n = 0, arr = 0, lost = 0;
+  for (let i = 0; i < E; i++) { const r = L + n / D; time[n] -= Math.log(U()) / r; if (U() * r < L) { arr++; if (n === C) lost++; else { n++; jump[n]++; } } else { n--; jump[n]++; } }
+  const st = d3.sum(time), sj = d3.sum(jump), tf = time.map(v => v / st), jf = jump.map(v => v / sj);
+  const W = 460, g = d3.create("svg").attr("viewBox", `0 0 ${W} 236`).style("width", "100%").style("max-width", "580px"), T = (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t), x = d3.scaleBand(d3.range(C + 1), [40, W - 14]).padding(0.22), y = d3.scaleLinear([0, d3.max([...pi, ...tf, ...jf]) * 1.08], [184, 14]), b = x.bandwidth() / 2;
+  g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 184).attr("y2", 184).attr("stroke", "#888"); y.ticks(4).forEach(t => T(35, y(t) + 5, String(t).replace(".", dec), "end"));
+  d3.range(C + 1).forEach(k => { [[tf[k], "#4e79a7", 0], [jf[k], "#c9d1da", b]].forEach(([v, c, o]) => g.append("rect").attr("x", x(k) + o).attr("y", y(v)).attr("width", b).attr("height", 184 - y(v)).attr("fill", c)); g.append("circle").attr("cx", x(k) + b / 2).attr("cy", y(pi[k])).attr("r", 4.5).attr("fill", "#e15759"); T(x(k) + b, 203, k); }); T((W + 26) / 2, 227, "cars at the station");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Mean number of cars</td><td>${f(R * (1 - pi[C]), 2)}</td></tr><tr><td>Share of time it is full (from π)</td><td><b>${f(pi[C])}</b></td></tr><tr><td>Share of cars that leave (simulation)</td><td>${f(lost / arr)}</td></tr>`;
+  return html`<div><div class="ix-note">Simulation. Blue: share of time. Grey: share of visits. Red dots: π from the equations.</div>${g.node()}${t}</div>`;
+}
+```
+:::
+
+The blue bars (time) follow the red dots. The grey ones (visits) do not. Notice the last two rows as well: because arrivals are Poisson, the share of cars that find the station full equals the share of time that it is full.
+
+## A check in R
+
+We solve $\pi G = 0$ together with the condition that the probabilities sum to 1, and simulate 50,000 visits.
+
+```{r}
+#| label: stationary-ctmc
+G <- rbind(c(-0.3,  0.3,  0.0),
+           c( 0.2, -0.6,  0.4),
+           c( 1.0,  0.0, -1.0))
+A <- rbind(t(G), 1)                # sum equal to 1
+round(qr.solve(A, c(0, 0, 0, 1)), 3)
+```
+
+```{r}
+#| label: time-shares
+set.seed(16)
+n <- 50000
+s <- numeric(n)
+s[1] <- 1
+rates <- pmax(G, 0)
+for (k in 2:n) {
+  s[k] <- sample(3, 1, prob = rates[s[k - 1], ])
+}
+stay <- rexp(n, -diag(G)[s])
+round(table(s) / n, 3)             # visits
+round(tapply(stay, s, sum) / sum(stay), 3)   # time
+```
+
+## Summary
+
+- $\pi$ is stationary when $\pi G = 0$ and $\sum_i \pi_i = 1$.
+- Each equation says: flow out equals flow in.
+- The share of time differs from the share of visits.
+- In birth-death processes $\pi_n\lambda_n = \pi_{n+1}\mu_{n+1}$ is enough.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz143 = [
+  {q: 'Which equation gives the stationary distribution?', opts: ['πG = 0', 'πG = π', 'Gπ = 1'], ans: 0, why: 'πP = π belongs to discrete time. For the generator the right-hand side is 0.'},
+  {q: 'Two states alternate, with mean stays of 1 and 9 hours. Half the visits are to the first. The share of time spent in it is:', opts: ['10%', '50%', '90%'], ans: 0, why: '1/(1 + 9).'},
+  {q: 'The embedded chain has period 2. Does P(t) converge?', opts: ['Yes, if the states are finitely many and communicate', 'No, it oscillates', 'Only for integer t'], ans: 0, why: 'There is no periodicity in continuous time.'},
+  {q: 'All the rates double. The stationary distribution:', opts: ['stays the same', 'doubles', 'becomes uniform'], ans: 0, why: 'If πG = 0, then π(2G) = 0 as well. Only the speed changes.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz143.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz143.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check143 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A machine works for 20 days on average until it breaks down and is repaired in 5 days on average (exponential times). What share of the time is it working? Answer with a decimal.
+
+```{ojs}
+//| echo: false
+check143(0.8)
+```
+
+**3.** A chain goes round the cycle A → B → C → A, with mean stays of 2, 3 and 5 hours. What is $\pi_C$?
+
+```{ojs}
+//| echo: false
+check143(0.5)
+```
+
+**4.** A station has 2 chargers. One car an hour arrives and a charge takes 1 hour on average. What is the probability that it is full?
+
+```{ojs}
+//| echo: false
+check143(0.2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $20/(20 + 5) = 0.8$.
+3. The visits are equal, so only the duration counts: $5/10 = 0.5$.
+4. Proportions $1 : 1 : \frac12$, so $\frac{1/2}{5/2} = 0.2$.
+:::
+
+---
+
+**Next article:** *The M/M/1 queue: how many customers are in the system.*

@@ -1305,6 +1305,26 @@ thumbs[["poisson-process"]] <- function() {
   lines(c(0, rep(t, each = 2), m), rep(0:9, each = 2), lwd = 8, col = col["blue"])
   segments(0, -1, m, -1, lwd = 6, col = ink); points(t, rep(-1, 9), pch = 19, cex = 3.2, col = col["red"])
 }
+thumbs[["merging-splitting-poisson-processes"]] <- function() {
+  blank(c(0, 10), c(-0.3, 4.3)); u <- c(0.4, 1.3, 2.6, 3.5); v <- c(0.9, 2.1, 3.1)
+  s <- seq(0, 1, 0.05); w <- 3 * s^2 - 2 * s^3
+  lines(c(0, 4 + 2.2 * s), c(4, 4 - 2 * w), lwd = 9, col = col["blue"]); lines(c(0, 4 + 2.2 * s), c(0, 2 * w), lwd = 9, col = col["orange"])
+  segments(6.2, 2, 10, 2, lwd = 9, col = ink)
+  points(u, rep(4, 4), pch = 19, cex = 4.6, col = col["blue"]); points(v, rep(0, 3), pch = 19, cex = 4.6, col = col["orange"])
+  points(c(6.8, 7.5, 8.1, 8.9, 9.6), rep(2, 5), pch = 19, cex = 4.6, col = col[c("blue", "orange", "blue", "blue", "orange")])
+}
+thumbs[["continuous-time-markov-chains"]] <- function() {
+  t <- c(0, 1.9, 3.1, 3.7, 5.6, 6.4, 8.2, 10); k <- c(1, 2, 3, 1, 2, 1, 2)
+  blank(c(-0.2, 10.2), c(0.5, 3.5)); cc <- col[c("blue", "orange", "red")]
+  for (i in 1:3) segments(0, i, 10, i, lwd = 3, lty = 3, col = grey(0.75))
+  for (i in 2:7) segments(t[i], k[i - 1], t[i], k[i], lwd = 5, col = grey(0.55))
+  for (i in 1:7) segments(t[i], k[i], t[i + 1], k[i], lwd = 16, col = cc[k[i]])
+}
+thumbs[["stationary-distribution-continuous-time"]] <- function() {
+  blank(c(-0.6, 10.6), c(-0.4, 4.4)); x <- c(1.6, 5.5, 9)
+  for (i in 1:2) { arrows(x[i] + 1.4, 2.7, x[i + 1] - 1.2, 2.7, lwd = 7, length = 0.22, col = ink); arrows(x[i + 1] - 1.2, 1.3, x[i] + 1.4, 1.3, lwd = 7, length = 0.22, col = grey(0.55)) }
+  points(x, rep(2, 3), pch = 19, cex = c(25, 21, 15), col = col[c("blue", "orange", "red")])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

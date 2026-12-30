@@ -1,0 +1,235 @@
+---
+title: "Συγχώνευση και διαίρεση διαδικασιών Poisson"
+description: "Δύο ανεξάρτητες ροές Poisson γίνονται μία, και μία χωρίζεται σε δύο ανεξάρτητες: η συγχώνευση, η τυχαία διαίρεση και ο αγώνας δρόμου ανάμεσα σε δύο ροές."
+date: 2027-06-11
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [συγχώνευση διαδικασιών Poisson, διαίρεση διαδικασίας Poisson, αραίωση, υπέρθεση, ανεξάρτητες διαδικασίες]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Σε μια πιάτσα φτάνουν ταξί από δύο εταιρείες: 4 την ώρα από την Α και 6 την ώρα από τη Β, ανεξάρτητα. Ο πελάτης που βιάζεται βλέπει μία μόνο ροή ταξί. Ο ιδιοκτήτης της Α βλέπει μόνο τα δικά του. Και οι δύο βλέπουν [διαδικασία Poisson](../poisson-process/index.qmd).
+
+## Συγχώνευση
+
+Έστω $N_1(t)$ και $N_2(t)$ **ανεξάρτητες** διαδικασίες Poisson με ρυθμούς $\lambda_1$ και $\lambda_2$. Τότε και η
+
+$$N(t) = N_1(t) + N_2(t)$$
+
+είναι διαδικασία Poisson, με ρυθμό $\lambda_1 + \lambda_2$.
+
+Ο λόγος είναι απλός. Σε διάστημα μήκους $h$ τα δύο πλήθη είναι ανεξάρτητα, $\text{Poisson}(\lambda_1 h)$ και $\text{Poisson}(\lambda_2 h)$, και [το άθροισμά τους είναι Poisson](../poisson-limit-sum/index.qmd). Οι προσαυξήσεις σε ξένα διαστήματα μένουν ανεξάρτητες, αφού ήταν και στις δύο ροές.
+
+**Παράδειγμα.** Στην πιάτσα φτάνουν συνολικά 10 ταξί την ώρα. Η πιθανότητα να μην έρθει κανένα σε 15 λεπτά είναι
+
+$$e^{-10 \cdot 0{,}25} = e^{-2{,}5} \approx `r fmm(exp(-2.5), 3)`.$$
+
+## Ποιος έρχεται πρώτος;
+
+Έστω $T_1$ και $T_2$ οι χρόνοι ως το πρώτο ταξί κάθε εταιρείας. Το πρώτο ταξί είναι της Α όταν $T_1 < T_2$. Με δέσμευση στην τιμή του $T_1$,
+
+$$P(T_1 < T_2) = \int_0^\infty \lambda_1 e^{-\lambda_1 t}\, e^{-\lambda_2 t}\,dt$$
+
+$$= \frac{\lambda_1}{\lambda_1 + \lambda_2}.$$
+
+Για τα ταξί είναι $\frac{4}{10} = 0{,}4$. Λόγω της [έλλειψης μνήμης](../memoryless-property/index.qmd), το ίδιο ισχύει για **κάθε** επόμενη άφιξη, ανεξάρτητα από τις προηγούμενες. Κάθε άφιξη είναι δηλαδή μια ρίψη νομίσματος: Α με πιθανότητα 0,4 και Β με πιθανότητα 0,6.
+
+## Ο αγώνας δρόμου
+
+Ποια είναι η πιθανότητα να έρθουν **2 ταξί της Α πριν έρθουν 3 της Β**; Μοιάζει να θέλει διπλό ολοκλήρωμα. Αρκούν όμως τα νομίσματα.
+
+Κοιτάμε τις πρώτες $2 + 3 - 1 = 4$ αφίξεις. Αν οι 2 τουλάχιστον είναι της Α, τότε της Β είναι το πολύ 2, άρα η Α πρόλαβε. Αν της Α είναι το πολύ 1, της Β είναι τουλάχιστον 3, άρα πρόλαβε η Β. Με $X \sim B(4;\ 0{,}4)$,
+
+$$P(X \ge 2) = 1 - 0{,}6^4 - 4 \cdot 0{,}4 \cdot 0{,}6^3$$
+
+$$\approx `r fmm(1 - pbinom(1, 4, 0.4), 3)`.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Δύο ροές σε αγώνα
+:::
+
+```{ojs}
+//| echo: false
+viewof ra141 = Inputs.range([0.5, 5], {value: 2, step: 0.5, label: "Ρυθμός της Α"})
+viewof rb141 = Inputs.range([0.5, 5], {value: 3, step: 0.5, label: "Ρυθμός της Β"})
+viewof na141 = Inputs.range([1, 6], {value: 2, step: 1, label: "Η Α χρειάζεται"})
+viewof nb141 = Inputs.range([1, 6], {value: 3, step: 1, label: "Η Β χρειάζεται"})
+viewof ag141 = Inputs.button("Νέες ροές")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), A = ra141, B = rb141, m = na141, k = nb141, H0 = 5, K = 20000, p = A / (A + B); let s = 41 + 7919 * ag141;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const path = L => { const v = []; let t = 0; for (;;) { t -= Math.log(U()) / L; if (t > H0) return v; v.push(t); } }, a = path(A), b = path(B);
+  const erl = (n, L) => { let t = 0; for (let i = 0; i < n; i++) t -= Math.log(U()) / L; return t; }; let win = 0; for (let i = 0; i < K; i++) if (erl(m, A) < erl(k, B)) win++;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(172), T = tx(g), x = d3.scaleLinear([0, H0], [66, W - 14]), CA = "#4e79a7", CB = "#f28e2b";
+  [["A", 24], ["B", 64], ["A + B", 104]].forEach(([l, y]) => { T(54, y + 5, l, "end"); g.append("line").attr("x1", x(0)).attr("x2", x(H0)).attr("y1", y).attr("y2", y).attr("stroke", "#aaa"); });
+  [[a, CA, 24], [b, CB, 64]].forEach(([v, c, y]) => v.forEach(t => [y, 104].forEach(h => g.append("circle").attr("cx", x(t)).attr("cy", h).attr("r", 5).attr("fill", c).attr("opacity", 0.85))));
+  d3.range(H0 + 1).forEach(t => T(x(t), 138, t)); T((x(0) + x(H0)) / 2, 162, "χρόνος");
+  const n = m + k - 1, pr = [Math.pow(1 - p, n)]; for (let i = 1; i <= n; i++) pr.push(pr[i - 1] * (n - i + 1) / i * p / (1 - p)); const P = d3.sum(pr.slice(m));
+  const g2 = svg(196), T2 = tx(g2), x2 = d3.scaleBand(d3.range(n + 1), [40, W - 14]).padding(0.2), y2 = d3.scaleLinear([0, d3.max(pr) * 1.08], [152, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 152).attr("y2", 152).attr("stroke", "#888"); y2.ticks(4).forEach(t => T2(35, y2(t) + 5, String(t).replace(".", dec), "end")); pr.forEach((v, i) => { g2.append("rect").attr("x", x2(i)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 152 - y2(v)).attr("fill", i >= m ? CA : "#c9d1da"); T2(x2(i) + x2.bandwidth() / 2, 170, i); }); T2((W + 26) / 2, 191, `αφίξεις της Α στις πρώτες ${n} `);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Ρυθμός της συγχωνευμένης ροής</td><td>${f(A + B, 1)}</td></tr><tr><td>Πιθανότητα μια άφιξη να είναι της Α</td><td>${f(p)}</td></tr><tr><td>Πιθανότητα να νικήσει η Α</td><td><b>${f(P)}</b></td></tr><tr><td>Το ίδιο, σε 20.000 προσομοιώσεις</td><td>${f(win / K)}</td></tr>`;
+  return html`<div><div class="ix-note">Δύο ανεξάρτητες ροές και η συγχώνευσή τους. Μπλε: Α. Πορτοκαλί: Β.</div>${g.node()}<div class="ix-note">Πόσες από τις πρώτες αφίξεις είναι της Α; Μπλε στήλες: νικά η Α.</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+Διπλασιάστε και τους δύο ρυθμούς: τα γεγονότα πυκνώνουν, αλλά η πιθανότητα νίκης δεν αλλάζει. Εξαρτάται μόνο από τον **λόγο** των ρυθμών.
+
+## Διαίρεση
+
+Τώρα αντίστροφα. Σε διαδικασία Poisson με ρυθμό $\lambda$, κάθε γεγονός παίρνει την ετικέτα 1 με πιθανότητα $p$ και την ετικέτα 2 με πιθανότητα $1 - p$, ανεξάρτητα από όλα τα άλλα. Τότε οι $N_1(t)$ και $N_2(t)$ είναι
+
+- διαδικασίες Poisson με ρυθμούς $\lambda p$ και $\lambda(1 - p)$,
+- **ανεξάρτητες** μεταξύ τους.
+
+Για την απόδειξη, έστω $m = \lambda t$. Για να έχουμε $i$ γεγονότα τύπου 1 και $j$ τύπου 2, πρέπει να γίνουν $i + j$ συνολικά και τα $i$ να πάρουν την ετικέτα 1:
+
+$$e^{-m}\frac{m^{i+j}}{(i+j)!} \cdot \binom{i+j}{i} p^i (1-p)^j$$
+
+$$= e^{-mp}\frac{(mp)^i}{i!} \cdot e^{-m(1-p)}\frac{(m(1-p))^j}{j!}.$$
+
+Η από κοινού πιθανότητα χωρίζεται σε γινόμενο δύο πιθανοτήτων Poisson.
+
+## Πώς γίνεται να είναι ανεξάρτητες;
+
+Τα δύο πλήθη αθροίζουν στο $N(t)$. Δεν θα έπρεπε, όταν το ένα είναι μεγάλο, το άλλο να είναι μικρό;
+
+Αυτό ισχύει όταν το σύνολο είναι **γνωστό**. Εδώ όμως το σύνολο είναι τυχαίο. Ένα μεγάλο $N_1$ αφήνει λιγότερα για το $N_2$, αλλά είναι και ένδειξη ότι ήρθαν πολλοί συνολικά. Στην κατανομή Poisson οι δύο επιδράσεις εξουδετερώνονται ακριβώς. Ο [τύπος της ολικής διακύμανσης](../law-of-total-variance-random-sums/index.qmd), στη μορφή του για τη συνδιακύμανση, το δείχνει:
+
+$$\operatorname{Cov}(N_1, N_2)$$
+
+$$= p(1-p)\,\bigl(\operatorname{Var}(N) - E(N)\bigr)$$
+
+και στην Poisson είναι $E(N) = \operatorname{Var}(N)$, άρα η συνδιακύμανση είναι 0.
+
+## Έλεγχος σε R
+
+Χωρίζουμε με $p = 0{,}3$ πρώτα ένα πλήθος Poisson με μέση τιμή 8 και μετά ένα πλήθος που είναι πάντα 8.
+
+```{r}
+#| label: poisson-splitting
+set.seed(11)
+moments <- function(n) {
+  x <- rbinom(length(n), n, 0.3)
+  c(mean = mean(x), var = var(x), cor = cor(x, n - x))
+}
+round(moments(rpois(1e5, 8)), 2)     # τυχαίο σύνολο
+round(moments(rep(8, 1e5)), 2)       # σταθερό σύνολο
+```
+
+Στην πρώτη περίπτωση η μέση τιμή και η διακύμανση συμπίπτουν (Poisson με μέση τιμή $2{,}4$) και η συσχέτιση είναι μηδέν. Στη δεύτερη η συσχέτιση είναι $-1$.
+
+**Προσοχή:** η ετικέτα πρέπει να μπαίνει τυχαία. Αν στέλνουμε τους πελάτες **εναλλάξ** σε δύο ταμεία, κάθε ταμείο δέχεται έναν στους δύο, αλλά όχι διαδικασία Poisson: ο χρόνος ανάμεσα σε δύο αφίξεις του είναι άθροισμα δύο εκθετικών.
+
+## Σύνοψη
+
+- Συγχώνευση ανεξάρτητων διαδικασιών Poisson: οι ρυθμοί προστίθενται.
+- Κάθε άφιξη προέρχεται από την πρώτη ροή με πιθανότητα $\lambda_1/(\lambda_1 + \lambda_2)$.
+- Τυχαία διαίρεση: ρυθμοί $\lambda p$ και $\lambda(1-p)$, και ανεξάρτητες ροές.
+- Οι «αγώνες δρόμου» γίνονται διωνυμικές πιθανότητες.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz141 = [
+  {q: 'Σε μία ώρα ήρθαν ασυνήθιστα πολλά ταξί της Α. Για τα ταξί της Β την ίδια ώρα περιμένουμε:', opts: ['όσα και πριν', 'λιγότερα', 'περισσότερα'], ans: 0, why: 'Οι δύο ροές είναι ανεξάρτητες.'},
+  {q: 'Οι πελάτες μοιράζονται εναλλάξ σε δύο ταμεία. Κάθε ταμείο δέχεται διαδικασία Poisson;', opts: ['Όχι', 'Ναι, με ρυθμό λ/2', 'Μόνο το πρώτο'], ans: 0, why: 'Οι ενδιάμεσοι χρόνοι είναι άθροισμα δύο εκθετικών, όχι εκθετικοί.'},
+  {q: 'Διπλασιάζονται και οι δύο ρυθμοί. Η πιθανότητα να έρθει πρώτο ταξί της Α:', opts: ['μένει ίδια', 'διπλασιάζεται', 'μειώνεται στο μισό'], ans: 0, why: 'Εξαρτάται μόνο από τον λόγο των ρυθμών.'},
+  {q: 'Για να έρθουν 3 της Α πριν από 2 της Β, πόσες πρώτες αφίξεις αρκεί να κοιτάξουμε;', opts: ['4', '5', '3'], ans: 0, why: '3 + 2 − 1 = 4.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz141.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz141.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check141 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Λαμβάνετε μηνύματα από τη δουλειά με ρυθμό 3 την ώρα και από φίλους με ρυθμό 5 την ώρα, ανεξάρτητα. Πόση είναι η πιθανότητα να μην έρθει κανένα μήνυμα σε 15 λεπτά;
+
+```{ojs}
+//| echo: false
+check141(Math.exp(-2))
+```
+
+**3.** Πόση είναι η πιθανότητα το επόμενο μήνυμα να είναι από τη δουλειά;
+
+```{ojs}
+//| echo: false
+check141(0.375)
+```
+
+**4.** Ένα ηλεκτρονικό κατάστημα έχει 120 επισκέπτες την ώρα και αγοράζει το 5%, ανεξάρτητα ο ένας από τον άλλο. Πόση είναι η πιθανότητα να γίνει τουλάχιστον μία αγορά σε μισή ώρα;
+
+```{ojs}
+//| echo: false
+check141(1 - Math.exp(-3))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Συνολικός ρυθμός 8 την ώρα: $e^{-8 \cdot 0{,}25} = e^{-2} \approx 0{,}135$.
+3. $3/8 = 0{,}375$.
+4. Οι αγορές είναι Poisson με ρυθμό $120 \cdot 0{,}05 = 6$ την ώρα, άρα $1 - e^{-3} \approx 0{,}950$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Αλυσίδες Markov συνεχούς χρόνου: γεννήτορας και εξισώσεις Kolmogorov.*
