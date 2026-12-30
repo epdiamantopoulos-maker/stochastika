@@ -1,0 +1,240 @@
+---
+title: "ARMA and ARIMA models"
+description: "Autoregression, moving average and differencing in one model: the backshift operator B, the ACF of the ARMA(1,1), cancelling common factors and exponential smoothing as ARIMA(0,1,1)."
+date: 2027-08-25
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [ARMA, ARIMA, backshift operator, common roots, exponential smoothing, differencing, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We have models that remember old **values** ([AR](../autoregressive-models-ar/index.qmd)) and models that remember old **shocks** ([MA](../moving-average-models-ma/index.qmd)). We also have differencing, which removes the trend. ARIMA is simply all three together.
+
+## The ARMA(p, q)
+
+$$X_t = c + \sum_{i=1}^{p} \phi_i X_{t-i} + \sum_{j=0}^{q} \theta_j w_{t-j},$$
+
+with $\theta_0 = 1$. Why mix the two? For **economy**. A series that would need an AR with 8 coefficients is often described equally well by an ARMA(1,1) with two.
+
+## The backshift operator
+
+The formulas become simpler with the **backshift operator** $B$, which moves the series one step back: $BX_t = X_{t-1}$, $B^2X_t = X_{t-2}$. The difference is written $\Delta X_t = (1 - B)X_t$, and the ARMA (with $c = 0$)
+
+$$\phi(B)X_t = \theta(B)w_t,$$
+
+with the familiar polynomials $\phi(z) = 1 - \phi_1 z - \cdots$ and $\theta(z) = 1 + \theta_1 z + \cdots$
+
+The conditions are shared out: the **AR part** decides on stationarity (roots of $\phi(z)$ outside the unit circle) and the **MA part** on invertibility (the same for $\theta(z)$).
+
+## The ACF of the ARMA(1,1)
+
+For $X_t = \phi X_{t-1} + w_t + \theta w_{t-1}$ we get
+
+$$\rho(1) = \frac{(\phi + \theta)(1 + \phi\theta)}{1 + 2\phi\theta + \theta^2},$$
+
+$$\rho(h) = \phi\,\rho(h-1), \quad h \ge 2.$$
+
+The MA part sets the first value, and from there on the ACF fades exponentially, as in the AR(1).
+
+## When the two parts cancel out
+
+Look at the numerator: if $\theta = -\phi$, then $\rho(1) = 0$ and all the others vanish with it. Indeed, the equation becomes
+
+$$(1 - \phi B)X_t = (1 - \phi B)w_t,$$
+
+and the common factor cancels: $X_t = w_t$. The "ARMA(1,1)" was white noise in disguise. When a fitted model gives $\hat\theta \approx -\hat\phi$, it is usually a sign that we have put in **more terms** than needed.
+
+## The ARIMA(p, d, q)
+
+The series $X_t$ is **ARIMA(p, d, q)** when after $d$ differences it becomes a stationary ARMA(p, q):
+
+$$\phi(B)(1 - B)^d X_t = c + \theta(B)w_t.$$
+
+The I stands for *integrated*: to obtain $X_t$, we sum the stationary series $d$ times. Familiar special cases:
+
+| Model | What it is |
+|---|---|
+| ARIMA(0,0,0) | white noise |
+| ARIMA(0,1,0) | [random walk](../white-noise-random-walk/index.qmd) |
+| ARIMA(1,0,0) | AR(1) |
+| ARIMA(0,1,1) | exponential smoothing |
+
+In practice $d > 2$ is almost never needed. The constant $c$ changes its role: with $d = 0$ it sets the level, with $d = 1$ the **drift**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Summing a stationary series
+:::
+
+```{ojs}
+//| echo: false
+viewof ph151 = Inputs.range([-0.95, 0.95], {value: 0.7, step: 0.05, label: "φ"})
+viewof te151 = Inputs.range([-0.95, 0.95], {value: 0.4, step: 0.05, label: "θ"})
+viewof dd151 = Inputs.radio([0, 1, 2], {value: 1, label: "d"})
+viewof ag151 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", p = ph151, q = te151, d = dd151, n = 200; let s = 71 + 7919 * ag151;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  let u = [], x0 = 0, w0 = 0; for (let i = -200; i < n; i++) { const w = Z(); x0 = p * x0 + w + q * w0; w0 = w; if (i >= 0) u.push(x0); }
+  const cum = v => { let c = 0; return v.map(t => c += t); }, x = d === 0 ? u : d === 1 ? cum(u) : cum(cum(u)), r1 = (p + q) * (1 + p * q) / (1 + 2 * p * q + q * q), th = [1, ...d3.range(20).map(k => r1 * p ** k)];
+  const out = html`<div><div class="ix-note">One series from ARIMA(1, ${d}, 1)</div>${drawTs(x, "t", 186, 1).node()}</div>`; if (d) out.append(html`<div class="ix-note">The ACF of the series itself</div>`, drawAcf(acf(x, 20), n, null, "lag h", 160).node());
+  out.append(html`<div class="ix-note">${d === 0 ? "The ACF of the series." : d === 1 ? "The ACF of the differences." : "The ACF of the second differences."} Dots: the ARMA(1,1) theory.</div>`, drawAcf(acf(u, 20), n, th, "lag h", 170).node()); if (Math.abs(p + q) < 1e-9 && p) out.append(html`<div class="ix-note"><b>θ = −φ: the two factors cancel and white noise remains.</b></div>`); return out;
+}
+```
+:::
+
+Change $d$ from 0 to 1 and to 2: the series becomes smoother and smoother, while its ACF says only that it is not stationary. The information about $\phi$ and $\theta$ shows in the **differences**. Try $\theta = -\phi$ as well.
+
+## An old tool with a new name
+
+In the ARIMA(0,1,1) we have $X_{t+1} = X_t + w_{t+1} + \theta w_t$. The forecast for tomorrow, $F_{t+1}$, leaves out the unknown $w_{t+1}$, and $w_t$ is today's forecast error $X_t - F_t$. So
+
+$$F_{t+1} = F_t + (1 + \theta)(X_t - F_t).$$
+
+We correct the previous forecast by a fraction of its error. This is **simple exponential smoothing**, used in business since the 1950s.
+
+## An example in R: the Nile
+
+The series `Nile` gives the annual flow of the Nile at Aswan, 1871–1970.
+
+```{r}
+#| label: nile-arima
+#| fig-width: 7
+#| fig-height: 3.6
+fit <- arima(Nile, order = c(0, 1, 1))
+round(c(coef(fit), se = sqrt(fit$var.coef[1])), 3)
+theta <- coef(fit)
+smooth <- numeric(100)
+smooth[1] <- Nile[1]
+for (t in 2:100) {                     # smoothing
+  error <- Nile[t] - smooth[t - 1]
+  smooth[t] <- smooth[t - 1] + (1 + theta) * error
+}
+plot(Nile, col = "grey50", xlab = "",
+     ylab = "flow (10^8 m^3)")
+lines(1871:1970, smooth, col = "#e15759", lwd = 3)
+# forecast for 1971
+round(c(arima = predict(fit, 1)$pred,
+        smooth = smooth[100]), 1)
+```
+
+The estimate $\hat\theta$ is about $-0.73$, so each year we correct by 27% of the error. The two forecasts coincide, since they come from the same model. The plot also shows something no ARIMA knows: around 1898 the level **dropped abruptly**. The smoothing follows it with a delay of a few years.
+
+## Summary
+
+- ARMA(p, q): AR and MA together, for fewer parameters.
+- Stationarity from $\phi(z)$, invertibility from $\theta(z)$. Common factors cancel.
+- ARIMA(p, d, q): ARMA(p, q) after $d$ differences.
+- The ARIMA(0,1,1) is simple exponential smoothing, with weight $1 + \theta$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz151 = [
+  {q: 'A program fits an ARMA(1,1) with φ = 0.82 and θ = −0.80. What do you suspect?', opts: ['that the two terms almost cancel', 'that the series has a very strong memory', 'that the series is not stationary'], ans: 0, why: '(1 − 0.82B) and (1 − 0.80B) are almost the same factor.'},
+  {q: 'The random walk with drift is:', opts: ['ARIMA(0,1,0) with a constant', 'ARIMA(1,0,0) with a constant', 'ARIMA(0,0,1)'], ans: 0, why: 'Its differences are a constant plus white noise.'},
+  {q: 'The series (1 − B)²Xₜ equals:', opts: ['Xₜ − 2Xₜ₋₁ + Xₜ₋₂', 'Xₜ − Xₜ₋₂', 'Xₜ + Xₜ₋₂'], ans: 0, why: 'Expand (1 − B)². Xₜ − Xₜ₋₂ is a lag-2 difference.'},
+  {q: 'Which part of an ARMA decides whether it is stationary?', opts: ['the AR part', 'the MA part', 'both equally'], ans: 0, why: 'An MA is always stationary.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz151.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz151.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check151 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For the ARMA(1,1) with $\phi = 0.6$ and $\theta = 0.4$:
+
+**2.** What is $\rho(1)$?
+
+```{ojs}
+//| echo: false
+check151(1.24 / 1.64)
+```
+
+**3.** What is $\rho(3)$?
+
+```{ojs}
+//| echo: false
+check151(0.36 * 1.24 / 1.64)
+```
+
+**4.** In an ARIMA(0,1,1) with $\theta = -0.7$ the forecast for today was 100, and the value that came is 110. What is the forecast for tomorrow?
+
+```{ojs}
+//| echo: false
+check151(103)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\frac{1 \cdot 1.24}{1 + 0.48 + 0.16} = \frac{1.24}{1.64} \approx 0.756$.
+3. $0.6^2 \cdot 0.756 \approx 0.272$.
+4. $100 + 0.3 \cdot 10 = 103$.
+:::
+
+---
+
+**Next article:** *Estimating time-series parameters by least squares.*

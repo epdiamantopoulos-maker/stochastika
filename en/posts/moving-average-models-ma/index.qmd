@@ -1,0 +1,236 @@
+---
+title: "Moving-average models MA(q)"
+description: "When a shock affects the series for a while and is then completely forgotten: the MA(1), the MA(q), the ACF that cuts off and invertibility."
+date: 2027-08-23
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [moving-average model, MA(1), MA(q), ACF, invertibility, overdifferencing]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A strike at the port leaves the shelves half empty this week and the next. In the third week everything is as before. In [autoregressive models](../autoregressive-models-ar/index.qmd) every shock fades little by little but never becomes zero. Here we want a memory that **ends**.
+
+## The MA(1)
+
+The **moving-average model of order one** is
+
+$$X_t = \mu + w_t + \theta w_{t-1},$$
+
+where $w_t$ is [white noise](../white-noise-random-walk/index.qmd) with variance $\sigma^2$. Today's shock counts in full, yesterday's by $\theta$, and older ones not at all.
+
+Since the $w_t$ are [uncorrelated](../covariance/index.qmd),
+
+$$E(X_t) = \mu, \quad \operatorname{Var}(X_t) = \sigma^2(1 + \theta^2).$$
+
+$X_t$ and $X_{t-1}$ share only $w_{t-1}$, with coefficients $\theta$ and 1. So $\gamma(1) = \theta\sigma^2$ and
+
+$$\rho(1) = \frac{\theta}{1 + \theta^2},$$
+
+while $\rho(h) = 0$ for every $h \ge 2$.
+
+None of this depends on $t$: an MA is **always** [stationary](../time-series-stationarity-autocorrelation/index.qmd), for any $\theta$.
+
+## The MA(q)
+
+With $q$ previous shocks and $\theta_0 = 1$,
+
+$$X_t = \mu + \sum_{i=0}^{q} \theta_i w_{t-i}.$$
+
+Two values more than $q$ steps apart share no shock, so they are uncorrelated. The ACF **cuts off** after lag $q$. For $h \le q$
+
+$$\rho(h) = \frac{\sum_{i=0}^{q-h} \theta_i \theta_{i+h}}{\sum_{i=0}^{q} \theta_i^2}.$$
+
+This is the first diagnostic clue we acquire: an ACF that fades gradually suggests an AR, an ACF that cuts off sharply suggests an MA.
+
+::: {.ix-panel}
+::: {.ix-title}
+A memory that ends
+:::
+
+```{ojs}
+//| echo: false
+viewof t1150 = Inputs.range([-2, 2], {value: 0.8, step: 0.05, label: "θ₁"})
+viewof t2150 = Inputs.range([-2, 2], {value: 0, step: 0.05, label: "θ₂"})
+viewof ag150 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", a = t1150, b = t2150, n = 200, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 53 + 7919 * ag150;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const w = d3.range(n + 2).map(Z), x = d3.range(n).map(i => w[i + 2] + a * w[i + 1] + b * w[i]), v = 1 + a * a + b * b, th = [1, (a + a * b) / v, b / v, ...new Array(18).fill(0)];
+  // αντιστρέψιμο: ρίζες της 1 + θ₁z + θ₂z² έξω από τον μοναδιαίο κύκλο
+  const inv = a + b > -1 + 1e-9 && b - a > -1 + 1e-9 && Math.abs(b) < 1 - 1e-9, t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Variance</td><td>${f(v, 2)}</td></tr><tr><td>ρ(1)</td><td><b>${f(th[1])}</b></td></tr><tr><td>ρ(2)</td><td><b>${f(th[2])}</b></td></tr><tr><td>Invertible?</td><td>${inv ? "yes" : "no"}</td></tr>`;
+  return html`<div><div class="ix-note">A series of 200 values, with σ = 1.</div>${drawTs(x, "t", 186, 1).node()}<div class="ix-note">The ACF. Bars: from the series. Dots: theory.</div>${drawAcf(acf(x, 20), n, th, "lag h").node()}${t}</div>`;
+}
+```
+:::
+
+Set $\theta_1 = 0.5$ and then $\theta_1 = 2$, with $\theta_2 = 0$. The value of $\rho(1)$ is the same! However hard you look, with $\theta_2 = 0$ it will never exceed 0.5.
+
+## The twin models
+
+If we replace $\theta$ by $1/\theta$, $\rho(1)$ does not change:
+
+$$\frac{1/\theta}{1 + 1/\theta^2} = \frac{\theta}{\theta^2 + 1}.$$
+
+With a suitable $\sigma$ the variance coincides too. So two different models have **exactly** the same mean, variance and ACF. Which one should we choose?
+
+We solve for the shock, with $\mu = 0$: $w_t = X_t - \theta w_{t-1}$. Substituting backwards,
+
+$$w_t = X_t - \theta X_{t-1} + \theta^2 X_{t-2} - \cdots$$
+
+This makes sense only if $|\theta| < 1$. Then the shocks can be computed from the observations, and the model is called **invertible**. Of the two twins we always keep the invertible one. In general we require all the roots of
+
+$$\theta(z) = 1 + \theta_1 z + \cdots + \theta_q z^q$$
+
+to have modulus greater than 1.
+
+Mind the **signs**. Some books write $X_t = w_t - \theta w_{t-1}$. Here we follow R's convention, with $+\theta$.
+
+## A check in R
+
+We generate one series with $\theta = 5$, $\sigma = 1$ and one with $\theta = 0.2$, $\sigma = 5$. Can R tell them apart?
+
+```{r}
+#| label: ma-twins
+set.seed(3)
+n <- 500
+x <- arima.sim(list(ma = 5), n, sd = 1)   # θ = 5, σ = 1
+y <- arima.sim(list(ma = 0.2), n, sd = 5) # θ = 0.2, σ = 5
+r1 <- function(v) acf(v, 1, plot = FALSE)$acf[2]
+fit <- function(v) {
+  m <- arima(v, order = c(0, 0, 1))
+  c(r1 = r1(v), theta = unname(coef(m)[1]),
+    sigma = sqrt(m$sigma2))
+}
+round(rbind(x = fit(x), y = fit(y)), 2)
+```
+
+In both it finds $\theta$ close to 0.2 and $\sigma$ close to 5. It is not a mistake: the data contain no information that separates the twins, and R returns the invertible one.
+
+## When we take differences for no reason
+
+Let $X_t = c + bt + w_t$: a straight line and white noise. If we take differences,
+
+$$\Delta X_t = b + w_t - w_{t-1}.$$
+
+We have made an MA(1) with $\theta = -1$, exactly on the edge of invertibility, and $\rho(1) = -0.5$. Differencing removed the trend but added dependence that was not there. This is called **overdifferencing**. When you see $r_1$ close to $-0.5$ after differencing, you may have taken one difference too many.
+
+## And the moving average we know?
+
+The name is confusing. The "7-day moving average" is a way of **smoothing** observations. The MA model describes how the observations are **generated** from shocks we do not see. The two meet at one point: the 7-term moving average of white noise is an MA(6) series, so it shows "patterns" where there is nothing.
+
+## Summary
+
+- MA(q): a constant plus a linear combination of the current and the $q$ previous shocks.
+- It is always stationary, and its ACF cuts off after lag $q$.
+- In the MA(1), $\rho(1) = \theta/(1 + \theta^2)$, with $|\rho(1)| \le 0.5$.
+- Among models with the same ACF we choose the invertible one.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz150 = [
+  {q: 'The ACF of a long series is 0.45 at lag 1, 0.30 at lag 2 and practically 0 from there on. First thought:', opts: ['MA(2)', 'AR(1)', 'random walk'], ans: 0, why: 'It cuts off after lag 2.'},
+  {q: 'Can an MA(1) have ρ(1) = 0.7?', opts: ['No, the maximum is 0.5', 'Yes, with θ = 0.7', 'Yes, with θ large enough'], ans: 0, why: 'θ/(1 + θ²) has maximum 1/2, at θ = 1.'},
+  {q: 'For which values of θ is the MA(1) stationary?', opts: ['for all', 'only for |θ| < 1', 'only for θ > 0'], ans: 0, why: '|θ| < 1 concerns invertibility, not stationarity.'},
+  {q: 'A series has r₁ ≈ −0.5 after differencing, while before it was a straight line with noise. What happened?', opts: ['overdifferencing', 'one more difference is needed', 'the series is a random walk'], ans: 0, why: 'Differencing created an MA(1) with θ = −1.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz150.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz150.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check150 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** What is $\rho(1)$ of an MA(1) with $\theta = 0.5$?
+
+```{ojs}
+//| echo: false
+check150(0.4)
+```
+
+**3.** What is the variance of $X_t = w_t + 0.6w_{t-1} - 0.3w_{t-2}$, when $\sigma^2 = 4$?
+
+```{ojs}
+//| echo: false
+check150(5.8)
+```
+
+**4.** An MA(1) has $\rho(1) = 0.3$. What is the **invertible** $\theta$?
+
+```{ojs}
+//| echo: false
+check150(1 / 3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $0.5/1.25 = 0.4$.
+3. $4(1 + 0.36 + 0.09) = 5.8$.
+4. $0.3\theta^2 - \theta + 0.3 = 0$ has solutions $\frac13$ and 3. We keep $\frac13$.
+:::
+
+---
+
+**Next article:** *ARMA and ARIMA models.*

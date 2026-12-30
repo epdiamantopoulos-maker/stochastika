@@ -1355,6 +1355,22 @@ thumbs[["autoregressive-models-ar"]] <- function() {
   s <- seq(-2, 2, 0.05); polygon(c(s, 2, -2), c(-s^2 / 4, -1, -1), border = NA, col = a(col["blue"], 0.75))
   polygon(c(-2, 2, 0), c(-1, -1, 1), border = ink, lwd = 7); points(1.3, -0.7, pch = 19, cex = 6, col = col["orange"])
 }
+thumbs[["moving-average-models-ma"]] <- function() {
+  blank(c(-0.7, 8.7), c(-0.15, 1.05)); r <- c(1, 0.62, 0.34, 0, 0, 0, 0, 0, 0)
+  segments(-0.6, 0, 8.6, 0, lwd = 6, col = ink)
+  for (i in 1:9) if (r[i] > 0) rect(i - 1.32, 0, i - 0.68, r[i], border = NA, col = if (i == 1) col["blue"] else col["orange"]) else points(i - 1, 0, pch = 19, cex = 3.4, col = col["blue"])
+  segments(2.6, -0.1, 2.6, 0.95, lwd = 6, lty = 2, col = col["red"])
+}
+thumbs[["arma-arima-models"]] <- function() {
+  set.seed(9); u <- as.numeric(arima.sim(list(ar = 0.7, ma = 0.4), 120)); x <- cumsum(u)
+  s <- function(v, a, b) a + (b - a) * (v - min(v)) / diff(range(v))
+  blank(c(0, 121), c(0, 10)); lines(1:120, s(x, 4.6, 9.8), lwd = 10, col = col["blue"]); lines(1:120, s(u, 0.2, 3.4), lwd = 6, col = col["orange"])
+}
+thumbs[["time-series-least-squares"]] <- function() {
+  s <- seq(-1, 1, 0.02); blank(c(-1.05, 1.05), c(-0.05, 1.1)); y <- 0.12 + 0.62 * (s - 0.3)^2
+  lines(s, y, lwd = 11, col = col["blue"]); segments(0.3, 0, 0.3, 0.12, lwd = 6, lty = 2, col = col["red"]); points(0.3, 0.12, pch = 19, cex = 6, col = col["red"])
+  points(-0.65, 0.12 + 0.62 * 0.95^2, pch = 19, cex = 6, col = col["orange"]); segments(-1.05, 0, 1.05, 0, lwd = 6, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

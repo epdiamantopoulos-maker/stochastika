@@ -1,0 +1,240 @@
+---
+title: "Εκτίμηση παραμέτρων με τη μέθοδο των ελαχίστων τετραγώνων"
+description: "Πώς βρίσκουμε τα φ και θ από τα δεδομένα: το AR ως παλινδρόμηση στις υστερήσεις, το MA με αναδρομικά υπόλοιπα, τυπικά σφάλματα και γιατί στα μικρά δείγματα το φ βγαίνει μικρότερο."
+date: 2027-08-27
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [εκτίμηση παραμέτρων, ελάχιστα τετράγωνα, AR, MA, δεσμευμένα ελάχιστα τετράγωνα, CSS, μεροληψία, τυπικό σφάλμα]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ως τώρα γνωρίζαμε τα $\phi$ και $\theta$ και ρωτούσαμε τι σειρά παράγουν. Στην πράξη συμβαίνει το αντίθετο: έχουμε τη σειρά και αναζητούμε τις παραμέτρους. Η ιδέα είναι γνωστή από την [παλινδρόμηση](../least-squares-normal-equations/index.qmd): διαλέγουμε τις τιμές που κάνουν τα σφάλματα πρόβλεψης **όσο γίνεται μικρότερα**.
+
+## Το AR είναι παλινδρόμηση
+
+Στο $X_t = c + \phi X_{t-1} + w_t$ το σφάλμα πρόβλεψης ενός βήματος είναι $x_t - c - \phi x_{t-1}$. Ελαχιστοποιούμε το
+
+$$S(c, \phi) = \sum_{t=2}^{n} (x_t - c - \phi x_{t-1})^2.$$
+
+Είναι ακριβώς [απλή γραμμική παλινδρόμηση](../simple-linear-regression-r/index.qmd), με εξαρτημένη μεταβλητή τη σειρά και ερμηνευτική την ίδια τη σειρά ένα βήμα πριν. Σε σειρά με γνωστή μέση τιμή 0 δεν χρειάζεται σταθερά, και
+
+$$\hat\phi = \frac{\sum_{t=2}^{n} x_t x_{t-1}}{\sum_{t=2}^{n} x_{t-1}^2}.$$
+
+Για AR(p) παλινδρομούμε στις $p$ προηγούμενες τιμές. Χάνουμε τις πρώτες $p$ παρατηρήσεις, αφού δεν έχουν παρελθόν. Γι' αυτό η μέθοδος λέγεται **δεσμευμένα** ελάχιστα τετράγωνα: δεσμεύουμε στις πρώτες τιμές σαν να ήταν δεδομένες.
+
+Τη διακύμανση του θορύβου την εκτιμάμε από τα υπόλοιπα, $\hat\sigma^2 = S(\hat c, \hat\phi)/(\text{βαθμοί ελευθερίας})$.
+
+## Παράδειγμα: ο λύγκας με ένα lm
+
+```{r}
+#| label: ar-least-squares
+x <- as.numeric(log10(lynx))
+n <- length(x)
+now <- x[3:n]
+lag1 <- x[2:(n - 1)]                   # υστερήσεις
+lag2 <- x[1:(n - 2)]
+fit <- lm(now ~ lag1 + lag2)
+round(coef(summary(fit))[, 1:2], 3)
+```
+
+Ξαναβρίσκουμε, με μικρές διαφορές, τους συντελεστές που είχε δώσει η `ar()` στο [προηγούμενο παράδειγμα](../autoregressive-models-ar/index.qmd). Εκείνη χρησιμοποιεί τις εξισώσεις Yule–Walker, άρα δεν περιμέναμε ακριβώς τα ίδια.
+
+## Το MA χρειάζεται αναδρομή
+
+Στο MA(1) η «ερμηνευτική μεταβλητή» $w_{t-1}$ **δεν παρατηρείται**, οπότε το `lm` δεν βοηθά. Για κάθε υποψήφιο $\theta$ όμως, μπορούμε να ανακτήσουμε τα σοκ ένα ένα:
+
+$$\hat w_t = x_t - \theta \hat w_{t-1}, \qquad \hat w_0 = 0.$$
+
+Μετά υπολογίζουμε το $S(\theta) = \sum \hat w_t^2$ και ψάχνουμε αριθμητικά το ελάχιστο. Το αυθαίρετο $\hat w_0 = 0$ ξεχνιέται γρήγορα όταν $|\theta| < 1$. Να λοιπόν και ο πρακτικός λόγος για την [αντιστρεψιμότητα](../moving-average-models-ma/index.qmd).
+
+Το $S(\theta)$ δεν είναι παραβολή, αφού το $\theta$ εμφανίζεται σε δυνάμεις. Δεν υπάρχει κλειστός τύπος. Με τον ίδιο τρόπο δουλεύουμε σε κάθε ARMA.
+
+```{r}
+#| label: ma-least-squares
+y <- diff(as.numeric(Nile))
+S <- function(theta) {       # άθροισμα τετραγώνων
+  w <- 0; total <- 0
+  for (v in y) {
+    w <- v - theta * w
+    total <- total + w^2
+  }
+  total
+}
+own <- optimize(S, c(-0.99, 0.99))$minimum
+r <- arima(y, order = c(0, 0, 1),      # ίδια μέθοδος
+           include.mean = FALSE, method = "CSS")
+round(c(own = own, arima = unname(coef(r))), 3)
+```
+
+Η δική μας συνάρτηση, λίγες γραμμές, συμφωνεί με τη μέθοδο `CSS` (*conditional sum of squares*) της R.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μαντέψτε την παράμετρο
+:::
+
+```{ojs}
+//| echo: false
+viewof md152 = Inputs.radio(["AR(1)", "MA(1)"], {value: "AR(1)", label: "Μοντέλο"})
+viewof tr152 = Inputs.range([-0.9, 0.9], {value: 0.6, step: 0.1, label: "Αληθινή τιμή"})
+viewof nn152 = Inputs.range([30, 500], {value: 100, step: 10, label: "Μήκος σειράς n"})
+viewof gu152 = Inputs.range([-0.95, 0.95], {value: 0, step: 0.05, label: "Η εικασία σας"})
+viewof ag152 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", ar = md152 === "AR(1)", b = tr152, n = nn152, g0 = gu152, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 97 + 7919 * ag152;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const x = []; let u = 0, e0 = 0; for (let i = -100; i < n; i++) { const w = Z(); u = ar ? b * u + w : w + b * e0; e0 = w; if (i >= 0) x.push(u); }
+  // υπόλοιπα για δοσμένη παράμετρο, με αρχικό σοκ 0
+  const res = c => { if (ar) return x.slice(1).map((v, i) => v - c * x[i]); const r = []; let p = 0; x.forEach(v => { p = v - c * p; r.push(p); }); return r; }, S = c => d3.sum(res(c), v => v * v), gr = d3.range(-0.98, 0.981, 0.005), best = gr[d3.minIndex(gr, S)], Smin = S(best);
+  const H = 214, g = svg(H), T = tx(g), X = d3.scaleLinear([-1, 1], [56, W - 14]), top = Math.min(3 * Smin, d3.max(gr, S)), Y = d3.scaleLinear([Smin * 0.9, top * 1.03], [H - 46, 12]); g.append("rect").attr("x", 56).attr("y", 12).attr("width", W - 70).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(v => T(51, Y(v) + 5, v, "end")); [-1, -0.5, 0, 0.5, 1].forEach(v => T(X(v), H - 28, v)); T((W + 42) / 2, H - 6, ar ? "τιμή του φ" : "τιμή του θ");
+  g.append("path").attr("d", d3.line(c => X(c), c => Y(S(c)))(gr.filter(c => S(c) <= top * 1.03))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4); [[b, "#59a14f", "5 4"], [best, "#c62828", ""]].forEach(([c, k, q]) => g.append("line").attr("x1", X(c)).attr("x2", X(c)).attr("y1", 12).attr("y2", H - 46).attr("stroke", k).attr("stroke-width", 1.8).attr("stroke-dasharray", q)); if (S(g0) <= top * 1.03) g.append("circle").attr("cx", X(g0)).attr("cy", Y(S(g0))).attr("r", 6).attr("fill", "#f28e2b").attr("stroke", "#fff");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>S με την εικασία σας</td><td>${f(S(g0), 1)}</td></tr><tr><td>Ελάχιστο S</td><td>${f(Smin, 1)}</td></tr><tr><td>Εκτίμηση ελαχίστων τετραγώνων</td><td><b>${f(best, 2)}</b></td></tr><tr><td>Τυπικό σφάλμα (περίπου)</td><td>${f(Math.sqrt((1 - best * best) / n))}</td></tr>`;
+  const r = res(g0); return html`<div><div class="ix-note">Το άθροισμα τετραγώνων S. Πορτοκαλί: η εικασία σας. Κόκκινο: το ελάχιστο. Πράσινο: η αλήθεια.</div>${g.node()}${t}<div class="ix-note">Η ACF των υπολοίπων με τη δική σας εικασία</div>${drawAcf(acf(r, 15), r.length, null, "υστέρηση h", 165).node()}</div>`;
+}
+```
+:::
+
+Μετακινήστε την εικασία σας ώσπου να φτάσετε στον πάτο της καμπύλης. Δείτε ταυτόχρονα την ACF των υπολοίπων: μακριά από το ελάχιστο έχει δομή, κοντά στο ελάχιστο μοιάζει με λευκό θόρυβο. Μετά μικρύνετε το $n$ και πατήστε το κουμπί μερικές φορές, για να δείτε πόσο μετακινείται το ελάχιστο.
+
+## Πόσο ακριβής είναι η εκτίμηση;
+
+Για μεγάλο $n$ και στάσιμο AR(1), ο $\hat\phi$ είναι περίπου κανονικός με
+
+$$\operatorname{SE}(\hat\phi) \approx \sqrt{\frac{1 - \phi^2}{n}}.$$
+
+Για το αντιστρέψιμο MA(1) ισχύει ο ίδιος τύπος με $\theta$ στη θέση του $\phi$. Προσέξτε ότι το $\sigma$ δεν εμφανίζεται: περισσότερος θόρυβος σημαίνει και μεγαλύτερες διακυμάνσεις της ερμηνευτικής μεταβλητής, και τα δύο απλοποιούνται.
+
+## Τα μικρά δείγματα υποτιμούν τη μνήμη
+
+Η παλινδρόμηση στις υστερήσεις διαφέρει από τη συνηθισμένη σε ένα σημείο: οι ερμηνευτικές τιμές εξαρτώνται από τα προηγούμενα σφάλματα. Ο $\hat\phi$ είναι [συνεπής](../consistency-efficiency-bias-variance/index.qmd), αλλά όχι αμερόληπτος. Ας δούμε τον μέσο όρο του όταν η αλήθεια είναι $\phi = 0{,}9$, για $n = 25, 50, 100, 400$:
+
+```{r}
+#| label: small-sample-bias
+set.seed(24)
+phi_hat <- function(n) {
+  x <- as.numeric(arima.sim(list(ar = 0.9), n))
+  coef(lm(x[-1] ~ x[-n]))[2]
+}
+sizes <- c(25, 50, 100, 400)
+average <- function(n) mean(replicate(2000, phi_hat(n)))
+round(sapply(sizes, average), 2)
+```
+
+Με 25 παρατηρήσεις ο μέσος όρος είναι πολύ κάτω από το 0,9. Ένα σύντομο δείγμα κάνει τη σειρά να μοιάζει ότι επιστρέφει στη μέση τιμή της πιο γρήγορα απ' όσο πραγματικά επιστρέφει. Η μεροληψία είναι περίπου $-(1 + 3\phi)/n$ και σβήνει όταν το $n$ μεγαλώνει.
+
+## Σύνοψη
+
+- AR(p): παλινδρόμηση της σειράς στις $p$ υστερήσεις της.
+- MA και ARMA: αναδρομικός υπολογισμός των σοκ και αριθμητική ελαχιστοποίηση του $S$.
+- Τυπικό σφάλμα στο AR(1): περίπου $\sqrt{(1 - \phi^2)/n}$.
+- Σε μικρά δείγματα ο $\hat\phi$ ενός AR(1) με $\phi > 0$ είναι κατά μέσο όρο μικρότερος από το $\phi$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz152 = [
+  {q: 'Γιατί δεν εκτιμάμε ένα MA(1) με lm;', opts: ['Γιατί το wₜ₋₁ δεν παρατηρείται', 'Γιατί το MA δεν είναι στάσιμο', 'Γιατί το θ είναι πάντα αρνητικό'], ans: 0, why: 'Η ερμηνευτική μεταβλητή πρέπει πρώτα να ανακτηθεί, και η ανάκτηση εξαρτάται από το θ.'},
+  {q: 'Σε AR(3) με 100 παρατηρήσεις, πόσες γραμμές έχει η παλινδρόμηση;', opts: ['97', '100', '103'], ans: 0, why: 'Οι τρεις πρώτες τιμές δεν έχουν τρεις προηγούμενες.'},
+  {q: 'Διπλασιάζουμε την τυπική απόκλιση του θορύβου σε ένα AR(1). Το τυπικό σφάλμα του εκτιμητή του φ:', opts: ['μένει περίπου ίδιο', 'διπλασιάζεται', 'γίνεται το μισό'], ans: 0, why: 'Ο τύπος √((1 − φ²)/n) δεν περιέχει το σ.'},
+  {q: 'Με 30 παρατηρήσεις βρίσκουμε εκτίμηση 0,7 για το φ. Η πραγματική τιμή μάλλον είναι:', opts: ['λίγο μεγαλύτερη', 'λίγο μικρότερη', 'ακριβώς 0,7'], ans: 0, why: 'Η μεροληψία σε μικρά δείγματα είναι προς τα κάτω.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz152.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz152.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check152 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Μια σειρά με μέση τιμή 0 έδωσε τις τιμές 4, 2, 2, 1. Πόσο είναι το $\hat\phi$ ενός AR(1) χωρίς σταθερά;
+
+```{ojs}
+//| echo: false
+check152(14 / 24)
+```
+
+**3.** Από 100 παρατηρήσεις βρήκαμε $\hat\phi = 0{,}6$. Πόσο είναι περίπου το τυπικό σφάλμα;
+
+```{ojs}
+//| echo: false
+check152(0.08)
+```
+
+**4.** Σε τυχαίο περίπατο με τάση, $X_t = \mu + X_{t-1} + w_t$, η πρώτη τιμή ήταν 100 και η 51η ήταν 120. Πόσο είναι το $\hat\mu$ των ελαχίστων τετραγώνων;
+
+```{ojs}
+//| echo: false
+check152(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\frac{4 \cdot 2 + 2 \cdot 2 + 2 \cdot 1}{16 + 4 + 4} = \frac{14}{24} \approx 0{,}583$.
+3. $\sqrt{(1 - 0{,}36)/100} = 0{,}08$.
+4. Ο εκτιμητής είναι ο μέσος όρος των 50 διαφορών. Το άθροισμά τους είναι τηλεσκοπικό, άρα $(120 - 100)/50 = 0{,}4$. Οι ενδιάμεσες τιμές δεν παίζουν ρόλο.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εκτίμηση παραμέτρων με μεγιστοποίηση της πιθανοφάνειας.*
