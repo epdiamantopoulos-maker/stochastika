@@ -1,0 +1,221 @@
+---
+title: "Λευκός θόρυβος και τυχαίος περίπατος"
+description: "Τα δύο θεμελιώδη μοντέλα των χρονοσειρών: ο λευκός θόρυβος, που δεν θυμάται τίποτα, και ο τυχαίος περίπατος, που δεν ξεχνά τίποτα. Διακύμανση, πρόβλεψη και ψεύτικες συσχετίσεις."
+date: 2027-08-18
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [λευκός θόρυβος, τυχαίος περίπατος, τάση, drift, μοναδιαία ρίζα, κίβδηλη συσχέτιση, πρόβλεψη]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Κοιτάζοντας το διάγραμμα μιας μετοχής, βλέπουμε ανόδους, πτώσεις, «στηρίξεις». Παρόμοια σχήματα παράγει όμως και ένα νόμισμα που ρίχνουμε ξανά και ξανά. Για να ξεχωρίσουμε το μοτίβο από την τύχη, πρέπει πρώτα να ξέρουμε πώς μοιάζει η τύχη.
+
+## Λευκός θόρυβος
+
+Η ακολουθία $w_t$ λέγεται **λευκός θόρυβος** όταν
+
+- $E(w_t) = 0$ και $\operatorname{Var}(w_t) = \sigma^2$ για κάθε $t$,
+- $\operatorname{Cov}(w_s, w_t) = 0$ για $s \ne t$.
+
+Είναι [στάσιμος](../time-series-stationarity-autocorrelation/index.qmd), με $\rho(h) = 0$ για κάθε $h \ge 1$. Το παρελθόν δεν βοηθά σε καμία γραμμική πρόβλεψη: η καλύτερη είναι πάντα το 0.
+
+Ο ορισμός ζητά **ασυσχέτιστες** τιμές, όχι ανεξάρτητες, ούτε κανονικές. Στα παραδείγματά μας θα είναι και ανεξάρτητες, εκτός αν λέμε κάτι άλλο.
+
+Ο λευκός θόρυβος δεν περιγράφει συχνά μια πραγματική σειρά. Είναι το **υλικό** από το οποίο φτιάχνονται τα άλλα μοντέλα, και αυτό που ελπίζουμε να μείνει ως υπόλοιπο όταν το μοντέλο μας τα έχει εξηγήσει όλα.
+
+## Τυχαίος περίπατος
+
+Αν προσθέτουμε τον θόρυβο αντί να τον βλέπουμε κάθε φορά από την αρχή, παίρνουμε τον **τυχαίο περίπατο**:
+
+$$X_t = X_{t-1} + w_t, \qquad X_0 = 0.$$
+
+Άρα $X_t = w_1 + w_2 + \cdots + w_t$. (Τον συναντήσαμε με [βήματα $\pm 1$](../stochastic-processes-increments/index.qmd). Εδώ τα βήματα είναι οποιοσδήποτε λευκός θόρυβος.) Τότε
+
+$$E(X_t) = 0, \qquad \operatorname{Var}(X_t) = t\sigma^2.$$
+
+Η διακύμανση μεγαλώνει με τον χρόνο, άρα ο τυχαίος περίπατος **δεν είναι στάσιμος**. Κάθε σοκ $w_t$ μένει μέσα στο άθροισμα για πάντα. Για $s < t$ οι $X_s$ και $X_t$ μοιράζονται τα πρώτα $s$ βήματα, οπότε
+
+$$\operatorname{Corr}(X_s, X_t) = \frac{s\sigma^2}{\sqrt{s\sigma^2 \cdot t\sigma^2}} = \sqrt{\frac st}.$$
+
+Οι γειτονικές τιμές είναι σχεδόν τέλεια συσχετισμένες. Και όμως, τα **βήματα** $\Delta X_t = w_t$ είναι λευκός θόρυβος. Μία διαφορά αρκεί για να γίνει στάσιμος.
+
+## Με τάση
+
+Αν κάθε βήμα έχει μέση τιμή $\mu$ (στα αγγλικά *drift*),
+
+$$X_t = \mu + X_{t-1} + w_t,$$
+
+τότε $E(X_t) = \mu t$ και πάλι $\operatorname{Var}(X_t) = t\sigma^2$. Η τάση μεγαλώνει ανάλογα με το $t$, η τυχαιότητα ανάλογα με το $\sqrt t$. Για λίγα βήματα κυριαρχεί η τύχη, για πολλά η τάση.
+
+::: {.ix-panel}
+::: {.ix-title}
+Εξήντα και ένας περίπατοι
+:::
+
+```{ojs}
+//| echo: false
+viewof mu148 = Inputs.range([-0.5, 0.5], {value: 0, step: 0.05, label: "Τάση μ"})
+viewof sg148 = Inputs.range([0.5, 3], {value: 1, step: 0.5, label: "Τυπική απόκλιση σ"})
+viewof ag148 = Inputs.button("Νέοι περίπατοι")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", m = mu148, q = sg148, n = 200; let s = 83 + 7919 * ag148;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const walk = () => { const v = [0]; for (let i = 0; i < n; i++) v.push(v[i] + m + q * Z()); return v; }, main = walk(), more = d3.range(60).map(walk), w = d3.pairs(main, (a, b) => b - a), lo = t => m * t - 1.96 * q * Math.sqrt(t), hi = t => m * t + 1.96 * q * Math.sqrt(t);
+  const H = 250, g = svg(H), T = tx(g), x = d3.scaleLinear([0, n], [46, W - 14]), y = d3.scaleLinear([Math.min(lo(n), d3.min(more.flat()), d3.min(main)), Math.max(hi(n), d3.max(more.flat()), d3.max(main))], [H - 46, 12]).nice(5);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(5).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [0, 50, 100, 150, 200].forEach(t => T(x(t), H - 28, t)); T((W + 32) / 2, H - 6, "βήμα t");
+  const line = d3.line((_, i) => x(i), t => y(t)); more.forEach(v => g.append("path").attr("d", line(v)).attr("fill", "none").attr("stroke", "#9aa5b1").attr("stroke-width", 0.8).attr("opacity", 0.45)); [lo, hi].forEach(k => g.append("path").attr("d", line(d3.range(n + 1).map(k))).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4")); g.append("path").attr("d", line(main)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.2);
+  const f = v => v.toFixed(1).replace("-", "−").replace(".", dec), inside = more.filter(v => v[n] >= lo(n) && v[n] <= hi(n)).length, t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Μέση τιμή στο t = 200</td><td>${f(m * n)}</td></tr><tr><td>Τυπική απόκλιση στο t = 200</td><td><b>${f(q * Math.sqrt(n))}</b></td></tr><tr><td>Γκρι περίπατοι μέσα στα όρια, στο t = 200</td><td>${inside} / 60</td></tr>`;
+  return html`<div><div class="ix-note">Μπλε: ένας περίπατος. Γκρι: άλλοι 60. Κόκκινο: μt ± 1,96σ√t.</div>${g.node()}${t}<div class="ix-note">ACF του μπλε περιπάτου</div>${drawAcf(acf(main, 25), n + 1, null, "υστέρηση h", 160).node()}<div class="ix-note">ACF των βημάτων του</div>${drawAcf(acf(w, 25), n, null, "υστέρηση h", 160).node()}</div>`;
+}
+```
+:::
+
+Αφήστε την τάση στο 0 και πατήστε μερικές φορές το κουμπί. Η μπλε γραμμή θα δείξει «ανοδικές αγορές» και «κρίσεις» που δεν έχουν καμία αιτία.
+
+## Πρόβλεψη
+
+Βρισκόμαστε στη στιγμή $n$ και θέλουμε το $X_{n+h}$. Από εδώ και πέρα θα προστεθούν $h$ βήματα:
+
+$$X_{n+h} = X_n + h\mu + \sum_{k=1}^{h} w_{n+k}.$$
+
+Η πρόβλεψη είναι η **σημερινή τιμή** συν την τάση, $X_n + h\mu$. Με κανονικό θόρυβο, το διάστημα πρόβλεψης 95% είναι
+
+$$X_n + h\mu \pm 1{,}96\,\sigma\sqrt h.$$
+
+Ανοίγει σαν χωνί, χωρίς όριο. Το ιστορικό πριν από το $X_n$ δεν χρειάζεται: η διαδικασία έχει τη μαρκοβιανή ιδιότητα.
+
+## Συσχετίσεις που δεν υπάρχουν
+
+Δύο **ανεξάρτητοι** τυχαίοι περίπατοι δεν έχουν καμία σχέση μεταξύ τους. Πόσο συχνά ο συντελεστής συσχέτισής τους φαίνεται μεγάλος;
+
+```{r}
+#| label: spurious-correlation
+set.seed(5)
+n <- 200
+pair <- function(f) cor(f(rnorm(n)), f(rnorm(n)))
+noise <- replicate(5000, pair(identity))   # θόρυβος
+walk <- replicate(5000, pair(cumsum))      # περίπατοι
+round(c(noise = mean(abs(noise) > 0.5),
+        walk = mean(abs(walk) > 0.5)), 2)
+```
+
+Με ανεξάρτητα δεδομένα ένας συντελεστής πάνω από 0,5 είναι πρακτικά αδύνατος. Με περιπάτους εμφανίζεται περίπου 4 φορές στις 10. Είναι η **κίβδηλη συσχέτιση**: δύο σειρές που περιπλανώνται θα βρεθούν συχνά να ανεβαίνουν ή να κατεβαίνουν μαζί. Οι συνηθισμένες τιμές p δεν ισχύουν εδώ, γιατί προϋποθέτουν ανεξάρτητες παρατηρήσεις.
+
+Ο πρακτικός κανόνας: πριν συσχετίσετε δύο τέτοιες σειρές, συγκρίνετε τις **διαφορές** τους.
+
+## Σύνοψη
+
+- Λευκός θόρυβος: μέση τιμή 0, σταθερή διακύμανση, καμία αυτοσυσχέτιση.
+- Τυχαίος περίπατος: άθροισμα λευκού θορύβου, με διακύμανση $t\sigma^2$, άρα μη στάσιμος.
+- Οι διαφορές του είναι λευκός θόρυβος (με μέση τιμή $\mu$, αν υπάρχει τάση).
+- Πρόβλεψη: $X_n + h\mu$, με αβεβαιότητα που μεγαλώνει σαν $\sqrt h$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz148 = [
+  {q: 'Ένας τυχαίος περίπατος χωρίς τάση έπεσε 5 ημέρες στη σειρά. Αύριο περιμένουμε:', opts: ['ό,τι και αν δεν είχε πέσει: μέση μεταβολή 0', 'άνοδο, για να ισορροπήσει', 'κι άλλη πτώση'], ans: 0, why: 'Τα βήματα είναι ασυσχέτιστα με μέση τιμή 0.'},
+  {q: 'Η ACF μιας σειράς είναι σχεδόν 1 στις πρώτες υστερήσεις, ενώ των διαφορών της σχεδόν 0. Η σειρά μοιάζει με:', opts: ['τυχαίο περίπατο', 'λευκό θόρυβο', 'εποχική σειρά'], ans: 0, why: 'Οι διαφορές είναι λευκός θόρυβος.'},
+  {q: 'Τετραπλασιάζουμε τον ορίζοντα πρόβλεψης. Το πλάτος του διαστήματος:', opts: ['διπλασιάζεται', 'τετραπλασιάζεται', 'μένει ίδιο'], ans: 0, why: 'Μεγαλώνει ανάλογα με το √h.'},
+  {q: 'Ο λευκός θόρυβος πρέπει να ακολουθεί κανονική κατανομή;', opts: ['Όχι', 'Ναι', 'Μόνο αν η σειρά είναι μεγάλη'], ans: 0, why: 'Ο ορισμός αφορά μόνο μέση τιμή, διακύμανση και συνδιακυμάνσεις.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz148.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz148.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check148 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Τα βήματα ενός τυχαίου περιπάτου έχουν τυπική απόκλιση 2. Πόση είναι η τυπική απόκλιση της θέσης του μετά από 25 βήματα;
+
+```{ojs}
+//| echo: false
+check148(10)
+```
+
+**3.** Πόση είναι η συσχέτιση των $X_{25}$ και $X_{100}$ σε έναν τυχαίο περίπατο με $X_0 = 0$;
+
+```{ojs}
+//| echo: false
+check148(0.5)
+```
+
+**4.** Σήμερα είναι $X_n = 50$, με $\mu = 0{,}3$, $\sigma = 1$ και κανονικό θόρυβο. Ποιο είναι το **άνω** άκρο του διαστήματος πρόβλεψης 95% για 16 βήματα μετά;
+
+```{ojs}
+//| echo: false
+check148(62.64)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2\sqrt{25} = 10$.
+3. $\sqrt{25/100} = 0{,}5$.
+4. $50 + 16 \cdot 0{,}3 + 1{,}96 \cdot \sqrt{16} = 54{,}8 + 7{,}84 = 62{,}64$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Αυτοπαλίνδρομα μοντέλα AR(p).*
