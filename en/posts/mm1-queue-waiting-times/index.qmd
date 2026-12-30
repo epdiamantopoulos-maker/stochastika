@@ -1,0 +1,229 @@
+---
+title: "The M/M/1 queue: waiting and sojourn times"
+description: "How long will we wait in the queue? Little's law, the distribution of the time in the system, the probability of not waiting at all and why one fast server beats two slow ones."
+date: 2027-06-21
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [waiting time, M/M/1 queue, Little's law, sojourn time, queueing theory]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the café with 40 customers an hour and a single barista who can serve 50, there are [4 customers on average](../mm1-queue-number-in-system/index.qmd). But a customer does not ask how many are ahead. They ask **how long** they will wait.
+
+## Little's law
+
+Let $L_S$ be the mean number in the system and $W_S$ the mean time each customer stays. Then
+
+$$L_S = \lambda W_S.$$
+
+The idea: imagine that each customer pays €1 for every hour spent inside. At each moment the shop collects at a rate equal to the number of customers, on average €$L_S$ an hour. On the other hand, $\lambda$ customers an hour arrive and each ends up paying €$W_S$ on average. The two are the same amount.
+
+Nowhere did we need Poisson arrivals or exponential times. The law holds for every system in equilibrium, and it also holds for the queue alone: $L_Q = \lambda W_Q$.
+
+## The mean times
+
+For the M/M/1 queue $L_S = \lambda/(\mu - \lambda)$. We divide by $\lambda$:
+
+$$W_S = \frac{1}{\mu - \lambda},$$
+
+$$W_Q = W_S - \frac1\mu = \frac{\rho}{\mu - \lambda}.$$
+
+**Example.** In the café $W_S = \frac{1}{50 - 40} = 0.1$ hours, that is 6 minutes. Service takes 1.2 minutes on average. The other 4.8 are waiting.
+
+## The distribution of the time in the system
+
+Because arrivals are Poisson, an arriving customer finds $n$ people with the equilibrium probability, $(1 - \rho)\rho^n$. They will stay until $n + 1$ services are completed: those of the $n$ and their own.
+
+The number $n + 1$ is geometric. So we can think of services being completed as a Poisson process with rate $\mu$, where each one is "their own" with probability $1 - \rho$. By [random splitting](../merging-splitting-poisson-processes/index.qmd), the time until the first such completion is exponential with rate
+
+$$\mu(1 - \rho) = \mu - \lambda.$$
+
+So the time in the system $T_S$ is exactly [exponential](../exponential-distribution/index.qmd):
+
+$$P(T_S > t) = e^{-(\mu - \lambda)t}.$$
+
+## The time in the queue is different
+
+The waiting time $T_Q$, before service begins, is **not** exponential. With probability $1 - \rho$ the customer finds the system empty and does not wait at all. Otherwise, with probability $\rho$, they wait an exponential time with rate $\mu - \lambda$. So
+
+$$P(T_Q = 0) = 1 - \rho,$$
+
+$$P(T_Q > t) = \rho\, e^{-(\mu - \lambda)t}, \quad t \ge 0.$$
+
+The distribution is **mixed**: a point with positive probability at 0 and a continuous part.
+
+**Example.** The probability of waiting more than 10 minutes ($\frac16$ of an hour) at the café is
+
+$$0.8\, e^{-10/6} \approx `r fmm(0.8 * exp(-10/6), 3)`.$$
+
+If we wrongly used an exponential distribution with mean $W_Q = 4.8$ minutes, we would find $`r fmm(exp(-10/4.8), 3)`$. The mistake underestimates long waits.
+
+::: {.ix-panel}
+::: {.ix-title}
+How long does each customer wait?
+:::
+
+```{ojs}
+//| echo: false
+viewof la145 = Inputs.range([10, 70], {value: 40, step: 1, label: "Arrivals per hour λ"})
+viewof mu145 = Inputs.range([20, 80], {value: 50, step: 1, label: "Services per hour μ"})
+viewof th145 = Inputs.range([0, 30], {value: 10, step: 1, label: "Waiting limit (minutes)"})
+viewof ag145 = Inputs.button("New simulation")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la145 / 60, M = mu145 / 60, r = L / M, h = th145, K = 1000000; if (L >= M) return html`<div class="ix-note"><b>We need λ < μ. Otherwise the wait grows without limit.</b></div>`; let s = 29 + 7919 * ag145;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // αναδρομή του Lindley: η αναμονή κάθε πελάτη από του προηγουμένου
+  const w = new Float64Array(K); let v = 0; for (let i = -5000; i < K; i++) { if (i >= 0) w[i] = v; v = Math.max(0, v - Math.log(1 - U()) / M + Math.log(1 - U()) / L); }
+  const d = M - L, xm = Math.max(5, Math.log(r / 0.01) / d), B = 24, bw = xm / B, bins = new Array(B).fill(0); let z = 0, over = 0, sum = 0; w.forEach(t => { sum += t; if (t === 0) z++; else if (t < xm) bins[Math.floor(t / bw)]++; if (t > h) over++; });
+  const W = 460, g = d3.create("svg").attr("viewBox", `0 0 ${W} 240`).style("width", "100%").style("max-width", "580px"), T = (u, q, t, a = "middle") => g.append("text").attr("x", u).attr("y", q).attr("text-anchor", a).style("font", "14px sans-serif").attr("fill", "#666").text(t), x = d3.scaleLinear([0, xm], [66, W - 14]), ex = d3.range(B).map(i => r * (Math.exp(-d * i * bw) - Math.exp(-d * (i + 1) * bw))), y = d3.scaleLinear([0, Math.max(1 - r, d3.max(ex), z / K, d3.max(bins) / K) * 1.08], [186, 14]);
+  g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 186).attr("y2", 186).attr("stroke", "#888"); y.ticks(4).forEach(t => T(35, y(t) + 5, String(t).replace(".", dec), "end"));
+  g.append("rect").attr("x", 44).attr("y", y(z / K)).attr("width", 13).attr("height", 186 - y(z / K)).attr("fill", "#59a14f"); g.append("circle").attr("cx", 50.5).attr("cy", y(1 - r)).attr("r", 4).attr("fill", "#2c3e50");
+  bins.forEach((c, i) => { const a = i * bw; g.append("rect").attr("x", x(a) + 0.8).attr("y", y(c / K)).attr("width", x(bw) - x(0) - 1.6).attr("height", 186 - y(c / K)).attr("fill", a + bw / 2 > h ? "#e15759" : "#4e79a7").attr("opacity", 0.8); g.append("circle").attr("cx", x(a + bw / 2)).attr("cy", y(ex[i])).attr("r", 3).attr("fill", "#2c3e50"); }); x.ticks(6).filter(t => t > 0).forEach(t => T(x(t), 205, String(t).replace(".", dec))); T(50.5, 205, "0"); T((W + 26) / 2, 230, "wait in the queue (minutes)");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Mean time in the system (minutes)</td><td><b>${f(1 / d, 1)}</b></td></tr><tr><td>Mean wait in the queue (theory / simulation)</td><td>${f(r / d, 1)} / ${f(sum / K, 1)}</td></tr><tr><td>No wait at all</td><td>${f(1 - r)} / ${f(z / K)}</td></tr><tr><td>Wait above ${h} minutes</td><td><b>${f(r * Math.exp(-d * h))}</b> / ${f(over / K)}</td></tr>`;
+  return html`<div><div class="ix-note">Simulation of 1,000,000 customers. Green bar: no wait at all. Red: above the limit. Dots: the theory.</div>${g.node()}${t}</div>`;
+}
+```
+:::
+
+When $\lambda$ gets close to $\mu$, the simulation is further from the theory, even with a million customers. Successive waits are strongly dependent, and one large build-up affects thousands of customers.
+
+## One fast server or two slow ones?
+
+The café grows: 80 customers an hour. The owner has two options.
+
+- **Two tills with separate queues**, each with a barista who serves 50 an hour. Customers split at random, so each till is an M/M/1 with 40 arrivals. Mean time: $\frac{1}{50 - 40}$ of an hour, 6 minutes.
+- **One till at double speed**, 100 an hour. Mean time: $\frac{1}{100 - 80}$ of an hour, 3 minutes.
+
+Utilisation is 80% in both, but the time is half in the second. With separate queues one barista may be idle while people wait for the other. That is why banks and airports often have **one shared queue** for all the counters: it avoids exactly this waste.
+
+## A check in R
+
+If one customer waited $w$ and was served in time $s$, and the next one arrives $u$ later, then the next one waits $\max(0,\ w + s - u)$. With cumulative sums we compute a million customers without a loop.
+
+```{r}
+#| label: mm1-waiting
+set.seed(20)
+n <- 1e6
+lambda <- 40 / 60; mu <- 50 / 60       # per minute
+step <- rexp(n, mu) - rexp(n, lambda)  # s − u
+path <- c(0, cumsum(step))
+w <- path - cummin(path)               # waits
+round(c(mean_wait = mean(w), no_wait = mean(w == 0),
+        over_10 = mean(w > 10)), 3)
+round(mean(w[w > 0]), 2)
+```
+
+The last value is the mean wait of those who **did** wait. It is close to 6 minutes, the same as the mean time in the system, as the theory predicts.
+
+## Summary
+
+- Little's law: $L_S = \lambda W_S$ and $L_Q = \lambda W_Q$, with no assumptions about the distributions.
+- In M/M/1: $W_S = 1/(\mu - \lambda)$ and $W_Q = \rho/(\mu - \lambda)$.
+- The time in the system is exponential with rate $\mu - \lambda$.
+- The time in the queue is 0 with probability $1 - \rho$, and $P(T_Q > t) = \rho e^{-(\mu - \lambda)t}$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz145 = [
+  {q: 'A museum gets 100 visitors an hour and they stay 2 hours on average. How many are inside on average?', opts: ['200', '50', 'It cannot be found without the distribution'], ans: 0, why: 'Little\'s law: 100 · 2.'},
+  {q: 'Both the arrivals and the service speed double. The mean time in the system:', opts: ['halves', 'stays the same', 'doubles'], ans: 0, why: '1/(2μ − 2λ). The mean number stays the same.'},
+  {q: 'Which time is exactly exponential in M/M/1?', opts: ['the time in the system', 'the time in the queue', 'both'], ans: 0, why: 'The time in the queue is 0 with positive probability.'},
+  {q: 'With ρ = 0.7, what share of customers do not wait at all?', opts: ['30%', '70%', '0%'], ans: 0, why: '1 − ρ.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz145.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz145.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check145 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+A printer gets 3 jobs an hour (Poisson) and each job takes an exponential time with mean 15 minutes.
+
+**2.** How many **minutes** does a job stay in the system on average?
+
+```{ojs}
+//| echo: false
+check145(60)
+```
+
+**3.** How many **minutes** does it wait on average until its printing begins?
+
+```{ojs}
+//| echo: false
+check145(45)
+```
+
+**4.** What is the probability that it waits in the queue for more than half an hour?
+
+```{ojs}
+//| echo: false
+check145(0.75 * Math.exp(-0.5))
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1/(4 - 3) = 1$ hour, that is 60 minutes.
+3. $60 - 15 = 45$ minutes.
+4. $0.75\, e^{-(4 - 3) \cdot 0.5} \approx 0.455$.
+:::
+
+---
+
+**Next article:** *Worked problems: Poisson processes and queues.*

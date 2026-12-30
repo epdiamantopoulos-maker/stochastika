@@ -1325,6 +1325,21 @@ thumbs[["stationary-distribution-continuous-time"]] <- function() {
   for (i in 1:2) { arrows(x[i] + 1.4, 2.7, x[i + 1] - 1.2, 2.7, lwd = 7, length = 0.22, col = ink); arrows(x[i + 1] - 1.2, 1.3, x[i] + 1.4, 1.3, lwd = 7, length = 0.22, col = grey(0.55)) }
   points(x, rep(2, 3), pch = 19, cex = c(25, 21, 15), col = col[c("blue", "orange", "red")])
 }
+thumbs[["mm1-queue-number-in-system"]] <- function() {
+  blank(c(-0.4, 10.4), c(-0.6, 4.6)); segments(0, 0.9, 7.6, 0.9, lwd = 6, col = ink)
+  points(c(0.9, 2.3, 3.7, 5.1, 6.5), rep(1.75, 5), pch = 19, cex = 9.5, col = c(a(col["blue"], 0.35), a(col["blue"], 0.55), a(col["blue"], 0.7), a(col["blue"], 0.85), col["blue"]))
+  rect(7.9, 0.9, 10, 3, border = NA, col = col["orange"]); points(8.95, 1.95, pch = 19, cex = 9.5, col = "white")
+}
+thumbs[["mm1-queue-waiting-times"]] <- function() {
+  blank(c(-0.6, 10), c(0, 1.05)); rect(-0.4, 0, 0.4, 0.95, border = NA, col = col["green"])
+  x <- seq(0.9, 9.2, length.out = 12); for (i in seq_along(x)) rect(x[i], 0, x[i] + 0.6, 0.78 * exp(-0.28 * (x[i] - 0.9)), border = NA, col = if (i > 7) col["red"] else col["blue"])
+  segments(-0.6, 0, 10, 0, lwd = 6, col = ink)
+}
+thumbs[["poisson-queues-exercises"]] <- function() {
+  blank(c(0, 10), c(-0.3, 4.3)); x <- c(0, 0.8, 1.7, 2.1, 3.3, 4.6, 5.2, 5.6, 6.1, 7.4, 8.3, 9.1, 10); y <- c(0, 1, 2, 3, 2, 1, 2, 3, 4, 3, 2, 3)
+  for (i in 1:12) rect(x[i], 0, x[i + 1], y[i], border = NA, col = a(col["blue"], 0.25))
+  lines(c(0, rep(x[2:12], each = 2), 10), rep(y, each = 2), lwd = 9, col = col["blue"]); segments(0, 1.95, 10, 1.95, lwd = 6, lty = 2, col = col["red"]); segments(0, 0, 10, 0, lwd = 6, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

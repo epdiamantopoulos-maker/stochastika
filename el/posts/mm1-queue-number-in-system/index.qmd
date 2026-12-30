@@ -1,0 +1,241 @@
+---
+title: "Η ουρά M/M/1: πόσοι πελάτες βρίσκονται στο σύστημα"
+description: "Η πιο απλή ουρά αναμονής: τυχαίες αφίξεις, εκθετική εξυπηρέτηση, ένας υπάλληλος. Η γεωμετρική κατανομή του πλήθους, το μέσο μήκος της ουράς και γιατί εκτοξεύεται κοντά στο 100%."
+date: 2027-06-18
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [ουρά M/M/1, ουρές αναμονής, θεωρία ουρών, ένταση κυκλοφορίας, μέσο μήκος ουράς, γεωμετρική κατανομή]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Σε ένα καφέ έρχονται κατά μέσο όρο 40 πελάτες την ώρα. Ο μοναδικός υπάλληλος μπορεί να εξυπηρετήσει 50. Περισσεύει δηλαδή χρόνος. Γιατί τότε βρίσκουμε τόσο συχνά ουρά;
+
+## Το μοντέλο
+
+Η ουρά **M/M/1** έχει τρία χαρακτηριστικά, ένα για κάθε σύμβολο:
+
+- **M**: οι αφίξεις είναι [διαδικασία Poisson](../poisson-process/index.qmd) με ρυθμό $\lambda$,
+- **M**: οι χρόνοι εξυπηρέτησης είναι ανεξάρτητοι, εκθετικοί με ρυθμό $\mu$, δηλαδή μέση τιμή $1/\mu$,
+- **1**: υπάρχει ένας υπάλληλος.
+
+Το M προέρχεται από το *memoryless*, «χωρίς μνήμη». Η αίθουσα αναμονής χωράει όσους έρθουν και κανείς δεν φεύγει πριν εξυπηρετηθεί.
+
+Έστω $X(t)$ το πλήθος των πελατών στο **σύστημα**: όσοι περιμένουν και αυτός που εξυπηρετείται. Το $X(t)$ ανεβαίνει κατά 1 με ρυθμό $\lambda$ και, όταν δεν είναι 0, κατεβαίνει κατά 1 με ρυθμό $\mu$. Είναι μια διαδικασία [γέννησης-θανάτου](../stationary-distribution-continuous-time/index.qmd).
+
+## Η κατανομή του πλήθους
+
+Σε ισορροπία, όσο συχνά περνάμε από το $n$ στο $n + 1$, τόσο συχνά περνάμε και πίσω:
+
+$$\lambda \pi_n = \mu \pi_{n+1}, \qquad \text{άρα} \quad \pi_{n+1} = \rho\, \pi_n,$$
+
+όπου $\rho = \lambda/\mu$. Επομένως $\pi_n = \rho^n \pi_0$. Αν $\rho < 1$, η γεωμετρική σειρά έχει άθροισμα $1/(1 - \rho)$, και
+
+$$\pi_n = (1 - \rho)\rho^n, \qquad n = 0, 1, 2, \ldots$$
+
+Είναι [γεωμετρική κατανομή](../geometric-distribution/index.qmd) που ξεκινά από το 0. Δύο άμεσες συνέπειες:
+
+- Ο υπάλληλος είναι απασχολημένος ποσοστό $1 - \pi_0 = \rho$ του χρόνου. Γι' αυτό το $\rho$ λέγεται **συντελεστής απασχόλησης**.
+- $P(X \ge n) = \rho^n$.
+
+**Παράδειγμα.** Στο καφέ $\rho = \frac{40}{50} = 0{,}8$. Ο υπάλληλος είναι ελεύθερος το 20% του χρόνου, αλλά με πιθανότητα $0{,}8^5 \approx `r fmm(0.8^5, 3)`$ υπάρχουν 5 ή περισσότεροι πελάτες.
+
+## Μέσες τιμές
+
+Η μέση τιμή της γεωμετρικής κατανομής δίνει το μέσο πλήθος στο σύστημα:
+
+$$L_S = \frac{\rho}{1 - \rho} = \frac{\lambda}{\mu - \lambda}.$$
+
+Στην **ουρά** δεν μετράμε αυτόν που εξυπηρετείται. Κατά μέσο όρο εξυπηρετούνται $\rho$ πελάτες (ένας, για ποσοστό $\rho$ του χρόνου), άρα
+
+$$L_Q = L_S - \rho = \frac{\rho^2}{1 - \rho}.$$
+
+Προσοχή: **δεν** είναι $L_Q = L_S - 1$, γιατί κάποιες στιγμές δεν εξυπηρετείται κανείς. Στο καφέ $L_S = 4$ και $L_Q = 3{,}2$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μια ημέρα στο καφέ
+:::
+
+```{ojs}
+//| echo: false
+viewof la144 = Inputs.range([10, 70], {value: 40, step: 1, label: "Αφίξεις την ώρα λ"})
+viewof mu144 = Inputs.range([20, 80], {value: 50, step: 1, label: "Εξυπηρετήσεις την ώρα μ"})
+viewof ag144 = Inputs.button("Νέα ημέρα")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la144, M = mu144, r = L / M, ok = L < M, H0 = 10; let s = 23 + 7919 * ag144;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // μία ημέρα 10 ωρών, από άδειο σύστημα
+  const pts = [[0, 0]]; let t = 0, n = 0; for (;;) { const q = L + (n > 0 ? M : 0); t -= Math.log(U()) / q; if (t > H0) break; n += U() * q < L ? 1 : -1; pts.push([t, n]); } pts.push([H0, n]);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(214), T = tx(g), x = d3.scaleLinear([0, H0], [40, W - 14]), y = d3.scaleLinear([0, Math.max(5, d3.max(pts, d => d[1]))], [166, 14]); g.append("rect").attr("x", 40).attr("y", 14).attr("width", W - 54).attr("height", 152).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  y.ticks(5).filter(Number.isInteger).forEach(v => { T(35, y(v) + 5, v, "end"); g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", y(v)).attr("y2", y(v)).attr("stroke", "#eee"); }); [0, 2, 4, 6, 8, 10].forEach(v => T(x(v), 184, v)); T((W + 26) / 2, 206, "ώρες λειτουργίας");
+  g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1])).curve(d3.curveStepAfter)(pts)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7);
+  if (ok && r / (1 - r) <= y.domain()[1]) g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", y(r / (1 - r))).attr("y2", y(r / (1 - r))).attr("stroke", "#c62828").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4");
+  const t0 = html`<table class="ix-tbl"></table>`;
+  if (!ok) { t0.innerHTML = `<tr><td>Απασχόληση ρ</td><td><b>${f(r)}</b></td></tr>`; return html`<div><div class="ix-note">Πελάτες στο σύστημα σε μία ημέρα, με άδειο κατάστημα στην αρχή. Κόκκινη γραμμή: το μέσο πλήθος σε ισορροπία.</div>${g.node()}${t0}<div class="ix-note"><b>ρ ≥ 1: δεν υπάρχει ισορροπία. Η ουρά μεγαλώνει χωρίς όριο.</b></div></div>`; }
+  const C = Math.min(24, Math.max(8, Math.ceil(Math.log(0.02) / Math.log(r)))), p = d3.range(C + 1).map(k => (1 - r) * r ** k), g2 = svg(196), T2 = tx(g2), x2 = d3.scaleBand(d3.range(C + 1), [40, W - 14]).padding(0.18), y2 = d3.scaleLinear([0, p[0] * 1.08], [152, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 152).attr("y2", 152).attr("stroke", "#888"); y2.ticks(4).forEach(v => T2(35, y2(v) + 5, String(v).replace(".", dec), "end")); p.forEach((v, k) => { g2.append("rect").attr("x", x2(k)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 152 - y2(v)).attr("fill", k ? "#4e79a7" : "#59a14f"); if (C < 14 || k % 4 === 0) T2(x2(k) + x2.bandwidth() / 2, 170, k); }); T2((W + 26) / 2, 191, "πελάτες στο σύστημα");
+  t0.innerHTML = `<tr><td>Απασχόληση ρ</td><td><b>${f(r)}</b></td></tr><tr><td>Πιθανότητα άδειου συστήματος</td><td>${f(1 - r)}</td></tr><tr><td>Μέσο πλήθος στο σύστημα</td><td><b>${f(r / (1 - r), 2)}</b></td></tr><tr><td>Μέσο πλήθος στην ουρά</td><td>${f(r * r / (1 - r), 2)}</td></tr><tr><td>Πιθανότητα για 10 ή περισσότερους</td><td>${f(r ** 10)}</td></tr>`;
+  return html`<div><div class="ix-note">Πελάτες στο σύστημα σε μία ημέρα, με άδειο κατάστημα στην αρχή. Κόκκινη γραμμή: το μέσο πλήθος σε ισορροπία.</div>${g.node()}<div class="ix-note">Η κατανομή σε ισορροπία. Πράσινη στήλη: άδειο σύστημα.</div>${g2.node()}${t0}</div>`;
+}
+```
+:::
+
+Αυξήστε τις αφίξεις από 40 σε 45 και μετά σε 48. Ο υπάλληλος δουλεύει λίγο περισσότερο, η ουρά όμως πολλαπλασιάζεται.
+
+## Κοντά στο 100%
+
+Ο παρονομαστής $1 - \rho$ κάνει τη σχέση έντονα μη γραμμική:
+
+| $\rho$ | 0,5 | 0,8 | 0,9 | 0,95 | 0,99 |
+|---|---|---|---|---|---|
+| $L_S$ | 1 | 4 | 9 | 19 | 99 |
+
+Από το 90% στο 95% η δουλειά του υπαλλήλου αυξάνεται ελάχιστα και το πλήθος υπερδιπλασιάζεται. Ο λόγος είναι ότι ο χαμένος χρόνος δεν αποθηκεύεται: όταν δεν υπάρχει πελάτης, ο υπάλληλος δεν μπορεί να δουλέψει για αργότερα. Όσο λιγότερα είναι τα κενά, τόσο πιο αργά σβήνει κάθε τυχαία συσσώρευση.
+
+Και αν $\rho \ge 1$; Η σειρά δεν συγκλίνει και **δεν υπάρχει στάσιμη κατανομή**. Για $\rho > 1$ η ουρά μεγαλώνει περίπου κατά $\lambda - \mu$ πελάτες την ώρα. Ακόμη και στο $\rho = 1$, όπου η δυνατότητα καλύπτει ακριβώς τη ζήτηση, το μέσο πλήθος αυξάνεται χωρίς όριο.
+
+## Η μέση τιμή δεν λέει τα πάντα
+
+Στο καφέ η μέση τιμή είναι 4, αλλά η **πιθανότερη** τιμή είναι το 0. Αυτό ισχύει για κάθε $\rho < 1$, αφού οι $\pi_n$ φθίνουν. Η τυπική απόκλιση είναι
+
+$$\frac{\sqrt{\rho}}{1 - \rho} \approx `r fmm(sqrt(0.8) / 0.2, 2)`,$$
+
+μεγαλύτερη από τη μέση τιμή. Η ίδια επιχείρηση θα έχει άδειες ώρες και ώρες με ουρά ως την πόρτα, χωρίς να έχει αλλάξει τίποτα.
+
+## Έλεγχος σε R
+
+Προσομοιώνουμε 500.000 αλλαγές κατάστασης και μετράμε το ποσοστό του χρόνου σε κάθε πλήθος.
+
+```{r}
+#| label: mm1-number
+set.seed(18)
+lambda <- 40; mu <- 50
+stay <- numeric(500)                   # χρόνοι
+n <- 0
+for (k in 1:500000) {
+  rate <- lambda + mu * (n > 0)
+  stay[n + 1] <- stay[n + 1] + rexp(1, rate)
+  n <- n + if (runif(1) < lambda / rate) 1 else -1
+}
+share <- stay / sum(stay)
+rho <- lambda / mu
+exact <- (1 - rho) * rho^(0:4)         # πλήθη 0 έως 4
+round(rbind(sim = share[1:5], exact), 3)
+round(sum(0:499 * share), 2)           # μέσο πλήθος
+```
+
+Η προσομοίωση είναι κοντά στη θεωρία. Οι μικρές αποκλίσεις επιμένουν, επειδή όταν η ουρά μεγαλώσει αργεί να αδειάσει.
+
+## Σύνοψη
+
+- M/M/1: αφίξεις Poisson με ρυθμό $\lambda$, εκθετική εξυπηρέτηση με ρυθμό $\mu$, ένας υπάλληλος.
+- Για $\rho = \lambda/\mu < 1$ είναι $\pi_n = (1 - \rho)\rho^n$ και $P(X \ge n) = \rho^n$.
+- $L_S = \rho/(1 - \rho)$ και $L_Q = \rho^2/(1 - \rho)$.
+- Για $\rho \ge 1$ δεν υπάρχει ισορροπία.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz144 = [
+  {q: 'Η απασχόληση ανεβαίνει από 0,90 σε 0,95. Το μέσο πλήθος στο σύστημα:', opts: ['από 9 γίνεται 19', 'αυξάνεται κατά 5%', 'από 9 γίνεται 10'], ans: 0, why: '0,95/0,05 = 19.'},
+  {q: 'Με ρ = 0,9, ποιο πλήθος πελατών είναι το πιθανότερο;', opts: ['0', '9', '10'], ans: 0, why: 'Οι πιθανότητες (1 − ρ)ρⁿ φθίνουν με το n.'},
+  {q: 'Πόσοι πελάτες εξυπηρετούνται κατά μέσο όρο κάθε στιγμή;', opts: ['ρ', '1', '1 − ρ'], ans: 0, why: 'Ένας για ποσοστό ρ του χρόνου, κανένας για το υπόλοιπο.'},
+  {q: 'Έρχονται 50 πελάτες την ώρα και ο υπάλληλος εξυπηρετεί 50. Η ουρά:', opts: ['δεν φτάνει ποτέ σε ισορροπία', 'έχει μέσο μήκος 1', 'είναι πάντα άδεια'], ans: 0, why: 'Για ρ = 1 δεν υπάρχει στάσιμη κατανομή.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz144.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz144.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check144 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Σε έναν εκτυπωτή φτάνουν 3 εργασίες την ώρα (Poisson) και κάθε εργασία διαρκεί εκθετικό χρόνο με μέση τιμή 15 λεπτά.
+
+**2.** Τι ποσοστό του χρόνου είναι ελεύθερος ο εκτυπωτής; Απαντήστε με δεκαδικό.
+
+```{ojs}
+//| echo: false
+check144(0.25)
+```
+
+**3.** Πόσες εργασίες **περιμένουν** κατά μέσο όρο, χωρίς αυτή που εκτυπώνεται;
+
+```{ojs}
+//| echo: false
+check144(2.25)
+```
+
+**4.** Πόση είναι η πιθανότητα να υπάρχουν 3 ή περισσότερες εργασίες στο σύστημα;
+
+```{ojs}
+//| echo: false
+check144(0.421875)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\mu = 4$ την ώρα, άρα $\rho = 0{,}75$ και $1 - \rho = 0{,}25$.
+3. $L_Q = 0{,}75^2/0{,}25 = 2{,}25$.
+4. $0{,}75^3 \approx 0{,}422$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Η ουρά M/M/1: χρόνοι αναμονής και παραμονής.*

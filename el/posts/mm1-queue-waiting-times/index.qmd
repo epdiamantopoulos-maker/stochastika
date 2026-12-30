@@ -1,0 +1,229 @@
+---
+title: "Η ουρά M/M/1: χρόνοι αναμονής και παραμονής"
+description: "Πόση ώρα θα περιμένουμε στην ουρά; Ο νόμος του Little, η κατανομή του χρόνου παραμονής, η πιθανότητα να μην περιμένουμε καθόλου και γιατί ένας γρήγορος υπάλληλος νικά δύο αργούς."
+date: 2027-06-21
+image: thumbnail.png
+categories: [Πιθανότητες, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [χρόνος αναμονής, ουρά M/M/1, νόμος του Little, χρόνος παραμονής, θεωρία ουρών]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στο καφέ με τους 40 πελάτες την ώρα και τον έναν υπάλληλο, που εξυπηρετεί 50, υπάρχουν [κατά μέσο όρο 4 πελάτες](../mm1-queue-number-in-system/index.qmd). Ο πελάτης όμως δεν ρωτά πόσοι είναι μπροστά του. Ρωτά **πόση ώρα** θα περιμένει.
+
+## Ο νόμος του Little
+
+Έστω $L_S$ το μέσο πλήθος στο σύστημα και $W_S$ ο μέσος χρόνος που μένει κάθε πελάτης. Τότε
+
+$$L_S = \lambda W_S.$$
+
+Η ιδέα: φανταστείτε ότι κάθε πελάτης πληρώνει 1 € για κάθε ώρα που μένει μέσα. Σε κάθε στιγμή το κατάστημα εισπράττει με ρυθμό όσοι είναι οι πελάτες, κατά μέσο όρο $L_S$ € την ώρα. Από την άλλη, έρχονται $\lambda$ πελάτες την ώρα και ο καθένας πληρώνει τελικά $W_S$ € κατά μέσο όρο. Τα δύο είναι το ίδιο ποσό.
+
+Πουθενά δεν χρειάστηκαν Poisson ή εκθετικοί χρόνοι. Ο νόμος ισχύει για κάθε σύστημα σε ισορροπία, και ισχύει και μόνο για την ουρά: $L_Q = \lambda W_Q$.
+
+## Οι μέσοι χρόνοι
+
+Για την M/M/1 είναι $L_S = \lambda/(\mu - \lambda)$. Διαιρούμε με το $\lambda$:
+
+$$W_S = \frac{1}{\mu - \lambda},$$
+
+$$W_Q = W_S - \frac1\mu = \frac{\rho}{\mu - \lambda}.$$
+
+**Παράδειγμα.** Στο καφέ $W_S = \frac{1}{50 - 40} = 0{,}1$ ώρες, δηλαδή 6 λεπτά. Η εξυπηρέτηση κρατά κατά μέσο όρο 1,2 λεπτά. Τα υπόλοιπα 4,8 είναι αναμονή.
+
+## Η κατανομή του χρόνου παραμονής
+
+Επειδή οι αφίξεις είναι Poisson, ο πελάτης που έρχεται βρίσκει $n$ άτομα με την πιθανότητα της ισορροπίας, $(1 - \rho)\rho^n$. Θα μείνει ώσπου να τελειώσουν $n + 1$ εξυπηρετήσεις: των $n$ και η δική του.
+
+Το πλήθος $n + 1$ είναι γεωμετρικό. Μπορούμε λοιπόν να σκεφτούμε ότι οι εξυπηρετήσεις ολοκληρώνονται ως διαδικασία Poisson με ρυθμό $\mu$, και καθεμία είναι «η δική του» με πιθανότητα $1 - \rho$. Από την [τυχαία διαίρεση](../merging-splitting-poisson-processes/index.qmd), ο χρόνος ως την πρώτη τέτοια είναι εκθετικός με ρυθμό
+
+$$\mu(1 - \rho) = \mu - \lambda.$$
+
+Ο χρόνος παραμονής $T_S$ είναι λοιπόν ακριβώς [εκθετικός](../exponential-distribution/index.qmd):
+
+$$P(T_S > t) = e^{-(\mu - \lambda)t}.$$
+
+## Ο χρόνος στην ουρά είναι διαφορετικός
+
+Ο χρόνος αναμονής $T_Q$, πριν αρχίσει η εξυπηρέτηση, **δεν** είναι εκθετικός. Με πιθανότητα $1 - \rho$ ο πελάτης βρίσκει το σύστημα άδειο και δεν περιμένει καθόλου. Διαφορετικά, με πιθανότητα $\rho$, περιμένει εκθετικό χρόνο με ρυθμό $\mu - \lambda$. Άρα
+
+$$P(T_Q = 0) = 1 - \rho,$$
+
+$$P(T_Q > t) = \rho\, e^{-(\mu - \lambda)t}, \quad t \ge 0.$$
+
+Η κατανομή είναι **μικτή**: ένα σημείο με θετική πιθανότητα στο 0 και ένα συνεχές μέρος.
+
+**Παράδειγμα.** Η πιθανότητα να περιμένουμε στο καφέ πάνω από 10 λεπτά ($\frac16$ της ώρας) είναι
+
+$$0{,}8\, e^{-10/6} \approx `r fmm(0.8 * exp(-10/6), 3)`.$$
+
+Αν χρησιμοποιούσαμε λανθασμένα εκθετική κατανομή με μέση τιμή $W_Q = 4{,}8$ λεπτά, θα βρίσκαμε $`r fmm(exp(-10/4.8), 3)`$. Το λάθος υποτιμά τις μεγάλες αναμονές.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πόσο περιμένει ο καθένας;
+:::
+
+```{ojs}
+//| echo: false
+viewof la145 = Inputs.range([10, 70], {value: 40, step: 1, label: "Αφίξεις την ώρα λ"})
+viewof mu145 = Inputs.range([20, 80], {value: 50, step: 1, label: "Εξυπηρετήσεις την ώρα μ"})
+viewof th145 = Inputs.range([0, 30], {value: 10, step: 1, label: "Όριο αναμονής (λεπτά)"})
+viewof ag145 = Inputs.button("Νέα προσομοίωση")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la145 / 60, M = mu145 / 60, r = L / M, h = th145, K = 1000000; if (L >= M) return html`<div class="ix-note"><b>Χρειάζεται λ < μ. Διαφορετικά η αναμονή μεγαλώνει χωρίς όριο.</b></div>`; let s = 29 + 7919 * ag145;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // αναδρομή του Lindley: η αναμονή κάθε πελάτη από του προηγουμένου
+  const w = new Float64Array(K); let v = 0; for (let i = -5000; i < K; i++) { if (i >= 0) w[i] = v; v = Math.max(0, v - Math.log(1 - U()) / M + Math.log(1 - U()) / L); }
+  const d = M - L, xm = Math.max(5, Math.log(r / 0.01) / d), B = 24, bw = xm / B, bins = new Array(B).fill(0); let z = 0, over = 0, sum = 0; w.forEach(t => { sum += t; if (t === 0) z++; else if (t < xm) bins[Math.floor(t / bw)]++; if (t > h) over++; });
+  const W = 460, g = d3.create("svg").attr("viewBox", `0 0 ${W} 240`).style("width", "100%").style("max-width", "580px"), T = (u, q, t, a = "middle") => g.append("text").attr("x", u).attr("y", q).attr("text-anchor", a).style("font", "14px sans-serif").attr("fill", "#666").text(t), x = d3.scaleLinear([0, xm], [66, W - 14]), ex = d3.range(B).map(i => r * (Math.exp(-d * i * bw) - Math.exp(-d * (i + 1) * bw))), y = d3.scaleLinear([0, Math.max(1 - r, d3.max(ex), z / K, d3.max(bins) / K) * 1.08], [186, 14]);
+  g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 186).attr("y2", 186).attr("stroke", "#888"); y.ticks(4).forEach(t => T(35, y(t) + 5, String(t).replace(".", dec), "end"));
+  g.append("rect").attr("x", 44).attr("y", y(z / K)).attr("width", 13).attr("height", 186 - y(z / K)).attr("fill", "#59a14f"); g.append("circle").attr("cx", 50.5).attr("cy", y(1 - r)).attr("r", 4).attr("fill", "#2c3e50");
+  bins.forEach((c, i) => { const a = i * bw; g.append("rect").attr("x", x(a) + 0.8).attr("y", y(c / K)).attr("width", x(bw) - x(0) - 1.6).attr("height", 186 - y(c / K)).attr("fill", a + bw / 2 > h ? "#e15759" : "#4e79a7").attr("opacity", 0.8); g.append("circle").attr("cx", x(a + bw / 2)).attr("cy", y(ex[i])).attr("r", 3).attr("fill", "#2c3e50"); }); x.ticks(6).filter(t => t > 0).forEach(t => T(x(t), 205, String(t).replace(".", dec))); T(50.5, 205, "0"); T((W + 26) / 2, 230, "αναμονή στην ουρά (λεπτά)");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Μέσος χρόνος στο σύστημα (λεπτά)</td><td><b>${f(1 / d, 1)}</b></td></tr><tr><td>Μέση αναμονή στην ουρά (θεωρία / προσομοίωση)</td><td>${f(r / d, 1)} / ${f(sum / K, 1)}</td></tr><tr><td>Χωρίς καμία αναμονή</td><td>${f(1 - r)} / ${f(z / K)}</td></tr><tr><td>Αναμονή πάνω από ${h} λεπτά</td><td><b>${f(r * Math.exp(-d * h))}</b> / ${f(over / K)}</td></tr>`;
+  return html`<div><div class="ix-note">Προσομοίωση 1.000.000 πελατών. Πράσινη στήλη: δεν περίμεναν καθόλου. Κόκκινες: πάνω από το όριο. Σημεία: η θεωρία.</div>${g.node()}${t}</div>`;
+}
+```
+:::
+
+Όταν το $\lambda$ πλησιάζει το $\mu$, η προσομοίωση απέχει περισσότερο από τη θεωρία, ακόμη και με ένα εκατομμύριο πελάτες. Οι διαδοχικές αναμονές είναι έντονα εξαρτημένες, και μία μεγάλη συσσώρευση επηρεάζει χιλιάδες πελάτες.
+
+## Ένας γρήγορος ή δύο αργοί;
+
+Το καφέ μεγαλώνει: 80 πελάτες την ώρα. Ο ιδιοκτήτης έχει δύο λύσεις.
+
+- **Δύο ταμεία με χωριστές ουρές**, με έναν υπάλληλο των 50 την ώρα στο καθένα. Οι πελάτες μοιράζονται τυχαία, άρα κάθε ταμείο είναι M/M/1 με 40 αφίξεις. Μέσος χρόνος: $\frac{1}{50 - 40}$ της ώρας, 6 λεπτά.
+- **Ένα ταμείο με διπλάσια ταχύτητα**, 100 την ώρα. Μέσος χρόνος: $\frac{1}{100 - 80}$ της ώρας, 3 λεπτά.
+
+Η απασχόληση είναι 80% και στις δύο, αλλά ο χρόνος μισός στη δεύτερη. Με χωριστές ουρές μπορεί ο ένας υπάλληλος να κάθεται ενώ στον άλλο περιμένουν. Γι' αυτό σε τράπεζες και αεροδρόμια βλέπουμε συχνά **μία κοινή ουρά** για όλα τα γκισέ: αποφεύγει ακριβώς αυτή τη σπατάλη.
+
+## Έλεγχος σε R
+
+Αν ένας πελάτης περίμενε $w$ και εξυπηρετήθηκε σε χρόνο $s$, και ο επόμενος έρχεται $u$ μετά από αυτόν, τότε ο επόμενος περιμένει $\max(0,\ w + s - u)$. Με αθροιστικά αθροίσματα υπολογίζουμε ένα εκατομμύριο πελάτες χωρίς βρόχο.
+
+```{r}
+#| label: mm1-waiting
+set.seed(20)
+n <- 1e6
+lambda <- 40 / 60; mu <- 50 / 60       # ανά λεπτό
+step <- rexp(n, mu) - rexp(n, lambda)  # s − u
+path <- c(0, cumsum(step))
+w <- path - cummin(path)               # αναμονές
+round(c(mean_wait = mean(w), no_wait = mean(w == 0),
+        over_10 = mean(w > 10)), 3)
+round(mean(w[w > 0]), 2)
+```
+
+Η τελευταία τιμή είναι η μέση αναμονή όσων **όντως** περίμεναν. Είναι κοντά στα 6 λεπτά, όσο και ο μέσος χρόνος παραμονής, όπως προβλέπει η θεωρία.
+
+## Σύνοψη
+
+- Νόμος του Little: $L_S = \lambda W_S$ και $L_Q = \lambda W_Q$, χωρίς υποθέσεις για τις κατανομές.
+- Στην M/M/1: $W_S = 1/(\mu - \lambda)$ και $W_Q = \rho/(\mu - \lambda)$.
+- Ο χρόνος παραμονής είναι εκθετικός με ρυθμό $\mu - \lambda$.
+- Ο χρόνος στην ουρά είναι 0 με πιθανότητα $1 - \rho$, και $P(T_Q > t) = \rho e^{-(\mu - \lambda)t}$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz145 = [
+  {q: 'Σε ένα μουσείο μπαίνουν 100 επισκέπτες την ώρα και μένουν κατά μέσο όρο 2 ώρες. Πόσοι είναι μέσα κατά μέσο όρο;', opts: ['200', '50', 'Δεν βρίσκεται χωρίς την κατανομή'], ans: 0, why: 'Νόμος του Little: 100 · 2.'},
+  {q: 'Διπλασιάζονται και οι αφίξεις και η ταχύτητα εξυπηρέτησης. Ο μέσος χρόνος παραμονής:', opts: ['γίνεται ο μισός', 'μένει ίδιος', 'διπλασιάζεται'], ans: 0, why: '1/(2μ − 2λ). Το μέσο πλήθος μένει ίδιο.'},
+  {q: 'Ποιος χρόνος είναι ακριβώς εκθετικός στην M/M/1;', opts: ['ο χρόνος στο σύστημα', 'ο χρόνος στην ουρά', 'και οι δύο'], ans: 0, why: 'Ο χρόνος στην ουρά είναι 0 με θετική πιθανότητα.'},
+  {q: 'Με ρ = 0,7, τι ποσοστό των πελατών δεν περιμένει καθόλου;', opts: ['30%', '70%', '0%'], ans: 0, why: '1 − ρ.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz145.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz145.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check145 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Σε έναν εκτυπωτή φτάνουν 3 εργασίες την ώρα (Poisson) και κάθε εργασία διαρκεί εκθετικό χρόνο με μέση τιμή 15 λεπτά.
+
+**2.** Πόσα **λεπτά** μένει κατά μέσο όρο μια εργασία στο σύστημα;
+
+```{ojs}
+//| echo: false
+check145(60)
+```
+
+**3.** Πόσα **λεπτά** περιμένει κατά μέσο όρο ώσπου να αρχίσει η εκτύπωσή της;
+
+```{ojs}
+//| echo: false
+check145(45)
+```
+
+**4.** Πόση είναι η πιθανότητα να περιμένει στην ουρά πάνω από μισή ώρα;
+
+```{ojs}
+//| echo: false
+check145(0.75 * Math.exp(-0.5))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $1/(4 - 3) = 1$ ώρα, δηλαδή 60 λεπτά.
+3. $60 - 15 = 45$ λεπτά.
+4. $0{,}75\, e^{-(4 - 3) \cdot 0{,}5} \approx 0{,}455$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: διαδικασία Poisson και ουρές αναμονής.*

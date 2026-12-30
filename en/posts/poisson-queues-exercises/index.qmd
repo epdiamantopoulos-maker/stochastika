@@ -1,0 +1,251 @@
+---
+title: "Worked problems: Poisson processes and queues"
+description: "Seven worked problems: overlapping intervals, splitting streams, the availability of a server, designing an M/M/1 queue and a barbershop with few chairs."
+date: 2027-06-23
+image: thumbnail.png
+categories: [Probability, Stochastic processes, Exercises, R, Interactive]
+keywords: [Poisson process worked problems, queueing theory exercises, M/M/1 queue problems, Little's law, system availability]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+With seven problems we close the series on stochastic processes. Write down your own answer first and then open the solution.
+
+| Question | Tool |
+|---|---|
+| How many events in an interval? | [Poisson process](../poisson-process/index.qmd) |
+| Two kinds of events | [merging and splitting](../merging-splitting-poisson-processes/index.qmd) |
+| What share of the time? | [stationary distribution](../stationary-distribution-continuous-time/index.qmd) |
+| How many are waiting? | [number in M/M/1](../mm1-queue-number-in-system/index.qmd) |
+| How long will I wait? | [times in M/M/1](../mm1-queue-waiting-times/index.qmd) |
+
+```{ojs}
+//| echo: false
+check146 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+## Problem 1: overlapping intervals
+
+Calls arrive as a Poisson process with rate 1 a minute. What is the probability that exactly one call comes in $(0, 2]$ **and** exactly one in $(1, 3]$?
+
+```{ojs}
+//| echo: false
+check146(2 * Math.exp(-3))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The intervals share the second minute, so the counts are not independent. We split into three disjoint minutes and distinguish two cases:
+
+- one call in the second minute and none in the other two: $e^{-1} \cdot e^{-1} \cdot e^{-1} = e^{-3}$,
+- none in the second and one in each of the other two: also $e^{-3}$.
+
+In total $2e^{-3} \approx 0.100$. If we multiplied as if they were independent, we would find $(2e^{-2})^2 \approx 0.073$.
+:::
+
+## Problem 2: five customers in an hour
+
+Customers arrive as a Poisson process. We learn that exactly 5 came in the first hour. What is the probability that exactly 2 came in the first twenty minutes?
+
+```{ojs}
+//| echo: false
+check146(80 / 243)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+If we know the count, the times are like 5 independent uniform points in the hour. Each falls in the first twenty minutes with probability $\frac13$:
+
+$$\binom52 \left(\tfrac13\right)^2 \left(\tfrac23\right)^3 = \tfrac{80}{243} \approx 0.329.$$
+
+The rate of the process was not needed anywhere.
+:::
+
+## Problem 3: the urgent messages
+
+Messages arrive as a Poisson process with rate 12 an hour. Each is urgent with probability 0.25, independently of the others. In the last hour 3 urgent ones came. How many messages came **in total** on average?
+
+```{ojs}
+//| echo: false
+check146(12)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The non-urgent ones are an independent Poisson process with rate $12 \cdot 0.75 = 9$ an hour. The 3 urgent ones say nothing about them, so we expect $3 + 9 = 12$.
+
+Had 7 urgent ones come, the answer would be $7 + 9 = 16$, and not $7/0.25 = 28$.
+:::
+
+## Problem 4: the availability of a server
+
+A server runs for 30 days on average until its next failure. Of the failures, 80% are minor and are fixed in half a day on average. The rest are major and take 5 days on average. All the times are exponential. What share of the time is it running? Answer with a decimal.
+
+```{ojs}
+//| echo: false
+check146(30 / 31.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The states are: running (0), minor failure (1), major failure (2). The balances for states 1 and 2 are
+
+$$2\pi_1 = \tfrac{0.8}{30}\pi_0, \qquad \tfrac15\pi_2 = \tfrac{0.2}{30}\pi_0.$$
+
+So the proportions are $30 : 0.4 : 1$ and $\pi_0 = \frac{30}{31.4} \approx 0.955$.
+
+Major failures are only a fifth of all failures, but they cause more than two thirds of the downtime.
+:::
+
+## Problem 5: how fast must the server be?
+
+A counter gets 20 customers an hour (M/M/1). We want the mean time in the system, waiting and service together, to be at most 5 minutes. How many customers **an hour** must the clerk be able to serve, at least?
+
+```{ojs}
+//| echo: false
+check146(32)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We want $\frac{1}{\mu - 20} \le \frac{5}{60}$, that is $\mu - 20 \ge 12$ and $\mu \ge 32$.
+
+The clerk will then be busy only $\frac{20}{32} = 62.5\%$ of the time. Idle time is the price of fast service.
+:::
+
+## Problem 6: a promise to customers
+
+An M/M/1 queue gets 40 customers an hour and the clerk serves 50 an hour. We want to put up a sign: "9 out of 10 customers wait in the queue for at most … minutes". What is the smallest number of minutes that makes the sign true?
+
+```{ojs}
+//| echo: false
+check146(6 * Math.log(8))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The time in the queue satisfies $P(T_Q > t) = 0.8\,e^{-10t}$, with $t$ in hours. We set $0.8\,e^{-10t} = 0.1$, that is $e^{10t} = 8$:
+
+$$t = \frac{\ln 8}{10} \approx 0.208 \text{ hours} \approx 12.5 \text{ minutes}.$$
+
+The mean wait is just 4.8 minutes. A promise for 9 out of 10 is far from the average.
+:::
+
+## Problem 7: the barbershop with few chairs
+
+A barbershop has one barber and 2 waiting chairs, so it holds 3 customers. Three customers an hour arrive (Poisson) and each haircut takes an exponential time with mean 20 minutes. Whoever finds the shop full leaves. How many **minutes** do those who enter stay in the shop on average?
+
+```{ojs}
+//| echo: false
+check146(40)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+$\lambda = \mu = 3$ an hour. With unlimited room there would be no equilibrium, but here the number never exceeds 3. From $\lambda\pi_n = \mu\pi_{n+1}$ all the probabilities are equal: $\pi_0 = \pi_1 = \pi_2 = \pi_3 = \frac14$.
+
+The mean number is $L_S = \frac{0 + 1 + 2 + 3}{4} = 1.5$. One in four leaves, so $3 \cdot \frac34 = 2.25$ customers an hour **enter**. Little's law with this rate gives
+
+$$W_S = \frac{1.5}{2.25} = \tfrac23 \text{ of an hour} = 40 \text{ minutes}.$$
+
+A common mistake is to divide by 3, counting also those who never entered.
+:::
+
+## Try your own queues
+
+At first the tool shows the barbershop of problem 7. With unlimited room it becomes M/M/1.
+
+::: {.ix-panel}
+::: {.ix-title}
+Queue calculator
+:::
+
+```{ojs}
+//| echo: false
+viewof la146 = Inputs.range([0.5, 40], {value: 3, step: 0.5, label: "Arrivals per hour λ"})
+viewof mu146 = Inputs.range([0.5, 40], {value: 3, step: 0.5, label: "Services per hour μ"})
+viewof kk146 = Inputs.range([1, 20], {value: 3, step: 1, label: "Capacity"})
+viewof un146 = Inputs.toggle({label: "Unlimited room", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la146, M = mu146, r = L / M, inf = un146; if (inf && L >= M) return html`<div class="ix-note"><b>With unlimited room we need λ < μ.</b></div>`;
+  const C = inf ? Math.max(8, Math.min(20, Math.ceil(Math.log(0.02) / Math.log(r)))) : kk146, w = d3.range(C + 1).map(k => r ** k), S = inf ? 1 / (1 - r) : d3.sum(w), p = w.map(v => v / S), lost = inf ? 0 : p[C], LS = inf ? r / (1 - r) : d3.sum(p, (v, k) => k * v), le = L * (1 - lost), LQ = LS - (1 - p[0]);
+  const W = 460, g = d3.create("svg").attr("viewBox", `0 0 ${W} 206`).style("width", "100%").style("max-width", "580px"), T = (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t), x = d3.scaleBand(d3.range(C + 1), [40, W - 14]).padding(0.2), y = d3.scaleLinear([0, d3.max(p) * 1.08], [158, 12]);
+  g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 158).attr("y2", 158).attr("stroke", "#888"); y.ticks(4).forEach(t => T(35, y(t) + 5, String(t).replace(".", dec), "end")); p.forEach((v, k) => { g.append("rect").attr("x", x(k)).attr("y", y(v)).attr("width", x.bandwidth()).attr("height", 158 - y(v)).attr("fill", !inf && k === C ? "#e15759" : k ? "#4e79a7" : "#59a14f"); if (C < 14 || k % 4 === 0) T(x(k) + x.bandwidth() / 2, 176, k); }); T((W + 26) / 2, 199, "customers in the system");
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Utilisation of the server</td><td>${f(1 - p[0])}</td></tr><tr><td>Share of customers who leave</td><td>${f(lost)}</td></tr><tr><td>Mean number: system / queue</td><td><b>${f(LS, 2)}</b> / ${f(LQ, 2)}</td></tr><tr><td>Mean minutes: system / queue</td><td><b>${f(60 * LS / le, 1)}</b> / ${f(60 * LQ / le, 1)}</td></tr>`;
+  return html`<div>${g.node()}<div class="ix-note">The equilibrium distribution. Green: empty system. Red: full.</div>${t}</div>`;
+}
+```
+:::
+
+## A check in R
+
+```{r}
+#| label: check-r
+set.seed(21)                           # Problem 1
+n <- 200000
+m1 <- rpois(n, 1); m2 <- rpois(n, 1); m3 <- rpois(n, 1)
+round(mean(m1 + m2 == 1 & m2 + m3 == 1), 3)
+up <- rexp(n, 1 / 30)                  # Problem 4
+down <- rexp(n, ifelse(runif(n) < 0.8, 2, 1 / 5))
+round(sum(up) / sum(up + down), 3)
+stay <- c(0, 0, 0, 0); k <- 0; lost <- 0; came <- 0
+for (i in 1:n) {                       # Problem 7
+  rate <- 3 + 3 * (k > 0)
+  stay[k + 1] <- stay[k + 1] + rexp(1, rate)
+  if (runif(1) < 3 / rate) {
+    came <- came + 1
+    if (k == 3) lost <- lost + 1 else k <- k + 1
+  } else k <- k - 1
+}
+served <- came - lost
+round(c(lost / came, 60 * sum(0:3 * stay) / served), 2)
+```
+
+The last two numbers are the share of those who leave and the mean time in the shop in minutes.
+
+## Summary
+
+- With overlapping intervals, first split into disjoint pieces.
+- If the count is given, the times are uniform and the rate is not needed.
+- In queues, the probability of a long wait says more than the mean.
+- In Little's law we count only those who **enter** the system.
+
+---
+
+**Next article:** *What is a time series? Stationarity and autocorrelation.*

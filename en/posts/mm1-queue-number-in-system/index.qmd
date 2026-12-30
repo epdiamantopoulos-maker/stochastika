@@ -1,0 +1,241 @@
+---
+title: "The M/M/1 queue: how many customers are in the system"
+description: "The simplest queue: random arrivals, exponential service, one server. The geometric distribution of the number of customers, the mean queue length and why it explodes near 100%."
+date: 2027-06-18
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [M/M/1 queue, queueing theory, traffic intensity, utilisation, mean queue length, geometric distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A café gets 40 customers an hour on average. Its only barista can serve 50. So there is time to spare. Why, then, do we so often find a queue?
+
+## The model
+
+The **M/M/1** queue has three features, one for each symbol:
+
+- **M**: arrivals are a [Poisson process](../poisson-process/index.qmd) with rate $\lambda$,
+- **M**: service times are independent, exponential with rate $\mu$, that is with mean $1/\mu$,
+- **1**: there is one server.
+
+The M stands for *memoryless*. The waiting room holds everyone who comes, and nobody leaves before being served.
+
+Let $X(t)$ be the number of customers in the **system**: those waiting and the one being served. $X(t)$ goes up by 1 at rate $\lambda$ and, when it is not 0, goes down by 1 at rate $\mu$. It is a [birth-death](../stationary-distribution-continuous-time/index.qmd) process.
+
+## The distribution of the number
+
+In equilibrium, we cross from $n$ to $n + 1$ as often as we cross back:
+
+$$\lambda \pi_n = \mu \pi_{n+1}, \qquad \text{so} \quad \pi_{n+1} = \rho\, \pi_n,$$
+
+where $\rho = \lambda/\mu$. Hence $\pi_n = \rho^n \pi_0$. If $\rho < 1$, the geometric series sums to $1/(1 - \rho)$, and
+
+$$\pi_n = (1 - \rho)\rho^n, \qquad n = 0, 1, 2, \ldots$$
+
+This is a [geometric distribution](../geometric-distribution/index.qmd) starting from 0. Two immediate consequences:
+
+- The server is busy a share $1 - \pi_0 = \rho$ of the time. That is why $\rho$ is called the **utilisation**.
+- $P(X \ge n) = \rho^n$.
+
+**Example.** In the café $\rho = \frac{40}{50} = 0.8$. The barista is free 20% of the time, but with probability $0.8^5 \approx `r fmm(0.8^5, 3)`$ there are 5 or more customers.
+
+## Mean values
+
+The mean of the geometric distribution gives the mean number in the system:
+
+$$L_S = \frac{\rho}{1 - \rho} = \frac{\lambda}{\mu - \lambda}.$$
+
+In the **queue** we do not count the one being served. On average $\rho$ customers are being served (one, for a share $\rho$ of the time), so
+
+$$L_Q = L_S - \rho = \frac{\rho^2}{1 - \rho}.$$
+
+Careful: it is **not** $L_Q = L_S - 1$, because at some moments nobody is being served. In the café $L_S = 4$ and $L_Q = 3.2$.
+
+::: {.ix-panel}
+::: {.ix-title}
+A day at the café
+:::
+
+```{ojs}
+//| echo: false
+viewof la144 = Inputs.range([10, 70], {value: 40, step: 1, label: "Arrivals per hour λ"})
+viewof mu144 = Inputs.range([20, 80], {value: 50, step: 1, label: "Services per hour μ"})
+viewof ag144 = Inputs.button("New day")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), L = la144, M = mu144, r = L / M, ok = L < M, H0 = 10; let s = 23 + 7919 * ag144;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  // μία ημέρα 10 ωρών, από άδειο σύστημα
+  const pts = [[0, 0]]; let t = 0, n = 0; for (;;) { const q = L + (n > 0 ? M : 0); t -= Math.log(U()) / q; if (t > H0) break; n += U() * q < L ? 1 : -1; pts.push([t, n]); } pts.push([H0, n]);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(214), T = tx(g), x = d3.scaleLinear([0, H0], [40, W - 14]), y = d3.scaleLinear([0, Math.max(5, d3.max(pts, d => d[1]))], [166, 14]); g.append("rect").attr("x", 40).attr("y", 14).attr("width", W - 54).attr("height", 152).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  y.ticks(5).filter(Number.isInteger).forEach(v => { T(35, y(v) + 5, v, "end"); g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", y(v)).attr("y2", y(v)).attr("stroke", "#eee"); }); [0, 2, 4, 6, 8, 10].forEach(v => T(x(v), 184, v)); T((W + 26) / 2, 206, "hours open");
+  g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1])).curve(d3.curveStepAfter)(pts)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7);
+  if (ok && r / (1 - r) <= y.domain()[1]) g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", y(r / (1 - r))).attr("y2", y(r / (1 - r))).attr("stroke", "#c62828").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4");
+  const t0 = html`<table class="ix-tbl"></table>`;
+  if (!ok) { t0.innerHTML = `<tr><td>Utilisation ρ</td><td><b>${f(r)}</b></td></tr>`; return html`<div><div class="ix-note">Customers in the system over one day, starting empty. Red line: the mean number in equilibrium.</div>${g.node()}${t0}<div class="ix-note"><b>ρ ≥ 1: there is no equilibrium. The queue grows without limit.</b></div></div>`; }
+  const C = Math.min(24, Math.max(8, Math.ceil(Math.log(0.02) / Math.log(r)))), p = d3.range(C + 1).map(k => (1 - r) * r ** k), g2 = svg(196), T2 = tx(g2), x2 = d3.scaleBand(d3.range(C + 1), [40, W - 14]).padding(0.18), y2 = d3.scaleLinear([0, p[0] * 1.08], [152, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 152).attr("y2", 152).attr("stroke", "#888"); y2.ticks(4).forEach(v => T2(35, y2(v) + 5, String(v).replace(".", dec), "end")); p.forEach((v, k) => { g2.append("rect").attr("x", x2(k)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 152 - y2(v)).attr("fill", k ? "#4e79a7" : "#59a14f"); if (C < 14 || k % 4 === 0) T2(x2(k) + x2.bandwidth() / 2, 170, k); }); T2((W + 26) / 2, 191, "customers in the system");
+  t0.innerHTML = `<tr><td>Utilisation ρ</td><td><b>${f(r)}</b></td></tr><tr><td>Probability of an empty system</td><td>${f(1 - r)}</td></tr><tr><td>Mean number in the system</td><td><b>${f(r / (1 - r), 2)}</b></td></tr><tr><td>Mean number in the queue</td><td>${f(r * r / (1 - r), 2)}</td></tr><tr><td>Probability of 10 or more</td><td>${f(r ** 10)}</td></tr>`;
+  return html`<div><div class="ix-note">Customers in the system over one day, starting empty. Red line: the mean number in equilibrium.</div>${g.node()}<div class="ix-note">The equilibrium distribution. Green bar: empty system.</div>${g2.node()}${t0}</div>`;
+}
+```
+:::
+
+Raise the arrivals from 40 to 45 and then to 48. The barista works a little more, but the queue multiplies.
+
+## Close to 100%
+
+The denominator $1 - \rho$ makes the relation strongly non-linear:
+
+| $\rho$ | 0.5 | 0.8 | 0.9 | 0.95 | 0.99 |
+|---|---|---|---|---|---|
+| $L_S$ | 1 | 4 | 9 | 19 | 99 |
+
+From 90% to 95% the server's work grows very little and the number more than doubles. The reason is that lost time cannot be stored: when there is no customer, the server cannot work ahead. The fewer the gaps, the more slowly each random build-up clears.
+
+And if $\rho \ge 1$? The series does not converge and **there is no stationary distribution**. For $\rho > 1$ the queue grows by about $\lambda - \mu$ customers an hour. Even at $\rho = 1$, where capacity exactly matches demand, the mean number grows without limit.
+
+## The mean does not say everything
+
+In the café the mean is 4, but the **most likely** value is 0. This holds for every $\rho < 1$, since the $\pi_n$ decrease. The standard deviation is
+
+$$\frac{\sqrt{\rho}}{1 - \rho} \approx `r fmm(sqrt(0.8) / 0.2, 2)`,$$
+
+larger than the mean. The same business will have empty hours and hours with a queue out of the door, without anything having changed.
+
+## A check in R
+
+We simulate 500,000 changes of state and measure the share of time at each number.
+
+```{r}
+#| label: mm1-number
+set.seed(18)
+lambda <- 40; mu <- 50
+stay <- numeric(500)                   # time at each number
+n <- 0
+for (k in 1:500000) {
+  rate <- lambda + mu * (n > 0)
+  stay[n + 1] <- stay[n + 1] + rexp(1, rate)
+  n <- n + if (runif(1) < lambda / rate) 1 else -1
+}
+share <- stay / sum(stay)
+rho <- lambda / mu
+exact <- (1 - rho) * rho^(0:4)         # numbers 0 to 4
+round(rbind(sim = share[1:5], exact), 3)
+round(sum(0:499 * share), 2)           # mean number
+```
+
+The simulation is close to the theory. Small deviations persist, because once the queue has grown it takes long to clear.
+
+## Summary
+
+- M/M/1: Poisson arrivals with rate $\lambda$, exponential service with rate $\mu$, one server.
+- For $\rho = \lambda/\mu < 1$ we have $\pi_n = (1 - \rho)\rho^n$ and $P(X \ge n) = \rho^n$.
+- $L_S = \rho/(1 - \rho)$ and $L_Q = \rho^2/(1 - \rho)$.
+- For $\rho \ge 1$ there is no equilibrium.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz144 = [
+  {q: 'Utilisation rises from 0.90 to 0.95. The mean number in the system:', opts: ['goes from 9 to 19', 'grows by 5%', 'goes from 9 to 10'], ans: 0, why: '0.95/0.05 = 19.'},
+  {q: 'With ρ = 0.9, which number of customers is the most likely?', opts: ['0', '9', '10'], ans: 0, why: 'The probabilities (1 − ρ)ρⁿ decrease with n.'},
+  {q: 'How many customers are being served on average at any moment?', opts: ['ρ', '1', '1 − ρ'], ans: 0, why: 'One for a share ρ of the time, none for the rest.'},
+  {q: '50 customers an hour arrive and the server can serve 50. The queue:', opts: ['never reaches equilibrium', 'has mean length 1', 'is always empty'], ans: 0, why: 'For ρ = 1 there is no stationary distribution.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz144.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz144.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check144 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+A printer gets 3 jobs an hour (Poisson) and each job takes an exponential time with mean 15 minutes.
+
+**2.** What share of the time is the printer free? Answer with a decimal.
+
+```{ojs}
+//| echo: false
+check144(0.25)
+```
+
+**3.** How many jobs are **waiting** on average, not counting the one being printed?
+
+```{ojs}
+//| echo: false
+check144(2.25)
+```
+
+**4.** What is the probability that there are 3 or more jobs in the system?
+
+```{ojs}
+//| echo: false
+check144(0.421875)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\mu = 4$ an hour, so $\rho = 0.75$ and $1 - \rho = 0.25$.
+3. $L_Q = 0.75^2/0.25 = 2.25$.
+4. $0.75^3 \approx 0.422$.
+:::
+
+---
+
+**Next article:** *The M/M/1 queue: waiting and sojourn times.*
