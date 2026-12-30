@@ -1,0 +1,279 @@
+---
+title: "Παράδειγμα: πλήρης ανάλυση πραγματικής χρονοσειράς σε R"
+description: "Μια ολόκληρη ανάλυση ARIMA από την αρχή ως το τέλος: διάγραμμα, διαφορές, υποψήφια μοντέλα, εκτίμηση, υπόλοιπα, πρόβλεψη και τίμια αξιολόγηση με δεδομένα που το μοντέλο δεν έχει δει."
+date: 2027-09-08
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [ανάλυση χρονοσειράς, παράδειγμα ARIMA σε R, WWWusage, πρόβλεψη, κυλιόμενη αξιολόγηση, RMSE, Box–Jenkins]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+
+# όλα τα μοντέλα του διαδραστικού, με τα 90 πρώτα λεπτά
+grid <- expand.grid(q = 0:2, p = 0:3, d = 1:2)
+res <- lapply(seq_len(nrow(grid)), function(i) {
+  o <- c(grid$p[i], grid$d[i], grid$q[i])
+  f <- arima(window(WWWusage, end = 90), order = o)
+  e <- residuals(f); pr <- predict(f, 10)
+  list(a = AIC(f), b = BIC(f), p = Box.test(e, 10, "Ljung-Box", fitdf = o[1] + o[3])$p.value,
+       r = acf(e, 15, plot = FALSE)$acf[, 1, 1], m = as.numeric(pr$pred), s = as.numeric(pr$se))
+})
+u <- function(k) as.numeric(unlist(lapply(res, `[[`, k)))
+ojs_define(www157 = as.numeric(WWWusage), aic157 = u("a"), bic157 = u("b"), lbp157 = u("p"), rac157 = u("r"), fpr157 = u("m"), fse157 = u("s"))
+```
+Γνωρίζουμε πια όλα τα εργαλεία ένα ένα. Εδώ τα χρησιμοποιούμε μαζί, με τη σειρά που θα τα χρειαζόσασταν σε μια πραγματική ανάλυση. Η σειρά `WWWusage` της R δίνει το πλήθος των χρηστών που είναι συνδεδεμένοι σε έναν διακομιστή, κάθε λεπτό για 100 λεπτά.
+
+## Βήμα 0: κρατάμε κάτι στην άκρη
+
+Θέλουμε να ξέρουμε πόσο καλά προβλέπει το μοντέλο. Αν το κρίνουμε στα ίδια δεδομένα με τα οποία το φτιάξαμε, θα βγει υπερβολικά καλό. Κρατάμε λοιπόν τα 10 τελευταία λεπτά και κάνουμε **όλες** τις επιλογές με τα 90 πρώτα.
+
+## Βήμα 1: κοιτάμε
+
+```{r}
+#| label: look
+#| fig-width: 7
+#| fig-height: 5
+x <- WWWusage
+past <- window(x, end = 90)   # τα 10 τελευταία μένουν
+par(mfrow = c(2, 2), mar = c(4, 4, 3.5, 1))
+plot(past, main = "Χρήστες ανά λεπτό", ylab = "")
+acf(past, main = "ACF")
+plot(diff(past), main = "Μεταβολή", ylab = "")
+abline(h = 0, col = "grey60")
+acf(diff(past), main = "ACF")
+```
+
+Η σειρά περιπλανιέται, και η ACF της σβήνει αργά: δεν είναι [στάσιμη](../time-series-stationarity-autocorrelation/index.qmd). Οι διαφορές κινούνται γύρω από το 0, αλλά με καθαρή μνήμη: όταν μπαίνουν χρήστες, συνεχίζουν να μπαίνουν και το επόμενο λεπτό. Επιλέγουμε $d = 1$.
+
+Η επιλογή δεν είναι η μόνη λογική. Η ACF των διαφορών σβήνει κι αυτή κάπως αργά, και κάποιος θα μπορούσε να υποστηρίξει το $d = 2$. Θα επιστρέψουμε σε αυτό.
+
+## Βήμα 2: υποψήφια μοντέλα
+
+Η PACF των διαφορών, για υστερήσεις 1 έως 6, και το όριο της ζώνης 95%:
+
+```{r}
+#| label: pacf-diff
+partial <- pacf(diff(past), 6, plot = FALSE)$acf
+round(as.numeric(partial), 2)
+round(1.96 / sqrt(89), 2)
+```
+
+Οι τρεις πρώτες τιμές είναι έξω από τη ζώνη και οι επόμενες μέσα. Αυτό δείχνει AR(3) στις διαφορές. Συγκρίνουμε όμως και άλλα, με [AIC και BIC](../time-series-model-identification/index.qmd):
+
+```{r}
+#| label: candidates
+grid <- expand.grid(p = 0:3, q = 0:2)
+fits <- Map(function(p, q)
+  arima(past, order = c(p, 1, q)), grid$p, grid$q)
+grid$AIC <- sapply(fits, AIC)
+grid$BIC <- sapply(fits, BIC)
+print(head(grid[order(grid$AIC), ], 4),
+      digits = 4, row.names = FALSE)
+```
+
+Το ARIMA(3,1,0) και το ARIMA(1,1,1) είναι πρακτικά ισόπαλα. Το πρώτο έχει το μικρότερο AIC, το δεύτερο το μικρότερο BIC, επειδή έχει μία παράμετρο λιγότερη. Συνεχίζουμε με το ARIMA(3,1,0), που το πρότεινε και η PACF, και κρατάμε το άλλο για σύγκριση.
+
+## Βήμα 3: εκτίμηση και διαγνωστικός έλεγχος
+
+```{r}
+#| label: estimate-check
+fit <- arima(past, order = c(3, 1, 0))
+round(rbind(coef = coef(fit),
+            se = sqrt(diag(vcov(fit)))), 2)
+e <- residuals(fit)
+box <- Box.test(e, lag = 10, type = "Ljung-Box",
+                fitdf = 3)
+round(c(ljung_box = box$p.value,     # οι τιμές p
+        shapiro = shapiro.test(e)$p.value), 2)
+```
+
+Και οι τρεις συντελεστές είναι μεγαλύτεροι, σε απόλυτη τιμή, από το διπλάσιο του τυπικού τους σφάλματος. Ο έλεγχος [Ljung–Box](../time-series-residual-diagnostics/index.qmd) δεν βρίσκει συσχέτιση στα υπόλοιπα, και ο έλεγχος κανονικότητας δεν βρίσκει πρόβλημα. Το μοντέλο είναι επαρκές.
+
+## Βήμα 4: πρόβλεψη
+
+```{r}
+#| label: forecast
+#| fig-width: 7
+#| fig-height: 3.6
+pr <- predict(fit, n.ahead = 10)
+low <- pr$pred - 1.96 * pr$se
+high <- pr$pred + 1.96 * pr$se
+par(mar = c(4, 4, 1, 1))
+plot(window(x, start = 50), ylim = range(low, high, x),
+     col = "grey60", ylab = "χρήστες", xlab = "λεπτό")
+lines(window(past, start = 50), lwd = 2)
+lines(pr$pred, col = "red", lwd = 2)
+lines(low, col = "red", lty = 2)
+lines(high, col = "red", lty = 2)
+actual <- window(x, start = 91)
+rmse <- function(e) sqrt(mean(e^2))
+round(c(model = rmse(actual - pr$pred),
+        naive = rmse(actual - past[90])), 1)  # αύριο ό,τι και σήμερα
+```
+
+Η γκρίζα γραμμή είναι όσα έγιναν στην πραγματικότητα. Το μοντέλο βλέπει ότι η σειρά ανεβαίνει και προβλέπει άνοδο που επιβραδύνεται. Η πραγματική άνοδος ήταν μεγαλύτερη, έμεινε όμως μέσα στη ζώνη 95%. Η ρίζα του μέσου τετραγωνικού σφάλματος (RMSE) είναι περίπου η μισή από εκείνη της απλοϊκής πρόβλεψης «ό,τι και τώρα».
+
+::: {.ix-panel}
+::: {.ix-title}
+Δοκιμάστε το δικό σας μοντέλο
+:::
+
+```{ojs}
+//| echo: false
+viewof p157 = Inputs.radio([0, 1, 2, 3], {value: 1, label: "p"})
+viewof d157 = Inputs.radio([1, 2], {value: 1, label: "d"})
+viewof q157 = Inputs.radio([0, 1, 2], {value: 0, label: "q"})
+viewof sh157 = Inputs.toggle({label: "Αποκάλυψη του μέλλοντος", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec), ix = (p, d, q) => (d - 1) * 12 + p * 3 + q, i = ix(p157, d157, q157), x = www157;
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const r = rac157.slice(16 * i, 16 * i + 16), m = fpr157.slice(10 * i, 10 * i + 10), s = fse157.slice(10 * i, 10 * i + 10), F = [{j: 90, m: x[89], r: 0}, ...m.map((v, j) => ({j: 91 + j, m: v, r: 1.96 * s[j]}))], rm = v => Math.sqrt(d3.mean(v, (t, j) => (x[90 + j] - t) ** 2)), best = d3.min(aic157.slice(12 * (d157 - 1), 12 * d157));
+  const H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([50, 100], [46, W - 14]), Y = d3.scaleLinear([d3.min([80, ...F.map(d => d.m - d.r)]), d3.max([235, ...F.map(d => d.m + d.r)])], [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(v => { T(41, Y(v) + 5, v, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(v)).attr("y2", Y(v)).attr("stroke", "#eee"); }); [50, 60, 70, 80, 90, 100].forEach(v => T(X(v), H - 29, v)); T((W + 32) / 2, H - 7, "λεπτό");
+  const ln = (v, k, w) => g.append("path").attr("d", d3.line(d => X(d[0]), d => Y(d[1]))(v)).attr("fill", "none").attr("stroke", k).attr("stroke-width", w); g.append("path").attr("d", d3.area(d => X(d.j), d => Y(d.m - d.r), d => Y(d.m + d.r))(F)).attr("fill", "#f28e2b").attr("opacity", 0.22); ln(d3.range(50, 91).map(t => [t, x[t - 1]]), "#4e79a7", 2); ln(F.map(d => [d.j, d.m]), "#c62828", 2.4); if (sh157) ln(d3.range(90, 101).map(t => [t, x[t - 1]]), "#59a14f", 2.4);
+  const t = html`<table class="ix-tbl"></table>`, pv = lbp157[i]; t.innerHTML = `<tr><td>AIC (καλύτερο με d = ${d157}: ${f(best, 1)})</td><td><b>${f(aic157[i], 1)}</b></td></tr><tr><td>BIC</td><td>${f(bic157[i], 1)}</td></tr><tr><td>Ljung–Box p (h = 10)</td><td>${pv < 0.001 ? "< " + f(0.001, 3) : f(pv, 3)}</td></tr>` + (sh157 ? `<tr><td>RMSE στα 10 λεπτά</td><td><b>${f(rm(m), 1)}</b></td></tr><tr><td>RMSE απλοϊκής πρόβλεψης</td><td>${f(rm(d3.range(10).map(() => x[89])), 1)}</td></tr>` : "");
+  return html`<div><div class="ix-note">Μπλε: τα δεδομένα ως το λεπτό 90. Κόκκινο: η πρόβλεψη. Πορτοκαλί: ζώνη 95%. Πράσινο: το μέλλον.</div>${g.node()}<div class="ix-note">ACF των υπολοίπων</div>${drawAcf(r, 90, null, "υστέρηση", 165).node()}${t}</div>`;
+}
+```
+:::
+
+Διαλέξτε μοντέλο με βάση το AIC και τα υπόλοιπα, και μόνο μετά αποκαλύψτε το μέλλον. Θα δείτε ότι κάποια μοντέλα με $d = 2$ πέφτουν πολύ πιο κοντά. Μη βιαστείτε να τα ανακηρύξετε νικητές: συνεχίζουν την άνοδο σε ευθεία, και έτυχε η σειρά να ανέβει. Αν διαλέγαμε μοντέλο κοιτώντας τα 10 τελευταία λεπτά, αυτά θα έπαυαν να είναι τίμιος έλεγχος. Επίσης, το AIC συγκρίνεται μόνο ανάμεσα σε μοντέλα με το ίδιο $d$.
+
+## Βήμα 5: πιο αξιόπιστη αξιολόγηση
+
+Δέκα τιμές από ένα μόνο σημείο εκκίνησης είναι λίγες. Στην **κυλιόμενη** αξιολόγηση ξεκινάμε από το λεπτό 60, προβλέπουμε $h$ βήματα μπροστά, προχωράμε ένα λεπτό, ξαναεκτιμάμε και συνεχίζουμε. Ο πίνακας δίνει το RMSE:
+
+```{r}
+#| label: rolling
+error <- function(order, h) {
+  sapply(60:(100 - h), function(n) {    # κάθε φορά ένα λεπτό ακόμη
+    f <- arima(window(x, end = n), order = order)
+    x[n + h] - predict(f, h)$pred[h]
+  })
+}
+models <- list("(0,1,0)" = c(0, 1, 0),
+               "(3,1,0)" = c(3, 1, 0),
+               "(1,1,1)" = c(1, 1, 1))
+round(sapply(models, function(o)
+  c("h=1" = rmse(error(o, 1)),
+    "h=5" = rmse(error(o, 5)))), 1)
+```
+
+Στο ένα βήμα το ARIMA(3,1,0) έχει λάθος μικρότερο από το μισό του τυχαίου περιπάτου. Στα πέντε βήματα η υπεροχή μικραίνει, όπως περιμένουμε: η μνήμη των διαφορών σβήνει και το μέλλον γεμίζει καινούργια σοκ. Το ARIMA(1,1,1) είναι κοντά, αλλά λίγο χειρότερο και στους δύο ορίζοντες.
+
+## Τι θα γράφαμε στην αναφορά
+
+> Η σειρά περιγράφεται ικανοποιητικά από ένα ARIMA(3,1,0). Τα υπόλοιπα δεν δείχνουν αυτοσυσχέτιση. Στην πρόβλεψη ενός λεπτού το λάθος είναι λιγότερο από το μισό της απλοϊκής πρόβλεψης, ενώ πέρα από λίγα λεπτά η αβεβαιότητα μεγαλώνει γρήγορα. Το συμπέρασμα στηρίζεται σε 100 λεπτά ενός διακομιστή.
+
+## Σύνοψη
+
+- Κρατάμε δεδομένα στην άκρη **πριν** κάνουμε οποιαδήποτε επιλογή.
+- Σειρά εργασίας: διάγραμμα, $d$, υποψήφια, εκτίμηση, υπόλοιπα, πρόβλεψη, αξιολόγηση.
+- Συγκρίνουμε πάντα με μια απλοϊκή πρόβλεψη.
+- Η κυλιόμενη αξιολόγηση είναι πιο αξιόπιστη από μία μόνο δοκιμή.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz157 = [
+  {q: 'Γιατί κρατήσαμε τα 10 τελευταία λεπτά στην άκρη;', opts: ['Για να αξιολογήσουμε την πρόβλεψη σε άγνωστα δεδομένα', 'Γιατί ήταν ακραίες τιμές', 'Για να γίνει η σειρά στάσιμη'], ans: 0, why: 'Στα δεδομένα εκτίμησης το μοντέλο φαίνεται καλύτερο απ’ όσο είναι.'},
+  {q: 'Γιατί δεν διαλέγουμε τυχαία 10 από τα 100 λεπτά για έλεγχο;', opts: ['Γιατί το μοντέλο θα έβλεπε το μέλλον', 'Γιατί δεν θα ήταν αρκετά', 'Γιατί θα άλλαζε το d'], ans: 0, why: 'Σε χρονοσειρές το τμήμα ελέγχου είναι πάντα μετά το τμήμα εκτίμησης.'},
+  {q: 'Το AIC του ARIMA(2,2,0) είναι μικρότερο από του ARIMA(3,1,0). Άρα:', opts: ['δεν βγαίνει συμπέρασμα, γιατί διαφέρει το d', 'το πρώτο είναι καλύτερο', 'το δεύτερο έχει λάθος υπόλοιπα'], ans: 0, why: 'Οι δεύτερες διαφορές είναι άλλα δεδομένα.'},
+  {q: 'Ένα μοντέλο έχει μεγαλύτερο RMSE από την απλοϊκή πρόβλεψη. Τι κάνουμε;', opts: ['Προτιμάμε την απλοϊκή πρόβλεψη', 'Προσθέτουμε όρους ώσπου να τη νικήσει', 'Το κρατάμε, αφού έχει μικρό AIC'], ans: 0, why: 'Αν δεν προσφέρει τίποτα, η πολυπλοκότητα δεν δικαιολογείται.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz157.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz157.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check157 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε ARIMA(0,1,0) χωρίς τάση, η τελευταία τιμή είναι 208. Ποια είναι η πρόβλεψη για 10 βήματα μπροστά;
+
+```{ojs}
+//| echo: false
+check157(208)
+```
+
+**3.** Τα σφάλματα τεσσάρων προβλέψεων ήταν 2, −4, 4, 8. Πόσο είναι το RMSE;
+
+```{ojs}
+//| echo: false
+check157(5)
+```
+
+**4.** Έχουμε 100 τιμές και κάνουμε κυλιόμενη αξιολόγηση με $h = 5$. Η πρώτη πρόβλεψη γίνεται όταν γνωρίζουμε 60 τιμές. Πόσα σφάλματα θα μαζέψουμε;
+
+```{ojs}
+//| echo: false
+check157(36)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Η πρόβλεψη του τυχαίου περιπάτου είναι η τελευταία τιμή, 208, για κάθε ορίζοντα.
+3. $\sqrt{(4 + 16 + 16 + 64)/4} = \sqrt{25} = 5$.
+4. Τα σημεία εκκίνησης είναι τα 60, 61, …, 95, δηλαδή 36.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Λυμένες ασκήσεις: μοντέλα ARIMA.*

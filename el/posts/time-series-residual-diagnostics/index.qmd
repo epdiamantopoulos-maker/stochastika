@@ -1,0 +1,257 @@
+---
+title: "Διαγνωστικός έλεγχος: υπόλοιπα, ACF υπολοίπων και έλεγχος Ljung–Box"
+description: "Πώς ελέγχουμε αν ένα μοντέλο ARIMA είναι επαρκές: τι πρέπει να δείχνουν τα υπόλοιπα, πώς δουλεύει ο έλεγχος Ljung–Box, πόσους βαθμούς ελευθερίας έχει και τι δεν μπορεί να δει."
+date: 2027-09-06
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [διαγνωστικός έλεγχος, υπόλοιπα, Ljung–Box, Box–Pierce, ACF υπολοίπων, ARIMA, ARCH, Box.test]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Το μοντέλο με το [μικρότερο AIC](../time-series-model-identification/index.qmd) είναι το καλύτερο από όσα δοκιμάσαμε. Είναι όμως αρκετά καλό; Την απάντηση τη δίνουν όσα το μοντέλο **δεν** εξήγησε, δηλαδή τα υπόλοιπα.
+
+## Τι ζητάμε από τα υπόλοιπα
+
+Το υπόλοιπο $\hat w_t = x_t - \hat x_t$ είναι το λάθος της πρόβλεψης ενός βήματος. Αν το μοντέλο έχει πιάσει όλη τη συσχέτιση της σειράς, τα υπόλοιπα μοιάζουν με [λευκό θόρυβο](../white-noise-random-walk/index.qmd). Αν έχουν ακόμη μνήμη, τότε το χθεσινό λάθος προβλέπει το σημερινό, άρα η πρόβλεψη μπορεί να βελτιωθεί.
+
+Κοιτάμε με τη σειρά:
+
+1. **Το διάγραμμα των υπολοίπων.** Μέση τιμή κοντά στο 0, σταθερό πλάτος, καμία ακραία τιμή που να θέλει εξήγηση.
+2. **Την ACF των υπολοίπων.** Σχεδόν όλες οι ράβδοι μέσα στη ζώνη $\pm 1{,}96/\sqrt n$.
+3. **Την κατανομή τους**, με [ιστόγραμμα ή διάγραμμα Q–Q](../normality-tests-qq-plot/index.qmd). Η κανονικότητα χρειάζεται κυρίως για τα διαστήματα πρόβλεψης.
+
+## Ο έλεγχος Ljung–Box
+
+Με 20 ράβδους περιμένουμε περίπου μία έξω από τη ζώνη από τύχη. Αντί να κρίνουμε κάθε ράβδο χωριστά, τις ελέγχουμε όλες μαζί. Η μηδενική υπόθεση είναι ότι δεν υπάρχει αυτοσυσχέτιση ως την υστέρηση $h$, και το στατιστικό είναι
+
+$$Q = n(n+2) \sum_{k=1}^{h} \frac{r_k^2}{n-k},$$
+
+όπου $r_k$ είναι οι αυτοσυσχετίσεις των υπολοίπων. Κάθε $r_k$ έχει διακύμανση περίπου $\frac{n-k}{n(n+2)}$, οπότε το $Q$ είναι άθροισμα $h$ τυποποιημένων τετραγώνων και ακολουθεί κατά προσέγγιση [κατανομή $\chi^2$](../chi-square-goodness-of-fit-independence/index.qmd). Μεγάλο $Q$, δηλαδή μικρό p, σημαίνει ότι έμεινε δομή.
+
+Ο παλαιότερος έλεγχος **Box–Pierce** χρησιμοποιεί το $n\sum r_k^2$. Για μεγάλα δείγματα συμπίπτουν, στα μικρά προτιμάμε τον Ljung–Box.
+
+## Πόσοι βαθμοί ελευθερίας;
+
+Αν ελέγχουμε μια αρχική σειρά, είναι $h$. Αν ελέγχουμε υπόλοιπα από ARMA(p, q), τα $p + q$ που εκτιμήσαμε έχουν ήδη μικρύνει τις αυτοσυσχετίσεις και μένουν
+
+$$h - p - q$$
+
+βαθμοί ελευθερίας. Στην R το δηλώνουμε με το όρισμα `fitdf`. Η σταθερά και η διακύμανση δεν αφαιρούνται. Ας δούμε τι παθαίνουμε αν το ξεχάσουμε: προσομοιώνουμε **σωστά** μοντέλα AR(1), με $h = 3$, και μετράμε πόσο συχνά απορρίπτονται στο 5%.
+
+```{r}
+#| label: degrees-of-freedom
+set.seed(8)
+Q3 <- replicate(2000, {
+  x <- arima.sim(list(ar = 0.6), 200)
+  e <- residuals(arima(x, order = c(1, 0, 0)))
+  Box.test(e, 3, "Ljung-Box")$statistic
+})
+round(c(df3 = mean(Q3 > qchisq(0.95, 3)),
+        df2 = mean(Q3 > qchisq(0.95, 2))), 3)
+```
+
+Με 2 βαθμούς ελευθερίας το ποσοστό είναι κοντά στο 5%. Με 3 ο έλεγχος γίνεται πολύ επιεικής και αφήνει κακά μοντέλα να περάσουν.
+
+## Σε R: δύο μοντέλα για τη λίμνη Huron
+
+```{r}
+#| label: huron-two-models
+#| fig-width: 7
+#| fig-height: 5
+look <- function(order) {
+  fit <- arima(LakeHuron, order = order)
+  e <- residuals(fit)
+  name <- paste(order, collapse = ",")
+  acf(e, lag.max = 15,
+      main = paste0("ARIMA(", name, ")"))
+  test <- Box.test(e, lag = 10, type = "Ljung-Box",
+                   fitdf = sum(order))
+  c(r1 = acf(e, plot = FALSE)$acf[2],
+    Q = unname(test$statistic), p = test$p.value)
+}
+par(mfrow = c(2, 1), mar = c(4, 4, 3.5, 1))
+round(rbind("AR(1)" = look(c(1, 0, 0)),
+            "ARMA(1,1)" = look(c(1, 0, 1))), 3)
+```
+
+Στο AR(1) η πρώτη ράβδος βγαίνει λίγο έξω από τη ζώνη, κι ας μην απορρίπτει ο έλεγχος στο 5%. Στο ARMA(1,1) δεν έμεινε τίποτα, και αυτό συμφωνεί με το AIC. Τα δύο εργαλεία συμπληρώνονται: ο Ljung–Box μοιράζει την προσοχή του σε 10 υστερήσεις, άρα μία μόνο ύποπτη ράβδος μπορεί να του ξεφύγει. Μια ράβδος στην υστέρηση 1 ή στην εποχική υστέρηση αξίζει πάντα την προσοχή μας.
+
+::: {.ix-panel}
+::: {.ix-title}
+Εξετάστε τα υπόλοιπα
+:::
+
+```{ojs}
+//| echo: false
+viewof tm156 = Inputs.radio(new Map([["AR(1)", "ar1"], ["AR(2)", "ar2"], ["MA(1)", "ma1"], ["AR(1) με θόρυβο ARCH", "arch"]]), {value: "ar2", label: "Αληθινό μοντέλο"})
+viewof fm156 = Inputs.radio(new Map([["μόνο μέση τιμή", "c"], ["AR(1)", "ar1"], ["AR(2)", "ar2"], ["MA(1)", "ma1"]]), {value: "ar1", label: "Εκτιμάμε"})
+viewof nn156 = Inputs.range([50, 500], {value: 200, step: 10, label: "Μήκος σειράς n"})
+viewof hh156 = Inputs.range([3, 20], {value: 10, step: 1, label: "Υστερήσεις h"})
+viewof sq156 = Inputs.toggle({label: "Έλεγχος στα τετράγωνα", value: false})
+viewof ag156 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = nn156, h = hh156, tm = tm156, fm = fm156, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 31 + 7919 * ag156;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const lgam = z => { const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    z -= 1; let a = c[0]; const t = z + 7.5; for (let i = 1; i < 9; i++) a += c[i] / (z + i); return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(a); };
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  // P(χ² > x) με v βαθμούς ελευθερίας
+  const chi = (x, v) => { if (x <= 0) return 1; const a = v / 2, z = x / 2; let t = 1, q = 1; for (let i = 1; i < 2000; i++) { t *= z / (a + i); q += t; if (t < 1e-14 * q) break; } return Math.max(0, 1 - Math.exp(-z + a * Math.log(z) - lgam(a + 1)) * q); };
+  d3.range(20).forEach(() => U()); const x0 = []; let p1 = 0, p2 = 0, e0 = 0;
+  for (let i = -100; i < n; i++) { const z = Z(), w = tm === "arch" ? z * Math.sqrt(0.3 + 0.65 * e0 * e0) : z, v = tm === "ar1" || tm === "arch" ? 0.6 * p1 + w : tm === "ar2" ? 0.5 * p1 + 0.35 * p2 + w : w + 0.8 * e0; p2 = p1; p1 = v; e0 = w; if (i >= 0) x0.push(v); }
+  const m = d3.mean(x0), y = x0.map(v => v - m), c = (i, j) => { let q = 0; for (let t = 2; t < n; t++) q += y[t - i] * y[t - j]; return q; };
+  // υπόλοιπα του μοντέλου που προσαρμόζουμε με ελάχιστα τετράγωνα
+  const ma = b => { let p = 0; return y.map(v => p = v - b * p); }; let r, k = 0, est = "";
+  if (fm === "c") r = y; else if (fm === "ar1") { const a = c(0, 1) / c(1, 1); r = y.slice(1).map((v, i) => v - a * y[i]); k = 1; est = `φ = ${f(a, 2)}`; } else if (fm === "ar2") { const D = c(1, 1) * c(2, 2) - c(1, 2) ** 2, a = (c(0, 1) * c(2, 2) - c(0, 2) * c(1, 2)) / D, b = (c(0, 2) * c(1, 1) - c(0, 1) * c(1, 2)) / D; r = y.slice(2).map((v, i) => v - a * y[i + 1] - b * y[i]); k = 2; est = `φ₁ = ${f(a, 2)}, φ₂ = ${f(b, 2)}`; } else { const g = d3.range(-0.98, 0.981, 0.01), b = g[d3.minIndex(g, t => d3.sum(ma(t), v => v * v))]; r = ma(b); k = 1; est = `θ = ${f(b, 2)}`; }
+  const sq = sq156, z = sq ? r.map(v => v * v) : r, a = acf(z, 20), N = z.length, Q = N * (N + 2) * d3.sum(d3.range(1, h + 1), j => a[j] ** 2 / (N - j)), df = sq ? h : h - k, pv = chi(Q, df);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = (est ? `<tr><td>Εκτιμήσεις</td><td>${est}</td></tr>` : "") + `<tr><td>Ljung–Box Q</td><td>${f(Q, 2)}</td></tr><tr><td>Βαθμοί ελευθερίας</td><td>${df}</td></tr><tr><td>p</td><td><b>${pv < 0.001 ? "< " + f(0.001) : f(pv)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Τα υπόλοιπα</div>${drawTs(r, "χρόνος t", 150).node()}<div class="ix-note">${sq ? "ACF των τετραγώνων των υπολοίπων" : "ACF των υπολοίπων"}</div>${drawAcf(a, N, null, "υστέρηση", 176).node()}${t}<div class="ix-note">${pv < 0.05 ? "Έμεινε δομή: το μοντέλο δεν τα εξηγεί όλα." : "Ο έλεγχος δεν βρίσκει δομή. Δεν είναι απόδειξη ότι το μοντέλο είναι σωστό."}</div></div>`;
+}
+```
+:::
+
+Αρχικά προσαρμόζουμε AR(1) σε σειρά AR(2). Αλλάξτε το μοντέλο που προσαρμόζουμε και δείτε τα υπόλοιπα να «καθαρίζουν». Μετά δοκιμάστε μικρό $n$: το λάθος μοντέλο περνά συχνά τον έλεγχο, απλώς επειδή τα δεδομένα δεν φτάνουν για να το καταλάβουμε.
+
+## Ασυσχέτιστα δεν σημαίνει ανεξάρτητα
+
+Σε πολλές χρηματοοικονομικές σειρές οι μεγάλες μεταβολές έρχονται μαζί. Στο παρακάτω μοντέλο ARCH η **διακύμανση** εξαρτάται από το χθεσινό σοκ, ενώ οι ίδιες οι τιμές είναι ασυσχέτιστες.
+
+```{r}
+#| label: arch-residuals
+set.seed(4)
+w <- numeric(500)
+for (t in 2:500)                 # η διακύμανση έχει μνήμη
+  w[t] <- rnorm(1) * sqrt(0.3 + 0.6 * w[t - 1]^2)
+round(c(p_w = Box.test(w, 10, "Ljung-Box")$p.value,
+        p_w2 = Box.test(w^2, 10, "Ljung-Box")$p.value), 3)
+```
+
+Ο έλεγχος δεν βλέπει τίποτα στα $w_t$, αλλά στα τετράγωνά τους η εξάρτηση είναι ολοφάνερη. Οι προβλέψεις της μέσης τιμής παραμένουν σωστές, τα διαστήματα πρόβλεψης όμως θα είναι άλλοτε πολύ στενά και άλλοτε πολύ φαρδιά. Στο διαδραστικό, δοκιμάστε την επιλογή «AR(1) με θόρυβο ARCH» με και χωρίς τετράγωνα.
+
+## Τι κάνουμε όταν κάτι δεν πάει καλά
+
+| Τι βλέπουμε | Τι δοκιμάζουμε |
+|---|---|
+| Ράβδος στην υστέρηση 1 ή 2 | έναν όρο AR ή MA παραπάνω |
+| Ράβδος στην υστέρηση 12 (μηνιαία δεδομένα) | εποχικό όρο |
+| ACF που σβήνει πολύ αργά | μία διαφορά |
+| Πλάτος που μεγαλώνει | λογάριθμο της σειράς |
+| Συσχέτιση στα τετράγωνα | μοντέλο για τη διακύμανση (ARCH, GARCH) |
+
+Και το αντίστροφο: αν προσθέσουμε έναν όρο και ο συντελεστής του βγει περίπου 0 με μεγάλο τυπικό σφάλμα, μάλλον δεν χρειαζόταν.
+
+## Σύνοψη
+
+- Τα υπόλοιπα ενός επαρκούς μοντέλου μοιάζουν με λευκό θόρυβο.
+- Ο Ljung–Box ελέγχει μαζί $h$ αυτοσυσχετίσεις, με $h - p - q$ βαθμούς ελευθερίας.
+- Μεγάλο p δεν αποδεικνύει ότι το μοντέλο είναι σωστό, ιδίως σε μικρά δείγματα.
+- Η ACF των τετραγώνων αποκαλύπτει μεταβλητότητα με μνήμη.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz156 = [
+  {q: 'Ο έλεγχος Ljung–Box στα υπόλοιπα έδωσε p = 0,002. Τι συμπεραίνουμε;', opts: ['Έμεινε αυτοσυσχέτιση που το μοντέλο δεν εξήγησε', 'Το μοντέλο είναι επαρκές', 'Τα υπόλοιπα δεν είναι κανονικά'], ans: 0, why: 'Μικρό p σημαίνει απόρριψη της υπόθεσης ότι δεν υπάρχει αυτοσυσχέτιση.'},
+  {q: 'Σε 40 αυτοσυσχετίσεις λευκού θορύβου, πόσες περιμένουμε έξω από τη ζώνη 95%;', opts: ['περίπου 2', 'καμία', 'περίπου 10'], ans: 0, why: 'Το 5% των 40 είναι 2.'},
+  {q: 'Ο έλεγχος έδωσε p = 0,60 σε δείγμα 40 τιμών. Το μοντέλο:', opts: ['δεν απορρίπτεται, ίσως λόγω μικρού δείγματος', 'είναι σίγουρα το σωστό', 'είναι σωστό με πιθανότητα 60%'], ans: 0, why: 'Η μη απόρριψη δεν είναι απόδειξη.'},
+  {q: 'Η ACF των υπολοίπων είναι καθαρή, η ACF των τετραγώνων τους όχι. Το πρόβλημα αφορά:', opts: ['τη διακύμανση', 'τη μέση τιμή', 'την επιλογή του d'], ans: 0, why: 'Η διακύμανση έχει μνήμη, άρα τα διαστήματα πρόβλεψης είναι αναξιόπιστα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz156.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz156.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check156 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Προσαρμόσαμε ARMA(1,1) και ελέγχουμε τα υπόλοιπα με $h = 12$. Πόσους βαθμούς ελευθερίας έχει ο έλεγχος;
+
+```{ojs}
+//| echo: false
+check156(10)
+```
+
+**3.** Από $n = 100$ υπόλοιπα βρήκαμε $r_1 = 0{,}2$ και $r_2 = -0{,}1$. Πόσο είναι το $Q$ του Ljung–Box για $h = 2$;
+
+```{ojs}
+//| echo: false
+check156(100 * 102 * (0.04 / 99 + 0.01 / 98))
+```
+
+**4.** Έχουμε 400 υπόλοιπα. Ποιο είναι το **άνω** όριο της ζώνης 95% στην ACF;
+
+```{ojs}
+//| echo: false
+check156(0.098)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $12 - 1 - 1 = 10$.
+3. $100 \cdot 102 \cdot \left(\frac{0{,}04}{99} + \frac{0{,}01}{98}\right) \approx 5{,}16$.
+4. $1{,}96/\sqrt{400} = 0{,}098$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Παράδειγμα: πλήρης ανάλυση πραγματικής χρονοσειράς σε R.*

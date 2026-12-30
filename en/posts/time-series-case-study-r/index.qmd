@@ -1,0 +1,279 @@
+---
+title: "Case study: a complete real-world time-series analysis in R"
+description: "A whole ARIMA analysis from beginning to end: plot, differences, candidate models, estimation, residuals, forecasting and an honest evaluation on data the model has not seen."
+date: 2027-09-08
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [time-series analysis, ARIMA example in R, WWWusage, forecasting, rolling evaluation, RMSE, Box–Jenkins]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+
+# όλα τα μοντέλα του διαδραστικού, με τα 90 πρώτα λεπτά
+grid <- expand.grid(q = 0:2, p = 0:3, d = 1:2)
+res <- lapply(seq_len(nrow(grid)), function(i) {
+  o <- c(grid$p[i], grid$d[i], grid$q[i])
+  f <- arima(window(WWWusage, end = 90), order = o)
+  e <- residuals(f); pr <- predict(f, 10)
+  list(a = AIC(f), b = BIC(f), p = Box.test(e, 10, "Ljung-Box", fitdf = o[1] + o[3])$p.value,
+       r = acf(e, 15, plot = FALSE)$acf[, 1, 1], m = as.numeric(pr$pred), s = as.numeric(pr$se))
+})
+u <- function(k) as.numeric(unlist(lapply(res, `[[`, k)))
+ojs_define(www157 = as.numeric(WWWusage), aic157 = u("a"), bic157 = u("b"), lbp157 = u("p"), rac157 = u("r"), fpr157 = u("m"), fse157 = u("s"))
+```
+By now we know all the tools one by one. Here we use them together, in the order you would need them in a real analysis. R's `WWWusage` series gives the number of users connected to a server, every minute for 100 minutes.
+
+## Step 0: we set something aside
+
+We want to know how well the model forecasts. If we judge it on the same data we built it with, it will look too good. So we keep the last 10 minutes and make **all** choices with the first 90.
+
+## Step 1: we look
+
+```{r}
+#| label: look
+#| fig-width: 7
+#| fig-height: 5
+x <- WWWusage
+past <- window(x, end = 90)   # the last 10 wait
+par(mfrow = c(2, 2), mar = c(4, 4, 3.5, 1))
+plot(past, main = "Users per minute", ylab = "")
+acf(past, main = "ACF")
+plot(diff(past), main = "Change", ylab = "")
+abline(h = 0, col = "grey60")
+acf(diff(past), main = "ACF")
+```
+
+The series wanders and its ACF dies out slowly: it is not [stationary](../time-series-stationarity-autocorrelation/index.qmd). The differences move around 0, but with clear memory: when users are coming in, they keep coming in the next minute too. We choose $d = 1$.
+
+This is not the only sensible choice. The ACF of the differences also dies out rather slowly, and one could argue for $d = 2$. We will come back to this.
+
+## Step 2: candidate models
+
+The PACF of the differences, for lags 1 to 6, and the limit of the 95% band:
+
+```{r}
+#| label: pacf-diff
+partial <- pacf(diff(past), 6, plot = FALSE)$acf
+round(as.numeric(partial), 2)
+round(1.96 / sqrt(89), 2)
+```
+
+The first three values are outside the band and the next ones inside. This suggests an AR(3) for the differences. But we compare others too, with [AIC and BIC](../time-series-model-identification/index.qmd):
+
+```{r}
+#| label: candidates
+grid <- expand.grid(p = 0:3, q = 0:2)
+fits <- Map(function(p, q)
+  arima(past, order = c(p, 1, q)), grid$p, grid$q)
+grid$AIC <- sapply(fits, AIC)
+grid$BIC <- sapply(fits, BIC)
+print(head(grid[order(grid$AIC), ], 4),
+      digits = 4, row.names = FALSE)
+```
+
+ARIMA(3,1,0) and ARIMA(1,1,1) are practically tied. The first has the smallest AIC, the second the smallest BIC, because it has one parameter fewer. We continue with ARIMA(3,1,0), which the PACF also suggested, and keep the other for comparison.
+
+## Step 3: estimation and diagnostic checking
+
+```{r}
+#| label: estimate-check
+fit <- arima(past, order = c(3, 1, 0))
+round(rbind(coef = coef(fit),
+            se = sqrt(diag(vcov(fit)))), 2)
+e <- residuals(fit)
+box <- Box.test(e, lag = 10, type = "Ljung-Box",
+                fitdf = 3)
+round(c(ljung_box = box$p.value,     # the p-values
+        shapiro = shapiro.test(e)$p.value), 2)
+```
+
+All three coefficients are larger, in absolute value, than twice their standard error. The [Ljung–Box](../time-series-residual-diagnostics/index.qmd) test finds no correlation in the residuals, and the normality test finds no problem. The model is adequate.
+
+## Step 4: forecasting
+
+```{r}
+#| label: forecast
+#| fig-width: 7
+#| fig-height: 3.6
+pr <- predict(fit, n.ahead = 10)
+low <- pr$pred - 1.96 * pr$se
+high <- pr$pred + 1.96 * pr$se
+par(mar = c(4, 4, 1, 1))
+plot(window(x, start = 50), ylim = range(low, high, x),
+     col = "grey60", ylab = "users", xlab = "minute")
+lines(window(past, start = 50), lwd = 2)
+lines(pr$pred, col = "red", lwd = 2)
+lines(low, col = "red", lty = 2)
+lines(high, col = "red", lty = 2)
+actual <- window(x, start = 91)
+rmse <- function(e) sqrt(mean(e^2))
+round(c(model = rmse(actual - pr$pred),
+        naive = rmse(actual - past[90])), 1)  # same as now
+```
+
+The grey line is what actually happened. The model sees that the series is rising and forecasts a rise that slows down. The actual rise was larger, but it stayed inside the 95% band. The root mean squared error (RMSE) is about half that of the naive forecast "same as now".
+
+::: {.ix-panel}
+::: {.ix-title}
+Try your own model
+:::
+
+```{ojs}
+//| echo: false
+viewof p157 = Inputs.radio([0, 1, 2, 3], {value: 1, label: "p"})
+viewof d157 = Inputs.radio([1, 2], {value: 1, label: "d"})
+viewof q157 = Inputs.radio([0, 1, 2], {value: 0, label: "q"})
+viewof sh157 = Inputs.toggle({label: "Reveal the future", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec), ix = (p, d, q) => (d - 1) * 12 + p * 3 + q, i = ix(p157, d157, q157), x = www157;
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const r = rac157.slice(16 * i, 16 * i + 16), m = fpr157.slice(10 * i, 10 * i + 10), s = fse157.slice(10 * i, 10 * i + 10), F = [{j: 90, m: x[89], r: 0}, ...m.map((v, j) => ({j: 91 + j, m: v, r: 1.96 * s[j]}))], rm = v => Math.sqrt(d3.mean(v, (t, j) => (x[90 + j] - t) ** 2)), best = d3.min(aic157.slice(12 * (d157 - 1), 12 * d157));
+  const H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([50, 100], [46, W - 14]), Y = d3.scaleLinear([d3.min([80, ...F.map(d => d.m - d.r)]), d3.max([235, ...F.map(d => d.m + d.r)])], [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(v => { T(41, Y(v) + 5, v, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(v)).attr("y2", Y(v)).attr("stroke", "#eee"); }); [50, 60, 70, 80, 90, 100].forEach(v => T(X(v), H - 29, v)); T((W + 32) / 2, H - 7, "minute");
+  const ln = (v, k, w) => g.append("path").attr("d", d3.line(d => X(d[0]), d => Y(d[1]))(v)).attr("fill", "none").attr("stroke", k).attr("stroke-width", w); g.append("path").attr("d", d3.area(d => X(d.j), d => Y(d.m - d.r), d => Y(d.m + d.r))(F)).attr("fill", "#f28e2b").attr("opacity", 0.22); ln(d3.range(50, 91).map(t => [t, x[t - 1]]), "#4e79a7", 2); ln(F.map(d => [d.j, d.m]), "#c62828", 2.4); if (sh157) ln(d3.range(90, 101).map(t => [t, x[t - 1]]), "#59a14f", 2.4);
+  const t = html`<table class="ix-tbl"></table>`, pv = lbp157[i]; t.innerHTML = `<tr><td>AIC (best with d = ${d157}: ${f(best, 1)})</td><td><b>${f(aic157[i], 1)}</b></td></tr><tr><td>BIC</td><td>${f(bic157[i], 1)}</td></tr><tr><td>Ljung–Box p (h = 10)</td><td>${pv < 0.001 ? "< " + f(0.001, 3) : f(pv, 3)}</td></tr>` + (sh157 ? `<tr><td>RMSE over the 10 minutes</td><td><b>${f(rm(m), 1)}</b></td></tr><tr><td>RMSE of the naive forecast</td><td>${f(rm(d3.range(10).map(() => x[89])), 1)}</td></tr>` : "");
+  return html`<div><div class="ix-note">Blue: the data up to minute 90. Red: the forecast. Orange: 95% band. Green: the future.</div>${g.node()}<div class="ix-note">ACF of the residuals</div>${drawAcf(r, 90, null, "lag", 165).node()}${t}</div>`;
+}
+```
+:::
+
+Choose a model based on the AIC and the residuals, and only then reveal the future. You will see that some models with $d = 2$ come much closer. Do not rush to declare them winners: they continue the rise in a straight line, and the series happened to rise. If we chose a model by looking at the last 10 minutes, those minutes would no longer be an honest test. Also, the AIC can only be compared between models with the same $d$.
+
+## Step 5: a more reliable evaluation
+
+Ten values from a single starting point are few. In a **rolling** evaluation we start at minute 60, forecast $h$ steps ahead, move one minute forward, re-estimate and continue. The table gives the RMSE:
+
+```{r}
+#| label: rolling
+error <- function(order, h) {
+  sapply(60:(100 - h), function(n) {    # one more minute each time
+    f <- arima(window(x, end = n), order = order)
+    x[n + h] - predict(f, h)$pred[h]
+  })
+}
+models <- list("(0,1,0)" = c(0, 1, 0),
+               "(3,1,0)" = c(3, 1, 0),
+               "(1,1,1)" = c(1, 1, 1))
+round(sapply(models, function(o)
+  c("h=1" = rmse(error(o, 1)),
+    "h=5" = rmse(error(o, 5)))), 1)
+```
+
+At one step the ARIMA(3,1,0) has less than half the error of the random walk. At five steps the advantage shrinks, as we expect: the memory of the differences fades and the future fills with new shocks. ARIMA(1,1,1) is close, but slightly worse at both horizons.
+
+## What we would write in the report
+
+> The series is described satisfactorily by an ARIMA(3,1,0). The residuals show no autocorrelation. In one-minute forecasting the error is less than half that of the naive forecast, while beyond a few minutes uncertainty grows quickly. The conclusion rests on 100 minutes of one server.
+
+## Summary
+
+- We set data aside **before** making any choice.
+- Order of work: plot, $d$, candidates, estimation, residuals, forecast, evaluation.
+- We always compare with a naive forecast.
+- Rolling evaluation is more reliable than a single test.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz157 = [
+  {q: 'Why did we set the last 10 minutes aside?', opts: ['To evaluate the forecast on unseen data', 'Because they were outliers', 'To make the series stationary'], ans: 0, why: 'On the estimation data the model looks better than it is.'},
+  {q: 'Why do we not pick 10 of the 100 minutes at random for testing?', opts: ['Because the model would see the future', 'Because they would not be enough', 'Because d would change'], ans: 0, why: 'In time series the test part always comes after the estimation part.'},
+  {q: 'The AIC of ARIMA(2,2,0) is smaller than that of ARIMA(3,1,0). Therefore:', opts: ['no conclusion follows, because d differs', 'the first is better', 'the second has wrong residuals'], ans: 0, why: 'Second differences are other data.'},
+  {q: 'A model has a larger RMSE than the naive forecast. What do we do?', opts: ['We prefer the naive forecast', 'We add terms until it wins', 'We keep it, since its AIC is small'], ans: 0, why: 'If it offers nothing, the complexity is not justified.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz157.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz157.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check157 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In an ARIMA(0,1,0) without drift, the last value is 208. What is the forecast 10 steps ahead?
+
+```{ojs}
+//| echo: false
+check157(208)
+```
+
+**3.** The errors of four forecasts were 2, −4, 4, 8. What is the RMSE?
+
+```{ojs}
+//| echo: false
+check157(5)
+```
+
+**4.** We have 100 values and do a rolling evaluation with $h = 5$. The first forecast is made when we know 60 values. How many errors will we collect?
+
+```{ojs}
+//| echo: false
+check157(36)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The random-walk forecast is the last value, 208, for every horizon.
+3. $\sqrt{(4 + 16 + 16 + 64)/4} = \sqrt{25} = 5$.
+4. The starting points are 60, 61, …, 95, that is, 36.
+:::
+
+---
+
+**Next article:** *Worked problems: ARIMA models.*

@@ -1387,6 +1387,18 @@ thumbs[["time-series-model-identification"]] <- function() {
   for (i in 1:8) { rect(i - 0.28, 1.25, i + 0.28, 1.25 + r[i], border = NA, col = col["blue"]); rect(i - 0.28, 0, i + 0.28, p[i], border = NA, col = col["orange"]) }
   segments(0.4, c(1.25, 0), 8.6, c(1.25, 0), lwd = 6, col = ink)
 }
+thumbs[["time-series-residual-diagnostics"]] <- function() {
+  set.seed(6); w <- rnorm(46); blank(c(0, 47), c(-3.4, 3.4)); rect(0, -1.96, 47, 1.96, border = NA, col = a(col["blue"], 0.16)); w[31] <- 2.9
+  segments(1:46, 0, 1:46, w, lwd = 5, col = grey(0.75)); points(1:46, w, pch = 19, cex = 2.6, col = ifelse(abs(w) > 1.96, col["red"], col["blue"])); segments(0, 0, 47, 0, lwd = 6, col = ink)
+}
+thumbs[["time-series-case-study-r"]] <- function() {
+  x <- as.numeric(WWWusage); f <- predict(arima(x[1:90], order = c(3, 1, 0)), 10); m <- c(x[90], f$pred); r <- c(0, 1.96 * f$se)
+  blank(c(1, 100), c(75, 285)); polygon(c(90:100, 100:90), c(m - r, rev(m + r)), border = NA, col = a(col["orange"], 0.4)); lines(1:90, x[1:90], lwd = 10, col = col["blue"]); lines(90:100, x[90:100], lwd = 10, col = col["green"]); lines(90:100, m, lwd = 8, col = col["red"])
+}
+thumbs[["arima-exercises"]] <- function() {
+  blank(c(-1.9, 1.9), c(-1.25, 1.25)); u <- seq(0, 2 * pi, length.out = 200); polygon(cos(u), sin(u), border = ink, lwd = 7, col = a(col["blue"], 0.18)); segments(-1.8, 0, 1.8, 0, lwd = 4, col = grey(0.6)); segments(0, -1.2, 0, 1.2, lwd = 4, col = grey(0.6))
+  points(c(1, 0.5, 0.5), c(0, 0.62, -0.62), pch = 19, cex = 5.5, col = c(col["red"], col["green"], col["green"])); points(-0.6, 0, pch = 15, cex = 5, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
