@@ -1,0 +1,252 @@
+---
+title: "Προσδιορισμός του κατάλληλου μοντέλου: ACF, PACF, AIC και BIC"
+description: "Πώς διαλέγουμε τα p, d, q ενός ARIMA: η μέθοδος Box–Jenkins, τι δείχνουν η ACF και η PACF, πώς συγκρίνουμε υποψήφια μοντέλα με AIC και BIC και πού μπορεί να μας ξεγελάσουν."
+date: 2027-09-03
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [Box–Jenkins, ACF, PACF, AIC, AICc, BIC, επιλογή μοντέλου, ARIMA, auto.arima]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ξέρουμε να εκτιμούμε τις παραμέτρους ενός ARIMA(p, d, q) και να προβλέπουμε με αυτό. Ποια όμως p, d, q ταιριάζουν στη σειρά μας; Η κλασική απάντηση είναι η μέθοδος **Box–Jenkins**: προτείνουμε μοντέλα κοιτώντας τα δεδομένα, τα εκτιμούμε, τα ελέγχουμε και, αν χρειαστεί, ξαναρχίζουμε.
+
+## Πρώτα το d
+
+Κοιτάμε το διάγραμμα της σειράς και την [ACF](../time-series-stationarity-autocorrelation/index.qmd). Αν η σειρά περιπλανιέται και η ACF σβήνει πολύ αργά, παίρνουμε διαφορές. Συνήθως αρκεί $d = 1$ και σπάνια χρειάζεται $d = 2$. Υπάρχουν και τυπικοί έλεγχοι, όπως ο Dickey–Fuller και ο KPSS.
+
+Μια διαφορά παραπάνω δεν είναι αθώα: [εισάγει τεχνητή συσχέτιση](../moving-average-models-ma/index.qmd) στην υστέρηση 1.
+
+## Μετά τα p και q
+
+Στη στάσιμη πια σειρά κοιτάμε δύο διαγράμματα. Η **ACF** δείχνει τη συσχέτιση με κάθε υστέρηση. Η **PACF** δείχνει τι προσθέτει η υστέρηση $h$, αφού λάβουμε υπόψη τις ενδιάμεσες, όπως στη [μερική συσχέτιση](../partial-correlation/index.qmd).
+
+| Μοντέλο | ACF | PACF |
+|---|---|---|
+| Λευκός θόρυβος | τίποτα | τίποτα |
+| AR(p) | σβήνει σταδιακά | κόβεται μετά το p |
+| MA(q) | κόβεται μετά το q | σβήνει σταδιακά |
+| ARMA(p, q) | σβήνει σταδιακά | σβήνει σταδιακά |
+
+Σε πραγματικά δεδομένα η εικόνα είναι πιο θολή. Οι ράβδοι έχουν δικό τους σφάλμα, περίπου $1/\sqrt{n}$, και μία στις είκοσι βγαίνει από τη ζώνη από τύχη. Γι' αυτό τα διαγράμματα δίνουν **υποψήφιους**, όχι απάντηση.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ο ντετέκτιβ των μοντέλων
+:::
+
+```{ojs}
+//| echo: false
+viewof nn155 = Inputs.range([50, 500], {value: 200, step: 10, label: "Μήκος σειράς n"})
+viewof ag155 = Inputs.button("Νέα υπόθεση")
+```
+
+```{ojs}
+//| echo: false
+viewof gs155 = { ag155; return Inputs.radio(["Λευκός θόρυβος", "AR(1)", "AR(2)", "MA(1)", "MA(2)", "ARMA(1,1)"], {label: "Η εκτίμησή σας"}); }
+viewof rv155 = { ag155; return Inputs.toggle({label: "Αποκάλυψη", value: false}); }
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = nn155, f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 23 + 7919 * ag155;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  const names = ["Λευκός θόρυβος", "AR(1)", "AR(2)", "MA(1)", "MA(2)", "ARMA(1,1)"], ord = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 1]], sg = () => U() < 0.5 ? -1 : 1, r1 = 0.5 + 0.4 * U();
+  U(); const k = Math.floor(6 * U()), par = [[], [sg() * r1], [[0.5, 0.35], [1.2, -0.6], [-0.4, 0.45], [0.9, -0.5]][Math.floor(4 * U())], [sg() * r1], [[0.7, 0.6], [-0.6, 0.5], [0.3, -0.6]][Math.floor(3 * U())], [[0.7, 0.5], [-0.6, -0.5], [0.85, -0.4]][Math.floor(3 * U())]][k];
+  const sim = [], ph = par.slice(0, ord[k][0]), te = par.slice(ord[k][0]); let xs = [0, 0], es = [0, 0]; for (let i = -100; i < n; i++) { const w = Z(), v = w + d3.sum(ph, (c, j) => c * xs[j]) + d3.sum(te, (c, j) => c * es[j]); xs = [v, xs[0]]; es = [w, es[0]]; if (i >= 0) sim.push(v); }
+  const r = acf(sim, 15), pa = [0]; { let a = []; for (let m = 1; m <= 15; m++) { const c = (r[m] - d3.sum(a, (v, j) => v * r[m - 1 - j])) / (1 - d3.sum(a, (v, j) => v * r[j + 1])); a = [...a.map((v, j) => v - c * a[m - 2 - j]), c]; pa.push(c); } }
+  // προσαρμογή κάθε υποψηφίου με δεσμευμένα ελάχιστα τετράγωνα (Nelder–Mead)
+  const mu = d3.mean(sim), y = sim.map(v => v - mu), ok = c => c.length < 2 ? (c.length ? Math.abs(c[0]) < 0.99 : true) : c[1] + c[0] < 0.99 && c[1] - c[0] < 0.99 && c[1] > -0.99;
+  const S = (c, [p, q]) => { const a = c.slice(0, p), b = c.slice(p); if (!ok(a) || !ok(b.map(v => -v))) return 1e12; let e1 = 0, e2 = 0, t = 0; for (let i = 0; i < n; i++) { const e = y[i] - (a[0] ?? 0) * (y[i - 1] ?? 0) - (a[1] ?? 0) * (y[i - 2] ?? 0) - (b[0] ?? 0) * e1 - (b[1] ?? 0) * e2; e2 = e1; e1 = e; t += e * e; } return t; };
+  const nm = (F, x0) => { const d = x0.length; let P = [x0, ...x0.map((_, i) => x0.map((v, j) => v + (i === j ? 0.2 : 0)))].map(c => [c, F(c)]); for (let it = 0; it < 70 * d; it++) { P.sort((a, b) => a[1] - b[1]); const c = x0.map((_, j) => d3.mean(P.slice(0, d), q => q[0][j])), w = P[d], at = t => { const z = c.map((v, j) => v + t * (w[0][j] - v)); return [z, F(z)]; }; let a = at(-1); if (a[1] < P[0][1]) { const b = at(-2); if (b[1] < a[1]) a = b; } else if (a[1] >= P[d - 1][1]) a = at(0.5); if (a[1] < w[1]) P[d] = a; else P = P.map(q => { const z = q[0].map((v, j) => (v + P[0][0][j]) / 2); return [z, F(z)]; }); } return d3.min(P, q => q[1]); };
+  const fit = ord.map(o => { const d = o[0] + o[1], st = d === 0 ? [[]] : d === 1 ? [[0.3], [-0.3]] : [[0.3, 0.1], [-0.3, 0.1], [0.5, -0.4], [-0.5, -0.4]]; const q = d3.min(st, c => d ? nm(z => S(z, o), c) : S([], o)), L = n * Math.log(q / n); return {a: L + 2 * (d + 1), b: L + Math.log(n) * (d + 1)}; }), ma = d3.min(fit, d => d.a), mb = d3.min(fit, d => d.b);
+  const g = gs155, out = html`<div><div class="ix-note">Μια σειρά από άγνωστο μοντέλο</div>${drawTs(sim, "χρόνος t", 150).node()}<div class="ix-note">ACF</div>${drawAcf(r, n, null, "υστέρηση h", 165).node()}<div class="ix-note">PACF</div>${drawAcf(pa, n, null, "υστέρηση h", 165).node()}</div>`;
+  if (rv155) { const t = html`<table class="ix-tbl"></table>`, bo = (v, m) => v === m ? `<b>${f(v - m)}</b>` : f(v - m); t.innerHTML = `<tr><th>Μοντέλο</th><th>ΔAIC</th><th>ΔBIC</th></tr>` + names.map((v, i) => `<tr><td>${v}${i === k ? " ★" : ""}</td><td>${bo(fit[i].a, ma)}</td><td>${bo(fit[i].b, mb)}</td></tr>`).join("");
+    const q = [ph.map((c, i) => `φ${["₁", "₂"][i]} = ${f(c, 2)}`), te.map((c, i) => `θ${["₁", "₂"][i]} = ${f(c, 2)}`)].flat().join(", "); out.append(html`<div class="ix-note">Το μοντέλο ήταν <b>${names[k]}</b>${q ? " (" + q + ")" : ""}. ${g ? (g === names[k] ? "Το βρήκατε!" : "Η εκτίμησή σας ήταν διαφορετική.") : ""}</div>`, t, html`<div class="ix-note">Διαφορά από το καλύτερο μοντέλο κάθε κριτηρίου (0 = το καλύτερο). Με αστερίσκο το πραγματικό.</div>`); }
+  return out;
+}
+```
+:::
+
+Κοιτάξτε τα διαγράμματα, διαλέξτε μοντέλο και μετά αποκαλύψτε την απάντηση. Δοκιμάστε με $n = 50$ και με $n = 500$. Στα μικρά δείγματα κάνουν λάθη και οι άνθρωποι και τα κριτήρια.
+
+## AIC και BIC: η προσαρμογή έχει τιμή
+
+Ένα μεγαλύτερο μοντέλο δεν μπορεί να έχει μικρότερη μέγιστη πιθανοφάνεια από ένα απλούστερο που περιέχεται σε αυτό. Αν διαλέγαμε μόνο με την πιθανοφάνεια $L$, θα καταλήγαμε πάντα στο πιο πολύπλοκο. Είναι το γνωστό πρόβλημα της [υπερπροσαρμογής](../polynomial-regression-overfitting/index.qmd). Τα κριτήρια προσθέτουν μια ποινή για κάθε παράμετρο:
+
+$$\text{AIC} = -2\ln L + 2k,$$
+
+$$\text{BIC} = -2\ln L + k \ln n,$$
+
+όπου $k$ είναι το πλήθος των παραμέτρων που εκτιμήσαμε, μαζί με τη διακύμανση $\sigma^2$. Προτιμάμε τη **μικρότερη** τιμή.
+
+- Το **AIC** στοχεύει στην καλή πρόβλεψη.
+- Το **BIC** έχει μεγαλύτερη ποινή μόλις $n \ge 8$, αφού τότε $\ln n > 2$, και προτιμά απλούστερα μοντέλα.
+- Σε μικρά δείγματα χρησιμοποιούμε το **AICc**, που προσθέτει στο AIC τον όρο $\frac{2k(k+1)}{n-k-1}$.
+
+Η ίδια η τιμή δεν λέει τίποτα. Μετρά μόνο η **διαφορά** ανάμεσα σε μοντέλα για τα ίδια δεδομένα. Διαφορά μικρότερη από 2 μονάδες περίπου σημαίνει ότι τα μοντέλα είναι πρακτικά ισοδύναμα.
+
+## Σε R: η λίμνη Huron
+
+Συγκρίνουμε τα εννέα μοντέλα με $p, q \le 2$ και δείχνουμε τα πέντε καλύτερα κατά AIC.
+
+```{r}
+#| label: huron-table
+grid <- expand.grid(p = 0:2, q = 0:2)
+fits <- Map(function(p, q)
+  arima(LakeHuron, order = c(p, 0, q)),
+  grid$p, grid$q)
+grid$loglik <- sapply(fits, logLik)
+grid$AIC <- sapply(fits, AIC)
+grid$BIC <- sapply(fits, BIC)
+print(head(grid[order(grid$AIC), ], 5),
+      digits = 5, row.names = FALSE)
+```
+
+Πρώτο βγαίνει το ARMA(1,1), με το AR(2) λιγότερο από μία μονάδα πίσω. Δεν υπάρχει λόγος να επιμείνουμε ότι το ένα είναι το «σωστό». Προσέξτε και το ARMA(2,2): έχει ελάχιστα μεγαλύτερη πιθανοφάνεια από το ARMA(1,1), αλλά πληρώνει δύο παραμέτρους παραπάνω χωρίς να κερδίζει κάτι.
+
+## Πόσο συχνά πετυχαίνουν;
+
+Προσομοιώνουμε σειρές AR(1) με $\phi = 0{,}6$ και αφήνουμε τα δύο κριτήρια να διαλέξουν τάξη από 0 έως 5. Ο πίνακας δίνει το ποσοστό (%) επιλογής κάθε τάξης:
+
+```{r}
+#| label: aic-bic-simulation
+set.seed(5)
+pick <- function(n) {
+  x <- arima.sim(list(ar = 0.6), n)
+  a <- ar(x, order.max = 5)$aic
+  b <- a + (log(n) - 2) * 0:5
+  c(AIC = which.min(a) - 1, BIC = which.min(b) - 1)
+}
+share <- function(n) {
+  r <- replicate(1000, pick(n))
+  apply(r, 1, function(v) table(factor(v, 0:5)) / 10)
+}
+tab <- cbind(share(100), share(1000))
+colnames(tab) <- c("AIC (n=100)", "BIC (n=100)",
+                   "AIC (n=1000)", "BIC (n=1000)")
+round(tab, 1)
+```
+
+Το AIC βρίσκει τη σωστή τάξη περίπου στις τρεις από τις τέσσερις φορές, και αυτό σχεδόν δεν βελτιώνεται με περισσότερα δεδομένα: κρατά πάντα μια πιθανότητα να διαλέξει κάτι μεγαλύτερο. Το BIC πλησιάζει το 100%. Δεν σημαίνει ότι το BIC είναι πάντα καλύτερο. Εδώ το πραγματικό μοντέλο ήταν ανάμεσα στα υποψήφια, κάτι που στην πράξη σπάνια ισχύει.
+
+## Τρεις παγίδες
+
+**Διαφορετικό d.** Μην συγκρίνετε το AIC ενός ARIMA(1,0,0) με του ARIMA(0,1,1). Το δεύτερο υπολογίζεται στις διαφορές, δηλαδή σε άλλα δεδομένα. Το $d$ το αποφασίζουμε πριν.
+
+**Μοντέλα που κρύβονται.** Ένα ARMA(1,1) με $\phi = 0{,}6$ και $\theta = -0{,}5$ [σχεδόν αλληλοεξουδετερώνεται](../arma-arima-models/index.qmd) και μοιάζει με λευκό θόρυβο, ακόμη και με εκατοντάδες παρατηρήσεις.
+
+**Τυφλή αυτοματοποίηση.** Η `auto.arima()` του πακέτου forecast δοκιμάζει πολλά μοντέλα και επιστρέφει ένα. Είναι καλό σημείο εκκίνησης, όχι υποκατάστατο του ελέγχου. Το μοντέλο με το μικρότερο AIC είναι απλώς το καλύτερο από όσα δοκιμάσαμε, και μπορεί όλα να είναι κακά.
+
+## Σύνοψη
+
+- Πρώτα διαλέγουμε το $d$, μετά τα $p$ και $q$.
+- Η PACF κόβεται στο AR(p), η ACF κόβεται στο MA(q). Στο ARMA σβήνουν και οι δύο.
+- AIC και BIC συγκρίνουν μοντέλα στα ίδια δεδομένα. Το BIC τιμωρεί περισσότερο.
+- Διαφορές μικρότερες από 2 μονάδες δεν ξεχωρίζουν μοντέλα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz155 = [
+  {q: 'Η ACF έχει σημαντικές τιμές μόνο στις υστερήσεις 1 και 2, ενώ η PACF σβήνει σταδιακά. Πρώτος υποψήφιος:', opts: ['MA(2)', 'AR(2)', 'ARMA(2,2)'], ans: 0, why: 'Στο MA(q) κόβεται η ACF μετά το q.'},
+  {q: 'Δύο μοντέλα έχουν AIC 214,5 και 215,3. Τι συμπεραίνουμε;', opts: ['Είναι πρακτικά ισοδύναμα', 'Το πρώτο είναι το σωστό', 'Το δεύτερο απορρίπτεται στο 5%'], ans: 0, why: 'Η διαφορά είναι μικρότερη από 2 μονάδες, και το AIC δεν είναι στατιστικός έλεγχος.'},
+  {q: 'Ποια σύγκριση με AIC δεν έχει νόημα;', opts: ['ARIMA(1,0,0) με ARIMA(0,1,1)', 'AR(1) με AR(2)', 'MA(1) με ARMA(1,1)'], ans: 0, why: 'Με διαφορετικό d τα δεδομένα δεν είναι τα ίδια.'},
+  {q: 'Με n = 1000, ποιο κριτήριο διαλέγει συνήθως το απλούστερο μοντέλο;', opts: ['Το BIC', 'Το AIC', 'Η μέγιστη πιθανοφάνεια'], ans: 0, why: 'Η ποινή ανά παράμετρο είναι ln 1000 ≈ 6,9 αντί για 2.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz155.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz155.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check155 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Ένα μοντέλο με 3 παραμέτρους έχει μέγιστο λογάριθμο πιθανοφάνειας $-105$. Πόσο είναι το AIC;
+
+```{ojs}
+//| echo: false
+check155(216)
+```
+
+**3.** Για το ίδιο μοντέλο, με $n = 100$, πόσο είναι το BIC;
+
+```{ojs}
+//| echo: false
+check155(210 + 3 * Math.log(100))
+```
+
+**4.** Προσθέτουμε έναν όρο σε ένα μοντέλο. Πόσο πρέπει να αυξηθεί **τουλάχιστον** το $\ln L$ για να μη χειροτερέψει το AIC;
+
+```{ojs}
+//| echo: false
+check155(1)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $-2 \cdot (-105) + 2 \cdot 3 = 216$.
+3. $210 + 3 \ln 100 = 210 + 13{,}82 = 223{,}82$.
+4. Η ποινή αυξάνεται κατά 2, άρα το $2\ln L$ πρέπει να αυξηθεί τουλάχιστον κατά 2, δηλαδή το $\ln L$ κατά 1.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Διαγνωστικός έλεγχος: υπόλοιπα, ACF υπολοίπων και έλεγχος Ljung–Box.*

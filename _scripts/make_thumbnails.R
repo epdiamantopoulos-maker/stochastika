@@ -1371,6 +1371,22 @@ thumbs[["time-series-least-squares"]] <- function() {
   lines(s, y, lwd = 11, col = col["blue"]); segments(0.3, 0, 0.3, 0.12, lwd = 6, lty = 2, col = col["red"]); points(0.3, 0.12, pch = 19, cex = 6, col = col["red"])
   points(-0.65, 0.12 + 0.62 * 0.95^2, pch = 19, cex = 6, col = col["orange"]); segments(-1.05, 0, 1.05, 0, lwd = 6, col = ink)
 }
+thumbs[["time-series-maximum-likelihood"]] <- function() {
+  s <- seq(-1, 1, 0.01); blank(c(-1.05, 1.05), c(-0.03, 1.1))
+  lines(s, 0.98 * exp(-(s - 0.35)^2 / (2 * 0.12^2)), lwd = 11, col = col["blue"]); lines(s, 0.5 * exp(-(s - 0.2)^2 / (2 * 0.36^2)), lwd = 9, col = col["orange"])
+  segments(0.35, 0, 0.35, 0.98, lwd = 6, lty = 2, col = col["red"]); points(0.35, 0.98, pch = 19, cex = 6, col = col["red"]); segments(-1.05, 0, 1.05, 0, lwd = 6, col = ink)
+}
+thumbs[["time-series-forecasting-intervals"]] <- function() {
+  set.seed(21); x <- as.numeric(arima.sim(list(ar = 0.85), 60)); x <- c(x, 3.2); h <- 0:30; m <- 3.2 * 0.85^h; r <- 1.96 * sqrt((1 - 0.85^(2 * h)) / (1 - 0.85^2))
+  blank(c(0, 92), range(x, m - r, m + r) + c(-0.3, 0.3)); polygon(c(61 + h, rev(61 + h)), c(m - r, rev(m + r)), border = NA, col = a(col["orange"], 0.35))
+  lines(1:61, x, lwd = 8, col = col["blue"]); lines(61 + h, m, lwd = 10, col = col["red"])
+}
+thumbs[["time-series-model-identification"]] <- function() {
+  blank(c(0.3, 8.7), c(-0.2, 2.35)); r <- 0.9 * 0.72^(0:7); p <- c(0.9, 0.03, -0.06, 0.05, -0.03, 0.05, -0.04, 0.03)
+  rect(0.4, 1.17, 8.6, 1.33, border = NA, col = a(col["blue"], 0.18)); rect(0.4, -0.08, 8.6, 0.08, border = NA, col = a(col["blue"], 0.18))
+  for (i in 1:8) { rect(i - 0.28, 1.25, i + 0.28, 1.25 + r[i], border = NA, col = col["blue"]); rect(i - 0.28, 0, i + 0.28, p[i], border = NA, col = col["orange"]) }
+  segments(0.4, c(1.25, 0), 8.6, c(1.25, 0), lwd = 6, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
