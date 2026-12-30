@@ -1,0 +1,248 @@
+---
+title: "Continuous-time Markov chains: the generator and Kolmogorov's equations"
+description: "What changes when a Markov chain can change state at any moment: exponential holding times, the generator matrix, Kolmogorov's equations and the matrix P(t)."
+date: 2027-06-14
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [continuous-time Markov chain, generator matrix, Kolmogorov equations, holding time, matrix exponential]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+G0 <- rbind(c(-0.3, 0.3, 0), c(0.2, -0.6, 0.4), c(1, 0, -1))
+M0 <- diag(3) + G0 * 5 / 2^20
+for (i in 1:20) M0 <- M0 %*% M0
+```
+In the [Markov chains](../markov-chains-transition-matrix/index.qmd) we know, time moves in steps: tomorrow, the next roll of the die, the next generation. But a machine does not wait for midnight to break down. We need chains that change state **at any moment**.
+
+## How the chain moves
+
+A continuous-time Markov chain $X(t)$ works with two rules:
+
+1. It stays in state $i$ for an $\text{Exp}(\lambda_i)$ time, that is $1/\lambda_i$ on average.
+2. It then moves to another state $j \ne i$ with probability $q_{ij}$.
+
+Why an exponential time? Because the future must depend only on **where** we are, not on how long we have been there. The only continuous distribution with this [memoryless property](../memoryless-property/index.qmd) is the exponential.
+
+The probabilities $q_{ij}$ define an ordinary discrete-time chain, the **embedded** chain. It knows the order of the states, but not the times.
+
+## The generator
+
+The two rules fit into one matrix $G$, the **generator**:
+
+$$g_{ij} = \lambda_i q_{ij} \ (i \ne j), \qquad g_{ii} = -\lambda_i.$$
+
+$g_{ij}$ is the **rate** of moving from $i$ to $j$. Each row sums to 0.
+
+**Example.** A machine is in good condition (1), worn (2) or out of order (3). The rates per day are
+
+$$G = \begin{pmatrix} -0.3 & 0.3 & 0 \\ 0.2 & -0.6 & 0.4 \\ 1 & 0 & -1 \end{pmatrix}.$$
+
+Let us read the second row: a worn machine stays that way for $1/0.6 \approx 1.67$ days on average. Then it is serviced with probability $0.2/0.6 = 1/3$ or breaks down with probability $2/3$.
+
+## From rates to probabilities
+
+Let $P(t)$ be the matrix with entries $p_{ij}(t) = P(X(t) = j \mid X(0) = i)$. In a very short time $h$ there is at most one move, if we ignore terms that are negligible compared with $h$:
+
+$$P(h) \approx I + hG.$$
+
+As in discrete time, the [Chapman–Kolmogorov](../chapman-kolmogorov-equation/index.qmd) equations hold, $P(t + h) = P(t)P(h)$. Substituting,
+
+$$\frac{P(t+h) - P(t)}{h} \approx P(t)\,G.$$
+
+As $h \to 0$ we get **Kolmogorov's equations**:
+
+$$P'(t) = P(t)\,G \quad \text{(forward)}$$
+
+$$P'(t) = G\,P(t) \quad \text{(backward)}$$
+
+In the first, the small step $h$ comes at the end of the path, in the second at the beginning. When there are finitely many states, the solution of both with $P(0) = I$ is
+
+$$P(t) = e^{tG} = I + tG + \frac{t^2G^2}{2!} + \cdots$$
+
+Careful: we do not take the exponential of each entry of the matrix separately.
+
+::: {.ix-panel}
+::: {.ix-title}
+The machine over time
+:::
+
+```{ojs}
+//| echo: false
+viewof c12142 = Inputs.range([0, 2], {value: 0.3, step: 0.1, label: "Wear 1 → 2"})
+viewof c21142 = Inputs.range([0, 2], {value: 0.2, step: 0.1, label: "Service 2 → 1"})
+viewof c23142 = Inputs.range([0, 2], {value: 0.4, step: 0.1, label: "Breakdown 2 → 3"})
+viewof c31142 = Inputs.range([0, 2], {value: 1, step: 0.1, label: "Repair 3 → 1"})
+viewof st142 = Inputs.radio(new Map([["1", 0], ["2", 1], ["3", 2]]), {value: 0, label: "Initial state"})
+viewof tm142 = Inputs.range([0, 15], {value: 5, step: 0.5, label: "Time t (days)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), q = [[0, c12142, 0], [c21142, 0, c23142], [c31142, 0, 0]], out = q.map(r => d3.sum(r)), G = q.map((r, i) => r.map((v, j) => i === j ? -out[i] : v)), H0 = 15, col = ["#4e79a7", "#f28e2b", "#e15759"];
+  const mul = (A, B) => A.map(r => B[0].map((_, j) => d3.sum(r, (v, k) => v * B[k][j]))), I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  // e^{hG} με σειρά Taylor για μικρό h
+  const h = 0.05; let P = I, term = I; for (let n = 1; n < 12; n++) { term = mul(term, G).map(r => r.map(v => v * h / n)); P = P.map((r, i) => r.map((v, j) => v + term[i][j])); }
+  const row = [I[st142].slice()]; for (let k = 0; k < H0 / h; k++) row.push(mul([row[k]], P)[0]);
+  const W = 460, H = 250, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (u, v, t, a = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", a).style("font", "14px sans-serif").attr("fill", "#666").text(t), x = d3.scaleLinear([0, H0], [40, W - 14]), y = d3.scaleLinear([0, 1], [196, 14]);
+  g.append("rect").attr("x", 40).attr("y", 14).attr("width", W - 54).attr("height", 182).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 0.25, 0.5, 0.75, 1].forEach(v => { T(35, y(v) + 5, String(v).replace(".", dec), "end"); g.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", y(v)).attr("y2", y(v)).attr("stroke", "#eee"); }); [0, 5, 10, 15].forEach(v => T(x(v), 216, v)); T((W + 26) / 2, 240, "time t (days)");
+  const t0 = tm142, now = row[Math.round(t0 / h)]; g.append("line").attr("x1", x(t0)).attr("x2", x(t0)).attr("y1", 14).attr("y2", 196).attr("stroke", "#888").attr("stroke-dasharray", "4 4");
+  [0, 1, 2].forEach(j => { g.append("path").attr("d", d3.line((_, k) => x(k * h), d => y(d[j]))(row)).attr("fill", "none").attr("stroke", col[j]).attr("stroke-width", 2.6); g.append("circle").attr("cx", x(t0)).attr("cy", y(now[j])).attr("r", 5).attr("fill", col[j]); });
+  const nm = ["1: good condition", "2: worn", "3: out of order"], t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td></td><td>probability</td><td>mean stay</td></tr>` + nm.map((s, j) => `<tr><td><span style="color:${col[j]}">●</span> ${s}</td><td><b>${f(now[j])}</b></td><td>${out[j] > 0 ? f(1 / out[j], 2) : "∞"}</td></tr>`).join("");
+  return html`<div>${g.node()}${t}</div>`;
+}
+```
+:::
+
+Change the initial state: the curves start differently, but end up at the same values. Set the repair rate to zero: state 3 becomes absorbing.
+
+## Two states, by hand
+
+A machine is working (0) or under repair (1). It breaks down at rate $\lambda$ and is repaired at rate $\mu$. Kolmogorov's first equation, with $p_{01} = 1 - p_{00}$, gives
+
+$$p_{00}'(t) = -\lambda p_{00}(t) + \mu\,(1 - p_{00}(t)).$$
+
+This is a linear differential equation with $p_{00}(0) = 1$ and solution
+
+$$p_{00}(t) = \frac{\mu}{\lambda + \mu} + \frac{\lambda}{\lambda + \mu}\,e^{-(\lambda + \mu)t}.$$
+
+With $\lambda = 0.2$ and $\mu = 0.8$ a day, $p_{00}(t) = 0.8 + 0.2e^{-t}$. The effect of the initial state fades exponentially and what remains is $0.8$.
+
+## A check in R
+
+For the machine with three states we compute $P(5)$ with many small steps $I + hG$, and then simulate the two rules.
+
+```{r}
+#| label: generator
+G <- rbind(c(-0.3,  0.3,  0.0),
+           c( 0.2, -0.6,  0.4),
+           c( 1.0,  0.0, -1.0))
+P <- function(t, k = 20) {
+  M <- diag(3) + G * t / 2^k       # one small step
+  for (i in 1:k) M <- M %*% M      # doubling
+  M
+}
+round(P(5), 3)
+```
+
+```{r}
+#| label: ctmc-simulation
+set.seed(14)
+state_at <- function(t_end, i = 1) {
+  t <- 0
+  repeat {
+    t <- t + rexp(1, -G[i, i])     # holding time
+    if (t > t_end) return(i)
+    i <- sample(3, 1, prob = pmax(G[i, ], 0))
+  }
+}
+x <- replicate(20000, state_at(5))
+round(table(x) / 20000, 3)
+```
+
+The first row of $P(5)$ agrees with the simulation. A new machine is out of order after 5 days with probability about $`r fmm(M0[1,3], 3)`$.
+
+## Summary
+
+- The chain stays in $i$ for an $\text{Exp}(\lambda_i)$ time and then goes to $j$ with probability $q_{ij}$.
+- The generator holds the rates $g_{ij} = \lambda_i q_{ij}$ and its rows sum to 0.
+- Kolmogorov's equations: $P'(t) = P(t)G = GP(t)$.
+- For finitely many states, $P(t) = e^{tG}$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz142 = [
+  {q: 'Can an off-diagonal entry of the generator be 7?', opts: ['Yes, it is a rate', 'No, it is a probability', 'Only if the row sums to 1'], ans: 0, why: 'Rates have no upper bound. Probabilities do.'},
+  {q: 'Row i of the generator is all zeros. State i is:', opts: ['absorbing', 'impossible', 'transient'], ans: 0, why: 'The rate of leaving is 0, so the chain stays there forever.'},
+  {q: 'The chain has already been in state i for an hour. The remaining holding time:', opts: ['has the same distribution as at the start', 'is one hour shorter', 'is longer'], ans: 0, why: 'The exponential time has no memory.'},
+  {q: 'What is the matrix P(0)?', opts: ['the identity', 'the zero matrix', 'the generator'], ans: 0, why: 'At time 0 the chain is still where it started.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz142.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz142.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check142 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** From state A the chain goes to B at rate 2 an hour and to C at rate 3 an hour. How many **hours** does it stay in A on average?
+
+```{ojs}
+//| echo: false
+check142(0.2)
+```
+
+**3.** What is the probability that the next state after A is C?
+
+```{ojs}
+//| echo: false
+check142(0.6)
+```
+
+**4.** For the machine with $\lambda = 0.2$ and $\mu = 0.8$ a day, which is now working, what is the probability that it is working exactly 1 day from now?
+
+```{ojs}
+//| echo: false
+check142(0.8 + 0.2 * Math.exp(-1))
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Total rate of leaving 5, so $1/5 = 0.2$ hours.
+3. $3/5 = 0.6$.
+4. $0.8 + 0.2e^{-1} \approx 0.874$.
+:::
+
+---
+
+**Next article:** *Stationary distributions in continuous time.*

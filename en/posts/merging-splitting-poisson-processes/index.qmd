@@ -1,0 +1,235 @@
+---
+title: "Merging and splitting Poisson processes"
+description: "Two independent Poisson streams become one, and one splits into two independent streams: merging, random splitting and the race between two streams."
+date: 2027-06-11
+image: thumbnail.png
+categories: [Probability, Stochastic processes, R, Interactive]
+keywords: [merging Poisson processes, splitting a Poisson process, thinning, superposition, independent processes]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Taxis from two companies arrive at a rank: 4 an hour from A and 6 an hour from B, independently. A customer in a hurry sees a single stream of taxis. The owner of A sees only their own. Both of them see a [Poisson process](../poisson-process/index.qmd).
+
+## Merging
+
+Let $N_1(t)$ and $N_2(t)$ be **independent** Poisson processes with rates $\lambda_1$ and $\lambda_2$. Then
+
+$$N(t) = N_1(t) + N_2(t)$$
+
+is also a Poisson process, with rate $\lambda_1 + \lambda_2$.
+
+The reason is simple. In an interval of length $h$ the two counts are independent, $\text{Poisson}(\lambda_1 h)$ and $\text{Poisson}(\lambda_2 h)$, and [their sum is Poisson](../poisson-limit-sum/index.qmd). Increments over disjoint intervals remain independent, since they were so in both streams.
+
+**Example.** In total 10 taxis an hour arrive at the rank. The probability that none comes in 15 minutes is
+
+$$e^{-10 \cdot 0.25} = e^{-2.5} \approx `r fmm(exp(-2.5), 3)`.$$
+
+## Who comes first?
+
+Let $T_1$ and $T_2$ be the times until the first taxi of each company. The first taxi is from A when $T_1 < T_2$. Conditioning on the value of $T_1$,
+
+$$P(T_1 < T_2) = \int_0^\infty \lambda_1 e^{-\lambda_1 t}\, e^{-\lambda_2 t}\,dt$$
+
+$$= \frac{\lambda_1}{\lambda_1 + \lambda_2}.$$
+
+For the taxis this is $\frac{4}{10} = 0.4$. By the [memoryless property](../memoryless-property/index.qmd), the same holds for **every** later arrival, regardless of the previous ones. In other words, each arrival is a coin toss: A with probability 0.4 and B with probability 0.6.
+
+## The race
+
+What is the probability that **2 taxis of A come before 3 of B**? It seems to need a double integral. But the coins are enough.
+
+We look at the first $2 + 3 - 1 = 4$ arrivals. If at least 2 are from A, then at most 2 are from B, so A got there first. If at most 1 is from A, at least 3 are from B, so B got there first. With $X \sim B(4,\ 0.4)$,
+
+$$P(X \ge 2) = 1 - 0.6^4 - 4 \cdot 0.4 \cdot 0.6^3$$
+
+$$\approx `r fmm(1 - pbinom(1, 4, 0.4), 3)`.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+Two streams in a race
+:::
+
+```{ojs}
+//| echo: false
+viewof ra141 = Inputs.range([0.5, 5], {value: 2, step: 0.5, label: "Rate of A"})
+viewof rb141 = Inputs.range([0.5, 5], {value: 3, step: 0.5, label: "Rate of B"})
+viewof na141 = Inputs.range([1, 6], {value: 2, step: 1, label: "A needs"})
+viewof nb141 = Inputs.range([1, 6], {value: 3, step: 1, label: "B needs"})
+viewof ag141 = Inputs.button("New streams")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 3) => v.toFixed(d).replace(".", dec), A = ra141, B = rb141, m = na141, k = nb141, H0 = 5, K = 20000, p = A / (A + B); let s = 41 + 7919 * ag141;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const path = L => { const v = []; let t = 0; for (;;) { t -= Math.log(U()) / L; if (t > H0) return v; v.push(t); } }, a = path(A), b = path(B);
+  const erl = (n, L) => { let t = 0; for (let i = 0; i < n; i++) t -= Math.log(U()) / L; return t; }; let win = 0; for (let i = 0; i < K; i++) if (erl(m, A) < erl(k, B)) win++;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(t);
+  const g = svg(172), T = tx(g), x = d3.scaleLinear([0, H0], [66, W - 14]), CA = "#4e79a7", CB = "#f28e2b";
+  [["A", 24], ["B", 64], ["A + B", 104]].forEach(([l, y]) => { T(54, y + 5, l, "end"); g.append("line").attr("x1", x(0)).attr("x2", x(H0)).attr("y1", y).attr("y2", y).attr("stroke", "#aaa"); });
+  [[a, CA, 24], [b, CB, 64]].forEach(([v, c, y]) => v.forEach(t => [y, 104].forEach(h => g.append("circle").attr("cx", x(t)).attr("cy", h).attr("r", 5).attr("fill", c).attr("opacity", 0.85))));
+  d3.range(H0 + 1).forEach(t => T(x(t), 138, t)); T((x(0) + x(H0)) / 2, 162, "time");
+  const n = m + k - 1, pr = [Math.pow(1 - p, n)]; for (let i = 1; i <= n; i++) pr.push(pr[i - 1] * (n - i + 1) / i * p / (1 - p)); const P = d3.sum(pr.slice(m));
+  const g2 = svg(196), T2 = tx(g2), x2 = d3.scaleBand(d3.range(n + 1), [40, W - 14]).padding(0.2), y2 = d3.scaleLinear([0, d3.max(pr) * 1.08], [152, 12]);
+  g2.append("line").attr("x1", 40).attr("x2", W - 14).attr("y1", 152).attr("y2", 152).attr("stroke", "#888"); y2.ticks(4).forEach(t => T2(35, y2(t) + 5, String(t).replace(".", dec), "end")); pr.forEach((v, i) => { g2.append("rect").attr("x", x2(i)).attr("y", y2(v)).attr("width", x2.bandwidth()).attr("height", 152 - y2(v)).attr("fill", i >= m ? CA : "#c9d1da"); T2(x2(i) + x2.bandwidth() / 2, 170, i); }); T2((W + 26) / 2, 191, `arrivals of A among the first ${n} `);
+  const t = html`<table class="ix-tbl"></table>`; t.innerHTML = `<tr><td>Rate of the merged stream</td><td>${f(A + B, 1)}</td></tr><tr><td>Probability that an arrival is from A</td><td>${f(p)}</td></tr><tr><td>Probability that A wins</td><td><b>${f(P)}</b></td></tr><tr><td>The same, in 20,000 simulations</td><td>${f(win / K)}</td></tr>`;
+  return html`<div><div class="ix-note">Two independent streams and their merger. Blue: A. Orange: B.</div>${g.node()}<div class="ix-note">How many of the first arrivals are from A? Blue bars: A wins.</div>${g2.node()}${t}</div>`;
+}
+```
+:::
+
+Double both rates: the events become denser, but the probability of winning does not change. It depends only on the **ratio** of the rates.
+
+## Splitting
+
+Now the reverse. In a Poisson process with rate $\lambda$, each event gets label 1 with probability $p$ and label 2 with probability $1 - p$, independently of everything else. Then $N_1(t)$ and $N_2(t)$ are
+
+- Poisson processes with rates $\lambda p$ and $\lambda(1 - p)$,
+- **independent** of each other.
+
+For the proof, let $m = \lambda t$. To have $i$ events of type 1 and $j$ of type 2, there must be $i + j$ in total, and $i$ of them must get label 1:
+
+$$e^{-m}\frac{m^{i+j}}{(i+j)!} \cdot \binom{i+j}{i} p^i (1-p)^j$$
+
+$$= e^{-mp}\frac{(mp)^i}{i!} \cdot e^{-m(1-p)}\frac{(m(1-p))^j}{j!}.$$
+
+The joint probability splits into a product of two Poisson probabilities.
+
+## How can they be independent?
+
+The two counts add up to $N(t)$. Shouldn't one be small when the other is large?
+
+That is true when the total is **known**. Here, however, the total is random. A large $N_1$ leaves fewer for $N_2$, but it is also a sign that many came overall. In the Poisson distribution the two effects cancel exactly. The [law of total variance](../law-of-total-variance-random-sums/index.qmd), in its version for the covariance, shows it:
+
+$$\operatorname{Cov}(N_1, N_2)$$
+
+$$= p(1-p)\,\bigl(\operatorname{Var}(N) - E(N)\bigr)$$
+
+and for the Poisson $E(N) = \operatorname{Var}(N)$, so the covariance is 0.
+
+## A check in R
+
+With $p = 0.3$ we split first a Poisson count with mean 8 and then a count that is always 8.
+
+```{r}
+#| label: poisson-splitting
+set.seed(11)
+moments <- function(n) {
+  x <- rbinom(length(n), n, 0.3)
+  c(mean = mean(x), var = var(x), cor = cor(x, n - x))
+}
+round(moments(rpois(1e5, 8)), 2)     # random total
+round(moments(rep(8, 1e5)), 2)       # fixed total
+```
+
+In the first case the mean and the variance coincide (Poisson with mean $2.4$) and the correlation is zero. In the second the correlation is $-1$.
+
+**Careful:** the label must be assigned at random. If we send customers **alternately** to two tills, each till gets one in two, but not a Poisson process: the time between two of its arrivals is a sum of two exponentials.
+
+## Summary
+
+- Merging independent Poisson processes: the rates add up.
+- Each arrival comes from the first stream with probability $\lambda_1/(\lambda_1 + \lambda_2)$.
+- Random splitting: rates $\lambda p$ and $\lambda(1-p)$, and independent streams.
+- "Races" become binomial probabilities.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz141 = [
+  {q: 'In one hour unusually many taxis of A came. For the taxis of B in the same hour we expect:', opts: ['as many as before', 'fewer', 'more'], ans: 0, why: 'The two streams are independent.'},
+  {q: 'Customers are sent alternately to two tills. Does each till get a Poisson process?', opts: ['No', 'Yes, with rate λ/2', 'Only the first one'], ans: 0, why: 'The times in between are sums of two exponentials, not exponential.'},
+  {q: 'Both rates double. The probability that a taxi of A comes first:', opts: ['stays the same', 'doubles', 'halves'], ans: 0, why: 'It depends only on the ratio of the rates.'},
+  {q: 'To see whether 3 of A come before 2 of B, how many first arrivals do we need to look at?', opts: ['4', '5', '3'], ans: 0, why: '3 + 2 − 1 = 4.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz141.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz141.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check141 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** You get messages from work at a rate of 3 an hour and from friends at a rate of 5 an hour, independently. What is the probability that no message comes in 15 minutes?
+
+```{ojs}
+//| echo: false
+check141(Math.exp(-2))
+```
+
+**3.** What is the probability that the next message is from work?
+
+```{ojs}
+//| echo: false
+check141(0.375)
+```
+
+**4.** An online shop has 120 visitors an hour and 5% of them buy, independently of one another. What is the probability of at least one purchase in half an hour?
+
+```{ojs}
+//| echo: false
+check141(1 - Math.exp(-3))
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Total rate 8 an hour: $e^{-8 \cdot 0.25} = e^{-2} \approx 0.135$.
+3. $3/8 = 0.375$.
+4. Purchases are Poisson with rate $120 \cdot 0.05 = 6$ an hour, so $1 - e^{-3} \approx 0.950$.
+:::
+
+---
+
+**Next article:** *Continuous-time Markov chains: the generator and Kolmogorov's equations.*
