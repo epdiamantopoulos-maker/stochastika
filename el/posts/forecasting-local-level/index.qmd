@@ -1,0 +1,240 @@
+---
+title: "Προβλέψεις στο μοντέλο τυχαίου περιπάτου με θόρυβο"
+description: "Πώς προβλέπει το μοντέλο τοπικού επιπέδου: η οριζόντια πρόβλεψη, οι τρεις πηγές αβεβαιότητας, διαστήματα πρόβλεψης και σύγκριση με απλές μεθόδους στον Νείλο."
+date: 2027-10-13
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [προβλέψεις, τυχαίος περίπατος με θόρυβο, τοπικό επίπεδο, διαστήματα πρόβλεψης, StructTS, backtesting, RMSE, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Είμαστε στο 1970 και μας ζητούν την παροχή του Νείλου για τα επόμενα δέκα χρόνια. Το [μοντέλο τοπικού επιπέδου](../local-level-linear-trend-models/index.qmd) δίνει μια απάντηση που στην αρχή απογοητεύει: τον ίδιο αριθμό για όλα τα χρόνια. Γιατί είναι λογική, και πόσο μπορούμε να την εμπιστευτούμε;
+
+## Η πρόβλεψη είναι οριζόντια γραμμή
+
+Από το μοντέλο, η παρατήρηση σε $h$ βήματα είναι
+
+$$X_{n+h} = \mu_n + \sum_{j=1}^{h}\eta_{n+j} + \varepsilon_{n+h}.$$
+
+Όλα τα μελλοντικά $\eta$ και $\varepsilon$ έχουν μέση τιμή 0 και είναι ανεξάρτητα από όσα είδαμε. Μένει μόνο η εκτίμηση του σημερινού επιπέδου:
+
+$$\hat x_{n+h|n} = \hat\mu_{n|n} \quad \text{για κάθε } h.$$
+
+Το μοντέλο δεν λέει ότι η παροχή θα μείνει σταθερή. Λέει ότι δεν ξέρει προς τα πού θα αλλάξει. Η πρόβλεψη δεν είναι ούτε η τελευταία τιμή, ούτε ο μέσος όλων. Είναι ο [εκθετικά σταθμισμένος μέσος](../kalman-filter-steady-state/index.qmd) που υπολόγισε το φίλτρο.
+
+## Τρεις πηγές αβεβαιότητας
+
+Το σφάλμα της πρόβλεψης είναι $e_h = X_{n+h} - \hat x_{n+h|n}$. Τα κομμάτια του είναι ανεξάρτητα, άρα οι διακυμάνσεις προστίθενται:
+
+$$Var(e_h) = P_{n|n} + h\,\sigma_\eta^2 + \sigma_\varepsilon^2.$$
+
+- $P_{n|n}$: δεν ξέρουμε ακριβώς **πού είναι σήμερα** το επίπεδο.
+- $h\sigma_\eta^2$: δεν ξέρουμε **πόσο θα μετακινηθεί**. Αυτός ο όρος μεγαλώνει με τον ορίζοντα.
+- $\sigma_\varepsilon^2$: ακόμη κι αν το ξέραμε, κάθε **μέτρηση έχει θόρυβο**.
+
+Το διάστημα πρόβλεψης 95% είναι $\hat\mu_{n|n} \pm 1{,}96\sqrt{Var(e_h)}$. Για μεγάλο $h$ το πλάτος του μεγαλώνει περίπου όπως το $\sqrt h$ και δεν έχει όριο. Εδώ διαφέρει από μια στάσιμη σειρά, όπου τα [διαστήματα](../time-series-forecasting-intervals/index.qmd) σταματούν να ανοίγουν.
+
+Αν μας ενδιαφέρει το **επίπεδο** και όχι η επόμενη μέτρηση, παραλείπουμε τον τελευταίο όρο. Ένας μηχανικός που σχεδιάζει φράγμα ενδιαφέρεται για το επίπεδο. Ένας αγρότης που θα ποτίσει του χρόνου ενδιαφέρεται για τη μέτρηση.
+
+## Σε R
+
+```{r}
+#| label: by-hand
+fit <- StructTS(Nile, type = "level")
+s2h <- fit$coef[["level"]]; s2e <- fit$coef[["epsilon"]]
+m <- Nile[1]; P <- s2e
+# φίλτρο ως το 1970
+for (t in 2:100) {
+  P <- P + s2h
+  K <- P / (P + s2e)
+  m <- m + K * (Nile[t] - m)
+  P <- (1 - K) * P
+}
+h <- c(1, 2, 5, 10)
+R <- predict(fit, n.ahead = 10)
+round(rbind(h = h, forecast = m,
+            se = sqrt(P + h * s2h + s2e),
+            R_forecast = R$pred[h], R_se = R$se[h]), 1)
+```
+
+Ο τύπος συμφωνεί με την `predict()`. Από 1 σε 10 χρόνια το τυπικό σφάλμα ανεβαίνει από 144 σε 184: το μεγαλύτερο μέρος της αβεβαιότητας υπάρχει ήδη στον πρώτο χρόνο και είναι θόρυβος μέτρησης.
+
+::: {.ix-panel}
+::: {.ix-title}
+Προβλέψτε από όποια χρονιά θέλετε
+:::
+
+```{ojs}
+//| echo: false
+viewof oy172 = Inputs.range([1880, 1965], {value: 1920, step: 1, label: "Αφετηρία (έτος)"})
+viewof hh172 = Inputs.range([1, 40], {value: 20, step: 1, label: "Ορίζοντας h (έτη)"})
+viewof se172 = Inputs.range([20, 250], {value: 123, step: 1, label: "Σφάλμα μέτρησης σ_ε"})
+viewof sh172 = Inputs.range([0, 150], {value: 38, step: 1, label: "Διαταραχή επιπέδου σ_η"})
+viewof kd172 = Inputs.radio(new Map([["τη μέτρηση", "x"], ["το επίπεδο", "m"]]), {value: "x", label: "Διάστημα για"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = oy172 - 1870, h = hh172, e2 = se172 ** 2, h2 = sh172 ** 2, ob = kd172 === "x";
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  let m = x[0], P = e2; const E = [m]; for (let t = 1; t < n; t++) { P += h2; const K = P / (P + e2); m += K * (x[t] - m); P *= 1 - K; E.push(m); }
+  const w = d3.range(1, h + 1).map(j => 1.96 * Math.sqrt(P + j * h2 + (ob ? e2 : 0))), H = 250, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, Math.max(1970, oy172 + h)], [52, W - 14]), Y = d3.scaleLinear([Math.min(400, m - w[h - 1]), Math.max(1400, m + w[h - 1])], [H - 42, 12]).nice(5), fx = j => X(oy172 + j);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(5).forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "έτος");
+  const D = d3.range(h); g.append("path").attr("d", d3.area(j => fx(j + 1), j => Y(m - w[j]), j => Y(m + w[j]))(D)).attr("fill", "#f28e2b").attr("opacity", 0.26); if (h === 1) g.append("line").attr("x1", fx(1)).attr("x2", fx(1)).attr("y1", Y(m - w[0])).attr("y2", Y(m + w[0])).attr("stroke", "#f28e2b").attr("stroke-width", 5).attr("opacity", 0.4);
+  g.append("path").attr("d", d3.line((_, i) => X(1871 + i), v => Y(v))(E)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2); g.append("line").attr("x1", fx(0)).attr("x2", fx(h)).attr("y1", Y(m)).attr("y2", Y(m)).attr("stroke", "#f28e2b").attr("stroke-width", 3); g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", v => Y(v)).attr("r", 2.8).attr("fill", (_, i) => i < n ? "#8d99a6" : i < n + h ? "#c62828" : "#e3e7eb");
+  const A = x.slice(n, n + h), r = Math.sqrt(d3.mean(A, v => (v - m) ** 2)), k = A.filter((v, j) => Math.abs(v - m) < w[j]).length, tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = `<tr><td>Πρόβλεψη</td><td><b>${f(m)}</b></td></tr><tr><td>Διάστημα για το πρώτο έτος</td><td>±&nbsp;${f(w[0])}</td></tr><tr><td>Διάστημα για το τελευταίο έτος</td><td>±&nbsp;${f(w[h - 1])}</td></tr><tr><td>Τυπικό σφάλμα της πρόβλεψης στην πράξη</td><td>${f(r)}</td></tr>` + (ob ? `<tr><td>Τιμές μέσα στο διάστημα</td><td>${k}&nbsp;/&nbsp;${A.length}</td></tr>` : "");
+  return html`<div><div class="ix-note">Φίλτρο (μπλε), πρόβλεψη με διάστημα 95% (πορτοκαλί), όσα συνέβησαν (κόκκινο)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Οι κόκκινες τελείες είναι όσα συνέβησαν μετά και το μοντέλο δεν τα είδε. Δοκιμάστε:
+
+- **Αφετηρία 1897.** Η πτώση του 1899 έρχεται αμέσως μετά, και η πρόβλεψη μένει ψηλά. Κανένα μοντέλο αυτού του είδους δεν προβλέπει μια απότομη αλλαγή. Το διάστημα ανοίγει με τον χρόνο, κι όμως 8 από τις επόμενες 20 τιμές πέφτουν έξω.
+- **$\sigma_\eta = 0$.** Η πρόβλεψη γίνεται ο απλός μέσος όρος και το διάστημα δεν ανοίγει καθόλου.
+- **Διάστημα για το επίπεδο.** Στα πρώτα χρόνια είναι περίπου το μισό. Αν κάποιες τελείες πέσουν έξω, δεν είναι λάθος: απαντά σε άλλη ερώτηση.
+
+## Είναι καλύτερο από κάτι απλό;
+
+Μια μέθοδος αξίζει μόνο αν κερδίζει τις πολύ απλές. Κάνουμε έλεγχο **κυλιόμενης αφετηρίας** (backtesting): για κάθε χρονιά από την 50ή ως την 90ή, εκτιμάμε το μοντέλο μόνο με τα ως τότε δεδομένα, προβλέπουμε δέκα χρόνια και μετράμε τα λάθη.
+
+```{r}
+#| label: backtest
+x <- as.numeric(Nile); H <- 10
+origins <- 50:90
+err <- array(0, c(3, H, length(origins)))
+inside <- matrix(0, H, length(origins))
+for (i in seq_along(origins)) {
+  n <- origins[i]
+  p <- predict(StructTS(ts(x[1:n]), "level"), H)
+  y <- x[n + 1:H]
+  err[1, , i] <- y - x[n]             # τελευταία τιμή
+  err[2, , i] <- y - mean(x[1:n])     # μέσος όλων
+  err[3, , i] <- y - p$pred           # τοπικό επίπεδο
+  inside[, i] <- abs(y - p$pred) < 1.96 * p$se
+}
+rmse <- sqrt(apply(err^2, c(1, 2), mean))
+rownames(rmse) <- c("last_value", "mean", "local_level")
+round(rmse[, c(1, 2, 5, 10)])
+mean(inside)
+```
+
+Το τοπικό επίπεδο κερδίζει και τις δύο απλές μεθόδους, σε κάθε ορίζοντα του πίνακα. Η «τελευταία τιμή» παρασύρεται από τον θόρυβο. Ο «μέσος όλων» θυμάται τα πλούσια χρόνια πριν από το 1899.
+
+Η τελευταία γραμμή δείχνει ότι σε αυτόν τον έλεγχο όλες οι τιμές έπεσαν μέσα στα διαστήματα 95%. Περιμέναμε λίγες έξω. Μετά το 1920 ο Νείλος ήταν πιο ήρεμος από ό,τι στα πρώτα 50 χρόνια, οπότε τα διαστήματα βγήκαν κάπως φαρδιά.
+
+## Όσα το διάστημα δεν λέει
+
+- Οι δύο διακυμάνσεις είναι **εκτιμήσεις**, αλλά ο τύπος τις θεωρεί γνωστές. Με λίγα δεδομένα τα διαστήματα είναι πιο στενά απ' όσο πρέπει.
+- Τα λάθη διαδοχικών οριζόντων **δεν είναι ανεξάρτητα**. Αν το επίπεδο ανέβει του χρόνου, θα είναι ψηλά και τον επόμενο. Μην αθροίζετε διακυμάνσεις για να βρείτε το διάστημα ενός συνόλου δεκαετίας.
+- Αν η σειρά έχει **επίμονη άνοδο ή κάθοδο**, η οριζόντια πρόβλεψη μένει συστηματικά πίσω. Τότε χρειάζεται κλίση.
+
+## Σύνοψη
+
+- Η πρόβλεψη είναι $\hat\mu_{n|n}$ για κάθε ορίζοντα: μια οριζόντια γραμμή.
+- Η διακύμανση έχει τρία μέρη: σημερινό επίπεδο, μελλοντικές μετακινήσεις, θόρυβος μέτρησης.
+- Το διάστημα για το επίπεδο είναι στενότερο από το διάστημα για την επόμενη μέτρηση.
+- Στον Νείλο το μοντέλο κερδίζει και την τελευταία τιμή και τον μέσο όλων.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz172 = [
+  {q: 'Ο ορίζοντας διπλασιάζεται. Ποιο μέρος της διακύμανσης διπλασιάζεται;', opts: ['ο όρος του σ²η', 'ο όρος του σ²ε', 'η διακύμανση P του σημερινού επιπέδου'], ans: 0, why: 'Κάθε βήμα προσθέτει μία ακόμη διαταραχή του επιπέδου.'},
+  {q: 'Γιατί η πρόβλεψη δεν είναι η τελευταία παρατήρηση;', opts: ['η τελευταία παρατήρηση περιέχει θόρυβο', 'το επίπεδο επιστρέφει στον μέσο', 'το μοντέλο έχει κλίση'], ans: 0, why: 'Το φίλτρο ζυγίζει την τελευταία τιμή με τις προηγούμενες.'},
+  {q: 'Με ση = 0 η πρόβλεψη είναι:', opts: ['ο δειγματικός μέσος', 'η τελευταία τιμή', 'το μηδέν'], ans: 0, why: 'Το επίπεδο είναι σταθερό και όλες οι τιμές μετρούν το ίδιο.'},
+  {q: 'Σε έλεγχο με κυλιόμενη αφετηρία το μοντέλο εκτιμάται:', opts: ['μόνο με δεδομένα πριν από την πρόβλεψη', 'με όλη τη σειρά', 'με δεδομένα μετά την πρόβλεψη'], ans: 0, why: 'Αλλιώς θα γνώριζε ήδη τις απαντήσεις.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz172.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz172.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check172 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2–4: $\hat\mu_{n|n} = 50$, $P_{n|n} = 2$, $\sigma_\eta^2 = 1$ και $\sigma_\varepsilon^2 = 4$.
+
+**2.** Ποια είναι η διακύμανση του σφάλματος πρόβλεψης για $h = 3$;
+
+```{ojs}
+//| echo: false
+check172(9)
+```
+
+**3.** Ποιο είναι το άνω άκρο του διαστήματος πρόβλεψης 95% για $h = 3$;
+
+```{ojs}
+//| echo: false
+check172(55.88)
+```
+
+**4.** Ποια είναι η διακύμανση αν μας ενδιαφέρει μόνο το επίπεδο $\mu_{n+3}$;
+
+```{ojs}
+//| echo: false
+check172(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $2 + 3 \cdot 1 + 4 = 9$.
+3. $50 + 1{,}96 \cdot 3 = 55{,}88$.
+4. $2 + 3 \cdot 1 = 5$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Προβλέψεις στο μοντέλο τοπικής γραμμικής τάσης.*

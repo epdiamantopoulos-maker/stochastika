@@ -1,0 +1,241 @@
+---
+title: "Kalman smoothing equations"
+description: "How to re-read the past with all the data: Rauch–Tung–Striebel smoothing, why its error is smaller than the filter's, R code and a comparison with tsSmooth."
+date: 2027-10-11
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman smoother, Kalman smoothing, Rauch–Tung–Striebel, RTS smoother, tsSmooth, StructTS, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In 1899 the flow of the Nile was low. Someone watching the river that year could not know whether it was just a bad year or something permanent. We, who have the whole series up to 1970 in front of us, see it at once. The [Kalman filter](../kalman-filter-recursions/index.qmd) judges every moment with what was known **then**. **Smoothing** judges it again with what we know **now**.
+
+## Three questions about the same moment
+
+| Estimate | Data | Question |
+|---|---|---|
+| Prediction $\hat\alpha_{t\mid t-1}$ | up to yesterday | what do we expect? |
+| Filter $\hat\alpha_{t\mid t}$ | up to today | what is happening now? |
+| Smoother $\hat\alpha_{t\mid n}$ | all | what had happened then? |
+
+For decisions in real time we need the filter. To study history, the smoother.
+
+## A walk backwards
+
+We do not have to solve the problem from scratch for every $t$. We run the filter once forwards and keep the results. At the last time point filter and smoother coincide, since they have the same data. From there we go backwards, for $t = n-1, \ldots, 1$:
+
+$$J_t = P_{t|t}\,G'\,P_{t+1|t}^{-1}$$
+
+$$\hat\alpha_{t|n} = \hat\alpha_{t|t} + J_t\left(\hat\alpha_{t+1|n} - \hat\alpha_{t+1|t}\right)$$
+
+$$P_{t|n} = P_{t|t} + J_t\left(P_{t+1|n} - P_{t+1|t}\right)J_t'$$
+
+These are the **Rauch–Tung–Striebel** equations. The middle one is easy to read. The bracket tells us how much tomorrow, as we know it now, differs from what the filter predicted at the time. If tomorrow turned out higher, then "today" was probably higher than we thought as well. The matrix $J_t$ tells us how much of the difference to carry back.
+
+The observations do not appear anywhere. The filter has already used all the information they brought.
+
+## Why they hold
+
+If we knew the state $\alpha_{t+1}$ exactly, later measurements would add nothing about $\alpha_t$: this is the [Markov property](../state-space-models/index.qmd). So the regression of $\alpha_t$ on $\alpha_{t+1}$, given what we knew up to $t$, is enough. Its coefficient is covariance over variance, that is, $P_{t|t}G'$ times $P_{t+1|t}^{-1}$. This is exactly $J_t$. In place of the unknown $\alpha_{t+1}$ we put its best estimate, $\hat\alpha_{t+1|n}$.
+
+In the [local level model](../local-level-linear-trend-models/index.qmd) the matrices are numbers and
+
+$$J_t = \frac{P_{t|t}}{P_{t|t} + \sigma_\eta^2}.$$
+
+If the level changes little (small $\sigma_\eta$), $J_t$ is close to 1 and the future teaches us a lot about the past. If it changes a lot, every moment stands on its own.
+
+## In R
+
+We write both passes for the Nile and compare with the built-in function `tsSmooth()`.
+
+```{r}
+#| label: smoother
+fit <- StructTS(Nile, type = "level")
+s2h <- fit$coef["level"]; s2e <- fit$coef["epsilon"]
+n <- length(Nile)
+m <- P <- numeric(n)
+m[1] <- Nile[1]; P[1] <- s2e
+# forwards: filter
+for (t in 2:n) {
+  p <- P[t - 1] + s2h
+  K <- p / (p + s2e)
+  m[t] <- m[t - 1] + K * (Nile[t] - m[t - 1])
+  P[t] <- (1 - K) * p
+}
+s <- m; V <- P
+# backwards: smoother
+for (t in (n - 1):1) {
+  J <- P[t] / (P[t] + s2h)
+  s[t] <- m[t] + J * (s[t + 1] - m[t])
+  V[t] <- P[t] + J^2 * (V[t + 1] - P[t] - s2h)
+}
+# distance from the built-in
+max(abs(s - tsSmooth(fit)))
+se <- sqrt(rbind(filter = P, smoother = V))
+round(se[, c(1, 50, 99, 100)], 1)
+```
+
+The difference from `tsSmooth()` is practically zero. We started from the [exact diffuse start](../diffuse-initialisation/index.qmd), while R uses a very large initial variance. In the middle of the series the standard error falls from 63.5 to about 48. In the last year there is no gain.
+
+```{r}
+#| label: smooth-plot
+#| fig-width: 7
+#| fig-height: 4
+plot(Nile, type = "p", pch = 20, col = "grey60",
+     ylab = "", xlab = "")
+lines(1871:1970, m, col = "#4e79a7", lwd = 2)
+lines(1871:1970, s, col = "#f28e2b", lwd = 3)
+legend("topright", c("filter", "smoother"), lwd = 3,
+       col = c("#4e79a7", "#f28e2b"), bty = "n")
+```
+
+The line of the filter always comes with a **delay**: first the values drop, and then it is convinced. The smoother has no delay, because it looks at both sides. It is also smoother in the everyday sense.
+
+::: {.ix-panel}
+::: {.ix-title}
+How history changes its mind
+:::
+
+```{ojs}
+//| echo: false
+viewof ny171 = Inputs.range([1880, 1970], {value: 1899, step: 1, label: "We have data up to year"})
+viewof ty171 = Inputs.range([1871, 1970], {value: 1899, step: 1, label: "We judge the year"})
+viewof sh171 = Inputs.range([5, 150], {value: 38, step: 1, label: "Level disturbance σ_η"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = ny171 - 1870, t0 = Math.min(ty171, ny171) - 1871, e2 = 123 ** 2, h2 = sh171 ** 2;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // φίλτρο προς τα εμπρός, εξομάλυνση προς τα πίσω, για τοπικό επίπεδο
+  const run = y => { const m = [], P = []; let a = 0, p = 1e7; for (let t = 0; t < n; t++) { p += h2; const K = p / (p + e2); a += K * (y[t] - a); p *= 1 - K; m.push(a); P.push(p); } const s = m.slice(), V = P.slice(); for (let t = n - 2; t >= 0; t--) { const J = P[t] / (P[t] + h2); s[t] = m[t] + J * (s[t + 1] - m[t]); V[t] = P[t] + J * J * (V[t + 1] - P[t] - h2); } return {m, P, s, V}; };
+  const o = run(x), H = 230, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1970], [52, W - 14]), Y = d3.scaleLinear([400, 1400], [H - 42, 12]), ln = d3.line((_, i) => X(1871 + i), v => Y(v));
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); [400, 600, 800, 1000, 1200, 1400].forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [1880, 1900, 1920, 1940, 1960].forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "year");
+  g.append("line").attr("x1", X(1871 + t0)).attr("x2", X(1871 + t0)).attr("y1", 12).attr("y2", H - 42).attr("stroke", "#e15759").attr("stroke-dasharray", "5 4").attr("stroke-width", 1.6); g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", v => Y(v)).attr("r", 2.6).attr("fill", (_, i) => i < n ? "#8d99a6" : "#fff").attr("stroke", "#b8c1cb");
+  g.append("path").attr("d", ln(o.m)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.9); g.append("path").attr("d", ln(o.s)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 3);
+  const w = d3.range(n).map(j => run(d3.range(n).map(i => +(i === j))).s[t0]), H2 = 150, g2 = svg(H2), T2 = tx(g2), Y2 = d3.scaleLinear([0, d3.max(w)], [H2 - 44, 10]).nice(3); Y2.ticks(3).forEach(t => { T2(47, Y2(t) + 5, t, "end"); g2.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y2(t)).attr("y2", Y2(t)).attr("stroke", "#eee"); }); w.forEach((v, j) => g2.append("line").attr("x1", X(1871 + j)).attr("x2", X(1871 + j)).attr("y1", Y2(0)).attr("y2", Y2(v)).attr("stroke", j > t0 ? "#59a14f" : "#4e79a7").attr("stroke-width", 3)); [1880, 1900, 1920, 1940, 1960].forEach(t => T2(X(t), H2 - 26, t)); T2((W + 38) / 2, H2 - 6, "year of observation");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Filter (what was known then)</td><td>${f(o.m[t0])}&nbsp;±&nbsp;${f(1.96 * Math.sqrt(o.P[t0]))}</td></tr><tr><td>Smoother (what we know now)</td><td><b>${f(o.s[t0])}&nbsp;±&nbsp;${f(1.96 * Math.sqrt(o.V[t0]))}</b></td></tr>`;
+  return html`<div><div class="ix-note">Filter (blue) and smoother (orange) with the data so far</div>${g.node()}${tab}<div class="ix-note">Weight of each observation in the smoothed estimate for ${1871 + t0}</div>${g2.node()}</div>`;
+}
+```
+:::
+
+We start from an observer who has data up to 1899 and judges 1899. Add years one by one. The estimate for 1899 falls quickly from 1038 to about 950, and after six to ten years it hardly changes. Distant years add nothing.
+
+The lower plot shows the **weights**. The filter uses only the past (blue). The smoother also takes from the future (green), symmetrically, unless we are close to one of the ends.
+
+## Where care is needed
+
+- **Do not evaluate forecasts with smoothed values.** They already contain the future, so any method will look excellent.
+- **The latest values are revised.** This is also why the seasonally adjusted figures published by statistical offices change afterwards.
+- **Abrupt changes are blurred.** In our model the level changes gradually. If the drop of 1899 was a real step, the smoother spreads it over a few years before and after.
+- **Missing values.** Inside a gap the filter gives a horizontal line, while the smoother joins the two ends. For filling in data we always prefer the smoother.
+
+## Summary
+
+- Smoothing estimates the state at every moment with all the data, including those that came later.
+- It takes one backward pass over the results of the filter.
+- Its error is never larger than the filter's. At the last time point they coincide.
+- We use it to analyse the past, not to evaluate forecasts.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz171 = [
+  {q: 'At which time point do filter and smoother give the same result?', opts: ['at the last', 'at the first', 'at the middle one'], ans: 0, why: 'Only there do they have exactly the same data.'},
+  {q: 'A drone must decide now where to turn. What does it use?', opts: ['the filter', 'the smoother', 'the sample mean'], ans: 0, why: 'Future measurements do not exist yet.'},
+  {q: 'The level changes a lot from step to step. J is:', opts: ['small', 'close to 1', 'exactly 1/2'], ans: 0, why: 'Tomorrow says little about today.'},
+  {q: 'We want to fill a gap in the data. What do we prefer?', opts: ['the smoother', 'the filter', 'the one-step prediction'], ans: 0, why: 'It uses values from both sides of the gap.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz171.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz171.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check171 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: a local level model with $\sigma_\eta^2 = 4$. The filter gave $\hat\mu_{t|t} = 10$ and $P_{t|t} = 4$. From the next step of the smoother we have $\hat\mu_{t+1|n} = 14$ and $P_{t+1|n} = 4$.
+
+**2.** What is $J_t$?
+
+```{ojs}
+//| echo: false
+check171(0.5)
+```
+
+**3.** What is the smoothed estimate $\hat\mu_{t|n}$?
+
+```{ojs}
+//| echo: false
+check171(12)
+```
+
+**4.** What is the variance $P_{t|n}$?
+
+```{ojs}
+//| echo: false
+check171(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P_{t+1|t} = 4 + 4 = 8$, so $J_t = 4/8 = 0.5$.
+3. $\hat\mu_{t+1|t} = 10$, so $10 + 0.5 \cdot (14 - 10) = 12$.
+4. $4 + 0.25 \cdot (4 - 8) = 3$, smaller than the filter's 4.
+:::
+
+---
+
+**Next article:** *Forecasting with the random walk plus noise model.*
