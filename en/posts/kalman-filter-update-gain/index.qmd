@@ -1,0 +1,237 @@
+---
+title: "The update step and the Kalman gain"
+description: "The update step of the Kalman filter: why the gain has this form, what happens with the wrong gain, the Joseph form, and how to find the best gain for the Nile."
+date: 2027-09-29
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter, Kalman gain, update step, Joseph form, mean squared error, exponential smoothing, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+The [prediction](../kalman-filter-prediction-step/index.qmd) has been made and a new measurement has just arrived. It differs from what we expected by $v_t$. How much should we change our mind? If we change it a lot, we chase the noise. If we change it a little, we are slow to notice real changes. The **Kalman gain** is the golden mean, and here we will see why.
+
+## The update
+
+$$\hat\alpha_{t|t} = \hat\alpha_{t|t-1} + K_t v_t$$
+
+$$K_t = P_{t|t-1}F'/S_t,$$
+
+with $v_t = x_t - F\hat\alpha_{t|t-1}$ and $S_t = FP_{t|t-1}F' + \sigma_\varepsilon^2$. In the [article on the equations](../kalman-filter-recursions/index.qmd) we derived them from the conditional normal distribution. There is a second proof, which does not need normality at all.
+
+## Let us try any K
+
+Suppose we correct with an arbitrary gain $K$. We write $e$ for the error, that is, true state minus estimate, and substitute $v_t = Fe_{t|t-1} + \varepsilon_t$:
+
+$$e_{t|t} = (I - KF)\,e_{t|t-1} - K\varepsilon_t.$$
+
+The new error has two independent parts: what is left of the old one and the noise we let in with the measurement. With $P = P_{t|t-1}$, its covariance is
+
+$$P(K) = A P A' + \sigma_\varepsilon^2 K K'$$
+
+$$A = I - KF.$$
+
+In one dimension with $F = 1$ this becomes $(1-K)^2P + K^2\sigma_\varepsilon^2$. A large $K$ wipes out the first term and inflates the second. The derivative is zero when
+
+$$K = \frac{P}{P + \sigma_\varepsilon^2}.$$
+
+With matrices the same calculation gives $K = PF'/S$, and this $K$ minimises the variance of **every** element of the state at once. We did not use normality anywhere. The Kalman filter is the best linear correction rule, whatever the distribution of the noise.
+
+## A short formula with a trap
+
+If we put the optimal $K$ into the formula for $P(K)$, almost everything cancels and we are left with the familiar
+
+$$P_{t|t} = (I - K_t F)\,P_{t|t-1}.$$
+
+The short formula holds **only** for the optimal gain. The long one, known as the **Joseph form**, holds for every $K$. Let us compare them by simulation, for $P = \sigma_\varepsilon^2 = 4$:
+
+```{r}
+#| label: suboptimal-gain
+P <- 4; s2e <- 4; n <- 1e5
+e_pred <- rnorm(n, 0, sqrt(P))      # prediction error
+eps <- rnorm(n, 0, sqrt(s2e))       # measurement error
+K <- c(0.2, 0.5, 0.8)
+round(rbind(K = K,
+  simulated = sapply(K, function(k)
+    var((1 - k) * e_pred - k * eps)),
+  joseph = (1 - K)^2 * P + K^2 * s2e,
+  short = (1 - K) * P), 2)
+```
+
+At $K = 0.5$, which is optimal, they agree. At $K = 0.8$ the short formula claims 0.8 while the actual variance is 2.72. In large systems rounding errors make $K$ slightly suboptimal, which is why many programs prefer the Joseph form. It has another advantage: it never gives negative variances.
+
+## Which gain does the Nile want?
+
+Let us forget the equations for a moment and look for the gain by hand. We keep $K$ constant over all the years, and each year we predict the flow of the next one. The goal is the smallest typical prediction error.
+
+::: {.ix-panel}
+::: {.ix-title}
+Choose the gain for the Nile
+:::
+
+```{ojs}
+//| echo: false
+viewof kk166 = Inputs.range([0, 1], {value: 0.9, step: 0.01, label: "Gain K"})
+viewof bs166 = Inputs.toggle({label: "Reveal the curve", value: false})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", K = kk166, f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = x.length;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // φίλτρο με σταθερό κέρδος: πρόβλεψη ενός βήματος = τελευταία εκτίμηση
+  const run = k => { let m = x[0], q = 0; const e = [m]; for (let t = 1; t < n; t++) { const v = x[t] - m; q += v * v; m += k * v; e.push(m); } return {e, r: Math.sqrt(q / (n - 1))}; };
+  const o = run(K), G = d3.range(0, 1.0001, 0.01).map(k => ({k, r: run(k).r})), b = d3.least(G, d => d.r);
+  const H = 220, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1970], [52, W - 14]), Y = d3.scaleLinear([400, 1400], [H - 42, 12]); g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); [400, 600, 800, 1000, 1200, 1400].forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [1880, 1900, 1920, 1940, 1960].forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "year");
+  g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", v => Y(v)).attr("r", 2.6).attr("fill", "#8d99a6"); g.append("path").attr("d", d3.line((_, i) => X(1871 + i), v => Y(v))(o.e)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  const H2 = 180, g2 = svg(H2), T2 = tx(g2), X2 = d3.scaleLinear([0, 1], [52, W - 20]), Y2 = d3.scaleLinear([130, 270], [H2 - 44, 10]); [150, 200, 250].forEach(t => { T2(47, Y2(t) + 5, t, "end"); g2.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y2(t)).attr("y2", Y2(t)).attr("stroke", "#eee"); }); [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(t => T2(X2(t), H2 - 26, t)); T2((W + 32) / 2, H2 - 6, "gain K");
+  if (bs166) g2.append("path").attr("d", d3.line(d => X2(d.k), d => Y2(d.r))(G)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.6); if (bs166) g2.append("circle").attr("cx", X2(b.k)).attr("cy", Y2(b.r)).attr("r", 5).attr("fill", "#59a14f"); g2.append("circle").attr("cx", X2(K)).attr("cy", Y2(o.r)).attr("r", 7).attr("fill", "#f28e2b");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Typical prediction error</td><td><b>${f(o.r)}</b></td></tr>` + (bs166 ? `<tr><td>Best K</td><td>${f(b.k, 2)}</td></tr><tr><td>Smallest error</td><td>${f(b.r)}</td></tr>` : "");
+  return html`<div><div class="ix-note">Flow of the Nile and estimated level (orange)</div>${g.node()}<div class="ix-note">Typical one-step prediction error for each K</div>${g2.node()}${tab}</div>`;
+}
+```
+:::
+
+With $K = 1$ the prediction for this year is last year's value, and the line jumps about. With $K = 0$ the estimate is stuck at the first value for a century. Find the best point and then reveal the curve.
+
+The minimum is close to 0.25. With the variances we [estimated by maximum likelihood](../prediction-error-decomposition/index.qmd), the gain of the Kalman filter settles at about 0.27. Two different routes give almost the same answer. Notice also how flat the curve is around the minimum: small mistakes in $K$ cost very little.
+
+The rule with a constant $K$ is **simple exponential smoothing**. The Kalman filter generalises it: it starts with a large $K$, when it knows nothing, and reduces it as it learns.
+
+## If we state the wrong variance
+
+The filter believes what we tell it. Let us give it the correct $\sigma_\varepsilon^2 = 9$, one ten times larger and one ten times smaller:
+
+```{r}
+#| label: wrong-variance
+set.seed(3)
+n <- 5000
+mu <- cumsum(rnorm(n))              # sigma_eta = 1
+x <- mu + rnorm(n, 0, 3)            # sigma_eps = 3
+run <- function(s2e) {
+  m <- 0; P <- 100; est <- numeric(n)
+  for (t in 1:n) {
+    P <- P + 1
+    K <- P / (P + s2e)
+    m <- m + K * (x[t] - m)
+    P <- (1 - K) * P
+    est[t] <- m
+  }
+  c(K = K, claimed = sqrt(P),
+    actual = sqrt(mean((est - mu)^2)))
+}
+s2e <- c(0.9, 9, 90)
+round(cbind(s2e = s2e, t(sapply(s2e, run))), 2)
+```
+
+The estimate gets worse in both cases. But the most insidious effect is in the first row: the filter claims an error much smaller than the actual one. When it is overconfident, its intervals are worthless. Only with the correct variances does `claimed` agree with `actual`.
+
+In practice we do not know the actual error. But we can check the standardised prediction errors $v_t/\sqrt{S_t}$: they should have variance close to 1 and no autocorrelation.
+
+## Summary
+
+- The gain $K = PF'/S$ minimises the error variance among all linear corrections.
+- The proof does not need the normal distribution.
+- The formula $(I - KF)P$ holds only for the optimal $K$, the Joseph form for every $K$.
+- With the wrong variances the filter makes larger errors and, worse still, may not know it.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz166 = [
+  {q: 'What does K = 1 mean in the local level model?', opts: ['the estimate is the last measurement', 'the measurement is ignored', 'the estimate is the mean of all measurements'], ans: 0, why: 'The correction is the whole prediction error.'},
+  {q: 'The instrument becomes more accurate. The optimal gain:', opts: ['increases', 'decreases', 'stays the same'], ans: 0, why: 'A smaller measurement variance means more trust in the measurement.'},
+  {q: 'We use a gain that is not optimal. Which formula gives the correct variance?', opts: ['the Joseph form', 'the short formula (I − KF)P', 'neither of them'], ans: 0, why: 'The Joseph form holds for every K.'},
+  {q: 'The standardised prediction errors have variance 6. The filter is:', opts: ['overconfident', 'too cautious', 'correctly tuned'], ans: 0, why: 'The actual errors are much larger than S claims.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz166.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz166.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check166 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: a single state with $F = 1$, $P_{t|t-1} = 9$ and $\sigma_\varepsilon^2 = 3$.
+
+**2.** What is the optimal gain?
+
+```{ojs}
+//| echo: false
+check166(0.75)
+```
+
+**3.** What is the variance after the update, with the optimal gain?
+
+```{ojs}
+//| echo: false
+check166(2.25)
+```
+
+**4.** Someone uses $K = 0.5$. What is then the actual variance of the error?
+
+```{ojs}
+//| echo: false
+check166(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $K = 9/12 = 0.75$.
+3. $(1 - 0.75)\cdot 9 = 2.25$.
+4. $0.25 \cdot 9 + 0.25 \cdot 3 = 3$. The short formula would give 4.5, which is wrong.
+:::
+
+---
+
+**Next article:** *A Kalman filter from scratch in R.*

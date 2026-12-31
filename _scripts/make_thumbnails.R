@@ -1424,6 +1424,18 @@ thumbs[["kalman-filter-recursions"]] <- function() {
   n <- 7; x <- c(2.2, 3.6, 2.9, 4.4, 3.7, 4.9, 5.3); m <- 0; P <- 9; blank(c(0.3, 7.7), c(-1.2, 6.9)); o <- NULL; for (t in 1:n) { P <- P + 0.5; K <- P / (P + 1); m <- m + K * (x[t] - m); P <- (1 - K) * P; o <- rbind(o, c(m, 1.96 * sqrt(P))) }
   o <- rbind(c(1.4, 2.4), o[-1, ]); segments(1:n, o[, 1] - o[, 2], 1:n, o[, 1] + o[, 2], lwd = 30, lend = 1, col = a(col["orange"], 0.35)); lines(1:n, o[, 1], lwd = 10, col = col["orange"]); points(1:n, o[, 1], pch = 19, cex = 4, col = col["orange"]); points(1:n, x + c(0.9, 0.5, -0.8, 0.7, -0.8, 0.6, 0.5), pch = 15, cex = 3.6, col = col["blue"])
 }
+thumbs[["kalman-filter-prediction-step"]] <- function() {
+  u <- seq(0, 2 * pi, length.out = 150); blank(c(-3, 25), c(-5.6, 5.8)); p <- 3; k <- 0; v <- 3; cl <- col[c("blue", "green", "orange")]
+  for (i in 0:2) { b <- k / sqrt(p); d <- sqrt(v - b^2); x <- i * 8 + 1.35 * sqrt(p) * cos(u); y <- 2.1 * (b * cos(u) + d * sin(u)); polygon(x, y, border = cl[i + 1], lwd = 10, col = a(cl[i + 1], 0.25)); points(i * 8, 0, pch = 19, cex = 4, col = cl[i + 1]); p <- p + 2 * k + v; k <- k + v }
+}
+thumbs[["kalman-filter-update-gain"]] <- function() {
+  K <- seq(0, 1, 0.01); y <- (1 - K)^2 * 0.9 + K^2 * 1.3; m <- 0.9 / 2.2; blank(c(-0.03, 1.03), c(-0.05, 1.4)); lines(K, (1 - K)^2 * 0.9, lwd = 8, lty = 2, col = col["blue"]); lines(K, K^2 * 1.3, lwd = 8, lty = 2, col = col["green"]); lines(K, y, lwd = 13, col = col["orange"])
+  segments(m, 0, m, 0.9 * 1.3 / 2.2, lwd = 6, lty = 3, col = ink); points(m, 0.9 * 1.3 / 2.2, pch = 19, cex = 6, col = col["red"]); segments(0, 0, 1, 0, lwd = 6, col = ink)
+}
+thumbs[["kalman-filter-from-scratch-r"]] <- function() {
+  x <- as.numeric(Nile)[1:70]; g <- 26:48; m <- 0; P <- 1e7; e <- s <- numeric(70); for (t in 1:70) { P <- P + 1469; if (!(t %in% g)) { K <- P / (P + 15099); m <- m + K * (x[t] - m); P <- (1 - K) * P }; e[t] <- m; s[t] <- 1.96 * sqrt(P) }
+  blank(c(1, 70), c(420, 1400)); polygon(c(1:70, 70:1), c(e - s, rev(e + s)), border = NA, col = a(col["orange"], 0.35)); points((1:70)[-g], x[-g], pch = 19, cex = 2.4, col = col["blue"]); lines(1:70, e, lwd = 11, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
