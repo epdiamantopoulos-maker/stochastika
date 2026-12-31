@@ -1,0 +1,271 @@
+---
+title: "Φίλτρο Kalman από το μηδέν σε R"
+description: "Γράφουμε ένα πλήρες φίλτρο Kalman σε base R, που δέχεται ελλιπείς τιμές και υπολογίζει την πιθανοφάνεια, και το ελέγχουμε με τις arima και StructTS σε πραγματικά δεδομένα."
+date: 2027-10-01
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [φίλτρο Kalman σε R, υλοποίηση, ελλιπείς τιμές, πιθανοφάνεια, optim, StructTS, arima, Nile, LakeHuron]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στα προηγούμενα άρθρα είδαμε την [ιδέα](../kalman-filter-intuition/index.qmd), την [πρόβλεψη](../kalman-filter-prediction-step/index.qmd) και την [ανανέωση](../kalman-filter-update-gain/index.qmd). Τώρα τα βάζουμε σε μία συνάρτηση που δουλεύει για **οποιοδήποτε** γραμμικό μοντέλο χώρου-κατάστασης. Γύρω στις 25 γραμμές base R αρκούν για εκτίμηση, προβλέψεις, ελλιπείς τιμές και μέγιστη πιθανοφάνεια.
+
+## Η συνάρτηση
+
+Δίνουμε τη σειρά `x`, τους πίνακες `F` και `G`, τον `Q` $= RW_\eta R'$, τη διακύμανση μέτρησης `s2e` και την αρχή `m0`, `P0`. Παίρνουμε πίσω τις εκτιμήσεις, τις συνδιακυμάνσεις, τα σφάλματα πρόβλεψης και τον λογάριθμο της πιθανοφάνειας.
+
+```{r}
+#| label: kalman-filter
+kalman_filter <- function(x, F, G, Q, s2e, m0, P0) {
+  n <- length(x); k <- length(m0)
+  out <- list(m = matrix(0, n, k),
+              P = array(0, c(k, k, n)),
+              v = rep(NA, n), S = rep(NA, n))
+  m <- m0; P <- P0
+  for (t in 1:n) {
+    m <- G %*% m                   # πρόβλεψη
+    P <- G %*% P %*% t(G) + Q
+    if (!is.na(x[t])) {            # υπάρχει μέτρηση;
+      v <- c(x[t] - F %*% m)
+      S <- c(F %*% P %*% t(F) + s2e)
+      K <- P %*% t(F) / S
+      m <- m + K * v               # ανανέωση
+      P <- P - K %*% F %*% P
+      out$v[t] <- v; out$S[t] <- S
+    }
+    out$m[t, ] <- m; out$P[, , t] <- P
+  }
+  # ανάλυση σφαλμάτων πρόβλεψης
+  out$loglik <- sum(
+    dnorm(out$v, 0, sqrt(out$S), log = TRUE), na.rm = TRUE)
+  out
+}
+```
+
+Δύο σημεία αξίζουν προσοχή. Το `if` είναι όλος ο χειρισμός των ελλιπών τιμών: χωρίς μέτρηση παραλείπεται η ανανέωση και δεν προστίθεται όρος στην πιθανοφάνεια. Και η τελευταία εντολή είναι ακριβώς η [ανάλυση σφαλμάτων πρόβλεψης](../prediction-error-decomposition/index.qmd), $v_t \sim N(0, S_t)$.
+
+## Πρώτα ο έλεγχος
+
+Πριν εμπιστευτούμε δικό μας κώδικα, τον συγκρίνουμε με κάτι γνωστό. Η `arima()` υπολογίζει την ακριβή πιθανοφάνεια ενός ARMA(1,1). Γράφουμε το ίδιο μοντέλο [σε μορφή χώρου-κατάστασης](../arma-state-space-form/index.qmd), με τους συντελεστές που εκτίμησε, και το περνάμε από το δικό μας φίλτρο:
+
+```{r}
+#| label: check-arima
+fit <- arima(LakeHuron, order = c(1, 0, 1))
+phi <- coef(fit)["ar1"]; theta <- coef(fit)["ma1"]
+F <- matrix(c(1, 0), 1)
+G <- rbind(c(phi, 1), c(0, 0))
+R <- c(1, theta)
+Q <- fit$sigma2 * R %*% t(R)
+P0 <- matrix(solve(diag(4) - G %x% G, c(Q)), 2)
+kf <- kalman_filter(LakeHuron - coef(fit)["intercept"],
+                    F, G, Q, s2e = 0, m0 = c(0, 0),
+                    P0 = P0)
+round(c(ours = kf$loglik, arima = fit$loglik), 4)
+```
+
+Συμφωνία σε όλα τα δεκαδικά. Η αρχική συνδιακύμανση `P0` είναι η στάσιμη, η λύση της $P = GPG' + Q$.
+
+## Εκτίμηση των διακυμάνσεων
+
+Τώρα το [τοπικό επίπεδο](../local-level-linear-trend-models/index.qmd) στον Νείλο. Για το αρχικό επίπεδο δεν ξέρουμε τίποτα, οπότε βάζουμε τεράστια `P0`. Η `optim()` δοκιμάζει ζεύγη διακυμάνσεων, και κάθε δοκιμή είναι ένα πέρασμα του φίλτρου:
+
+```{r}
+#| label: nile-ml
+one <- matrix(1)
+# οι πίνακες είναι 1 x 1
+level <- function(x, s2e, s2h)
+  kalman_filter(x, one, one, one * s2h, s2e, 0, one * 1e7)
+nile <- as.numeric(Nile)
+opt <- optim(log(c(var(nile), var(nile))), method = "BFGS",
+  fn = function(p)
+    -level(nile, exp(p[1]), exp(p[2]))$loglik)
+round(rbind(ours = exp(opt$par),
+            StructTS = StructTS(Nile, "level")$coef[2:1]))
+```
+
+Οι εκτιμήσεις συμφωνούν με της `StructTS()`. Στην ουσία μόλις ξαναγράψαμε ένα κομμάτι της.
+
+## Σαράντα χρόνια που λείπουν
+
+Σβήνουμε επίτηδες τα έτη 1891–1910 και 1931–1950 και τρέχουμε ξανά το φίλτρο, χωρίς καμία αλλαγή στον κώδικα:
+
+```{r}
+#| label: nile-gaps
+#| fig-width: 7
+#| fig-height: 4
+gaps <- nile
+gaps[c(21:40, 61:80)] <- NA
+kf <- level(gaps, 15099, 1469)
+est <- kf$m[, 1]; se <- sqrt(kf$P[1, 1, ])
+year <- 1871:1970
+plot(year, gaps, pch = 20, col = "grey50", ylab = "",
+     xlab = "", ylim = c(400, 1500))
+points(year, ifelse(is.na(gaps), nile, NA), col = "grey70")
+lines(year, est, lwd = 2, col = "#f28e2b")
+lines(year, est - 1.96 * se, lty = 2, col = "#f28e2b")
+lines(year, est + 1.96 * se, lty = 2, col = "#f28e2b")
+# πριν, τέλος κενού, μετά, πριν
+round(se[c(20, 40, 41, 60)], 1)
+```
+
+Μέσα στα κενά η εκτίμηση μένει οριζόντια και η ζώνη ανοίγει. Το τυπικό σφάλμα ανεβαίνει από 63,5 σε 183 στο τέλος του πρώτου κενού. Με μία μόνο νέα μέτρηση πέφτει στο 103, και πριν από το δεύτερο κενό έχει επιστρέψει στο 63,5. Οι κενοί κύκλοι είναι οι τιμές που κρύψαμε.
+
+::: {.ix-panel}
+::: {.ix-title}
+Σβήστε χρόνια από τον Νείλο
+:::
+
+```{ojs}
+//| echo: false
+viewof se167 = Inputs.range([20, 250], {value: 123, step: 1, label: "Σφάλμα μέτρησης σ_ε"})
+viewof sh167 = Inputs.range([0, 150], {value: 38, step: 1, label: "Διαταραχή επιπέδου σ_η"})
+viewof y0167 = Inputs.range([1875, 1960], {value: 1891, step: 1, label: "Αρχή κενού (έτος)"})
+viewof ln167 = Inputs.range([0, 40], {value: 20, step: 1, label: "Μήκος κενού (έτη)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = x.length, e2 = se167 ** 2, h2 = sh167 ** 2, a0 = y0167 - 1871, a1 = Math.min(n, a0 + ln167);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  let m = 0, P = 1e7; const L = []; for (let t = 0; t < n; t++) { const mis = t >= a0 && t < a1; P += h2; const S = P + e2, q = {mis, m0: m, S, x: x[t]}; if (!mis) { const K = P / S; m += K * (x[t] - m); P *= 1 - K; } q.m = m; q.P = P; L.push(q); }
+  const H = 270, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1970], [52, W - 14]), w = L.map(d => 1.96 * Math.sqrt(d.P)), Y = d3.scaleLinear([Math.min(400, d3.min(L, (d, i) => d.m - w[i])), Math.max(1400, d3.max(L, (d, i) => d.m + w[i]))], [H - 42, 12]).nice(6);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(6).forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [1880, 1900, 1920, 1940, 1960].forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "έτος");
+  g.append("path").attr("d", d3.area((_, i) => X(1871 + i), (d, i) => Y(d.m - w[i]), (d, i) => Y(d.m + w[i]))(L)).attr("fill", "#f28e2b").attr("opacity", 0.24); g.append("path").attr("d", d3.line((_, i) => X(1871 + i), d => Y(d.m))(L)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  g.selectAll(null).data(L).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", d => Y(d.x)).attr("r", 2.9).attr("fill", d => d.mis ? "#fff" : "#4e79a7").attr("stroke", "#4e79a7").attr("stroke-width", 1.2);
+  const M = L.filter(d => d.mis), ins = M.filter(d => Math.abs(d.x - d.m0) < 1.96 * Math.sqrt(d.S)).length, z = L.slice(1).filter(d => !d.mis).map(d => (d.x - d.m0) ** 2 / d.S), tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = `<tr><td>Τυπικό σφάλμα επιπέδου πριν από το κενό</td><td>${f(a0 > 0 ? Math.sqrt(L[a0 - 1].P) : 0)}</td></tr><tr><td>Στο τέλος του κενού</td><td><b>${M.length ? f(Math.sqrt(L[a1 - 1].P)) : "–"}</b></td></tr><tr><td>Κρυμμένες τιμές μέσα στο διάστημα 95% για μετρήσεις</td><td>${M.length ? `${ins} / ${M.length}` : "–"}</td></tr><tr><td>Μέσο v²/S (ιδανικά 1)</td><td>${f(d3.mean(z), 2)}</td></tr>`;
+  return html`<div><div class="ix-note">Μετρήσεις (μπλε), κρυμμένες τιμές (κενοί κύκλοι), επίπεδο με ζώνη 95% (πορτοκαλί)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Το αρχικό κενό κρύβει και το 1899, τη χρονιά που η παροχή έπεσε απότομα, και το φίλτρο το μαθαίνει μόνο στο τέλος. Μετακινήστε την αρχή του κενού στο 1905 και δείτε τη διαφορά. Μετά μηδενίστε το $\sigma_\eta$: το φίλτρο πιστεύει ότι το επίπεδο δεν αλλάζει ποτέ, η ζώνη στενεύει υπερβολικά και η τελευταία γραμμή του πίνακα απομακρύνεται από το 1.
+
+Προσοχή στη ζώνη. Αφορά το **επίπεδο**, όχι τις μετρήσεις, γι' αυτό πολλά σημεία πέφτουν έξω. Για τις κρυμμένες μετρήσεις ο πίνακας χρησιμοποιεί το φαρδύτερο διάστημα, με διακύμανση $S_t = P_{t|t-1} + \sigma_\varepsilon^2$.
+
+## Στέκει το μοντέλο;
+
+Τα τυποποιημένα σφάλματα πρόβλεψης πρέπει να μοιάζουν με λευκό θόρυβο διακύμανσης 1. Αφήνουμε έξω το πρώτο, αφού προήλθε από την αυθαίρετη αρχή:
+
+```{r}
+#| label: residual-check
+kf <- level(nile, 15099, 1469)
+z <- (kf$v / sqrt(kf$S))[-1]
+round(c(mean = mean(z), var = var(z),
+        p_value = Box.test(z, 10, "Ljung-Box")$p.value), 2)
+```
+
+Η διακύμανση είναι κοντά στο 1 και ο [έλεγχος Ljung–Box](../time-series-residual-diagnostics/index.qmd) δεν βρίσκει αυτοσυσχέτιση.
+
+## Πριν το χρησιμοποιήσετε αλλού
+
+- **Αριθμητική σταθερότητα.** Σε πολλές καταστάσεις ή ακραίες διακυμάνσεις ο `P` μπορεί να χάσει τη συμμετρία του. Προτιμήστε τότε τη [μορφή Joseph](../kalman-filter-update-gain/index.qmd).
+- **Αρχή.** Το `1e7` ήταν τεράστιο για τον Νείλο, όχι όμως για κάθε σειρά. Η κλίμακα των δεδομένων μετράει.
+- **Ταχύτητα.** Οι βρόχοι στην R είναι αργοί. Για μεγάλες σειρές υπάρχουν έτοιμα πακέτα, όπως τα `dlm` και `KFAS`.
+
+## Σύνοψη
+
+- Ένα γενικό φίλτρο Kalman είναι ένας βρόχος με πρόβλεψη, έλεγχο για μέτρηση και ανανέωση.
+- Ο έλεγχος με την `arima()` και τη `StructTS()` δείχνει ότι ο κώδικας είναι σωστός.
+- Οι ελλιπείς τιμές δεν χρειάζονται συμπλήρωση: απλώς παραλείπεται η ανανέωση.
+- Με την `optim()` το ίδιο φίλτρο εκτιμά και τις άγνωστες διακυμάνσεις.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz167 = [
+  {q: 'Τι κάνει η συνάρτηση όταν x[t] είναι NA;', opts: ['κρατά την πρόβλεψη και συνεχίζει', 'σταματά με σφάλμα', 'βάζει στη θέση της τη μέση τιμή'], ans: 0, why: 'Παραλείπεται ό,τι βρίσκεται μέσα στο if.'},
+  {q: 'Γιατί γράφουμε τις διακυμάνσεις ως exp(p) μέσα στην optim;', opts: ['για να μένουν θετικές', 'για να τρέχει πιο γρήγορα', 'για να είναι ακέραιες'], ans: 0, why: 'Η p μπορεί να πάρει οποιαδήποτε πραγματική τιμή.'},
+  {q: 'Γιατί δώσαμε P0 = 10 000 000 στον Νείλο;', opts: ['δεν ξέραμε τίποτα για το αρχικό επίπεδο', 'τόση είναι η διακύμανση της σειράς', 'για να αγνοηθεί η πρώτη μέτρηση'], ans: 0, why: 'Με τεράστια αρχική διακύμανση η πρώτη μέτρηση καθορίζει την εκτίμηση.'},
+  {q: 'Θέλουμε προβλέψεις για τα επόμενα 10 χρόνια. Ποιος είναι ο πιο απλός τρόπος;', opts: ['προσθέτουμε 10 τιμές NA στο τέλος της σειράς', 'γράφουμε νέα συνάρτηση', 'τρέχουμε το φίλτρο ανάποδα'], ans: 0, why: 'Για το φίλτρο το μέλλον είναι τιμές που λείπουν.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz167.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz167.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check167 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε τοπικό επίπεδο με $\sigma_\eta^2 = 1500$ είχαμε $P_{t|t} = 4000$. Ακολουθούν 10 χρόνια χωρίς μετρήσεις. Πόση είναι η διακύμανση στο τέλος τους;
+
+```{ojs}
+//| echo: false
+check167(19000)
+```
+
+**3.** Σειρά 100 ετών με 40 ελλιπείς τιμές. Πόσους όρους έχει το άθροισμα της πιθανοφάνειας;
+
+```{ojs}
+//| echo: false
+check167(60)
+```
+
+**4.** Το φίλτρο έδωσε $v_t = 75$ και $S_t = 2500$. Πόσο είναι το τυποποιημένο σφάλμα πρόβλεψης;
+
+```{ojs}
+//| echo: false
+check167(1.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $4000 + 10 \cdot 1500 = 19000$.
+3. Έναν όρο για κάθε διαθέσιμη μέτρηση: $100 - 40 = 60$.
+4. $75/\sqrt{2500} = 75/50 = 1{,}5$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εφαρμογές του φίλτρου Kalman: από την πλοήγηση στην οικονομετρία.*

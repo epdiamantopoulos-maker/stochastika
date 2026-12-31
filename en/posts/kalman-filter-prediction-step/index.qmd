@@ -1,0 +1,253 @@
+---
+title: "The Kalman filter prediction step"
+description: "The prediction step of the Kalman filter: how uncertainty travels through the transition matrix, how to build Q, multi-step forecasts, and when the variance shrinks."
+date: 2027-09-27
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter, prediction step, covariance matrix, uncertainty propagation, process noise, error ellipse, multi-step forecasts]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Close your eyes for a second while walking. You know roughly where you will be, but a little less well than before. This is exactly what the **prediction step** of the [Kalman filter](../kalman-filter-recursions/index.qmd) does: it moves the estimate forward without new information and computes how much the uncertainty has grown. In this article we examine it on its own.
+
+## Two equations and where they come from
+
+At the end of time $t-1$ we have the estimate $\hat\alpha_{t-1|t-1}$ with covariance matrix $P_{t-1|t-1}$. The model says $\alpha_t = G\alpha_{t-1} + R\eta_{t-1}$. The disturbance has mean 0, so
+
+$$\hat\alpha_{t|t-1} = G\,\hat\alpha_{t-1|t-1}.$$
+
+The prediction error has two independent parts: the old error, carried forward by $G$, and the new disturbance. Their covariances add up:
+
+$$P_{t|t-1} = G\,P_{t-1|t-1}\,G' + Q$$
+
+$$Q = R W_\eta R'.$$
+
+The first term **carries** the uncertainty we already had. The second **adds** new uncertainty.
+
+## How uncertainty changes shape
+
+Take a car with state (position, speed) and matrix $G = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$: the new position is the old one plus the speed. Without a new disturbance $P$ changes as follows:
+
+$$\begin{pmatrix} p & c \\ c & v \end{pmatrix} \to \begin{pmatrix} p + 2c + v & c + v \\ c + v & v \end{pmatrix}.$$
+
+The variance of the position $p$ also receives something from the variance of the speed $v$. Most importantly, a **covariance** $c + v$ appears, even if it was 0 to begin with. If the car was going faster than we thought, it will also be further away. Thanks to this link, a measurement of the position alone will later correct the speed too.
+
+::: {.ix-panel}
+::: {.ix-title}
+The ellipse of uncertainty
+:::
+
+```{ojs}
+//| echo: false
+viewof h165 = Inputs.range([0, 6], {value: 0, step: 1, label: "Prediction steps h"})
+viewof sp165 = Inputs.range([1, 10], {value: 4, step: 0.5, label: "Std. dev. of position (m)"})
+viewof sv165 = Inputs.range([0, 5], {value: 2, step: 0.25, label: "Std. dev. of speed (m/s)"})
+viewof rh165 = Inputs.range([-0.95, 0.95], {value: 0, step: 0.05, label: "Initial correlation"})
+viewof sa165 = Inputs.range([0, 3], {value: 0, step: 0.25, label: "Random acceleration σ_η"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", h = h165, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec), q = sa165 ** 2;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // κατάσταση (θέση, ταχύτητα) και συνδιακύμανση [p, c, v]
+  const L = [{m: [0, 10], P: [sp165 ** 2, rh165 * sp165 * sv165, sv165 ** 2]}];
+  for (let i = 0; i < 6; i++) { const o = L[i], [p, c, v] = o.P; L.push({m: [o.m[0] + o.m[1], o.m[1]], P: [p + 2 * c + v + q / 4, c + v + q / 2, v + q]}); }
+  const E = o => { const [p, c, v] = o.P, a = Math.sqrt(p), b = c / a, d = Math.sqrt(Math.max(0, v - b * b)); return d3.range(73).map(i => { const u = i * Math.PI / 36, k = 2.4477; return [o.m[0] + k * a * Math.cos(u), o.m[1] + k * (b * Math.cos(u) + d * Math.sin(u))]; }); };
+  const all = L.flatMap(E), H = 250, g = svg(H), T = tx(g), x = d3.scaleLinear(d3.extent(all, d => d[0]), [48, W - 14]).nice(5), y = d3.scaleLinear([Math.min(4, d3.min(all, d => d[1])), Math.max(16, d3.max(all, d => d[1]))], [H - 46, 12]).nice(4);
+  g.append("rect").attr("x", 48).attr("y", 12).attr("width", W - 62).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(5).forEach(t => { T(42, y(t) + 5, t, "end"); g.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 28, t)); T((W + 34) / 2, H - 7, "position (m)");
+  for (let i = 0; i <= h; i++) { g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(E(L[i])) + "Z").attr("fill", i === h ? "#f28e2b" : "#4e79a7").attr("fill-opacity", i === h ? 0.3 : 0.07).attr("stroke", i === h ? "#f28e2b" : "#4e79a7").attr("stroke-width", i === h ? 2.6 : 1.2); g.append("circle").attr("cx", x(L[i].m[0])).attr("cy", y(L[i].m[1])).attr("r", i === h ? 5 : 3).attr("fill", i === h ? "#f28e2b" : "#4e79a7"); }
+  const H2 = 150, g2 = svg(H2), T2 = tx(g2), sd = L.map(o => Math.sqrt(o.P[0])), X = d3.scaleBand(d3.range(7), [48, W - 14]).padding(0.35), Y = d3.scaleLinear([0, d3.max(sd)], [H2 - 44, 10]).nice(3); Y.ticks(3).forEach(t => { T2(42, Y(t) + 5, t, "end"); g2.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); });
+  sd.forEach((v, i) => { g2.append("rect").attr("x", X(i)).attr("y", Y(v)).attr("width", X.bandwidth()).attr("height", Y(0) - Y(v)).attr("fill", i === h ? "#f28e2b" : "#4e79a7").attr("opacity", i <= h ? 1 : 0.25); T2(X(i) + X.bandwidth() / 2, H2 - 26, i); }); T2((W + 34) / 2, H2 - 6, "steps h");
+  const [p, c, v] = L[h].P, tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Estimate</td><td>${f(L[h].m[0], 0)} m, ${f(L[h].m[1], 0)} m/s</td></tr><tr><td>Std. dev. of position</td><td><b>${f(Math.sqrt(p))} m</b></td></tr><tr><td>Std. dev. of speed</td><td>${f(Math.sqrt(v))} m/s</td></tr><tr><td>Correlation</td><td>${p * v > 0 ? f(c / Math.sqrt(p * v)) : "–"}</td></tr>`;
+  return html`<div><div class="ix-note">Position across, speed (m/s) upwards. 95% ellipse now (orange) and before (blue)</div>${g.node()}${tab}<div class="ix-note">Standard deviation of the position by step (m)</div>${g2.node()}</div>`;
+}
+```
+:::
+
+The ellipse contains the true state with probability 95%. Advance the steps and watch it move to the right, tilt and stretch. Then:
+
+- Set the uncertainty of the speed to zero. The ellipse becomes a line and simply moves.
+- Set the initial correlation to $-0.9$. The first steps **reduce** the uncertainty of the position: those who were behind were going faster, and the gaps close.
+- Give the random acceleration a value. Now the speed spreads out as well.
+
+## How to build Q
+
+The matrix $Q$ describes whatever the model does not predict. Often it comes from a single source. If in each step of duration 1 the car has a random constant acceleration $\eta$, then the speed changes by $\eta$ and the position by $\frac12\eta$. Hence
+
+$$R = \begin{pmatrix} 1/2 \\ 1 \end{pmatrix}, \;\; Q = \sigma_\eta^2 \begin{pmatrix} 1/4 & 1/2 \\ 1/2 & 1 \end{pmatrix}.$$
+
+We check the equations by simulating 100,000 cars:
+
+```{r}
+#| label: propagate
+G <- rbind(c(1, 1), c(0, 1))
+R <- c(1/2, 1)
+# acceleration variance 1
+Q <- 1 * R %*% t(R)
+m0 <- c(0, 10)
+P0 <- diag(c(16, 4))
+m <- G %*% m0
+P <- G %*% P0 %*% t(G) + Q
+P
+# the same by simulation
+state <- rbind(rnorm(1e5, m0[1], 4), rnorm(1e5, m0[2], 2))
+new <- G %*% state + R %*% t(rnorm(1e5))
+round(cov(t(new)), 2)
+```
+
+If we make $Q$ very small, the filter becomes overconfident in the model and stops listening to the measurements. If we make it very large, the filter follows them closely, noise included.
+
+## Predicting the observation
+
+From the state we pass to the observation through $F$:
+
+$$\hat x_{t|t-1} = F\hat\alpha_{t|t-1}$$
+
+$$S_t = F P_{t|t-1} F' + \sigma_\varepsilon^2.$$
+
+The two terms of $S_t$ answer different questions. The first says how uncertain we are about the **true** position, the second how far the **instrument** may mislead us. An interval for the state uses only the first. An interval for the next measurement needs both.
+
+## Many steps without measurements
+
+If no measurements arrive, we repeat the same step. After $h$ repetitions:
+
+$$\hat\alpha_{t+h|t} = G^h\,\hat\alpha_{t|t}$$
+
+$$P_{t+h|t} = G^h P_{t|t} (G^h)' + \sum_{j=0}^{h-1} G^j Q\, (G^j)'$$
+
+This is what we do both when we [forecast the future](../time-series-forecasting-intervals/index.qmd) and when data are missing in the middle of the series. For the filter, the future is simply observations that are missing.
+
+## Does the variance always grow?
+
+In a random walk it does: every step adds $\sigma_\eta^2$. In a stationary model, not necessarily. If the state is an [AR(1)](../autoregressive-models-ar/index.qmd) with coefficient $\phi$, then
+
+$$P_{t|t-1} = \phi^2 P_{t-1|t-1} + \sigma_\eta^2.$$
+
+If we start out very uncertain, prediction **reduces** the variance, because the series tends to return to its mean. After many steps $P$ reaches the stationary variance $\sigma_\eta^2/(1-\phi^2)$. Let us compare the car with an AR(1) that has $\phi = 0.8$:
+
+```{r}
+#| label: horizons
+P <- P0; phi <- 0.8; P_ar <- 8
+sd_pos <- var_ar <- numeric(12)
+for (h in 1:12) {
+  P <- G %*% P %*% t(G) + Q
+  sd_pos[h] <- sqrt(P[1, 1])
+  P_ar <- phi^2 * P_ar + 1
+  var_ar[h] <- P_ar
+}
+H <- c(1, 2, 4, 8, 12)
+round(rbind(h = H, sd_position = sd_pos[H],
+            var_AR1 = var_ar[H]), 2)
+```
+
+The position becomes more and more uncertain. The AR(1) started with variance 8 and falls towards $1/0.36 \approx 2.78$. The difference is made by the [eigenvalues of $G$](../arma-state-space-form/index.qmd): with modulus below 1 the past is forgotten, with modulus 1 it accumulates.
+
+## Summary
+
+- The mean moves forward by $G$ and the covariance by $GPG' + Q$.
+- The matrix $G$ creates correlations between the states, and these let us learn what we do not measure.
+- The matrix $Q = RW_\eta R'$ expresses how much we trust the model.
+- Without measurements we repeat the step. In a stationary model the variance converges, in a non-stationary one it grows without bound.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz165 = [
+  {q: 'Our model describes the motion perfectly. Which term becomes zero?', opts: ['Q', 'GPG′', 'the measurement error'], ans: 0, why: 'Q measures only what the model does not predict.'},
+  {q: 'Position and speed are uncorrelated. After one prediction step:', opts: ['they have positive correlation', 'they remain uncorrelated', 'they have negative correlation'], ans: 0, why: 'Whoever goes faster is also further ahead.'},
+  {q: 'We want an interval for the next measurement. Which variance do we use?', opts: ['S, which also contains the measurement error', 'only the variance of the state', 'only the variance of the measurement'], ans: 0, why: 'The measurement carries both sources of uncertainty.'},
+  {q: 'A stationary model, no measurements for a long time. The variance P:', opts: ['approaches the stationary variance', 'grows without bound', 'approaches 0'], ans: 0, why: 'We forget everything except the long-run behaviour of the series.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz165.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz165.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check165 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2 and 3: state (position, speed), the $G$ of the article, $P_{t-1|t-1} = \begin{pmatrix} 4 & 1 \\ 1 & 1 \end{pmatrix}$ and $Q = 0$. We measure the position with $\sigma_\varepsilon^2 = 2$.
+
+**2.** What is the variance of the position after the prediction?
+
+```{ojs}
+//| echo: false
+check165(7)
+```
+
+**3.** What is the variance $S_t$ of the next measurement?
+
+```{ojs}
+//| echo: false
+check165(9)
+```
+
+**4.** An AR(1) state has $\phi = 0.5$, $\sigma_\eta^2 = 1$ and today variance 8. What is the variance of the prediction for tomorrow?
+
+```{ojs}
+//| echo: false
+check165(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $p + 2c + v = 4 + 2 + 1 = 7$.
+3. $7 + 2 = 9$.
+4. $0.25 \cdot 8 + 1 = 3$. The variance shrank without any measurement.
+:::
+
+---
+
+**Next article:** *The update step and the Kalman gain.*

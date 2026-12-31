@@ -1,0 +1,253 @@
+---
+title: "Εξισώσεις πρόβλεψης του φίλτρου Kalman"
+description: "Το βήμα της πρόβλεψης στο φίλτρο Kalman: πώς ταξιδεύει η αβεβαιότητα μέσα από τον πίνακα μετάβασης, πώς φτιάχνεται ο Q, προβλέψεις πολλών βημάτων και πότε η διακύμανση μικραίνει."
+date: 2027-09-27
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [φίλτρο Kalman, βήμα πρόβλεψης, πίνακας συνδιακύμανσης, διάδοση αβεβαιότητας, θόρυβος κατάστασης, ελλείψεις, προβλέψεις h βημάτων]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Κλείστε τα μάτια για ένα δευτερόλεπτο ενώ περπατάτε. Ξέρετε περίπου πού θα βρεθείτε, αλλά λίγο λιγότερο καλά από πριν. Αυτό ακριβώς κάνει το **βήμα της πρόβλεψης** στο [φίλτρο Kalman](../kalman-filter-recursions/index.qmd): προχωρά την εκτίμηση χωρίς νέα πληροφορία και υπολογίζει πόσο μεγάλωσε η αβεβαιότητα. Σε αυτό το άρθρο το εξετάζουμε μόνο του.
+
+## Δύο εξισώσεις και από πού βγαίνουν
+
+Στο τέλος της στιγμής $t-1$ έχουμε την εκτίμηση $\hat\alpha_{t-1|t-1}$ με πίνακα συνδιακύμανσης $P_{t-1|t-1}$. Το μοντέλο λέει $\alpha_t = G\alpha_{t-1} + R\eta_{t-1}$. Η διαταραχή έχει μέση τιμή 0, άρα
+
+$$\hat\alpha_{t|t-1} = G\,\hat\alpha_{t-1|t-1}.$$
+
+Το σφάλμα της πρόβλεψης έχει δύο ανεξάρτητα κομμάτια: το παλιό σφάλμα, που μεταφέρθηκε από τον $G$, και τη νέα διαταραχή. Οι συνδιακυμάνσεις τους προστίθενται:
+
+$$P_{t|t-1} = G\,P_{t-1|t-1}\,G' + Q$$
+
+$$Q = R W_\eta R'.$$
+
+Ο πρώτος όρος **μεταφέρει** την αβεβαιότητα που είχαμε. Ο δεύτερος **προσθέτει** καινούργια.
+
+## Πώς παραμορφώνεται η αβεβαιότητα
+
+Παίρνουμε ένα αυτοκίνητο με κατάσταση (θέση, ταχύτητα) και πίνακα $G = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix}$: η νέα θέση είναι η παλιά συν την ταχύτητα. Χωρίς νέα διαταραχή ο $P$ αλλάζει ως εξής:
+
+$$\begin{pmatrix} p & c \\ c & v \end{pmatrix} \to \begin{pmatrix} p + 2c + v & c + v \\ c + v & v \end{pmatrix}.$$
+
+Η διακύμανση της θέσης $p$ παίρνει κάτι και από τη διακύμανση της ταχύτητας $v$. Και, το πιο σημαντικό, εμφανίζεται **συνδιακύμανση** $c + v$, ακόμη κι αν αρχικά ήταν 0. Αν το αυτοκίνητο πήγαινε πιο γρήγορα απ' όσο νομίζαμε, θα βρίσκεται και πιο μακριά. Χάρη σε αυτή τη σχέση, μια μέτρηση μόνο της θέσης θα διορθώσει αργότερα και την ταχύτητα.
+
+::: {.ix-panel}
+::: {.ix-title}
+Η έλλειψη της αβεβαιότητας
+:::
+
+```{ojs}
+//| echo: false
+viewof h165 = Inputs.range([0, 6], {value: 0, step: 1, label: "Βήματα πρόβλεψης h"})
+viewof sp165 = Inputs.range([1, 10], {value: 4, step: 0.5, label: "Τυπική απόκλιση θέσης (m)"})
+viewof sv165 = Inputs.range([0, 5], {value: 2, step: 0.25, label: "Τυπική απόκλιση ταχύτητας (m/s)"})
+viewof rh165 = Inputs.range([-0.95, 0.95], {value: 0, step: 0.05, label: "Αρχική συσχέτιση"})
+viewof sa165 = Inputs.range([0, 3], {value: 0, step: 0.25, label: "Τυχαία επιτάχυνση σ_η"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", h = h165, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec), q = sa165 ** 2;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // κατάσταση (θέση, ταχύτητα) και συνδιακύμανση [p, c, v]
+  const L = [{m: [0, 10], P: [sp165 ** 2, rh165 * sp165 * sv165, sv165 ** 2]}];
+  for (let i = 0; i < 6; i++) { const o = L[i], [p, c, v] = o.P; L.push({m: [o.m[0] + o.m[1], o.m[1]], P: [p + 2 * c + v + q / 4, c + v + q / 2, v + q]}); }
+  const E = o => { const [p, c, v] = o.P, a = Math.sqrt(p), b = c / a, d = Math.sqrt(Math.max(0, v - b * b)); return d3.range(73).map(i => { const u = i * Math.PI / 36, k = 2.4477; return [o.m[0] + k * a * Math.cos(u), o.m[1] + k * (b * Math.cos(u) + d * Math.sin(u))]; }); };
+  const all = L.flatMap(E), H = 250, g = svg(H), T = tx(g), x = d3.scaleLinear(d3.extent(all, d => d[0]), [48, W - 14]).nice(5), y = d3.scaleLinear([Math.min(4, d3.min(all, d => d[1])), Math.max(16, d3.max(all, d => d[1]))], [H - 46, 12]).nice(4);
+  g.append("rect").attr("x", 48).attr("y", 12).attr("width", W - 62).attr("height", H - 58).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(5).forEach(t => { T(42, y(t) + 5, t, "end"); g.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 28, t)); T((W + 34) / 2, H - 7, "θέση (m)");
+  for (let i = 0; i <= h; i++) { g.append("path").attr("d", d3.line(d => x(d[0]), d => y(d[1]))(E(L[i])) + "Z").attr("fill", i === h ? "#f28e2b" : "#4e79a7").attr("fill-opacity", i === h ? 0.3 : 0.07).attr("stroke", i === h ? "#f28e2b" : "#4e79a7").attr("stroke-width", i === h ? 2.6 : 1.2); g.append("circle").attr("cx", x(L[i].m[0])).attr("cy", y(L[i].m[1])).attr("r", i === h ? 5 : 3).attr("fill", i === h ? "#f28e2b" : "#4e79a7"); }
+  const H2 = 150, g2 = svg(H2), T2 = tx(g2), sd = L.map(o => Math.sqrt(o.P[0])), X = d3.scaleBand(d3.range(7), [48, W - 14]).padding(0.35), Y = d3.scaleLinear([0, d3.max(sd)], [H2 - 44, 10]).nice(3); Y.ticks(3).forEach(t => { T2(42, Y(t) + 5, t, "end"); g2.append("line").attr("x1", 48).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); });
+  sd.forEach((v, i) => { g2.append("rect").attr("x", X(i)).attr("y", Y(v)).attr("width", X.bandwidth()).attr("height", Y(0) - Y(v)).attr("fill", i === h ? "#f28e2b" : "#4e79a7").attr("opacity", i <= h ? 1 : 0.25); T2(X(i) + X.bandwidth() / 2, H2 - 26, i); }); T2((W + 34) / 2, H2 - 6, "βήματα h");
+  const [p, c, v] = L[h].P, tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Εκτίμηση</td><td>${f(L[h].m[0], 0)} m, ${f(L[h].m[1], 0)} m/s</td></tr><tr><td>Τυπική απόκλιση θέσης</td><td><b>${f(Math.sqrt(p))} m</b></td></tr><tr><td>Τυπική απόκλιση ταχύτητας</td><td>${f(Math.sqrt(v))} m/s</td></tr><tr><td>Συσχέτιση</td><td>${p * v > 0 ? f(c / Math.sqrt(p * v)) : "–"}</td></tr>`;
+  return html`<div><div class="ix-note">Οριζόντια η θέση, κατακόρυφα η ταχύτητα (m/s). Έλλειψη 95% τώρα (πορτοκαλί) και πριν (μπλε)</div>${g.node()}${tab}<div class="ix-note">Τυπική απόκλιση της θέσης ανά βήμα (m)</div>${g2.node()}</div>`;
+}
+```
+:::
+
+Η έλλειψη περιέχει την πραγματική κατάσταση με πιθανότητα 95%. Προχωρήστε τα βήματα και δείτε τη να μετακινείται δεξιά, να γέρνει και να τεντώνεται. Έπειτα:
+
+- Μηδενίστε την αβεβαιότητα της ταχύτητας. Η έλλειψη γίνεται γραμμή και απλώς μετακινείται.
+- Βάλτε αρχική συσχέτιση $-0{,}9$. Τα πρώτα βήματα **μικραίνουν** την αβεβαιότητα της θέσης: όποιος ήταν πιο πίσω έτρεχε πιο γρήγορα, και οι διαφορές κλείνουν.
+- Δώστε τιμή στην τυχαία επιτάχυνση. Τώρα απλώνει και η ταχύτητα.
+
+## Πώς φτιάχνουμε τον Q
+
+Ο $Q$ περιγράφει ό,τι δεν προβλέπει το μοντέλο. Συχνά προκύπτει από μία μόνο πηγή. Αν σε κάθε βήμα διάρκειας 1 το αυτοκίνητο έχει τυχαία σταθερή επιτάχυνση $\eta$, τότε η ταχύτητα αλλάζει κατά $\eta$ και η θέση κατά $\frac12\eta$. Άρα
+
+$$R = \begin{pmatrix} 1/2 \\ 1 \end{pmatrix}, \;\; Q = \sigma_\eta^2 \begin{pmatrix} 1/4 & 1/2 \\ 1/2 & 1 \end{pmatrix}.$$
+
+Ελέγχουμε τις εξισώσεις με προσομοίωση 100.000 αυτοκινήτων:
+
+```{r}
+#| label: propagate
+G <- rbind(c(1, 1), c(0, 1))
+R <- c(1/2, 1)
+# διακύμανση επιτάχυνσης 1
+Q <- 1 * R %*% t(R)
+m0 <- c(0, 10)
+P0 <- diag(c(16, 4))
+m <- G %*% m0
+P <- G %*% P0 %*% t(G) + Q
+P
+# το ίδιο με προσομοίωση
+state <- rbind(rnorm(1e5, m0[1], 4), rnorm(1e5, m0[2], 2))
+new <- G %*% state + R %*% t(rnorm(1e5))
+round(cov(t(new)), 2)
+```
+
+Αν βάλουμε πολύ μικρό $Q$, το φίλτρο γίνεται υπερβολικά σίγουρο για το μοντέλο και σταματά να ακούει τις μετρήσεις. Αν βάλουμε πολύ μεγάλο, τις ακολουθεί κατά πόδας, μαζί με τον θόρυβό τους.
+
+## Η πρόβλεψη της παρατήρησης
+
+Από την κατάσταση περνάμε στην παρατήρηση με τον $F$:
+
+$$\hat x_{t|t-1} = F\hat\alpha_{t|t-1}$$
+
+$$S_t = F P_{t|t-1} F' + \sigma_\varepsilon^2.$$
+
+Οι δύο όροι της $S_t$ απαντούν σε διαφορετικές ερωτήσεις. Ο πρώτος λέει πόσο αβέβαιοι είμαστε για την **πραγματική** θέση, ο δεύτερος πόσο θα παραπλανήσει το **όργανο**. Ένα διάστημα για την κατάσταση χρησιμοποιεί μόνο τον πρώτο. Ένα διάστημα για την επόμενη μέτρηση τους χρειάζεται και τους δύο.
+
+## Πολλά βήματα χωρίς μετρήσεις
+
+Αν δεν έρχονται μετρήσεις, επαναλαμβάνουμε το ίδιο βήμα. Μετά από $h$ επαναλήψεις:
+
+$$\hat\alpha_{t+h|t} = G^h\,\hat\alpha_{t|t}$$
+
+$$P_{t+h|t} = G^h P_{t|t} (G^h)' + \sum_{j=0}^{h-1} G^j Q\, (G^j)'$$
+
+Αυτό κάνουμε και όταν [προβλέπουμε το μέλλον](../time-series-forecasting-intervals/index.qmd) και όταν λείπουν δεδομένα στη μέση της σειράς. Για το φίλτρο, το μέλλον είναι απλώς παρατηρήσεις που λείπουν.
+
+## Μεγαλώνει πάντα η διακύμανση;
+
+Στον τυχαίο περίπατο ναι: κάθε βήμα προσθέτει $\sigma_\eta^2$. Σε ένα στάσιμο μοντέλο όχι απαραίτητα. Αν η κατάσταση είναι [AR(1)](../autoregressive-models-ar/index.qmd) με συντελεστή $\phi$, τότε
+
+$$P_{t|t-1} = \phi^2 P_{t-1|t-1} + \sigma_\eta^2.$$
+
+Αν ξεκινήσουμε πολύ αβέβαιοι, η πρόβλεψη **μικραίνει** τη διακύμανση, επειδή η σειρά τείνει να επιστρέψει στη μέση τιμή της. Μετά από πολλά βήματα το $P$ φτάνει στη στάσιμη διακύμανση $\sigma_\eta^2/(1-\phi^2)$. Ας συγκρίνουμε το αυτοκίνητο με ένα AR(1) που έχει $\phi = 0{,}8$:
+
+```{r}
+#| label: horizons
+P <- P0; phi <- 0.8; P_ar <- 8
+sd_pos <- var_ar <- numeric(12)
+for (h in 1:12) {
+  P <- G %*% P %*% t(G) + Q
+  sd_pos[h] <- sqrt(P[1, 1])
+  P_ar <- phi^2 * P_ar + 1
+  var_ar[h] <- P_ar
+}
+H <- c(1, 2, 4, 8, 12)
+round(rbind(h = H, sd_position = sd_pos[H],
+            var_AR1 = var_ar[H]), 2)
+```
+
+Η θέση γίνεται όλο και πιο αβέβαιη. Το AR(1) ξεκίνησε με διακύμανση 8 και κατεβαίνει προς το $1/0{,}36 \approx 2{,}78$. Τη διαφορά την κάνουν οι [ιδιοτιμές του $G$](../arma-state-space-form/index.qmd): με μέτρο μικρότερο από 1 το παρελθόν ξεχνιέται, με μέτρο 1 συσσωρεύεται.
+
+## Σύνοψη
+
+- Η μέση τιμή προχωρά με τον $G$ και η συνδιακύμανση με $GPG' + Q$.
+- Ο $G$ δημιουργεί συσχετίσεις ανάμεσα στις καταστάσεις, και αυτές επιτρέπουν να μάθουμε ό,τι δεν μετράμε.
+- Ο $Q = RW_\eta R'$ εκφράζει πόσο εμπιστευόμαστε το μοντέλο.
+- Χωρίς μετρήσεις επαναλαμβάνουμε το βήμα. Σε στάσιμο μοντέλο η διακύμανση συγκλίνει, σε μη στάσιμο μεγαλώνει χωρίς όριο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz165 = [
+  {q: 'Το μοντέλο μας περιγράφει την κίνηση τέλεια. Ποιος όρος μηδενίζεται;', opts: ['ο Q', 'ο GPG′', 'το σφάλμα μέτρησης'], ans: 0, why: 'Ο Q μετρά μόνο όσα δεν προβλέπει το μοντέλο.'},
+  {q: 'Θέση και ταχύτητα είναι ασυσχέτιστες. Μετά από ένα βήμα πρόβλεψης:', opts: ['έχουν θετική συσχέτιση', 'παραμένουν ασυσχέτιστες', 'έχουν αρνητική συσχέτιση'], ans: 0, why: 'Όποιος τρέχει πιο γρήγορα βρίσκεται και πιο μπροστά.'},
+  {q: 'Θέλουμε διάστημα για την επόμενη μέτρηση. Ποια διακύμανση χρησιμοποιούμε;', opts: ['την S, που περιέχει και το σφάλμα μέτρησης', 'μόνο τη διακύμανση της κατάστασης', 'μόνο τη διακύμανση της μέτρησης'], ans: 0, why: 'Η μέτρηση έχει και τις δύο πηγές αβεβαιότητας.'},
+  {q: 'Στάσιμο μοντέλο, καμία μέτρηση για πολύ καιρό. Η διακύμανση P:', opts: ['πλησιάζει τη στάσιμη διακύμανση', 'μεγαλώνει χωρίς όριο', 'πλησιάζει το 0'], ans: 0, why: 'Ξεχνάμε τα πάντα εκτός από τη μακροχρόνια συμπεριφορά της σειράς.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz165.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz165.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check165 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2 και 3: κατάσταση (θέση, ταχύτητα), ο $G$ του άρθρου, $P_{t-1|t-1} = \begin{pmatrix} 4 & 1 \\ 1 & 1 \end{pmatrix}$ και $Q = 0$. Μετράμε τη θέση με $\sigma_\varepsilon^2 = 2$.
+
+**2.** Ποια είναι η διακύμανση της θέσης μετά την πρόβλεψη;
+
+```{ojs}
+//| echo: false
+check165(7)
+```
+
+**3.** Ποια είναι η διακύμανση $S_t$ της επόμενης μέτρησης;
+
+```{ojs}
+//| echo: false
+check165(9)
+```
+
+**4.** Μια κατάσταση AR(1) έχει $\phi = 0{,}5$, $\sigma_\eta^2 = 1$ και σήμερα διακύμανση 8. Ποια είναι η διακύμανση της πρόβλεψης για αύριο;
+
+```{ojs}
+//| echo: false
+check165(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $p + 2c + v = 4 + 2 + 1 = 7$.
+3. $7 + 2 = 9$.
+4. $0{,}25 \cdot 8 + 1 = 3$. Η διακύμανση μίκρυνε χωρίς καμία μέτρηση.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εξισώσεις ανανέωσης και το κέρδος Kalman.*

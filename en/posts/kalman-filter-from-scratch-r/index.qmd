@@ -1,0 +1,271 @@
+---
+title: "A Kalman filter from scratch in R"
+description: "We write a complete Kalman filter in base R that accepts missing values and computes the likelihood, and check it against arima and StructTS on real data."
+date: 2027-10-01
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter in R, implementation, missing values, likelihood, optim, StructTS, arima, Nile, LakeHuron]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the previous articles we saw the [idea](../kalman-filter-intuition/index.qmd), the [prediction](../kalman-filter-prediction-step/index.qmd) and the [update](../kalman-filter-update-gain/index.qmd). Now we put them into one function that works for **any** linear state-space model. About 25 lines of base R are enough for estimation, forecasts, missing values and maximum likelihood.
+
+## The function
+
+We supply the series `x`, the matrices `F` and `G`, `Q` $= RW_\eta R'$, the measurement variance `s2e` and the start `m0`, `P0`. We get back the estimates, the covariances, the prediction errors and the log-likelihood.
+
+```{r}
+#| label: kalman-filter
+kalman_filter <- function(x, F, G, Q, s2e, m0, P0) {
+  n <- length(x); k <- length(m0)
+  out <- list(m = matrix(0, n, k),
+              P = array(0, c(k, k, n)),
+              v = rep(NA, n), S = rep(NA, n))
+  m <- m0; P <- P0
+  for (t in 1:n) {
+    m <- G %*% m                   # prediction
+    P <- G %*% P %*% t(G) + Q
+    if (!is.na(x[t])) {            # measured?
+      v <- c(x[t] - F %*% m)
+      S <- c(F %*% P %*% t(F) + s2e)
+      K <- P %*% t(F) / S
+      m <- m + K * v               # update
+      P <- P - K %*% F %*% P
+      out$v[t] <- v; out$S[t] <- S
+    }
+    out$m[t, ] <- m; out$P[, , t] <- P
+  }
+  # prediction error decomposition
+  out$loglik <- sum(
+    dnorm(out$v, 0, sqrt(out$S), log = TRUE), na.rm = TRUE)
+  out
+}
+```
+
+Two points deserve attention. The `if` is the entire treatment of missing values: without a measurement the update is skipped and no term is added to the likelihood. And the last command is exactly the [prediction error decomposition](../prediction-error-decomposition/index.qmd), $v_t \sim N(0, S_t)$.
+
+## First, a check
+
+Before we trust our own code, we compare it with something known. The function `arima()` computes the exact likelihood of an ARMA(1,1). We write the same model [in state-space form](../arma-state-space-form/index.qmd), with the coefficients it estimated, and run it through our filter:
+
+```{r}
+#| label: check-arima
+fit <- arima(LakeHuron, order = c(1, 0, 1))
+phi <- coef(fit)["ar1"]; theta <- coef(fit)["ma1"]
+F <- matrix(c(1, 0), 1)
+G <- rbind(c(phi, 1), c(0, 0))
+R <- c(1, theta)
+Q <- fit$sigma2 * R %*% t(R)
+P0 <- matrix(solve(diag(4) - G %x% G, c(Q)), 2)
+kf <- kalman_filter(LakeHuron - coef(fit)["intercept"],
+                    F, G, Q, s2e = 0, m0 = c(0, 0),
+                    P0 = P0)
+round(c(ours = kf$loglik, arima = fit$loglik), 4)
+```
+
+They agree to every decimal shown. The initial covariance `P0` is the stationary one, the solution of $P = GPG' + Q$.
+
+## Estimating the variances
+
+Now the [local level model](../local-level-linear-trend-models/index.qmd) for the Nile. We know nothing about the initial level, so we use a huge `P0`. The function `optim()` tries pairs of variances, and each trial is one pass of the filter:
+
+```{r}
+#| label: nile-ml
+one <- matrix(1)
+# all matrices are 1 x 1
+level <- function(x, s2e, s2h)
+  kalman_filter(x, one, one, one * s2h, s2e, 0, one * 1e7)
+nile <- as.numeric(Nile)
+opt <- optim(log(c(var(nile), var(nile))), method = "BFGS",
+  fn = function(p)
+    -level(nile, exp(p[1]), exp(p[2]))$loglik)
+round(rbind(ours = exp(opt$par),
+            StructTS = StructTS(Nile, "level")$coef[2:1]))
+```
+
+The estimates agree with those of `StructTS()`. In effect we have just rewritten a part of it.
+
+## Forty missing years
+
+We deliberately erase the years 1891–1910 and 1931–1950 and run the filter again, without any change to the code:
+
+```{r}
+#| label: nile-gaps
+#| fig-width: 7
+#| fig-height: 4
+gaps <- nile
+gaps[c(21:40, 61:80)] <- NA
+kf <- level(gaps, 15099, 1469)
+est <- kf$m[, 1]; se <- sqrt(kf$P[1, 1, ])
+year <- 1871:1970
+plot(year, gaps, pch = 20, col = "grey50", ylab = "",
+     xlab = "", ylim = c(400, 1500))
+points(year, ifelse(is.na(gaps), nile, NA), col = "grey70")
+lines(year, est, lwd = 2, col = "#f28e2b")
+lines(year, est - 1.96 * se, lty = 2, col = "#f28e2b")
+lines(year, est + 1.96 * se, lty = 2, col = "#f28e2b")
+# before, end of gap, after, before
+round(se[c(20, 40, 41, 60)], 1)
+```
+
+Inside the gaps the estimate stays horizontal and the band widens. The standard error rises from 63.5 to 183 at the end of the first gap. A single new measurement brings it down to 103, and before the second gap it is back at 63.5. The empty circles are the values we hid.
+
+::: {.ix-panel}
+::: {.ix-title}
+Erase years from the Nile
+:::
+
+```{ojs}
+//| echo: false
+viewof se167 = Inputs.range([20, 250], {value: 123, step: 1, label: "Measurement error σ_ε"})
+viewof sh167 = Inputs.range([0, 150], {value: 38, step: 1, label: "Level disturbance σ_η"})
+viewof y0167 = Inputs.range([1875, 1960], {value: 1891, step: 1, label: "Start of gap (year)"})
+viewof ln167 = Inputs.range([0, 40], {value: 20, step: 1, label: "Length of gap (years)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = x.length, e2 = se167 ** 2, h2 = sh167 ** 2, a0 = y0167 - 1871, a1 = Math.min(n, a0 + ln167);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  let m = 0, P = 1e7; const L = []; for (let t = 0; t < n; t++) { const mis = t >= a0 && t < a1; P += h2; const S = P + e2, q = {mis, m0: m, S, x: x[t]}; if (!mis) { const K = P / S; m += K * (x[t] - m); P *= 1 - K; } q.m = m; q.P = P; L.push(q); }
+  const H = 270, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1970], [52, W - 14]), w = L.map(d => 1.96 * Math.sqrt(d.P)), Y = d3.scaleLinear([Math.min(400, d3.min(L, (d, i) => d.m - w[i])), Math.max(1400, d3.max(L, (d, i) => d.m + w[i]))], [H - 42, 12]).nice(6);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(6).forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [1880, 1900, 1920, 1940, 1960].forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "year");
+  g.append("path").attr("d", d3.area((_, i) => X(1871 + i), (d, i) => Y(d.m - w[i]), (d, i) => Y(d.m + w[i]))(L)).attr("fill", "#f28e2b").attr("opacity", 0.24); g.append("path").attr("d", d3.line((_, i) => X(1871 + i), d => Y(d.m))(L)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  g.selectAll(null).data(L).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", d => Y(d.x)).attr("r", 2.9).attr("fill", d => d.mis ? "#fff" : "#4e79a7").attr("stroke", "#4e79a7").attr("stroke-width", 1.2);
+  const M = L.filter(d => d.mis), ins = M.filter(d => Math.abs(d.x - d.m0) < 1.96 * Math.sqrt(d.S)).length, z = L.slice(1).filter(d => !d.mis).map(d => (d.x - d.m0) ** 2 / d.S), tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = `<tr><td>Standard error of the level before the gap</td><td>${f(a0 > 0 ? Math.sqrt(L[a0 - 1].P) : 0)}</td></tr><tr><td>At the end of the gap</td><td><b>${M.length ? f(Math.sqrt(L[a1 - 1].P)) : "–"}</b></td></tr><tr><td>Hidden values inside the 95% interval for measurements</td><td>${M.length ? `${ins} / ${M.length}` : "–"}</td></tr><tr><td>Mean v²/S (ideally 1)</td><td>${f(d3.mean(z), 2)}</td></tr>`;
+  return html`<div><div class="ix-note">Measurements (blue), hidden values (empty circles), level with 95% band (orange)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+The initial gap also hides 1899, the year when the flow dropped sharply, and the filter finds out only at the end. Move the start of the gap to 1905 and see the difference. Then set $\sigma_\eta$ to zero: the filter believes that the level never changes, the band becomes far too narrow, and the last row of the table moves away from 1.
+
+A note on the band. It refers to the **level**, not to the measurements, which is why many points fall outside it. For the hidden measurements the table uses the wider interval, with variance $S_t = P_{t|t-1} + \sigma_\varepsilon^2$.
+
+## Does the model hold up?
+
+The standardised prediction errors should look like white noise with variance 1. We leave out the first one, since it came from the arbitrary start:
+
+```{r}
+#| label: residual-check
+kf <- level(nile, 15099, 1469)
+z <- (kf$v / sqrt(kf$S))[-1]
+round(c(mean = mean(z), var = var(z),
+        p_value = Box.test(z, 10, "Ljung-Box")$p.value), 2)
+```
+
+The variance is close to 1 and the [Ljung–Box test](../time-series-residual-diagnostics/index.qmd) finds no autocorrelation.
+
+## Before you use it elsewhere
+
+- **Numerical stability.** With many states or extreme variances `P` may lose its symmetry. In that case prefer the [Joseph form](../kalman-filter-update-gain/index.qmd).
+- **Start.** The value `1e7` was huge for the Nile, but not for every series. The scale of the data matters.
+- **Speed.** Loops in R are slow. For long series there are ready-made packages, such as `dlm` and `KFAS`.
+
+## Summary
+
+- A general Kalman filter is a loop with a prediction, a check for a measurement and an update.
+- The comparison with `arima()` and `StructTS()` shows that the code is correct.
+- Missing values do not need to be filled in: the update is simply skipped.
+- With `optim()` the same filter also estimates the unknown variances.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz167 = [
+  {q: 'What does the function do when x[t] is NA?', opts: ['it keeps the prediction and goes on', 'it stops with an error', 'it replaces it by the mean'], ans: 0, why: 'Whatever is inside the if is skipped.'},
+  {q: 'Why do we write the variances as exp(p) inside optim?', opts: ['so that they stay positive', 'so that it runs faster', 'so that they are integers'], ans: 0, why: 'p can take any real value.'},
+  {q: 'Why did we use P0 = 10,000,000 for the Nile?', opts: ['we knew nothing about the initial level', 'that is the variance of the series', 'so that the first measurement is ignored'], ans: 0, why: 'With a huge initial variance the first measurement determines the estimate.'},
+  {q: 'We want forecasts for the next 10 years. What is the simplest way?', opts: ['add 10 NA values at the end of the series', 'write a new function', 'run the filter backwards'], ans: 0, why: 'For the filter the future is missing values.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz167.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz167.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check167 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In a local level model with $\sigma_\eta^2 = 1500$ we had $P_{t|t} = 4000$. Then come 10 years without measurements. What is the variance at the end of them?
+
+```{ojs}
+//| echo: false
+check167(19000)
+```
+
+**3.** A series of 100 years has 40 missing values. How many terms does the sum of the likelihood have?
+
+```{ojs}
+//| echo: false
+check167(60)
+```
+
+**4.** The filter gave $v_t = 75$ and $S_t = 2500$. What is the standardised prediction error?
+
+```{ojs}
+//| echo: false
+check167(1.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $4000 + 10 \cdot 1500 = 19000$.
+3. One term for each available measurement: $100 - 40 = 60$.
+4. $75/\sqrt{2500} = 75/50 = 1.5$.
+:::
+
+---
+
+**Next article:** *Kalman filter applications: from navigation to econometrics.*
