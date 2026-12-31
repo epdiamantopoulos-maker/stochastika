@@ -1,0 +1,251 @@
+---
+title: "Non-Gaussian state-space models"
+description: "What to do when observations are counts, contain outliers or have changing volatility: the general Bayesian recursion and a grid filter in R with real data."
+date: 2027-10-20
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [non-Gaussian models, state space, Poisson, stochastic volatility, heavy tails, grid filter, Bayes, discoveries]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+How many great discoveries are made each year? None, two, five. The values are small integer counts, they are never negative and they do not look like a bell curve. The [Kalman filter](../kalman-filter-recursions/index.qmd) rests on the normal distribution. Can we keep the idea of a hidden state without it?
+
+## The general model
+
+Instead of two linear equations we specify two **distributions**:
+
+$$\alpha_t \mid \alpha_{t-1} \sim p(\alpha_t \mid \alpha_{t-1})$$
+
+$$X_t \mid \alpha_t \sim p(x_t \mid \alpha_t)$$
+
+The structure stays the same: the state has the Markov property, and each observation depends only on the present state. Only the shape of the distributions changes. Three examples come up all the time:
+
+| Data | Observation model |
+|---|---|
+| Counts (discoveries, cases) | $X_t \sim \text{Poisson}(e^{\alpha_t})$ |
+| Measurements with outliers | $X_t = \alpha_t + \varepsilon_t$, with $\varepsilon_t$ from a t distribution |
+| Stock returns | $X_t = e^{\alpha_t/2}\varepsilon_t$ |
+
+In the first, $\alpha_t$ is the logarithm of the rate, so that the rate stays positive. The third is the **stochastic volatility** model: the hidden state is not the mean but the variance.
+
+## The recursion always exists
+
+The Kalman filter is a special case of a general procedure with two steps.
+
+**Prediction.** We carry the distribution one step forward:
+
+$$p(\alpha_t \mid x_{1:t-1}) =$$
+
+$$\int p(\alpha_t \mid \alpha_{t-1})\, p(\alpha_{t-1} \mid x_{1:t-1})\, d\alpha_{t-1}$$
+
+**Update.** We apply [Bayes' theorem](../bayes-theorem/index.qmd) with the new observation:
+
+$$p(\alpha_t \mid x_{1:t}) \propto p(x_t \mid \alpha_t)\; p(\alpha_t \mid x_{1:t-1}).$$
+
+In the linear Gaussian model the distributions stay normal and the integral turns into arithmetic with means and variances. In any other case the distribution changes shape at every step and cannot be described by two numbers.
+
+::: {.ix-panel}
+::: {.ix-title}
+One update step
+:::
+
+```{ojs}
+//| echo: false
+viewof md175 = Inputs.radio(new Map([["Count (Poisson)", "poi"], ["Heavy tails (t)", "t"], ["Normal noise", "nor"]]), {value: "poi", label: "Observation"})
+viewof mu175 = Inputs.range([-1, 3], {value: 1, step: 0.1, label: "Prediction: mean"})
+viewof sg175 = Inputs.range([0.2, 2], {value: 0.8, step: 0.05, label: "Prediction: std. deviation"})
+viewof y175 = Inputs.range([0, 15], {value: 6, step: 1, label: "We observe x"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", md = md175, m = mu175, s = sg175, y = y175, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // prior στο πλέγμα, επί πιθανοφάνεια, επί κανονικοποίηση
+  const lo = Math.min(m - 4 * s, md === "poi" ? -2 : y - 4), hi = Math.max(m + 4 * s, md === "poi" ? 3.5 : y + 4), G = d3.range(801).map(i => lo + (hi - lo) * i / 800), dx = (hi - lo) / 800, nrm = v => { const q = d3.sum(v) * dx; return v.map(u => u / q); };
+  const pr = nrm(G.map(u => Math.exp(-((u - m) ** 2) / (2 * s * s)))), LL = G.map(u => md === "poi" ? y * u - Math.exp(u) : md === "t" ? -2 * Math.log(1 + (y - u) ** 2 / 3) : -((y - u) ** 2) / 6), mx = d3.max(LL), lk = nrm(LL.map(v => Math.exp(v - mx))), q = LL.map((v, i) => Math.log(pr[i] + 1e-300) + v), mq = d3.max(q), po = nrm(q.map(v => Math.exp(v - mq)));
+  const M = d3.sum(G, (u, i) => u * po[i]) * dx, V = d3.sum(G, (u, i) => (u - M) ** 2 * po[i]) * dx, ga = G.map(u => Math.exp(-((u - M) ** 2) / (2 * V)) / Math.sqrt(2 * Math.PI * V)), K = s * s / (s * s + 3), H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([lo, hi], [14, W - 14]), Y = d3.scaleLinear([0, 1.05 * Math.max(d3.max(pr), d3.max(lk), d3.max(po), d3.max(ga))], [H - 44, 10]), ln = v => d3.line((_, i) => X(G[i]), u => Y(u))(v);
+  g.append("path").attr("d", d3.area((_, i) => X(G[i]), Y(0), u => Y(u))(po)).attr("fill", "#f28e2b").attr("opacity", 0.24); [[pr, "#4e79a7", 2.4], [lk, "#59a14f", 2.4], [po, "#f28e2b", 3.4]].forEach(([v, c, w]) => g.append("path").attr("d", ln(v)).attr("fill", "none").attr("stroke", c).attr("stroke-width", w)); g.append("path").attr("d", ln(ga)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 4"); g.append("line").attr("x1", 14).attr("x2", W - 14).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); X.ticks(7).forEach(t => T(X(t), H - 26, t)); T(W / 2, H - 6, md === "poi" ? "state α = ln(rate)" : "state α");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Estimate of the state</td><td><b>${f(M)}</b></td></tr><tr><td>Standard deviation</td><td>${f(Math.sqrt(V))}</td></tr>` + (md === "poi" ? `<tr><td>Estimate of the rate</td><td>${f(d3.sum(G, (u, i) => Math.exp(u) * po[i]) * dx)}</td></tr>` : `<tr><td>The Kalman filter would give</td><td>${f(m + K * (y - m))}</td></tr>`);
+  return html`<div><div class="ix-note">Prediction (blue), likelihood (green), posterior (orange), normal approximation (dashed)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+**Poisson.** The posterior distribution (orange) lies between the prediction and the likelihood, as in the Kalman filter. But set $x = 0$ and a large standard deviation: the distribution leans to the left, and the normal with the same mean and variance (dashed) does not resemble it.
+
+**Heavy tails.** Here something happens that the Kalman filter cannot do. Increase the observation from 2 to 15. At first the estimate follows it. Then it **turns back** towards the prediction: such an extreme value is more likely to be due to noise. A Kalman filter with the same variance would go on chasing it.
+
+## A solution on a grid
+
+When the state is a single number, there is a simple solution. We divide the possible values into many points and keep one probability for each. The integral becomes a sum, that is, a matrix multiplication. It is a [Markov chain](../markov-chains-transition-matrix/index.qmd) with 400 states that we do not see.
+
+R's data set `discoveries` counts the great scientific discoveries of each year from 1860 to 1959. The logarithm of the rate follows a random walk with standard deviation $\sigma$:
+
+```{r}
+#| label: grid-filter
+x <- as.numeric(discoveries)
+# values for the log rate
+g <- seq(-2.5, 4, length.out = 400)
+grid_filter <- function(sigma) {
+  # transition probabilities: column = from
+  move <- outer(g, g,
+                function(to, from) dnorm(to, from, sigma))
+  move <- sweep(move, 2, colSums(move), "/")
+  # initial distribution
+  p <- dnorm(g, 1, 1.5); p <- p / sum(p)
+  loglik <- 0
+  rate <- matrix(0, length(x), 3)
+  for (t in seq_along(x)) {
+    # prediction
+    if (t > 1) p <- c(move %*% p)
+    # times likelihood
+    w <- p * dpois(x[t], exp(g))
+    loglik <- loglik + log(sum(w))
+    p <- w / sum(w)
+    cdf <- cumsum(p)
+    rate[t, ] <- c(sum(exp(g) * p),
+                   exp(g[which(cdf > 0.025)[1]]),
+                   exp(g[which(cdf > 0.975)[1]]))
+  }
+  list(loglik = loglik, rate = rate)
+}
+opt <- optimize(function(s) grid_filter(s)$loglik,
+                c(0.02, 1), maximum = TRUE)
+round(c(sigma = opt$maximum, loglik = opt$objective,
+        constant = sum(dpois(x, mean(x), log = TRUE))), 2)
+```
+
+The sum before normalisation is the probability of the new observation given what we knew. Their logarithms give the likelihood, as in the [prediction error decomposition](../prediction-error-decomposition/index.qmd), without any normal distribution. The model with a changing rate has a log-likelihood about 10 units larger than the model with a constant rate.
+
+```{r}
+#| label: discoveries-plot
+#| fig-width: 7
+#| fig-height: 4
+r <- grid_filter(opt$maximum)$rate
+year <- 1860:1959
+plot(year, x, type = "h", col = "grey70", lwd = 3,
+     xlab = "", ylab = "")
+polygon(c(year, rev(year)), c(r[, 2], rev(r[, 3])),
+        col = "#f28e2b44", border = NA)
+lines(year, r[, 1], lwd = 3, col = "#f28e2b")
+```
+
+The rate peaks in the late 1880s, has a second, lower peak around 1915 and then falls. Notice the 95% band: it is **asymmetric**, wider upwards, and it never goes below 0. The fall at the end needs care, because recent discoveries are often recognised with a delay.
+
+## Why we do not always do it this way
+
+With 400 points in one dimension, the transition matrix has 160,000 elements. With two states the points become $400^2$ and the matrix 25 billion elements. This is the **curse of dimensionality**. For larger states there are three routes:
+
+- **Approximation by a normal distribution** at every step: extended and unscented filters.
+- **Simulation**: particle filters and MCMC.
+- **Transforming the data** so that they look normal. For large counts the square root has almost constant variance, and the ordinary Kalman filter works reasonably well.
+
+And something reassuring: if the model is linear and only the noise is not normal, the Kalman filter is still the best **linear** estimator. With moderate departures from normality it is often enough.
+
+## Summary
+
+- In the general form we specify two distributions: for the transition and for the observation.
+- The recursion "predict, update with Bayes" always holds, but seldom has a closed formula.
+- With heavy tails, an extreme measurement affects the estimate **less** than a moderate one.
+- In one dimension the grid filter gives an almost exact solution, in more it is unaffordable.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz175 = [
+  {q: 'Why do we write the Poisson rate as the exponential of the state?', opts: ['so that it stays positive', 'so that it is an integer', 'to make the model linear'], ans: 0, why: 'The state can take any real value.'},
+  {q: 'In stochastic volatility the hidden state determines:', opts: ['the variance of the returns', 'the mean return', 'the number of trades'], ans: 0, why: 'It is the logarithm of the variance.'},
+  {q: 'Noise with heavy tails and a measurement very far from the prediction. The estimate:', opts: ['stays close to the prediction', 'goes to the measurement', 'goes exactly half way'], ans: 0, why: 'An extreme value is attributed mostly to noise.'},
+  {q: 'What limits the grid filter?', opts: ['the number of elements of the state', 'the length of the series', 'whether the values are integers'], ans: 0, why: 'The grid points increase exponentially with the dimension.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz175.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz175.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check175 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In a stochastic volatility model $X_t = e^{\alpha_t/2}\varepsilon_t$ with $\varepsilon_t \sim N(0,1)$, the state is $\alpha_t = \ln 9$. What is the standard deviation of $X_t$?
+
+```{ojs}
+//| echo: false
+check175(3)
+```
+
+**3.** A Poisson rate takes only two values, 2 or 4, with prediction 50% for each. We observe $x_t = 0$. What is now the probability that the rate is 2?
+
+```{ojs}
+//| echo: false
+check175(1/(1+Math.exp(-2)))
+```
+
+**4.** At each step the rate stays the same with probability 0.9 and switches with 0.1. What is the predicted probability that the rate is 2 at the next time point?
+
+```{ojs}
+//| echo: false
+check175(0.1+0.8/(1+Math.exp(-2)))
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $e^{\alpha_t/2} = \sqrt 9 = 3$.
+3. The likelihoods are $e^{-2}$ and $e^{-4}$, so $\frac{e^{-2}}{e^{-2} + e^{-4}} = \frac{1}{1 + e^{-2}} \approx 0.881$.
+4. $0.9 \cdot 0.881 + 0.1 \cdot 0.119 \approx 0.805$. This is a complete filter with just two points on the grid.
+:::
+
+---
+
+**Next article:** *Nonlinear models: extended and unscented Kalman filters.*

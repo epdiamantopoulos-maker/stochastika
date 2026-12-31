@@ -1,0 +1,251 @@
+---
+title: "Μη γκαουσιανά μοντέλα χώρου-κατάστασης"
+description: "Τι κάνουμε όταν οι παρατηρήσεις είναι πλήθη, έχουν ακραίες τιμές ή μεταβλητότητα που αλλάζει: η γενική αναδρομή Bayes και ένα φίλτρο πλέγματος σε R με πραγματικά δεδομένα."
+date: 2027-10-20
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [μη γκαουσιανά μοντέλα, χώρος-κατάσταση, Poisson, στοχαστική μεταβλητότητα, βαριές ουρές, φίλτρο πλέγματος, Bayes, discoveries]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Πόσες μεγάλες ανακαλύψεις γίνονται κάθε χρόνο; Καμία, δύο, πέντε. Οι τιμές είναι μικρά ακέραια πλήθη, δεν παίρνουν ποτέ αρνητική τιμή και δεν μοιάζουν με καμπάνα. Το [φίλτρο Kalman](../kalman-filter-recursions/index.qmd) στηρίζεται στην κανονική κατανομή. Μπορούμε να κρατήσουμε την ιδέα της κρυφής κατάστασης χωρίς αυτήν;
+
+## Το γενικό μοντέλο
+
+Αντί για δύο γραμμικές εξισώσεις δίνουμε δύο **κατανομές**:
+
+$$\alpha_t \mid \alpha_{t-1} \sim p(\alpha_t \mid \alpha_{t-1})$$
+
+$$X_t \mid \alpha_t \sim p(x_t \mid \alpha_t)$$
+
+Η δομή μένει ίδια: η κατάσταση έχει την ιδιότητα Markov, και κάθε παρατήρηση εξαρτάται μόνο από την τωρινή κατάσταση. Αλλάζει μόνο το σχήμα των κατανομών. Τρία παραδείγματα εμφανίζονται συνέχεια:
+
+| Δεδομένα | Μοντέλο παρατήρησης |
+|---|---|
+| Πλήθη (ανακαλύψεις, κρούσματα) | $X_t \sim \text{Poisson}(e^{\alpha_t})$ |
+| Μετρήσεις με ακραίες τιμές | $X_t = \alpha_t + \varepsilon_t$, με $\varepsilon_t$ από κατανομή t |
+| Αποδόσεις μετοχών | $X_t = e^{\alpha_t/2}\varepsilon_t$ |
+
+Στο πρώτο, η $\alpha_t$ είναι ο λογάριθμος του ρυθμού, ώστε ο ρυθμός να μένει θετικός. Το τρίτο είναι το μοντέλο **στοχαστικής μεταβλητότητας**: η κρυφή κατάσταση δεν είναι η μέση τιμή αλλά η διακύμανση.
+
+## Η αναδρομή υπάρχει πάντα
+
+Το φίλτρο Kalman είναι ειδική περίπτωση μιας γενικής διαδικασίας με δύο βήματα.
+
+**Πρόβλεψη.** Μεταφέρουμε την κατανομή ένα βήμα μπροστά:
+
+$$p(\alpha_t \mid x_{1:t-1}) =$$
+
+$$\int p(\alpha_t \mid \alpha_{t-1})\, p(\alpha_{t-1} \mid x_{1:t-1})\, d\alpha_{t-1}$$
+
+**Ενημέρωση.** Εφαρμόζουμε τον [κανόνα του Bayes](../bayes-theorem/index.qmd) με τη νέα παρατήρηση:
+
+$$p(\alpha_t \mid x_{1:t}) \propto p(x_t \mid \alpha_t)\; p(\alpha_t \mid x_{1:t-1}).$$
+
+Στο γραμμικό γκαουσιανό μοντέλο οι κατανομές μένουν κανονικές και το ολοκλήρωμα γίνεται πράξεις με μέσες τιμές και διακυμάνσεις. Σε κάθε άλλη περίπτωση η κατανομή αλλάζει σχήμα σε κάθε βήμα και δεν περιγράφεται με δύο αριθμούς.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ένα βήμα ενημέρωσης
+:::
+
+```{ojs}
+//| echo: false
+viewof md175 = Inputs.radio(new Map([["Πλήθος (Poisson)", "poi"], ["Βαριές ουρές (t)", "t"], ["Κανονικός θόρυβος", "nor"]]), {value: "poi", label: "Παρατήρηση"})
+viewof mu175 = Inputs.range([-1, 3], {value: 1, step: 0.1, label: "Πρόβλεψη: μέση τιμή"})
+viewof sg175 = Inputs.range([0.2, 2], {value: 0.8, step: 0.05, label: "Πρόβλεψη: τυπική απόκλιση"})
+viewof y175 = Inputs.range([0, 15], {value: 6, step: 1, label: "Παρατηρούμε x"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", md = md175, m = mu175, s = sg175, y = y175, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // prior στο πλέγμα, επί πιθανοφάνεια, επί κανονικοποίηση
+  const lo = Math.min(m - 4 * s, md === "poi" ? -2 : y - 4), hi = Math.max(m + 4 * s, md === "poi" ? 3.5 : y + 4), G = d3.range(801).map(i => lo + (hi - lo) * i / 800), dx = (hi - lo) / 800, nrm = v => { const q = d3.sum(v) * dx; return v.map(u => u / q); };
+  const pr = nrm(G.map(u => Math.exp(-((u - m) ** 2) / (2 * s * s)))), LL = G.map(u => md === "poi" ? y * u - Math.exp(u) : md === "t" ? -2 * Math.log(1 + (y - u) ** 2 / 3) : -((y - u) ** 2) / 6), mx = d3.max(LL), lk = nrm(LL.map(v => Math.exp(v - mx))), q = LL.map((v, i) => Math.log(pr[i] + 1e-300) + v), mq = d3.max(q), po = nrm(q.map(v => Math.exp(v - mq)));
+  const M = d3.sum(G, (u, i) => u * po[i]) * dx, V = d3.sum(G, (u, i) => (u - M) ** 2 * po[i]) * dx, ga = G.map(u => Math.exp(-((u - M) ** 2) / (2 * V)) / Math.sqrt(2 * Math.PI * V)), K = s * s / (s * s + 3), H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([lo, hi], [14, W - 14]), Y = d3.scaleLinear([0, 1.05 * Math.max(d3.max(pr), d3.max(lk), d3.max(po), d3.max(ga))], [H - 44, 10]), ln = v => d3.line((_, i) => X(G[i]), u => Y(u))(v);
+  g.append("path").attr("d", d3.area((_, i) => X(G[i]), Y(0), u => Y(u))(po)).attr("fill", "#f28e2b").attr("opacity", 0.24); [[pr, "#4e79a7", 2.4], [lk, "#59a14f", 2.4], [po, "#f28e2b", 3.4]].forEach(([v, c, w]) => g.append("path").attr("d", ln(v)).attr("fill", "none").attr("stroke", c).attr("stroke-width", w)); g.append("path").attr("d", ln(ga)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.6).attr("stroke-dasharray", "5 4"); g.append("line").attr("x1", 14).attr("x2", W - 14).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); X.ticks(7).forEach(t => T(X(t), H - 26, t)); T(W / 2, H - 6, md === "poi" ? "κατάσταση α = ln(ρυθμός)" : "κατάσταση α");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Εκτίμηση της κατάστασης</td><td><b>${f(M)}</b></td></tr><tr><td>Τυπική απόκλιση</td><td>${f(Math.sqrt(V))}</td></tr>` + (md === "poi" ? `<tr><td>Εκτίμηση του ρυθμού</td><td>${f(d3.sum(G, (u, i) => Math.exp(u) * po[i]) * dx)}</td></tr>` : `<tr><td>Το φίλτρο Kalman θα έδινε</td><td>${f(m + K * (y - m))}</td></tr>`);
+  return html`<div><div class="ix-note">Πρόβλεψη (μπλε), πιθανοφάνεια (πράσινο), εκ των υστέρων (πορτοκαλί), κανονική προσέγγιση (διακεκομμένη)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+**Poisson.** Η εκ των υστέρων κατανομή (πορτοκαλί) βρίσκεται ανάμεσα στην πρόβλεψη και την πιθανοφάνεια, όπως στο Kalman. Βάλτε όμως $x = 0$ και μεγάλη τυπική απόκλιση: η κατανομή γέρνει προς τα αριστερά και η κανονική με την ίδια μέση τιμή και διακύμανση (διακεκομμένη) δεν της μοιάζει.
+
+**Βαριές ουρές.** Εδώ συμβαίνει κάτι που το φίλτρο Kalman δεν μπορεί να κάνει. Αυξήστε την παρατήρηση από το 2 ως το 15. Στην αρχή η εκτίμηση την ακολουθεί. Μετά **γυρίζει πίσω** προς την πρόβλεψη: μια τόσο ακραία τιμή είναι πιθανότερο να οφείλεται στον θόρυβο. Το φίλτρο Kalman με την ίδια διακύμανση θα συνέχιζε να την κυνηγά.
+
+## Λύση με πλέγμα
+
+Όταν η κατάσταση είναι ένας μόνο αριθμός, υπάρχει απλή λύση. Χωρίζουμε τις δυνατές τιμές σε πολλά σημεία και κρατάμε μία πιθανότητα για το καθένα. Το ολοκλήρωμα γίνεται άθροισμα, δηλαδή ένας πολλαπλασιασμός πινάκων. Είναι μια [αλυσίδα Markov](../markov-chains-transition-matrix/index.qmd) με 400 καταστάσεις που δεν τις βλέπουμε.
+
+Τα δεδομένα `discoveries` της R μετρούν τις μεγάλες επιστημονικές ανακαλύψεις κάθε χρόνου από το 1860 ως το 1959. Ο λογάριθμος του ρυθμού ακολουθεί τυχαίο περίπατο με τυπική απόκλιση $\sigma$:
+
+```{r}
+#| label: grid-filter
+x <- as.numeric(discoveries)
+# τιμές για τον ln του ρυθμού
+g <- seq(-2.5, 4, length.out = 400)
+grid_filter <- function(sigma) {
+  # πιθανότητες μετάβασης: στήλη = από πού
+  move <- outer(g, g,
+                function(to, from) dnorm(to, from, sigma))
+  move <- sweep(move, 2, colSums(move), "/")
+  # αρχική κατανομή
+  p <- dnorm(g, 1, 1.5); p <- p / sum(p)
+  loglik <- 0
+  rate <- matrix(0, length(x), 3)
+  for (t in seq_along(x)) {
+    # πρόβλεψη
+    if (t > 1) p <- c(move %*% p)
+    # επί πιθανοφάνεια
+    w <- p * dpois(x[t], exp(g))
+    loglik <- loglik + log(sum(w))
+    p <- w / sum(w)
+    cdf <- cumsum(p)
+    rate[t, ] <- c(sum(exp(g) * p),
+                   exp(g[which(cdf > 0.025)[1]]),
+                   exp(g[which(cdf > 0.975)[1]]))
+  }
+  list(loglik = loglik, rate = rate)
+}
+opt <- optimize(function(s) grid_filter(s)$loglik,
+                c(0.02, 1), maximum = TRUE)
+round(c(sigma = opt$maximum, loglik = opt$objective,
+        constant = sum(dpois(x, mean(x), log = TRUE))), 2)
+```
+
+Το άθροισμα πριν από την κανονικοποίηση είναι η πιθανότητα της νέας παρατήρησης με όσα ξέραμε. Οι λογάριθμοί τους δίνουν την πιθανοφάνεια, όπως στην [ανάλυση σφαλμάτων πρόβλεψης](../prediction-error-decomposition/index.qmd), χωρίς καμία κανονική κατανομή. Το μοντέλο με ρυθμό που αλλάζει έχει λογάριθμο πιθανοφάνειας περίπου 10 μονάδες μεγαλύτερο από το μοντέλο με σταθερό ρυθμό.
+
+```{r}
+#| label: discoveries-plot
+#| fig-width: 7
+#| fig-height: 4
+r <- grid_filter(opt$maximum)$rate
+year <- 1860:1959
+plot(year, x, type = "h", col = "grey70", lwd = 3,
+     xlab = "", ylab = "")
+polygon(c(year, rev(year)), c(r[, 2], rev(r[, 3])),
+        col = "#f28e2b44", border = NA)
+lines(year, r[, 1], lwd = 3, col = "#f28e2b")
+```
+
+Ο ρυθμός κορυφώνεται στα τέλη της δεκαετίας του 1880, έχει μια δεύτερη, χαμηλότερη κορυφή γύρω στο 1915 και μετά πέφτει. Προσέξτε τη ζώνη 95%: είναι **ασύμμετρη**, φαρδύτερη προς τα πάνω, και δεν κατεβαίνει ποτέ κάτω από το 0. Η πτώση στο τέλος θέλει προσοχή, γιατί οι πρόσφατες ανακαλύψεις αναγνωρίζονται συχνά με καθυστέρηση.
+
+## Γιατί δεν το κάνουμε πάντα έτσι
+
+Με 400 σημεία σε μία διάσταση, ο πίνακας μετάβασης έχει 160.000 στοιχεία. Με δύο καταστάσεις τα σημεία γίνονται $400^2$ και ο πίνακας 25 δισεκατομμύρια στοιχεία. Αυτή είναι η **κατάρα της διάστασης**. Για μεγαλύτερες καταστάσεις υπάρχουν τρεις δρόμοι:
+
+- **Προσέγγιση με κανονική κατανομή** σε κάθε βήμα: επεκταμένο και unscented φίλτρο.
+- **Προσομοίωση**: φίλτρα σωματιδίων και MCMC.
+- **Μετασχηματισμός των δεδομένων**, ώστε να μοιάζουν κανονικά. Για μεγάλα πλήθη, η τετραγωνική ρίζα έχει σχεδόν σταθερή διακύμανση, και το συνηθισμένο φίλτρο Kalman δουλεύει ικανοποιητικά.
+
+Και κάτι καθησυχαστικό: αν το μοντέλο είναι γραμμικό και μόνο ο θόρυβος δεν είναι κανονικός, το φίλτρο Kalman παραμένει ο καλύτερος **γραμμικός** εκτιμητής. Με μέτριες αποκλίσεις από την κανονικότητα συχνά αρκεί.
+
+## Σύνοψη
+
+- Στη γενική μορφή δίνουμε δύο κατανομές: για τη μετάβαση και για την παρατήρηση.
+- Η αναδρομή «πρόβλεψη, ενημέρωση με Bayes» ισχύει πάντα, αλλά σπάνια έχει κλειστό τύπο.
+- Με βαριές ουρές, μια ακραία μέτρηση επηρεάζει **λιγότερο** την εκτίμηση από μια μέτρια.
+- Σε μία διάσταση το φίλτρο πλέγματος δίνει σχεδόν ακριβή λύση, σε περισσότερες είναι ασύμφορο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz175 = [
+  {q: 'Γιατί γράφουμε τον ρυθμό Poisson ως εκθετικό της κατάστασης;', opts: ['για να μένει θετικός', 'για να είναι ακέραιος', 'για να γίνει το μοντέλο γραμμικό'], ans: 0, why: 'Η κατάσταση μπορεί να πάρει οποιαδήποτε πραγματική τιμή.'},
+  {q: 'Στη στοχαστική μεταβλητότητα η κρυφή κατάσταση καθορίζει:', opts: ['τη διακύμανση των αποδόσεων', 'τη μέση απόδοση', 'τον αριθμό των συναλλαγών'], ans: 0, why: 'Είναι ο λογάριθμος της διακύμανσης.'},
+  {q: 'Θόρυβος με βαριές ουρές και μια μέτρηση πολύ μακριά από την πρόβλεψη. Η εκτίμηση:', opts: ['μένει κοντά στην πρόβλεψη', 'πηγαίνει στη μέτρηση', 'πηγαίνει ακριβώς στη μέση'], ans: 0, why: 'Μια ακραία τιμή αποδίδεται κυρίως στον θόρυβο.'},
+  {q: 'Τι περιορίζει το φίλτρο πλέγματος;', opts: ['ο αριθμός των στοιχείων της κατάστασης', 'το μήκος της σειράς', 'το αν οι τιμές είναι ακέραιες'], ans: 0, why: 'Τα σημεία του πλέγματος αυξάνονται εκθετικά με τη διάσταση.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz175.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz175.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check175 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε μοντέλο στοχαστικής μεταβλητότητας $X_t = e^{\alpha_t/2}\varepsilon_t$ με $\varepsilon_t \sim N(0,1)$, η κατάσταση είναι $\alpha_t = \ln 9$. Ποια είναι η τυπική απόκλιση της $X_t$;
+
+```{ojs}
+//| echo: false
+check175(3)
+```
+
+**3.** Ο ρυθμός Poisson παίρνει δύο μόνο τιμές, 2 ή 4, με πρόβλεψη 50% για την καθεμία. Παρατηρούμε $x_t = 0$. Ποια είναι τώρα η πιθανότητα ο ρυθμός να είναι 2;
+
+```{ojs}
+//| echo: false
+check175(1/(1+Math.exp(-2)))
+```
+
+**4.** Σε κάθε βήμα ο ρυθμός μένει ίδιος με πιθανότητα 0,9 και αλλάζει με 0,1. Ποια είναι η πρόβλεψη για την πιθανότητα ο ρυθμός να είναι 2 στην επόμενη στιγμή;
+
+```{ojs}
+//| echo: false
+check175(0.1+0.8/(1+Math.exp(-2)))
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $e^{\alpha_t/2} = \sqrt 9 = 3$.
+3. Οι πιθανοφάνειες είναι $e^{-2}$ και $e^{-4}$, άρα $\frac{e^{-2}}{e^{-2} + e^{-4}} = \frac{1}{1 + e^{-2}} \approx 0{,}881$.
+4. $0{,}9 \cdot 0{,}881 + 0{,}1 \cdot 0{,}119 \approx 0{,}805$. Είναι ένα πλήρες φίλτρο με δύο μόνο σημεία στο πλέγμα.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μη γραμμικά μοντέλα: επεκταμένο και unscented φίλτρο Kalman.*
