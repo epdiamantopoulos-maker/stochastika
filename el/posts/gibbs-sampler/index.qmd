@@ -1,0 +1,240 @@
+---
+title: "Ο δειγματολήπτης Gibbs"
+description: "Όταν η κοινή κατανομή είναι δύσκολη αλλά οι δεσμευμένες εύκολες: ανανεώνουμε μία παράμετρο τη φορά. Διμεταβλητή κανονική, σημείο αλλαγής στον Νείλο με R και γιατί η συσχέτιση τον καθυστερεί."
+date: 2027-11-05
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [δειγματολήπτης Gibbs, MCMC, δεσμευμένες κατανομές, σημείο αλλαγής, μπεϋζιανή στατιστική, Nile, διμεταβλητή κανονική]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Πότε έπεσε η ροή του Νείλου; Άγνωστα είναι το έτος της αλλαγής, η μέση ροή πριν, η μέση ροή μετά και η διασπορά. Όλα μαζί είναι μπλεγμένα. Αν όμως ξέραμε το έτος, οι δύο μέσοι θα ήταν άσκηση ρουτίνας. Και αν ξέραμε τους μέσους, το έτος θα έβγαινε εύκολα. Ο **δειγματολήπτης Gibbs** κάνει ακριβώς αυτό: λύνει το ένα εύκολο κομμάτι μετά το άλλο, ξανά και ξανά.
+
+## Μία συντεταγμένη τη φορά
+
+Έστω ότι θέλουμε δείγμα από την κοινή κατανομή $\pi(\theta_1, \theta_2, \dots, \theta_d)$. Σε κάθε επανάληψη:
+
+1. τραβάμε νέο $\theta_1$ από την κατανομή του, δεδομένων των τωρινών τιμών όλων των άλλων,
+2. τραβάμε νέο $\theta_2$, δεδομένων των άλλων, με το **νέο** $\theta_1$,
+3. συνεχίζουμε ως το $\theta_d$.
+
+Οι κατανομές αυτές λέγονται **πλήρεις δεσμευμένες**. Για να τις βρούμε, γράφουμε το γινόμενο εκ των προτέρων επί πιθανοφάνεια και κρατάμε μόνο ό,τι περιέχει τη συγκεκριμένη παράμετρο.
+
+Γιατί δουλεύει; Αν το ζεύγος $(\theta_1, \theta_2)$ ακολουθεί ήδη την $\pi$ και αντικαταστήσουμε το $\theta_1$ με νέα τιμή από την $\pi(\theta_1 \mid \theta_2)$, το ζεύγος ακολουθεί πάλι την $\pi$. Άρα κάθε βήμα την αφήνει στάσιμη. Μπορούμε να τον δούμε και ως [Metropolis–Hastings](../metropolis-hastings/index.qmd) με πρόταση τη δεσμευμένη κατανομή. Τότε ο λόγος αποδοχής βγαίνει πάντα 1: δεν υπάρχουν απορρίψεις, ούτε βήμα να ρυθμίσουμε.
+
+Το όνομα είναι του φυσικού J. W. Gibbs, αλλά τον αλγόριθμο τον εισήγαγαν οι αδελφοί Geman το [1984](https://arxiv.org/abs/0808.2902) για την επεξεργασία εικόνων.
+
+## Διμεταβλητή κανονική
+
+Για δύο τυποποιημένες κανονικές με συσχέτιση $\rho$, οι [δεσμευμένες](../multivariate-normal-distribution/index.qmd) είναι
+
+$$X \mid Y = y \sim N(\rho y,\ 1 - \rho^2)$$
+
+και συμμετρικά για την $Y$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Σκαλοπάτια προς την κατανομή
+:::
+
+```{ojs}
+//| echo: false
+viewof rh182 = Inputs.range([-0.99, 0.99], {value: 0.6, step: 0.01, label: "Συσχέτιση ρ"})
+viewof nn182 = Inputs.range([1, 5000], {value: 15, step: 1, transform: Math.log, label: "Επαναλήψεις n"})
+viewof ag182 = Inputs.button("Νέα αλυσίδα")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = nn182, rho = rh182, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 23 + 7919 * ag182;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // δύο εναλλασσόμενες δεσμευμένες κανονικές
+  const c = Math.sqrt(1 - rho * rho), P = [[-3, 3]], S = [[-3, 3]]; let x = -3, y = 3; for (let t = 0; t < n; t++) { x = rho * y + c * Z(); if (t < 25) S.push([x, y]); y = rho * x + c * Z(); if (t < 25) S.push([x, y]); P.push([x, y]); }
+  const H = 330, g = svg(H), T = tx(g), L = 150, X = d3.scaleLinear([-4, 4], [W / 2 - L, W / 2 + L]).clamp(true), Y = d3.scaleLinear([-4, 4], [H - 30, 0]).clamp(true); g.append("rect").attr("x", X(-4)).attr("y", 0.5).attr("width", 2 * L).attr("height", H - 30).attr("fill", "none").attr("stroke", "#c9d1da");
+  [0.5, 0.95].forEach(p => { const r = Math.sqrt(-2 * Math.log(1 - p)); g.append("path").attr("d", d3.line(a => X(r * Math.cos(a)), a => Y(r * (rho * Math.cos(a) + c * Math.sin(a))))(d3.range(0, 6.34, 0.05))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4); });
+  P.slice(1).forEach(p => g.append("circle").attr("cx", X(p[0])).attr("cy", Y(p[1])).attr("r", n > 300 ? 1.7 : 3.2).attr("fill", "#4e79a7").attr("opacity", n > 300 ? 0.35 : 0.8)); g.append("path").attr("d", d3.line(p => X(p[0]), p => Y(p[1]))(S)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.5).attr("opacity", n > 300 ? 0.5 : 0.85); g.append("circle").attr("cx", X(-3)).attr("cy", Y(3)).attr("r", 5).attr("fill", "#c62828"); [-4, -2, 0, 2, 4].forEach(t => T(X(t), H - 12, f(t, 0))); [-2, 0, 2].forEach(t => T(X(-4) - 6, Y(t) + 5, f(t, 0), "end"));
+  const v = P.slice(1), ac = k => { const u = v.map(p => p[0]), m = d3.mean(u), q = d3.sum(u, a => (a - m) ** 2); return d3.sum(d3.range(k, u.length), i => (u[i] - m) * (u[i - k] - m)) / q; }, mx = d3.mean(v, p => p[0]), my = d3.mean(v, p => p[1]), co = d3.sum(v, p => (p[0] - mx) * (p[1] - my)) / Math.sqrt(d3.sum(v, p => (p[0] - mx) ** 2) * d3.sum(v, p => (p[1] - my) ** 2));
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Μέσος όρος του x (στόχος 0)</td><td>${f(mx)}</td></tr><tr><td>Συσχέτιση του δείγματος</td><td>${n > 2 ? f(co) : "–"}</td></tr><tr><td>Αυτοσυσχέτιση του x, υστέρηση 1</td><td>${n > 2 ? f(ac(1)) : "–"}</td></tr><tr><td>Θεωρητική τιμή ρ²</td><td>${f(rho * rho)}</td></tr><tr><td>ESS από τον τύπο</td><td><b>${f(n * (1 - rho * rho) / (1 + rho * rho), 0)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Αφετηρία (κόκκινο), τα πρώτα 25 βήματα (γραμμή), δείγμα (μπλε), περιοχές 50% και 95% (πορτοκαλί)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Ο δρόμος αποτελείται μόνο από οριζόντιες και κάθετες κινήσεις. Με $\rho = 0{,}6$ λίγα βήματα αρκούν. Βάλτε $\rho = 0{,}98$: η έλλειψη γίνεται στενός διάδρομος και τα σκαλοπάτια μικραίνουν, γιατί καμία από τις δύο κινήσεις δεν μπορεί να πάει μακριά χωρίς να βγει από αυτόν. Η αυτοσυσχέτιση της αλυσίδας είναι $\rho^2$ σε κάθε βήμα, άρα
+
+$$ESS = n\,\frac{1 - \rho^2}{1 + \rho^2}.$$
+
+## Πότε άλλαξε ο Νείλος;
+
+Υποθέτουμε ότι οι πρώτες $k$ τιμές είναι $N(\mu_1, \sigma^2)$ και οι υπόλοιπες $N(\mu_2, \sigma^2)$. Παίρνουμε επίπεδη εκ των προτέρων για τα $\mu_1, \mu_2$, ανάλογη του $1/\sigma^2$ για το $\sigma^2$ και κάθε $k$ εξίσου πιθανό. Οι τρεις πρώτες πλήρεις δεσμευμένες είναι γνωστές κατανομές:
+
+$$\mu_1 \mid \cdot \sim N\left(\bar x_{1:k},\ \sigma^2 / k\right)$$
+
+$$\mu_2 \mid \cdot \sim N\left(\bar x_{k+1:n},\ \sigma^2 / (n - k)\right)$$
+
+$$1/\sigma^2 \mid \cdot \sim \text{Gamma}\left(n/2,\ SS/2\right)$$
+
+όπου $SS$ το άθροισμα των τετραγώνων των αποκλίσεων από τον αντίστοιχο μέσο. Το $k$ παίρνει $n - 1$ τιμές, με πιθανότητες ανάλογες της πιθανοφάνειας.
+
+```{r}
+#| label: gibbs-change-point
+x <- as.numeric(Nile); n <- length(x)
+gibbs <- function(N, k) {
+  s2 <- var(x)
+  out <- matrix(0, N, 4)
+  colnames(out) <- c("mu1", "mu2", "sigma", "year")
+  for (i in 1:N) {
+    before <- x[1:k]; after <- x[(k + 1):n]
+    # οι δύο μέσοι
+    mu1 <- rnorm(1, mean(before), sqrt(s2 / k))
+    mu2 <- rnorm(1, mean(after), sqrt(s2 / (n - k)))
+    # η διακύμανση
+    SS <- sum((before - mu1)^2) + sum((after - mu2)^2)
+    s2 <- 1 / rgamma(1, n / 2, rate = SS / 2)
+    # το σημείο αλλαγής
+    d <- (x - mu1)^2 - (x - mu2)^2
+    lw <- -cumsum(d)[1:(n - 1)] / (2 * s2)
+    k <- sample(n - 1, 1, prob = exp(lw - max(lw)))
+    out[i, ] <- c(mu1, mu2, sqrt(s2), 1870 + k)
+  }
+  out
+}
+post <- gibbs(6000, k = 50)[-(1:1000), ]
+round(apply(post, 2, quantile, c(0.025, 0.5, 0.975)))
+# πιθανότητα για κάθε τελευταίο έτος του παλιού επιπέδου
+round(table(post[, "year"]) / 5000, 3)
+# 95% για την πτώση
+quantile(post[, "mu1"] - post[, "mu2"], c(0.025, 0.975))
+```
+
+Το 1898 είναι με πιθανότητα περίπου 75% το τελευταίο έτος του παλιού επιπέδου. Παίρνουμε κατανομή για ένα **ακέραιο** άγνωστο, κάτι που η κλασική θεωρία με παραγώγους και τυπικά σφάλματα δεν δίνει εύκολα.
+
+```{r}
+#| label: change-point-plot
+#| fig-width: 7
+#| fig-height: 4
+par(mar = c(4, 4, 1, 1))
+plot(Nile, col = "grey60", xlab = "", ylab = "")
+level <- sapply(1871:1970, function(y)
+  mean(ifelse(y <= post[, "year"],
+              post[, "mu1"], post[, "mu2"])))
+lines(1871:1970, level, lwd = 3, col = "#f28e2b")
+```
+
+Η πορτοκαλί γραμμή είναι ο μέσος όρος πάνω σε όλα τα πιθανά έτη αλλαγής, γι' αυτό η πτώση δεν είναι τελείως κάθετη. Το μοντέλο υποθέτει **μία** αλλαγή. Δεν αποδεικνύει ότι έγινε μόνο μία, ούτε εξηγεί την αιτία της.
+
+## Πότε τον προτιμάμε
+
+- **Ναι**, όταν οι πλήρεις δεσμευμένες είναι γνωστές κατανομές: συζυγείς εκ των προτέρων, ιεραρχικά μοντέλα, κρυφές μεταβλητές.
+- **Προσοχή** σε ισχυρά συσχετισμένες παραμέτρους. Βοηθά να ανανεώνουμε μαζί μια ολόκληρη ομάδα. Στα [μοντέλα χώρου-κατάστασης](../state-space-models/index.qmd) αυτό σημαίνει να τραβάμε όλη την τροχιά της κατάστασης μονομιάς.
+- **Συνδυασμός.** Αν μία μόνο δεσμευμένη είναι άβολη, κάνουμε γι' αυτήν ένα βήμα Metropolis. Λέγεται Metropolis within Gibbs.
+
+## Σύνοψη
+
+- Ανανεώνουμε μία παράμετρο τη φορά από την πλήρη δεσμευμένη της κατανομή.
+- Δεν υπάρχουν απορρίψεις ούτε βήμα για ρύθμιση, χρειάζονται όμως εύκολες δεσμευμένες.
+- Ισχυρή συσχέτιση σημαίνει μικρά σκαλοπάτια και μικρό $ESS$.
+- Μπορεί να χειριστεί μαζί συνεχείς και διακριτές παραμέτρους, όπως ένα σημείο αλλαγής.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz182 = [
+  {q: 'Τι χρειάζεται ο δειγματολήπτης Gibbs;', opts: ['να τραβάμε από τις πλήρεις δεσμευμένες', 'να ξέρουμε τη σταθερά της κοινής κατανομής', 'ένα καλά ρυθμισμένο βήμα'], ans: 0, why: 'Κάθε βήμα είναι μια κλήρωση από μια δεσμευμένη κατανομή.'},
+  {q: 'Ποιο είναι το ποσοστό αποδοχής του Gibbs, αν τον δούμε ως Metropolis–Hastings;', opts: ['100%', '23,4%', '50%'], ans: 0, why: 'Ο λόγος αποδοχής είναι πάντα 1.'},
+  {q: 'Δύο παράμετροι με συσχέτιση 0,99 στην εκ των υστέρων. Τι περιμένουμε;', opts: ['αργή αλυσίδα', 'πολλές απορρίψεις', 'λάθος στάσιμη κατανομή'], ans: 0, why: 'Τα σκαλοπάτια είναι μικρά, αλλά ο στόχος παραμένει σωστός.'},
+  {q: 'Τι παριστάνει η κατανομή του k στον Νείλο;', opts: ['την αβεβαιότητά μας για το πότε έγινε η αλλαγή', 'πόσες αλλαγές έγιναν', 'την αιτία της αλλαγής'], ans: 0, why: 'Δίνει πιθανότητα σε κάθε έτος, με δεδομένο ότι έγινε μία αλλαγή.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz182.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz182.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check182 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Τυποποιημένη διμεταβλητή κανονική με $\rho = 0{,}6$. Αν τώρα $y = 2$, ποια είναι η μέση τιμή της κατανομής από όπου τραβάμε το νέο $x$;
+
+```{ojs}
+//| echo: false
+check182(1.2)
+```
+
+**3.** Ποια είναι η διακύμανσή της;
+
+```{ojs}
+//| echo: false
+check182(0.64)
+```
+
+**4.** Στο μοντέλο του Νείλου, έστω $k = 25$, $\sigma^2 = 10000$ και μέσος των πρώτων 25 τιμών 1100. Ποια είναι η τυπική απόκλιση της πλήρους δεσμευμένης του $\mu_1$;
+
+```{ojs}
+//| echo: false
+check182(20)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\rho y = 0{,}6 \cdot 2 = 1{,}2$.
+3. $1 - \rho^2 = 1 - 0{,}36 = 0{,}64$.
+4. $\sqrt{10000 / 25} = 20$. Ο μέσος 1100 δεν χρειάζεται.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Διαγνωστικά σύγκλισης MCMC: trace plots, R-hat, ενεργό μέγεθος δείγματος.*

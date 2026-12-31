@@ -1,0 +1,257 @@
+---
+title: "Ο αλγόριθμος Metropolis–Hastings"
+description: "Πρόταση, σύγκριση, αποδοχή: πώς παίρνουμε δείγμα από σχεδόν οποιαδήποτε κατανομή με λίγες γραμμές κώδικα, γιατί δουλεύει, πώς διαλέγουμε το βήμα και τι κάνει η διόρθωση Hastings."
+date: 2027-11-03
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [Metropolis-Hastings, MCMC, ποσοστό αποδοχής, τυχαίος περίπατος, διόρθωση Hastings, μπεϋζιανή στατιστική, ενεργό μέγεθος δείγματος]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ένας ορειβάτης περπατά σε πυκνή ομίχλη. Δεν έχει χάρτη. Μπορεί μόνο να συγκρίνει το υψόμετρο του σημείου όπου στέκεται με το υψόμετρο ενός κοντινού σημείου. Με αυτή τη μία σύγκριση μπορεί να γυρίσει όλο το βουνό έτσι, ώστε ο χρόνος που περνά σε κάθε σημείο να είναι ανάλογος με το ύψος του. Τον κανόνα τον έδωσαν ο Metropolis και οι συνεργάτες του το [1953](https://arxiv.org/abs/0808.2902).
+
+## Ο κανόνας
+
+Θέλουμε δείγμα από μια κατανομή $\pi$, που την ξέρουμε ως προς μια σταθερά. Αν είμαστε στο $x$:
+
+1. **Πρόταση.** Διαλέγουμε ένα κοντινό σημείο, π.χ. $y = x + \text{βήμα} \cdot N(0, 1)$.
+2. **Σύγκριση.** Υπολογίζουμε τον λόγο $r = \pi(y) / \pi(x)$.
+3. **Απόφαση.** Αν $r \ge 1$, πάμε στο $y$. Αν $r < 1$, πάμε με πιθανότητα $r$, αλλιώς **μένουμε** στο $x$ και το μετράμε ξανά.
+
+Ανηφόρα πάντα, κατηφόρα μερικές φορές. Αν δεχόμασταν μόνο ανηφόρες, θα καταλήγαμε στην κορυφή και θα είχαμε έναν αλγόριθμο μεγιστοποίησης, όχι δειγματοληψίας. Και αν ξεχνάγαμε να ξαναμετρήσουμε το $x$ στις απορρίψεις, το δείγμα θα ήταν λάθος.
+
+Στον λόγο $r$ η σταθερά της $\pi$ απλοποιείται. Για μια [εκ των υστέρων κατανομή](../bayesian-statistics-prior-posterior/index.qmd) αρκεί το γινόμενο εκ των προτέρων επί πιθανοφάνεια.
+
+## Γιατί δουλεύει
+
+Ελέγχουμε τη [λεπτομερή ισορροπία](../markov-chains-for-mcmc/index.qmd). Έστω $\pi(y) < \pi(x)$ και $q$ η πυκνότητα της πρότασης, συμμετρική: $q(y \mid x) = q(x \mid y)$. Η ροή από το $x$ στο $y$ είναι
+
+$$\pi(x)\, q(y \mid x)\, \frac{\pi(y)}{\pi(x)} = \pi(y)\, q(y \mid x).$$
+
+Η ροή από το $y$ στο $x$, όπου η αποδοχή είναι βέβαιη, είναι $\pi(y)\, q(x \mid y)$. Είναι ίσες, άρα η $\pi$ είναι στάσιμη.
+
+::: {.ix-panel}
+::: {.ix-title}
+Διαλέξτε το βήμα
+:::
+
+```{ojs}
+//| echo: false
+viewof tg181 = Inputs.radio(new Map([["Κανονική", 0], ["Ασύμμετρη", 1], ["Δύο κορυφές", 2]]), {value: 0, label: "Στόχος"})
+viewof sd181 = Inputs.range([0.05, 50], {value: 0.3, step: 0.05, transform: Math.log, label: "Βήμα"})
+viewof nn181 = Inputs.range([100, 20000], {value: 2000, step: 100, transform: Math.log, label: "Επαναλήψεις n"})
+viewof s0181 = Inputs.range([-6, 10], {value: 8, step: 0.5, label: "Αφετηρία"})
+viewof ag181 = Inputs.button("Νέα αλυσίδα")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = nn181, c = tg181, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 17 + 7919 * ag181;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // λογάριθμος της πυκνότητας, χωρίς σταθερά
+  const lp = [t => -t * t / 2, t => t > 0 ? 2 * Math.log(t) - t : -Infinity, t => Math.log(Math.exp(-((t + 2.5) ** 2) / 0.98) + Math.exp(-((t - 4) ** 2) / 0.98) + 1e-300)][c], tm = [0, 3, 0.75][c];
+  let x = c === 1 ? Math.max(0.5, s0181) : s0181, l = lp(x), a = 0; const v = []; for (let t = 0; t < n; t++) { const y = x + sd181 * Z(), q = lp(y); if (Math.log(1 - U()) < q - l) { x = y; l = q; a++; } v.push(x); }
+  const lo = -7, hi = 12, nb = 57, h = (hi - lo) / nb, B = new Array(nb).fill(0); v.forEach(u => { const k = Math.floor((u - lo) / h); if (k >= 0 && k < nb) B[k] += 1 / (n * h); }); const G = d3.range(lo, hi + 0.01, 0.05), e = G.map(u => Math.exp(lp(u))), q = d3.sum(e) * 0.05, D = e.map(u => u / q);
+  const H1 = 150, g1 = svg(H1), T1 = tx(g1), X1 = d3.scaleLinear([0, n - 1], [40, W - 14]), Y1 = d3.scaleLinear([lo, hi], [H1 - 26, 8]).clamp(true), k = Math.max(1, Math.floor(n / 2000)); g1.append("rect").attr("x", 40).attr("y", 8).attr("width", W - 54).attr("height", H1 - 34).attr("fill", "none").attr("stroke", "#c9d1da"); g1.append("path").attr("d", d3.line((_, i) => X1(i * k), u => Y1(u))(v.filter((_, i) => i % k === 0))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.2); [-5, 0, 5, 10].forEach(t => T1(34, Y1(t) + 5, f(t, 0), "end")); T1((W + 26) / 2, H1 - 6, "επανάληψη");
+  const H = 200, g = svg(H), T = tx(g), X = d3.scaleLinear([lo, hi], [16, W - 16]), Y = d3.scaleLinear([0, Math.min(1.2, Math.max(d3.max(B), 1.1 * d3.max(D)))], [H - 44, 8]).clamp(true); B.forEach((u, i) => g.append("rect").attr("x", X(lo + i * h) + 0.5).attr("width", X(h) - X(0) - 1).attr("y", Y(u)).attr("height", Y(0) - Y(u)).attr("fill", "#4e79a7").attr("opacity", 0.75)); g.append("path").attr("d", d3.line((_, i) => X(G[i]), u => Y(u))(D)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 3); g.append("line").attr("x1", 16).attr("x2", W - 16).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); [-5, 0, 5, 10].forEach(t => T(X(t), H - 25, f(t, 0))); T(W / 2, H - 5, "τιμή");
+  const m = d3.mean(v), w = v.map(u => u - m), c0 = d3.sum(w, u => u * u); let sum = 0, r = 1; for (let j = 1; j < n && c0 > 0; j++) { r = 0; for (let i = j; i < n; i++) r += w[i] * w[i - j]; r /= c0; if (r < 0.05) break; sum += r; }
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Ποσοστό αποδοχής</td><td><b>${f(100 * a / n, 0)}%</b></td></tr><tr><td>Ενεργό μέγεθος δείγματος</td><td><b>${a ? f(n / (1 + 2 * sum), 0) : "–"}</b></td></tr><tr><td>Μέσος όρος του δείγματος</td><td>${f(m)}</td></tr><tr><td>Μέση τιμή του στόχου</td><td>${f(tm)}</td></tr>`;
+  return html`<div><div class="ix-note">Το ίχνος της αλυσίδας</div>${g1.node()}<div class="ix-note">Ιστόγραμμα του δείγματος (μπλε) και στόχος (πορτοκαλί)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Ξεκινήστε με την κανονική και βήμα 0,3. Η αλυσίδα κατεβαίνει αργά από το 8 προς το κέντρο και μετά κινείται διστακτικά. Δοκιμάστε βήμα 2,5: το $ESS$ εκτοξεύεται. Με βήμα 50 σχεδόν όλες οι προτάσεις πέφτουν μακριά και απορρίπτονται, οπότε το ίχνος γίνεται σκαλοπάτια. Μετά διαλέξτε «Δύο κορυφές» με μικρό βήμα. Η αλυσίδα μένει εγκλωβισμένη σε μία κορυφή και **τίποτα στο ίχνος δεν το δείχνει**.
+
+## Ο Νείλος, χωρίς πλέγμα
+
+Στο [προηγούμενο παράδειγμα](../bayesian-time-series-models/index.qmd) βρήκαμε την εκ των υστέρων των $\sigma_\varepsilon$ και $\sigma_\eta$ σε πλέγμα. Τώρα με Metropolis, σε λογαρίθμους για αριθμητική ασφάλεια:
+
+```{r}
+#| label: metropolis
+x <- as.numeric(Nile)
+# λογάριθμος εκ των υστέρων, ομοιόμορφη εκ των προτέρων
+log_post <- function(s) {
+  if (any(s < 0) || any(s > 300)) return(-Inf)
+  s2e <- s[1]^2; s2h <- s[2]^2
+  m <- x[1]; P <- s2e; ll <- 0
+  for (t in 2:length(x)) {
+    P <- P + s2h; S <- P + s2e; v <- x[t] - m
+    ll <- ll - 0.5 * (log(S) + v^2 / S)
+    m <- m + P / S * v; P <- P * s2e / S
+  }
+  ll
+}
+metropolis <- function(n, start, step) {
+  chain <- matrix(0, n, 2)
+  cur <- start; l_cur <- log_post(cur); acc <- 0
+  for (i in 1:n) {
+    # πρόταση
+    new <- cur + rnorm(2, 0, step)
+    l_new <- log_post(new)
+    # απόφαση
+    if (log(runif(1)) < l_new - l_cur) {
+      cur <- new; l_cur <- l_new; acc <- acc + 1
+    }
+    chain[i, ] <- cur
+  }
+  list(chain = chain, acc = acc / n)
+}
+run <- metropolis(10000, start = c(200, 100), step = 30)
+run$acc
+keep <- run$chain[-(1:1000), ]
+colnames(keep) <- c("s_eps", "s_eta")
+round(apply(keep, 2, quantile, c(0.025, 0.5, 0.975)), 1)
+```
+
+Τα ποσοστημόρια συμφωνούν με του πλέγματος: διάμεσοι περίπου 120 και 45. Για δέκα παραμέτρους ο κώδικας θα ήταν σχεδόν ο ίδιος, ενώ το πλέγμα θα ήταν αδύνατο.
+
+```{r}
+#| label: trace
+#| fig-width: 7
+#| fig-height: 4
+par(mar = c(4, 4, 1, 1))
+plot(run$chain[1:3000, 2], type = "l", col = "#4e79a7",
+     xlab = "", ylab = expression(sigma[eta]))
+abline(v = 1000, lty = 2)
+```
+
+Αριστερά από τη διακεκομμένη γραμμή είναι η προθέρμανση που πετάξαμε.
+
+## Πόσο μεγάλο βήμα;
+
+```{r}
+#| label: step-size
+# ESS: αθροίζουμε αυτοσυσχετίσεις ως το 0,05
+ess <- function(u) {
+  r <- acf(u, lag.max = 2000, plot = FALSE)$acf[-1]
+  k <- which(r < 0.05)[1] - 1
+  length(u) / (1 + 2 * sum(r[seq_len(k)]))
+}
+tab <- sapply(c(2, 10, 30, 150), function(h) {
+  r <- metropolis(10000, c(120, 40), h)
+  c(step = h, accept = r$acc,
+    ESS = ess(r$chain[-(1:1000), 2]))
+})
+round(tab, 2)
+```
+
+Το μικρό βήμα έχει υψηλή αποδοχή αλλά κινείται σαν σαλιγκάρι. Το τεράστιο σχεδόν δεν κινείται. Το καλύτερο βρίσκεται ανάμεσα. Ένα γνωστό θεωρητικό αποτέλεσμα λέει ότι σε πολλές διαστάσεις το άριστο ποσοστό αποδοχής είναι περίπου [0,234](https://doi.org/10.1214/aoap/1034625254), ενώ για μία παράμετρο με κανονικό στόχο είναι περίπου [0,44](https://arxiv.org/pdf/1602.07056). Στην πράξη οτιδήποτε ανάμεσα στο 0,2 και στο 0,5 είναι συνήθως ικανοποιητικό. Υψηλή αποδοχή δεν σημαίνει καλή αλυσίδα.
+
+## Η διόρθωση Hastings
+
+Αν η πρόταση δεν είναι συμμετρική, π.χ. προτείνει πιο συχνά προς τα δεξιά, η ισορροπία χαλάει. Ο Hastings το [1970](https://arxiv.org/pdf/2208.00646) τη διόρθωσε με έναν ακόμη λόγο:
+
+$$A = \min\left(1,\ \frac{\pi(y)}{\pi(x)} \cdot \frac{q(x \mid y)}{q(y \mid x)}\right).$$
+
+Ο δεύτερος παράγοντας αποζημιώνει τις κινήσεις που προτείνονται σπάνια. Συχνό παράδειγμα είναι μια θετική παράμετρος, όπου προτείνουμε $y = x\, e^{\text{βήμα} \cdot N(0,1)}$. Εκεί ο λόγος των προτάσεων είναι $y/x$. Αν τον ξεχάσουμε, το πρόγραμμα τρέχει κανονικά και δίνει λάθος απάντηση.
+
+## Σύνοψη
+
+- Προτείνουμε, συγκρίνουμε, δεχόμαστε με πιθανότητα $\min(1, r)$. Στην απόρριψη μετράμε ξανά την ίδια τιμή.
+- Χρειάζονται μόνο λόγοι πυκνοτήτων, άρα η σταθερά κανονικοποίησης δεν παίζει ρόλο.
+- Το βήμα ρυθμίζεται: ούτε πολύ μικρό ούτε πολύ μεγάλο.
+- Σε ασύμμετρες προτάσεις προσθέτουμε τον λόγο Hastings.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz181 = [
+  {q: 'Η πρόταση απορρίπτεται. Τι γράφουμε στο δείγμα;', opts: ['ξανά την τωρινή τιμή', 'τίποτα, προσπαθούμε πάλι', 'την τιμή που απορρίφθηκε'], ans: 0, why: 'Οι επαναλήψεις δίνουν στα πιθανά σημεία το σωστό βάρος.'},
+  {q: 'Ποσοστό αποδοχής 98%. Τι υποψιαζόμαστε;', opts: ['πολύ μικρό βήμα', 'πολύ μεγάλο βήμα', 'τέλεια αλυσίδα'], ans: 0, why: 'Οι προτάσεις είναι τόσο κοντά, που ο λόγος είναι σχεδόν 1.'},
+  {q: 'Γιατί δεχόμαστε μερικές φορές και χειρότερα σημεία;', opts: ['για να επισκεφτούμε όλη την κατανομή', 'για να γλιτώσουμε υπολογισμούς', 'για να βρούμε γρηγορότερα το μέγιστο'], ans: 0, why: 'Θέλουμε δείγμα από όλη την κατανομή, όχι μόνο την κορυφή της.'},
+  {q: 'Στόχος με δύο απομακρυσμένες κορυφές και μικρό βήμα. Το ίχνος δείχνει σταθερό. Άρα:', opts: ['ίσως έχουμε δει μόνο τη μία κορυφή', 'η αλυσίδα έχει σίγουρα συγκλίνει', 'το βήμα είναι άριστο'], ans: 0, why: 'Γι\' αυτό τρέχουμε αλυσίδες από διαφορετικές αφετηρίες.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz181.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz181.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check181 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Με συμμετρική πρόταση, $\pi(x) = 0{,}20$ και $\pi(y) = 0{,}05$. Ποια είναι η πιθανότητα αποδοχής;
+
+```{ojs}
+//| echo: false
+check181(0.25)
+```
+
+**3.** Με ασύμμετρη πρόταση, $\pi(y)/\pi(x) = 0{,}2$, $q(y \mid x) = 0{,}1$ και $q(x \mid y) = 0{,}3$. Ποια είναι η πιθανότητα αποδοχής;
+
+```{ojs}
+//| echo: false
+check181(0.6)
+```
+
+**4.** Με συνεχή στόχο κάνουμε 1000 προτάσεις και δεχόμαστε 240. Πόσες διαφορετικές τιμές έχει η αλυσίδα, μαζί με την αφετηρία;
+
+```{ojs}
+//| echo: false
+check181(241)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $0{,}05 / 0{,}20 = 0{,}25$.
+3. $0{,}2 \cdot \frac{0{,}3}{0{,}1} = 0{,}6$.
+4. Κάθε αποδοχή φέρνει μία νέα τιμή: $240 + 1 = 241$. Οι υπόλοιπες είναι επαναλήψεις.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Ο δειγματολήπτης Gibbs.*
