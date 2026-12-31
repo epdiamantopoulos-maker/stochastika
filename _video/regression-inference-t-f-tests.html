@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Με 10 φοιτητές βρήκες κλίση <span class="hl" style="font-weight:800">0,56</span>.</div>
+  <div class="big" id="q1" style="top:540px">Με άλλους 10, τι θα <span class="hl">έβρισκες</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Κάθε δείγμα δίνει άλλη ευθεία</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1070px;font-size:54px"></div>
+  <div class="small" id="m2" style="top:1190px">Σκούρα: η πραγματική ευθεία. Στην πράξη δεν τη βλέπεις ποτέ.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Γι' αυτό δίνουμε διάστημα</div>
+  <div class="mid" style="top:290px">95% διάστημα για την κλίση:</div>
+  <div class="big hl" id="s3a" style="top:450px;font-size:86px"><span class="nw">από 0,18 έως 0,94</span></div>
+  <div class="mid" id="s3b" style="top:620px">Το 0 είναι έξω: υπάρχει σχέση <span class="nw">(p ≈ 0,009)</span>.</div>
+  <div class="mid" id="s3c" style="top:800px">Αλλά με 10 φοιτητές δεν ξέρεις αν είναι μικρή ή μεγάλη.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Έλεγχοι και διαστήματα για την κλίση:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const r = rng(21), Z = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), x = [4, 4, 7, 8, 8, 2, 9, 10, 5, 3], X = v => 60 + v * 80, Y = v => 680 - v * 57;
+const L = Array.from({length: 40}, () => { const y = x.map(v => 3.65 + 0.56 * v + 1.36 * Z()), m = y.reduce((a, b) => a + b) / 10, b = x.reduce((s, v, i) => s + (v - 6) * (y[i] - m), 0) / 68; return {y, a: m - 6 * b, b}; });
+function draw(t) {
+  op("q1", t, 2); const u = Math.max(0, t - 6), k = Math.min(39, u < 5 ? Math.floor(u / 1.25) : 4 + Math.floor((u - 5) / 0.16)); let h = `<line x1="80" x2="920" y1="690" y2="690" stroke="#8796a8" stroke-width="4"/>`;
+  L.slice(0, k + 1).forEach((l, i) => { const now = i === k && k < 39; h += `<line x1="${X(0.8)}" y1="${Y(l.a + l.b * 0.8)}" x2="${X(10.7)}" y2="${Y(l.a + l.b * 10.7)}" stroke="#f28e2b" stroke-width="${now ? 9 : 4}" opacity="${now ? 1 : 0.4}"/>`; if (now && k < 5) x.forEach((v, j) => h += `<circle cx="${X(v)}" cy="${Y(Math.min(11.3, l.y[j]))}" r="14" fill="#4e79a7"/>`); });
+  h += `<line x1="${X(0.8)}" y1="${Y(3.65 + 0.56 * 0.8)}" x2="${X(10.7)}" y2="${Y(3.65 + 0.56 * 10.7)}" stroke="#1f2d3d" stroke-width="8" opacity="${fadeIn(t, 16.4)}"/>`;
+  $("g").innerHTML = h; $("m1").innerHTML = k < 39 ? `Δείγμα ${k + 1}: κλίση <b class="hl">${L[k].b.toFixed(2).replace(".", ",").replace("-", "−")}</b>` : `40 δείγματα: <b class="hl">${Math.min(...L.map(l => l.b)).toFixed(2).replace(".", ",").replace("-", "−")}</b> έως <b class="hl">${Math.max(...L.map(l => l.b)).toFixed(2).replace(".", ",")}</b>`; op("m1", t, 6.2); op("m2", t, 16.6);
+  op("s3a", t, 19.8); op("s3b", t, 21.3); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

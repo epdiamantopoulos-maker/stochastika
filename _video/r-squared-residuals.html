@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+  .bl { position: absolute; left: 80px; font-size: 42px; font-weight: 700; color: #4a5a6b; }
+  .bar { position: absolute; left: 80px; height: 56px; border-radius: 10px; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Η ευθεία σου έχει <span class="hl nw" style="font-weight:800">R² = 0,59</span>.</div>
+  <div class="big" id="q1" style="top:520px">Τι σημαίνει αυτό το <span class="hl">59%</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="700" viewBox="0 0 1080 700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="bl" id="l1" style="top:1050px">Από τον μέσο όρο</div><div class="bar" id="b1" style="top:1105px;background:#4e79a7"></div>
+  <div class="bl" id="l2" style="top:1195px">Από την ευθεία</div><div class="bar" id="b2" style="top:1250px;background:#f28e2b"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:290px">Τα σφάλματα πέφτουν από 36 σε 14,8. Η ευθεία εξηγεί το <b class="hl">59%</b> της μεταβλητότητας.</div>
+  <div class="mid" id="s3b" style="top:620px"><span class="red">✗</span> Μεγάλο R² δεν σημαίνει σωστό μοντέλο</div>
+  <div class="mid" id="s3c" style="top:810px"><span class="red">✗</span> Μικρό R² δεν σημαίνει άχρηστο</div>
+  <div class="mid" id="s3d" style="top:1000px"><span class="green">✓</span> Κοίτα και τα υπόλοιπα: δεν πρέπει να έχουν μοτίβο</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "R², υπόλοιπα και μόχλευση:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const x = [4, 4, 7, 8, 8, 2, 9, 10, 5, 3], y = [7, 6, 9, 10, 7, 5, 8, 9, 4, 5], X = v => 60 + v * 80, Y = v => 640 - (v - 3) * 82;
+function draw(t) {
+  op("q1", t, 2.2); const f = ease((t - 12) / 1.6), a = 7 + (3.647 - 7) * f, b = 0.5588 * f, m = fadeIn(t, 8), d = ease((t - 9) / 1); let h = `<line x1="80" x2="920" y1="660" y2="660" stroke="#8796a8" stroke-width="4"/><line x1="${X(1)}" y1="${Y(a + b)}" x2="${X(10.7)}" y2="${Y(a + b * 10.7)}" stroke="${f > 0.5 ? "#f28e2b" : "#4e79a7"}" stroke-width="9" opacity="${m}"/>`;
+  x.forEach((v, i) => { const u = X(v) + (i === 1 || i === 4 ? 0 : 0), p = a + b * v; h += `<line x1="${u}" x2="${u}" y1="${Y(p)}" y2="${Y(p + (y[i] - p) * d)}" stroke="#c62828" stroke-width="6"/><circle cx="${u}" cy="${Y(y[i])}" r="16" fill="#1f2d3d" opacity="${fadeIn(t, 6 + i * 0.12)}"/>`; });
+  $("g").innerHTML = h; $("tg").innerHTML = t < 12 ? "Χωρίς ευθεία: ο μέσος όρος" : "Με την ευθεία";
+  const bar = (id, l, v, t0) => { const g = ease((t - t0) / 1), w = v * 18 * g; $(id).style.width = w + "px"; $(id).innerHTML = g > 0.9 ? `<span style="position:absolute;left:${w + 18}px;top:0;font-size:46px;font-weight:800;white-space:nowrap">${String(v).replace(".", ",")}</span>` : ""; op(l, t, t0 - 0.3); };
+  bar("b1", "l1", 36, 10); bar("b2", "l2", 14.8, 14); op("s3b", t, 21.3); op("s3c", t, 22.6); op("s3d", t, 23.9);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

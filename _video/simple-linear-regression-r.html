@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+  .code { font-family: "DejaVu Sans Mono", monospace; font-size: .86em; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Βαθμοί 10 φοιτητών: πρόοδος και εξέταση.</div>
+  <div class="big" id="q1" style="top:560px">Μία εντολή στην <span class="blue">R</span> βρίσκει την ευθεία.</div>
+  <div class="mid hl" id="q2" style="top:900px;font-weight:800">Ξέρεις όμως να διαβάσεις το αποτέλεσμα;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τέσσερις γραμμές κώδικα</div>
+  <div id="code"></div>
+  <svg id="g" width="1080" height="560" viewBox="0 0 1080 560" style="position:absolute;left:0;top:850px"></svg>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Με αυτή τη σειρά</div>
+  <div class="mid" id="s3a" style="top:300px"><b class="blue">1.</b> Διάγραμμα</div>
+  <div class="mid" id="s3b" style="top:410px"><b class="blue">2.</b> Ευθεία: <span class="code">lm()</span></div>
+  <div class="mid" id="s3c" style="top:520px"><b class="blue">3.</b> Κλίση και σφάλμα: <span class="code">summary()</span></div>
+  <div class="mid" id="s3d" style="top:700px"><b class="blue">4.</b> Υπόλοιπα χωρίς μοτίβο</div>
+  <div class="mid" id="s3e" style="top:810px"><b class="blue">5.</b> Πρόβλεψη μαζί με το διάστημά της: από 3,7 έως 10,3. Πολύ φαρδύ!</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Απλή παλινδρόμηση βήμα-βήμα σε R:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const C = [["plot(test, exams)", "πρώτα κοιτάμε"], ["fit <- lm(exams ~ test)", "προβλέπουμε: αριστερά, με τι: δεξιά"], ["coef(fit)", "σταθερός όρος 3,65 και κλίση 0,56"], ["predict(fit, data.frame(test = 6))", "για 6 στην πρόοδο: 7,0"]], T0 = [6.2, 9, 12, 15];
+$("code").innerHTML = C.map(([c, s], i) => `<div id="c${i}" style="position:absolute;left:80px;width:840px;top:${285 + i * 142}px"><div class="code" style="background:#22303f;color:#fff;border-radius:12px;padding:12px 22px;font-size:38px;white-space:nowrap">${c.replace("<", "&lt;")}</div><div style="font-size:36px;color:#4a5a6b;margin:6px 0 0 22px">${s}</div></div>`).join("");
+const x = [4, 4, 7, 8, 8, 2, 9, 10, 5, 3], y = [7, 6, 9, 10, 7, 5, 8, 9, 4, 5], X = v => 90 + v * 78, Y = v => 480 - (v - 3) * 58;
+function draw(t) {
+  op("q1", t, 1.8); op("q2", t, 3.6); C.forEach((_, i) => op("c" + i, t, T0[i]));
+  const f = ease((t - T0[1] - 0.5) / 1.2), L = 1 + 9.7 * f, z = fadeIn(t, T0[3] + 0.5); let h = `<line x1="80" x2="920" y1="520" y2="520" stroke="#8796a8" stroke-width="4"/>`;
+  if (f > 0) h += `<line x1="${X(1)}" y1="${Y(3.647 + 0.5588)}" x2="${X(L)}" y2="${Y(3.647 + 0.5588 * L)}" stroke="#f28e2b" stroke-width="9"/>`;
+  x.forEach((v, i) => h += `<circle cx="${X(v)}" cy="${Y(y[i])}" r="16" fill="#4e79a7" opacity="${fadeIn(t, T0[0] + 0.5 + i * 0.12)}"/>`);
+  h += `<g opacity="${z}"><line x1="${X(6)}" x2="${X(6)}" y1="520" y2="${Y(7)}" stroke="#3b8f3b" stroke-width="6" stroke-dasharray="12 8"/><circle cx="${X(6)}" cy="${Y(7)}" r="19" fill="#3b8f3b"/><text x="${X(6)}" y="${Y(7) - 34}" text-anchor="middle" font-size="42" font-weight="800" fill="#3b8f3b">7,0</text></g>`;
+  $("g").innerHTML = h; ["a", "b", "c", "d", "e"].forEach((c, i) => op("s3" + c, t, 19.3 + i * 1));
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
