@@ -11,7 +11,7 @@ The English word *stochastic* comes from the Greek verb **στοχάζομαι**
 
 ## How it is organised
 
-The posts follow the structure of a university course in Probability and Statistics, from random experiments and sample spaces to hypothesis testing, and then on to time-series analysis. Each post combines:
+The posts follow the structure of a university course in Probability and Statistics, from random experiments and sample spaces to hypothesis testing, and then on to stochastic processes and time-series analysis. The [Courses](courses.qmd) page lists them in order, by lecture or unit. Each post combines:
 
 - intuition and rigorous definitions,
 - **R** examples with code you can run,

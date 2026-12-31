@@ -33,7 +33,7 @@ The model does not say that the flow will stay constant. It says that it does no
 
 The forecast error is $e_h = X_{n+h} - \hat x_{n+h|n}$. Its parts are independent, so the variances add up:
 
-$$Var(e_h) = P_{n|n} + h\,\sigma_\eta^2 + \sigma_\varepsilon^2.$$
+$$\operatorname{Var}(e_h) = P_{n|n} + h\,\sigma_\eta^2 + \sigma_\varepsilon^2.$$
 
 - $P_{n|n}$: we do not know exactly **where the level is today**.
 - $h\sigma_\eta^2$: we do not know **how far it will move**. This term grows with the horizon.

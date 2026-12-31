@@ -5,9 +5,11 @@ project:
   resources:
     - _redirects
   # σχετικοί σύνδεσμοι στις ροές RSS → απόλυτοι (για R-bloggers κ.λπ.)
+  # «Επόμενο άρθρο» και σύνδεσμοι σειράς στο τέλος κάθε άρθρου
   # sitemap με τελικές διευθύνσεις και <link rel="canonical"> (Search Console)
   post-render:
     - _scripts/fix_feed_links.py
+    - _scripts/series_links.py
     - _scripts/seo_canonical.py
   render:
     - "*.qmd"
@@ -35,6 +37,10 @@ website:
       - href: en/index.qmd
         text: "English"
     right:
+      - href: el/courses.qmd
+        text: "Μαθήματα"
+      - href: en/courses.qmd
+        text: "Courses"
       - href: el/resources.qmd
         text: "Πόροι"
       - href: en/resources.qmd

@@ -29,7 +29,7 @@ $$\int p(x_{n+h} \mid \theta, x)\; p(\theta \mid x)\, d\theta.$$
 
 The variance of this forecast has two parts:
 
-$$E[Var(X_{n+h} \mid \theta)] + Var[E(X_{n+h} \mid \theta)].$$
+$$E[\operatorname{Var}(X_{n+h} \mid \theta)] + \operatorname{Var}[E(X_{n+h} \mid \theta)].$$
 
 The first is the average of the usual variances. The second measures how much the possible parameters disagree about the forecast. When we plug in a single estimate, the second part is lost, and the first is computed at one point only.
 
@@ -248,7 +248,7 @@ check179(0.82)
 ## Answers
 
 2. $\frac{4 + 16}{2} + 0 = 10$.
-3. $5 + Var(\text{means}) = 5 + 2^2 = 9$, since the two mean forecasts are 2 away from 12.
+3. $5 + \operatorname{Var}(\text{means}) = 5 + 2^2 = 9$, since the two mean forecasts are 2 away from 12.
 4. $K = \frac{0.04}{0.04 + 0.01} = 0.8$ and $0.5 + 0.8 \cdot 0.4 = 0.82$.
 :::
 

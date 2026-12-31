@@ -49,9 +49,11 @@ mjx-container[display="true"] { display: block; max-width: 100%; overflow-x: aut
   mjx-container:not([display="true"]) { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 }
 
-/* Μπάρα: οι σύνδεσμοι Πόροι/Σχετικά εμφανίζονται μόνο στη γλώσσα της σελίδας
+/* Μπάρα: οι σύνδεσμοι Μαθήματα/Πόροι/Σχετικά εμφανίζονται μόνο στη γλώσσα της σελίδας
    (η <html lang> είναι el ή en). Ο έλεγχος γίνεται χωρίς
    το .html, γιατί το _scripts/seo_canonical.py το αφαιρεί από τους συνδέσμους. Μόνο η δεξιά λίστα· η αριστερή «Ελληνικά/English» μένει πάντα. */
+html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/courses"]),
+html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="el/courses"]),
 html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/resources"]),
 html[lang="el"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="en/about"]),
 html[lang="en"] .navbar-nav.ms-auto .nav-item:has(> a.nav-link[href*="el/resources"]),
@@ -89,3 +91,6 @@ mjx-container mjx-assistive-mml { max-width: 100% !important; }
 .tt-desc { font-size: 0.9em; color: #444; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tt-wait { color: #888; }
 @media (max-width: 480px) { .tt-item img { width: 84px; height: 56px; } }
+
+/* Σύνδεσμοι σειράς στο τέλος των άρθρων (_scripts/series_links.py) */
+.st-series { font-size: .92em; color: #5b6673; }

@@ -258,4 +258,4 @@ check100(10)
 
 ---
 
-**Next article:** *Comparing two means: independent and paired samples.*
+**Next article:** *Comparing two means: Welch and paired t-tests.*

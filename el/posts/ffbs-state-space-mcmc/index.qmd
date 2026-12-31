@@ -34,7 +34,7 @@ fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
 
 $$E = \hat\mu_{t|t} + J_t\,(\mu_{t+1} - \hat\mu_{t|t})$$
 
-$$Var = (1 - J_t)\,P_{t|t}$$
+$$\operatorname{Var} = (1 - J_t)\,P_{t|t}$$
 
 $$J_t = \frac{P_{t|t}}{P_{t|t} + \sigma_\eta^2}.$$
 
