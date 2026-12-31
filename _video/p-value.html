@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα πείραμα έδωσε <span class="hl nw" style="font-weight:800">p = 0,03</span>.</div>
+  <div class="big" id="q1" style="top:480px;font-size:86px">«Άρα η θεωρία μου ισχύει με πιθανότητα 97%».</div>
+  <div class="big red" id="q2" style="top:960px">Λάθος.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αν δεν υπήρχε καμία διαφορά</div>
+  <svg id="g" width="1080" height="640" viewBox="0 0 1080 640" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m2" style="top:980px;font-size:54px">Πόσο συχνά θα έβγαινε κάτι <span class="hl">τόσο ακραίο</span>, μόνο από τύχη;</div>
+  <div class="mid" id="m3" style="top:1200px;font-size:54px">Στις <b>3 από τις 100</b> φορές. Αυτό είναι το p.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Τι δεν είναι το <span style="text-transform:none">p</span></div>
+  <div class="mid" id="s3a" style="top:310px"><span class="red">✗</span> Η πιθανότητα να ισχύει η μηδενική υπόθεση</div>
+  <div class="mid" id="s3b" style="top:560px"><span class="red">✗</span> Το μέγεθος της διαφοράς</div>
+  <div class="mid" id="s3c" style="top:740px"><span class="red">✗</span> Απόδειξη: κάτω από 0,05 πέφτει και από τύχη, 1 φορά στις 20</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "p-value: τι είναι και τι δεν είναι");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const X = z => 500 + z * 120, Y = z => 560 - 470 * Math.exp(-z * z / 2), c = 2.17;
+const area = (u, v) => { let s = `M${X(u)},560`; for (let z = u; z <= v + 1e-9; z += 0.05) s += ` L${X(z)},${Y(z)}`; return s + ` L${X(v)},560Z`; };
+function draw(t) {
+  op("q1", t, 1.5); op("q2", t, 3.7);
+  const e = -3.5 + 7 * ease((t - 6) / 2.5), q = fadeIn(t, 9.5, 0.8); let s = ""; for (let z = -3.5; z <= e; z += 0.05) s += `${s ? "L" : "M"}${X(z)},${Y(z)} `;
+  $("g").innerHTML = `<path d="${area(c, 3.5)}" fill="#f28e2b" opacity="${q}"/><path d="${area(-3.5, -c)}" fill="#f28e2b" opacity="${q}"/><path d="${s || "M0,0"}" fill="none" stroke="#4e79a7" stroke-width="9" stroke-linecap="round"/><line x1="80" x2="920" y1="560" y2="560" stroke="#8796a8" stroke-width="4"/>
+    <g opacity="${q}"><line x1="${X(c)}" x2="${X(c)}" y1="330" y2="560" stroke="#c62828" stroke-width="6"/><text x="${X(c)}" y="270" text-anchor="middle" font-size="42" font-weight="700" fill="#c62828">αυτό που</text><text x="${X(c)}" y="316" text-anchor="middle" font-size="42" font-weight="700" fill="#c62828">είδαμε</text></g><text x="500" y="620" text-anchor="middle" font-size="40" fill="#4a5a6b">καμία διαφορά</text>`;
+  op("m2", t, 11); op("m3", t, 14.5); op("s3a", t, 19.3); op("s3b", t, 21); op("s3c", t, 22.7);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

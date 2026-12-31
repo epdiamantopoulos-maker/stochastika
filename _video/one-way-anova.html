@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Τρεις μέθοδοι διδασκαλίας, τρεις ομάδες φοιτητών. Οι μέσοι όροι: 7, 9 και 6.</div>
+  <div class="big" id="q1" style="top:660px">Διαφέρουν στ' αλήθεια ή είναι <span class="hl">τύχη</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1050px;font-size:54px"><span class="hl">Ανάμεσα</span> στις ομάδες: 9,33</div>
+  <div class="mid" id="m2" style="top:1140px;font-size:54px"><span class="blue">Μέσα</span> στις ομάδες: 0,67</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ανάλυση διακύμανσης</div>
+  <div class="big" style="top:300px"><span class="nw">F = 9,33 / 0,67</span> <span class="hl nw">= 14</span></div>
+  <div class="mid" id="s3b" style="top:480px"><span class="nw">p ≈ 0,002</span>: δύσκολα είναι τύχη.</div>
+  <div class="mid" id="s3c" style="top:700px">Κάποιες μέθοδοι διαφέρουν. Για το <b>ποιες</b>, συνεχίζεις με τον έλεγχο Tukey.</div>
+  <div class="small" id="s3d" style="top:1060px">Ένας έλεγχος αντί για πολλά t-test, άρα λιγότερα ψευδή ευρήματα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "ANOVA: πάνω από δύο μέσοι μαζί");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const G = [[6, 7, 8, 7], [8, 9, 9, 10], [5, 6, 6, 7]], M = [7, 9, 6], gm = 22 / 3, Y = v => 640 - (v - 4) * 92, col = ["#4e79a7", "#f28e2b", "#3b8f3b"];
+function draw(t) {
+  op("q1", t, 2.6); const bt = t > 9.5 && t < 14, wi = t >= 14; let h = `<line x1="80" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/>`;
+  if (t > 9.5) h += `<line x1="80" x2="920" y1="${Y(gm)}" y2="${Y(gm)}" stroke="#1f2d3d" stroke-width="4" stroke-dasharray="14 10" opacity="${bt ? 1 : 0.25}"/>`;
+  G.forEach((g, k) => { const x = 220 + k * 280, q = fadeIn(t, 8 + k * 0.3); if (t > 9.5) h += `<line x1="${x}" x2="${x}" y1="${Y(gm)}" y2="${Y(M[k])}" stroke="#f28e2b" stroke-width="16" opacity="${bt ? fadeIn(t, 10 + k * 0.5) : 0.15}"/>`;
+    g.forEach((v, i) => { const u = x - 75 + i * 50; if (wi) h += `<line x1="${u}" x2="${u}" y1="${Y(v)}" y2="${Y(M[k])}" stroke="#4e79a7" stroke-width="9" opacity="${fadeIn(t, 14.3 + k * 0.4)}"/>`; h += `<circle cx="${u}" cy="${Y(v)}" r="17" fill="${col[k]}" opacity="${fadeIn(t, 6 + k * 0.4 + i * 0.12)}"/>`; });
+    h += `<line x1="${x - 100}" x2="${x + 100}" y1="${Y(M[k])}" y2="${Y(M[k])}" stroke="${col[k]}" stroke-width="9" opacity="${q}"/><text x="${x}" y="700" text-anchor="middle" font-size="44" font-weight="800" fill="${col[k]}">Μέθοδος ${"ΑΒΓ"[k]}</text>`; });
+  $("g").innerHTML = h; $("tg").textContent = wi ? "Πόσο απλώνεται κάθε ομάδα" : bt ? "Πόσο απέχουν οι ομάδες" : "Οι βαθμοί κάθε ομάδας"; op("m1", t, 11.8); op("m2", t, 16);
+  op("s3b", t, 20.8); op("s3c", t, 22); op("s3d", t, 23.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

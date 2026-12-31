@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">16 άνθρωποι ζυγίστηκαν <b>πριν</b> και <b>μετά</b> από μια δίαιτα.</div>
+  <div class="big" id="q1" style="top:580px;font-size:84px">Η μία ανάλυση λέει «τίποτα». Η άλλη «σίγουρα έχασαν».</div>
+  <div class="mid hl" id="q2" style="top:1060px;font-weight:800">Με τα ίδια δεδομένα. Πώς;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg">Ως δύο ξεχωριστές ομάδες</div>
+  <svg id="g" width="1080" height="760" viewBox="0 0 1080 760" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="pv" style="top:1090px;font-size:84px"></div>
+  <div class="small" id="pn" style="top:1210px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ποιο t-test;</div>
+  <div class="mid" id="s3a" style="top:300px"><span class="hl">Ίδιοι άνθρωποι</span>, δύο μετρήσεις:<br>ζευγαρωτό t-test στις διαφορές.</div>
+  <div class="mid" id="s3b" style="top:620px"><span class="blue">Διαφορετικοί άνθρωποι</span> σε κάθε ομάδα:<br>t-test κατά Welch.</div>
+  <div class="small" id="s3c" style="top:960px">Το αποφασίζει ο τρόπος που μαζεύτηκαν τα δεδομένα, όχι το αποτέλεσμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ανεξάρτητα ή ζευγαρωτά δείγματα;");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const a = [89.8,107.5,105.7,81.2,99.3,76.7,100.7,75.7,90.3,105.7,81.2,71.7,71.2,98,116.6,68.5], b = [87.1,102.1,102.5,78,97.1,73,95.3,73,87.5,102.5,78.5,69.9,64.9,93.4,112.9,63.5], Y = v => 700 - (v - 60) * 11;
+function draw(t) {
+  op("q1", t, 1.6); op("q2", t, 3.6);
+  const pair = t > 12, f = ease((t - 12) / 1.8); let h = `<text x="280" y="40" text-anchor="middle" font-size="46" font-weight="700" fill="#4e79a7">πριν</text><text x="720" y="40" text-anchor="middle" font-size="46" font-weight="700" fill="#f28e2b">μετά</text>`;
+  a.forEach((v, i) => { const q = fadeIn(t, 6.3 + i * 0.1); if (pair) h += `<line x1="280" y1="${Y(v)}" x2="${280 + 440 * f}" y2="${Y(v) + (Y(b[i]) - Y(v)) * f}" stroke="#3b8f3b" stroke-width="5" opacity="0.75"/>`;
+    h += `<circle cx="280" cy="${Y(v)}" r="14" fill="#4e79a7" opacity="${q}"/><circle cx="720" cy="${Y(b[i])}" r="14" fill="#f28e2b" opacity="${q}"/>`; });
+  $("g").innerHTML = h; $("tg").textContent = pair ? "Ως ζεύγη: ο ίδιος άνθρωπος" : "Ως δύο ξεχωριστές ομάδες";
+  $("pv").innerHTML = pair ? `<span class="hl">p &lt; 0,001</span>` : `<span class="blue">p = 0,50</span>`; $("pv").style.opacity = pair ? fadeIn(t, 14) : fadeIn(t, 9);
+  $("pn").textContent = pair ? "Όλες οι γραμμές κατεβαίνουν: και οι 16 έχασαν βάρος." : "Η διαφορά χάνεται μέσα στις διαφορές από άνθρωπο σε άνθρωπο."; $("pn").style.opacity = pair ? fadeIn(t, 15) : fadeIn(t, 10);
+  op("s3a", t, 19.3); op("s3b", t, 21.3); op("s3c", t, 23.3);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

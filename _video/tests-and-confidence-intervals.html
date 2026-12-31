@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Τα ίδια δεδομένα, δύο ερευνητές.</div>
+  <div class="mid blue" id="q0" style="top:480px">«Για τα 500 g: p = 0,16. Δεν απορρίπτουμε».</div>
+  <div class="mid" id="q1" style="top:680px;color:#f28e2b">«95% διάστημα: από 489,6 έως 502,0».</div>
+  <div class="big" id="q2" style="top:920px">Διαφωνούν;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τιμή <span style="text-transform:none">p</span> για κάθε υποψήφιο μέσο</div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m2" style="top:1050px;font-size:54px"></div>
+  <div class="small" id="m3" style="top:1210px">Το διάστημα είναι όλες οι τιμές που <b>δεν</b> απορρίπτονται.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:300px;font-size:86px">Λένε το ίδιο. Το διάστημα λέει <span class="hl">περισσότερα</span>.</div>
+  <div class="mid" id="s3b" style="top:700px">Η τιμή p: ναι ή όχι για μία τιμή.</div>
+  <div class="mid" id="s3c" style="top:890px">Το διάστημα: πόσο μεγάλο είναι το φαινόμενο και πόσο σίγουροι είμαστε.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Έλεγχοι και διαστήματα εμπιστοσύνης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// t(9): p-value με αριθμητική ολοκλήρωση
+const T9 = u => Math.pow(1 + u * u / 9, -5), tot = (() => { let s = 0; for (let u = -60; u < 60; u += 0.01) s += T9(u) * 0.01; return s; })(), pv = m => { const k = Math.abs(495.8 - m) / (8.638 / Math.sqrt(10)); let s = 0; for (let u = 0; u < k; u += 0.01) s += T9(u) * 0.01; return Math.max(0, 1 - 2 * s / tot); };
+const X = m => 80 + (m - 483) * 32.8, Y = p => 600 - p * 540, C = []; for (let m = 483; m <= 508.6; m += 0.2) C.push([m, pv(m)]);
+function draw(t) {
+  op("q0", t, 0.9); op("q1", t, 2.1); op("q2", t, 3.6);
+  const m = 485 + 20 * ease((t - 8.3) / 8.5), p = pv(m), ok = p >= 0.05, q = fadeIn(t, 8);
+  $("g").innerHTML = `<rect x="${X(489.62)}" y="60" width="${X(501.98) - X(489.62)}" height="540" fill="#3b8f3b" opacity="0.12"/><path d="M${C.map(([a, b]) => X(a) + "," + Y(b)).join(" L")}" fill="none" stroke="#4e79a7" stroke-width="9"/><line x1="80" x2="920" y1="${Y(0.05)}" y2="${Y(0.05)}" stroke="#c62828" stroke-width="5" stroke-dasharray="14 10"/><text x="84" y="${Y(0.05) - 14}" font-size="36" font-weight="700" fill="#c62828">0,05</text><line x1="80" x2="920" y1="600" y2="600" stroke="#8796a8" stroke-width="4"/>
+    <g opacity="${q}"><line x1="${X(m)}" x2="${X(m)}" y1="${Y(p)}" y2="600" stroke="#f28e2b" stroke-width="6"/><circle cx="${X(m)}" cy="${Y(p)}" r="18" fill="#f28e2b"/></g><text x="${X(489.62)}" y="655" text-anchor="middle" font-size="42" font-weight="800" fill="#3b8f3b">489,6</text><text x="${X(501.98)}" y="655" text-anchor="middle" font-size="42" font-weight="800" fill="#3b8f3b">502,0</text>`;
+  $("m2").innerHTML = `Μέσος ${m.toFixed(1).replace(".", ",")} g: <span class="nw">p ${p < 0.01 ? "&lt; 0,01" : "= " + p.toFixed(2).replace(".", ",")}</span><br><b class="${ok ? "green" : "red"}">${ok ? "δεν απορρίπτεται" : "απορρίπτεται"}</b>`; op("m2", t, 8);
+  op("m3", t, 14.5); op("s3b", t, 21); op("s3c", t, 22.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

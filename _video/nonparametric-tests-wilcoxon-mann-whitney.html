@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Δύο ομάδες, πέντε τιμές η καθεμία. Μία τιμή είναι <b>τεράστια</b>.</div>
+  <div class="big" id="q1" style="top:640px">Μπορεί μία τιμή να <span class="hl">χαλάσει</span> όλο το t-test;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="560" viewBox="0 0 1080 560" style="position:absolute;left:0;top:310px"></svg>
+  <div class="mid" id="m1" style="top:900px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1040px;font-size:54px"></div>
+  <div class="small" id="m3" style="top:1215px">Το 300 έχει την ίδια <b>τάξη</b> με το 30: είναι απλώς το μεγαλύτερο.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Μη παραμετρικοί έλεγχοι</div>
+  <div class="big" style="top:300px;font-size:86px">Μετρά η <span class="hl">σειρά</span>, όχι το μέγεθος.</div>
+  <div class="mid" id="s3b" style="top:620px"><b>Mann–Whitney:</b> δύο ανεξάρτητες ομάδες</div>
+  <div class="mid" id="s3c" style="top:820px"><b>Wilcoxon:</b> ζεύγη ή ένα δείγμα</div>
+  <div class="small" id="s3d" style="top:1010px">Με κανονικά δεδομένα χάνουν ελάχιστη ισχύ.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Wilcoxon και Mann–Whitney, βήμα βήμα:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const V = [[8, 1], [10, 1], [11, 1], [12, 0], [14, 1], [15, 0], [16, 1], [17, 0], [21, 0], [30, 0]];
+function draw(t) {
+  op("q1", t, 2.3); const big = t > 12.5; let h = `<text x="80" y="40" font-size="40" font-weight="700" fill="#4e79a7">● ομάδα Α</text><text x="380" y="40" font-size="40" font-weight="700" fill="#f28e2b">● ομάδα Β</text>`;
+  V.forEach(([v, g], i) => { const x = 80 + (i % 5) * 170, y = 90 + Math.floor(i / 5) * 230, q = fadeIn(t, 6 + i * 0.25), last = i === 9, z = last && big; h += `<g opacity="${q}"><rect x="${x}" y="${y}" width="152" height="112" rx="16" fill="${g ? "#f28e2b" : "#4e79a7"}" stroke="${z ? "#c62828" : "none"}" stroke-width="9"/><text x="${x + 76}" y="${y + 76}" text-anchor="middle" font-size="58" font-weight="800" fill="#fff">${z ? 300 : v}</text></g><text x="${x + 76}" y="${y + 162}" text-anchor="middle" font-size="40" font-weight="700" fill="#4a5a6b" opacity="${fadeIn(t, 8.8 + i * 0.1)}">${i + 1}η</text>`; });
+  $("g").innerHTML = h; $("tg").textContent = big ? "Το 30 γίνεται 300" : "Βάζουμε όλες τις τιμές στη σειρά";
+  $("m1").innerHTML = big ? `t-test: <span class="nw">p = 0,08 → <span class="red" style="font-weight:800">0,34</span></span>` : `t-test: <span class="nw">p = 0,08</span>`;
+  $("m2").innerHTML = big ? `Mann–Whitney: <span class="nw">p = 0,06 → <span class="green" style="font-weight:800">0,06</span></span>` : `Mann–Whitney: <span class="nw">p = 0,06</span>`;
+  op("m1", t, 10.3); op("m2", t, 10.8); op("m3", t, 14.5); op("s3b", t, 20.8); op("s3c", t, 22); op("s3d", t, 23.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

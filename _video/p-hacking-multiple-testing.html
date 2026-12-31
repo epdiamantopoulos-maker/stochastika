@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Δοκιμάζεις 20 χάπια. <b>Κανένα</b> δεν κάνει τίποτα.</div>
+  <div class="big" id="q1" style="top:580px;font-size:80px">Πόσο πιθανό είναι να βγει έστω ένα <span class="hl">«αποτελεσματικό»</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Όριο <span style="text-transform:none">p < 0,05</span> σε κάθε έλεγχο</div>
+  <svg id="g" width="1080" height="620" viewBox="0 0 1080 620" style="position:absolute;left:0;top:300px"></svg>
+  <div class="small" id="m2" style="top:950px">Πιθανότητα για τουλάχιστον ένα ψευδές εύρημα:</div>
+  <div class="big" id="pc" style="top:1075px;font-size:150px"></div>
+  <div class="small" id="m3" style="top:1270px"><span class="nw">1 − 0,95²⁰ ≈ 0,64</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:300px">Ψάξε αρκετά και κάτι θα <span class="hl">«βγει»</span>.</div>
+  <div class="mid" id="s3b" style="top:660px">Διόρθωση Bonferroni: διαιρείς το όριο με το πλήθος των ελέγχων.</div>
+  <div class="mid blue" id="s3c" style="top:930px"><span class="nw">0,05 / 20 = 0,0025</span></div>
+  <div class="small" id="s3d" style="top:1060px">Και γράφεις πάντα πόσους ελέγχους έκανες.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "p-hacking, Bonferroni και FDR:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+function draw(t) {
+  op("q1", t, 2);
+  const m = Math.max(0, Math.min(20, Math.floor((t - 6.3) / 0.45))); let h = "";
+  for (let i = 0; i < 20; i++) { const x = 80 + (i % 5) * 172, y = 30 + Math.floor(i / 5) * 145, on = i < m, hit = i === 13 && on;
+    h += `<rect x="${x}" y="${y}" width="150" height="76" rx="38" fill="${hit ? "#f28e2b" : on ? "#c9d3df" : "#fff"}" stroke="${hit ? "#f28e2b" : "#4e79a7"}" stroke-width="5"/><line x1="${x + 75}" x2="${x + 75}" y1="${y}" y2="${y + 76}" stroke="${hit ? "#fff" : "#4e79a7"}" stroke-width="4"/>` + (on ? `<text x="${x + 75}" y="${y + 116}" text-anchor="middle" font-size="34" font-weight="700" fill="${hit ? "#f28e2b" : "#8796a8"}">${hit ? "p = 0,02!" : "τίποτα"}</text>` : ""); }
+  $("g").innerHTML = h; op("m2", t, 6.5); $("pc").innerHTML = `<span class="hl">${Math.round(100 * (1 - 0.95 ** m))}%</span>`; op("pc", t, 6.5); op("m3", t, 15.8);
+  op("s3b", t, 21); op("s3c", t, 22.8); op("s3d", t, 24);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
