@@ -1,0 +1,291 @@
+---
+title: "Το γενικό μοντέλο χώρου-κατάστασης"
+description: "Τι είναι ένα μοντέλο χώρου-κατάστασης: η κρυφή κατάσταση, η εξίσωση παρατήρησης και η εξίσωση μετάβασης, με παραδείγματα τάσης και εποχικότητας και προσομοίωση σε R."
+date: 2027-09-13
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [μοντέλα χώρου-κατάστασης, state space models, λανθάνουσα κατάσταση, εξίσωση παρατήρησης, εξίσωση κατάστασης, local level, εποχικότητα, φίλτρο Kalman]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Κάθε χρόνο μετράμε τη στάθμη ενός ποταμού. Η μέτρηση δεν είναι η πραγματική στάθμη: μια βροχή της προηγούμενης μέρας ή ένα σφάλμα του οργάνου την αλλοιώνουν. Και η ίδια η στάθμη όμως δεν μένει σταθερή, αλλάζει σιγά σιγά. Βλέπουμε ένα νούμερο, και πίσω του κρύβονται δύο διαφορετικές πηγές τυχαιότητας. Πώς τις ξεχωρίζουμε;
+
+Τα [μοντέλα ARIMA](../arma-arima-models/index.qmd) περιγράφουν απευθείας ό,τι παρατηρούμε. Τα **μοντέλα χώρου-κατάστασης** (state space models, SSM) περιγράφουν πρώτα αυτό που **δεν** βλέπουμε, και μετά πώς από αυτό προκύπτουν οι παρατηρήσεις.
+
+## Δύο εξισώσεις
+
+Για το ποτάμι γράφουμε
+
+$$X_t = \mu_t + \varepsilon_t, \qquad \mu_{t+1} = \mu_t + \eta_t.$$
+
+Η $\mu_t$ είναι η πραγματική στάθμη, που δεν παρατηρείται. Το $\varepsilon_t$ είναι σφάλμα μέτρησης: επηρεάζει μία μόνο τιμή και χάνεται. Το $\eta_t$ είναι πραγματική μεταβολή: μένει για πάντα. Αυτό είναι το μοντέλο **τοπικού επιπέδου** (local level).
+
+Στη γενική περίπτωση η κρυφή ποσότητα είναι ένα διάνυσμα $\alpha_t$ με $m$ στοιχεία, η **κατάσταση**:
+
+$$X_t = F_t\,\alpha_t + \varepsilon_t, \qquad \varepsilon_t \sim N(0, \sigma_\varepsilon^2)$$
+
+$$\alpha_{t+1} = G_t\,\alpha_t + R_t\,\eta_t, \;\; \eta_t \sim N(0, W_\eta)$$
+
+Η πρώτη είναι η **εξίσωση παρατήρησης** και η δεύτερη η **εξίσωση κατάστασης** ή μετάβασης.
+
+| Σύμβολο | Διάσταση | Ρόλος |
+|---|---|---|
+| $\alpha_t$ | $m \times 1$ | η κρυφή κατάσταση |
+| $F_t$ | $1 \times m$ | ποιες καταστάσεις φαίνονται στη μέτρηση |
+| $G_t$ | $m \times m$ | πώς εξελίσσεται η κατάσταση |
+| $\eta_t$ | $g \times 1$ | διαταραχές των καταστάσεων, $g \le m$ |
+| $R_t$ | $m \times g$ | ποιες καταστάσεις δέχονται διαταραχή |
+| $W_\eta$ | $g \times g$ | πίνακας συνδιακύμανσης των διαταραχών |
+
+Τα $\varepsilon_t$ και $\eta_t$ είναι ανεξάρτητα στον χρόνο, ανεξάρτητα μεταξύ τους και ανεξάρτητα από την αρχική κατάσταση $\alpha_0 \sim N(m_0, P_0)$. Στα περισσότερα μοντέλα οι πίνακες δεν αλλάζουν με τον χρόνο και γράφουμε απλώς $F, G, R$. Τους ξέρουμε από τη δομή του μοντέλου. Άγνωστες είναι συνήθως μόνο οι διακυμάνσεις.
+
+## Η κατάσταση είναι η μνήμη του συστήματος
+
+Η $\alpha_{t+1}$ εξαρτάται από το παρελθόν μόνο μέσω της $\alpha_t$. Αν γνωρίζαμε την τωρινή κατάσταση, οι παλαιότερες τιμές δεν θα μας έδιναν τίποτα παραπάνω για το μέλλον. Είναι η [ιδιότητα Markov](../markov-chains-transition-matrix/index.qmd), για καταστάσεις που παίρνουν συνεχείς τιμές.
+
+Η ίδια η σειρά $X_t$ **δεν** έχει γενικά αυτή την ιδιότητα. Επειδή η κατάσταση είναι κρυφή, και οι παλαιότερες παρατηρήσεις βοηθούν να τη μαντέψουμε.
+
+## Τουβλάκια: τάση και εποχικότητα
+
+**Τοπική γραμμική τάση.** Εκτός από το επίπεδο $\mu_t$ έχουμε και μια κλίση $\upsilon_t$ που μεταβάλλεται. Σε κάθε βήμα το επίπεδο ανεβαίνει κατά την κλίση:
+
+$$\begin{pmatrix} \mu_{t+1} \\ \upsilon_{t+1} \end{pmatrix} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix} \begin{pmatrix} \mu_t \\ \upsilon_t \end{pmatrix} + \begin{pmatrix} \xi_t \\ \zeta_t \end{pmatrix}$$
+
+$$F = (1 \;\; 0).$$
+
+**Εποχικότητα περιόδου 4.** Οι τέσσερις εποχικές τιμές έχουν άθροισμα 0, άρα αρκούν τρεις καταστάσεις. Η επόμενη τιμή είναι το αντίθετο του αθροίσματος των τριών τελευταίων:
+
+$$\gamma_{1,t+1} = -\gamma_{1,t} - \gamma_{2,t} - \gamma_{3,t} + \omega_t,$$
+
+ενώ οι άλλες δύο απλώς θυμούνται: $\gamma_{2,t+1} = \gamma_{1,t}$ και $\gamma_{3,t+1} = \gamma_{2,t}$.
+
+Για να συνδυάσουμε συνιστώσες, βάζουμε τη μία κατάσταση κάτω από την άλλη. Ο $G$ γίνεται διαγώνιος κατά μπλοκ και ο $F$ προσθέτει όσα φαίνονται. Παρακάτω, επίπεδο και εποχικότητα μαζί, δηλαδή $m = 4$ καταστάσεις αλλά μόνο $g = 2$ διαταραχές:
+
+```{r}
+#| label: ssm-simulator
+#| fig-width: 7
+#| fig-height: 4
+simulate_ssm <- function(n, F, G, R, W, s2e, state) {
+  x <- numeric(n)
+  states <- matrix(0, n, length(state))
+  for (t in 1:n) {
+    states[t, ] <- state
+    # παρατήρηση
+    x[t] <- F %*% state + rnorm(1, 0, sqrt(s2e))
+    # μετάβαση στην επόμενη κατάσταση
+    eta <- rnorm(nrow(W), 0, sqrt(diag(W)))
+    state <- G %*% state + R %*% eta
+  }
+  list(x = x, states = states)
+}
+F <- matrix(c(1, 1, 0, 0), 1)
+G <- rbind(c(1,  0,  0,  0),
+           c(0, -1, -1, -1),
+           c(0,  1,  0,  0),
+           c(0,  0,  1,  0))
+R <- rbind(c(1, 0), c(0, 1), 0, 0)
+W <- diag(c(0.3, 0.02))
+sim <- simulate_ssm(60, F, G, R, W, s2e = 0.5,
+                    state = c(20, 4, -1, -3))
+plot(sim$x, type = "o", pch = 20, col = "grey50",
+     ylim = c(13, 29), xlab = "t", ylab = "")
+lines(sim$states[, 1], lwd = 2, col = "#4e79a7")
+legend("topleft", c("παρατηρήσεις", "επίπεδο"), lwd = 2,
+       col = c("grey50", "#4e79a7"), bty = "n")
+```
+
+Η συνάρτηση δεν ξέρει τίποτα για εποχές ή τάσεις. Αλλάζουμε τους πίνακες και προσομοιώνουμε οποιοδήποτε άλλο μοντέλο.
+
+::: {.ix-panel}
+::: {.ix-title}
+Διαλέξτε πίνακες, δείτε τη σειρά
+:::
+
+```{ojs}
+//| echo: false
+viewof md159 = Inputs.radio(new Map([["Τοπικό επίπεδο", "ll"], ["Τοπική γραμμική τάση", "llt"], ["Επίπεδο + εποχικότητα (4)", "sea"], ["Κύκλος (περίοδος 20)", "cyc"]]), {value: "ll", label: "Μοντέλο"})
+viewof se159 = Inputs.range([0, 4], {value: 1.5, step: 0.1, label: "Σφάλμα μέτρησης σ_ε"})
+viewof sh159 = Inputs.range([0, 2], {value: 0.5, step: 0.05, label: "Διαταραχή κατάστασης σ_η"})
+viewof hd159 = Inputs.toggle({label: "Δείξε την κρυφή κατάσταση", value: false})
+viewof ag159 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = 100, md = md159, sh = sh159, f = v => String(+v.toFixed(3)).replace("-", "−").replace(".", dec); let s = 47 + 7919 * ag159;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const c = 0.99 * Math.cos(2 * Math.PI / 20), q = 0.99 * Math.sin(2 * Math.PI / 20);
+  const M = {ll: {F: [1], G: [[1]], R: [[1]], w: [1], a: [0], show: [0], nm: ["μ"]},
+    llt: {F: [1, 0], G: [[1, 1], [0, 1]], R: [[1, 0], [0, 1]], w: [1, 0.04], a: [0, 0.3], show: [0, 1], nm: ["μ", "υ"]},
+    sea: {F: [1, 1, 0, 0], G: [[1, 0, 0, 0], [0, -1, -1, -1], [0, 1, 0, 0], [0, 0, 1, 0]], R: [[1, 0], [0, 1], [0, 0], [0, 0]], w: [1, 0.04], a: [0, 4, -1, -3], show: [0, 1], nm: ["μ", "γ₁"]},
+    cyc: {F: [1, 0], G: [[c, q], [-q, c]], R: [[1, 0], [0, 1]], w: [1, 1], a: [4, 0], show: [0, 1], nm: ["α₁", "α₂"]}}[md];
+  // προσομοίωση: παρατήρηση, μετά μετάβαση στην επόμενη κατάσταση
+  let st = M.a.slice(); const S = [], X = [];
+  for (let t = 0; t < n; t++) { S.push(st); X.push(d3.sum(M.F, (v, i) => v * st[i]) + se159 * Z()); const e = M.w.map(v => sh * Math.sqrt(v) * Z()); st = M.G.map((g, i) => d3.sum(g, (v, j) => v * st[j]) + d3.sum(e, (v, j) => v * M.R[i][j])); }
+  const sig = S.map(v => d3.sum(M.F, (u, i) => u * v[i]));
+  const plot = (L, H) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([1, n], [46, W - 14]), all = L.flatMap(l => l.v); let [lo, hi] = d3.extent(all); if (hi - lo < 1e-6) { lo -= 1; hi += 1; } const y = d3.scaleLinear([lo, hi], [H - 42, 12]).nice(4);
+    g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [1, 20, 40, 60, 80, 100].forEach(t => T(x(t), H - 24, t)); T((W + 32) / 2, H - 5, "χρόνος t");
+    L.forEach(l => { g.append("path").attr("d", d3.line((_, i) => x(i + 1), v => y(v))(l.v)).attr("fill", "none").attr("stroke", l.c).attr("stroke-width", l.w); if (l.p) g.selectAll(null).data(l.v).join("circle").attr("cx", (_, i) => x(i + 1)).attr("cy", v => y(v)).attr("r", 2.2).attr("fill", l.c); }); return g.node(); };
+  const mat = (nm, A) => `<span style="display:inline-flex;align-items:center;margin:4px 14px 4px 0">${nm} =&nbsp;<span style="display:inline-grid;grid-template-columns:repeat(${A[0].length},auto);gap:1px 9px;border-left:2px solid #555;border-right:2px solid #555;border-radius:7px;padding:2px 8px;text-align:right">${A.flat().map(v => `<span>${f(v)}</span>`).join("")}</span></span>`;
+  const mx = html`<div></div>`; mx.innerHTML = mat("F", [M.F]) + mat("G", M.G) + mat("R", M.R) + mat("W", M.w.map((v, i) => M.w.map((_, j) => i === j ? v * sh * sh : 0)));
+  const L = [{v: X, c: "#8d99a6", w: 1.1, p: 1}]; if (hd159) L.push({v: sig, c: "#f28e2b", w: 2.6});
+  return html`<div>${mx}<div class="ix-note">Οι παρατηρήσεις (γκρι)${hd159 ? " και το σήμα Fα (πορτοκαλί)" : ""}</div>${plot(L, 210)}${hd159 ? html`<div>${M.show.map(i => html`<div><div class="ix-note">Κρυφή κατάσταση: ${M.nm[i]}</div>${plot([{v: S.map(v => v[i]), c: i ? "#59a14f" : "#4e79a7", w: 2.2}], 140)}</div>`)}</div>` : ""}</div>`;
+}
+```
+:::
+
+Στην αρχή βλέπετε μόνο τις παρατηρήσεις, όπως και στην πράξη. Προσπαθήστε να φανταστείτε το σήμα πίσω τους και μετά ανοίξτε την κρυφή κατάσταση. Μηδενίστε το $\sigma_\varepsilon$: οι παρατηρήσεις ταυτίζονται με το σήμα. Μηδενίστε το $\sigma_\eta$: η κατάσταση εξελίσσεται χωρίς τύχη, οπότε η τάση γίνεται ευθεία και η εποχικότητα επαναλαμβάνεται ίδια.
+
+## Μέση τιμή και διακύμανση
+
+Αν τη στιγμή $t$ η κατάσταση έχει μέση τιμή $m_t$ και πίνακα συνδιακύμανσης $P_t$, τότε από την εξίσωση κατάστασης
+
+$$m_{t+1} = G\, m_t$$
+
+$$P_{t+1} = G P_t G' + R W_\eta R'.$$
+
+Για την παρατήρηση είναι $E(X_t) = F m_t$ και $Var(X_t) = F P_t F' + \sigma_\varepsilon^2$. Επειδή όλα είναι γραμμικά και οι διαταραχές κανονικές, κανονική είναι και κάθε κατανομή που προκύπτει, άρα αυτά τα δύο μεγέθη αρκούν.
+
+Ας το ελέγξουμε στην τοπική γραμμική τάση, ξεκινώντας από $\mu_1 = 10$ και $\upsilon_1 = 2$:
+
+```{r}
+#| label: ssm-moments
+G <- rbind(c(1, 1), c(0, 1))
+W <- diag(c(1, 0.25)); F <- matrix(c(1, 0), 1)
+m <- c(10, 2); P <- matrix(0, 2, 2)
+for (h in 1:5) {                 # πέντε βήματα μπροστά
+  m <- G %*% m
+  P <- G %*% P %*% t(G) + W
+}
+s2e <- 2
+x6 <- replicate(5000,             # έλεγχος με προσομοίωση
+  simulate_ssm(6, F, G, diag(2), W, s2e, c(10, 2))$x[6])
+round(rbind(theory = c(F %*% m, F %*% P %*% t(F) + s2e),
+            simulation = c(mean(x6), var(x6))), 2)
+```
+
+Θυμηθείτε αυτούς τους δύο τύπους: είναι το βήμα της πρόβλεψης στο φίλτρο Kalman.
+
+## Τι κερδίζουμε
+
+- **Ερμηνεία.** Επίπεδο, κλίση και εποχικότητα είναι χωριστές ποσότητες, που τις εκτιμάμε και τις σχεδιάζουμε.
+- **Μη στασιμότητα χωρίς διαφορές.** Η σειρά δεν χρειάζεται να γίνει πρώτα στάσιμη.
+- **Ελλιπείς τιμές.** Η κατάσταση συνεχίζει να εξελίσσεται και όταν λείπει μια μέτρηση.
+- **Ενιαίος αλγόριθμος.** Ένα πρόγραμμα, το φίλτρο Kalman, εκτιμά την κατάσταση σε όλα αυτά τα μοντέλα.
+
+Προσοχή: η ίδια σειρά μπορεί να γραφτεί με διαφορετικές καταστάσεις. Οι πίνακες δεν είναι μοναδικοί, μοναδική είναι η κατανομή των παρατηρήσεων.
+
+## Σύνοψη
+
+- Ένα SSM έχει δύο εξισώσεις: μία για όσα βλέπουμε και μία για την κρυφή κατάσταση.
+- Η κατάσταση περιέχει όση μνήμη χρειάζεται το σύστημα.
+- Τάση και εποχικότητα συνδυάζονται σαν τουβλάκια μέσα στους πίνακες $F, G, R$.
+- Μέση τιμή και διακύμανση προχωρούν με $m \to Gm$ και $P \to GPG' + RW_\eta R'$.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz159 = [
+  {q: 'Ένα θερμόμετρο κάνει τυχαία σφάλματα. Σε ποιον όρο ανήκουν;', opts: ['στο ε, το σφάλμα παρατήρησης', 'στο η, τη διαταραχή της κατάστασης', 'στον πίνακα G'], ans: 0, why: 'Το σφάλμα του οργάνου δεν αλλάζει την πραγματική θερμοκρασία.'},
+  {q: 'Στο τοπικό επίπεδο βάζουμε ση = 0. Τι σειρά προκύπτει;', opts: ['λευκός θόρυβος γύρω από σταθερή τιμή', 'τυχαίος περίπατος', 'ευθεία με κλίση'], ans: 0, why: 'Το επίπεδο δεν αλλάζει ποτέ και μένει μόνο το σφάλμα μέτρησης.'},
+  {q: 'Τι δείχνει ο πίνακας F;', opts: ['ποιες καταστάσεις φαίνονται στην παρατήρηση', 'πώς εξελίσσεται η κατάσταση', 'πόσο μεγάλες είναι οι διαταραχές'], ans: 0, why: 'Ο G περιγράφει την εξέλιξη και ο W τις διαταραχές.'},
+  {q: 'Ποια διαδικασία έχει πάντα την ιδιότητα Markov;', opts: ['η κατάσταση α', 'η παρατήρηση X', 'καμία από αυτές'], ans: 0, why: 'Η επόμενη κατάσταση εξαρτάται μόνο από την τωρινή.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz159.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz159.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check159 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Μοντέλο για μηνιαία δεδομένα: τοπική γραμμική τάση και εποχικότητα περιόδου 12. Πόσες καταστάσεις χρειάζονται;
+
+```{ojs}
+//| echo: false
+check159(13)
+```
+
+**3.** Σε τοπική γραμμική τάση το επίπεδο είναι σήμερα 10 και η κλίση 2. Ποια είναι η αναμενόμενη τιμή της παρατήρησης σε 3 βήματα;
+
+```{ojs}
+//| echo: false
+check159(16)
+```
+
+**4.** Στο τοπικό επίπεδο με $\sigma_\varepsilon^2 = 2$ και $\sigma_\eta^2 = 1$ ξέρουμε το $\mu_t$ με διακύμανση 4. Ποια είναι η διακύμανση της $X_{t+2}$;
+
+```{ojs}
+//| echo: false
+check159(8)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Επίπεδο και κλίση, συν $12 - 1 = 11$ εποχικές: $2 + 11 = 13$.
+3. $10 + 3 \cdot 2 = 16$. Οι διαταραχές έχουν μέση τιμή 0.
+4. Δύο βήματα προσθέτουν $2 \cdot 1$ και η μέτρηση άλλα 2: $4 + 2 + 2 = 8$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Κλασικά μοντέλα ως ειδικές περιπτώσεις: ARMA σε μορφή χώρου-κατάστασης.*

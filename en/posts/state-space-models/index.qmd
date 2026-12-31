@@ -1,0 +1,291 @@
+---
+title: "The general state-space model"
+description: "What a state-space model is: the hidden state, the observation equation and the transition equation, with trend and seasonal examples and simulation in R."
+date: 2027-09-13
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [state-space models, SSM, latent state, observation equation, state equation, local level model, seasonality, Kalman filter]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Every year we measure the level of a river. The measurement is not the true level: rain on the previous day or an error of the instrument distorts it. But the level itself does not stay constant either, it changes slowly. We see one number, and behind it hide two different sources of randomness. How do we tell them apart?
+
+[ARIMA models](../arma-arima-models/index.qmd) describe directly what we observe. **State-space models** (SSM) first describe what we do **not** see, and then how the observations arise from it.
+
+## Two equations
+
+For the river we write
+
+$$X_t = \mu_t + \varepsilon_t, \qquad \mu_{t+1} = \mu_t + \eta_t.$$
+
+Here $\mu_t$ is the true level, which is not observed. The term $\varepsilon_t$ is measurement error: it affects a single value and is gone. The term $\eta_t$ is a real change: it stays forever. This is the **local level** model.
+
+In general the hidden quantity is a vector $\alpha_t$ with $m$ elements, the **state**:
+
+$$X_t = F_t\,\alpha_t + \varepsilon_t, \qquad \varepsilon_t \sim N(0, \sigma_\varepsilon^2)$$
+
+$$\alpha_{t+1} = G_t\,\alpha_t + R_t\,\eta_t, \;\; \eta_t \sim N(0, W_\eta)$$
+
+The first is the **observation equation** and the second the **state equation** or transition equation.
+
+| Symbol | Dimension | Role |
+|---|---|---|
+| $\alpha_t$ | $m \times 1$ | the hidden state |
+| $F_t$ | $1 \times m$ | which states show up in the measurement |
+| $G_t$ | $m \times m$ | how the state evolves |
+| $\eta_t$ | $g \times 1$ | state disturbances, $g \le m$ |
+| $R_t$ | $m \times g$ | which states receive a disturbance |
+| $W_\eta$ | $g \times g$ | covariance matrix of the disturbances |
+
+The $\varepsilon_t$ and $\eta_t$ are independent over time, independent of each other and independent of the initial state $\alpha_0 \sim N(m_0, P_0)$. In most models the matrices do not change with time and we simply write $F, G, R$. We know them from the structure of the model. Usually only the variances are unknown.
+
+## The state is the memory of the system
+
+The state $\alpha_{t+1}$ depends on the past only through $\alpha_t$. If we knew the present state, older values would tell us nothing more about the future. This is the [Markov property](../markov-chains-transition-matrix/index.qmd), for states that take continuous values.
+
+The series $X_t$ itself does **not** have this property in general. Because the state is hidden, older observations also help us to guess it.
+
+## Building blocks: trend and seasonality
+
+**Local linear trend.** Besides the level $\mu_t$ there is a slope $\upsilon_t$ that varies. At each step the level goes up by the slope:
+
+$$\begin{pmatrix} \mu_{t+1} \\ \upsilon_{t+1} \end{pmatrix} = \begin{pmatrix} 1 & 1 \\ 0 & 1 \end{pmatrix} \begin{pmatrix} \mu_t \\ \upsilon_t \end{pmatrix} + \begin{pmatrix} \xi_t \\ \zeta_t \end{pmatrix}$$
+
+$$F = (1 \;\; 0).$$
+
+**Seasonality with period 4.** The four seasonal values add up to 0, so three states are enough. The next value is minus the sum of the last three:
+
+$$\gamma_{1,t+1} = -\gamma_{1,t} - \gamma_{2,t} - \gamma_{3,t} + \omega_t,$$
+
+while the other two simply remember: $\gamma_{2,t+1} = \gamma_{1,t}$ and $\gamma_{3,t+1} = \gamma_{2,t}$.
+
+To combine components, we stack one state under the other. The matrix $G$ becomes block diagonal and $F$ adds up whatever is visible. Below we have level and seasonality together, that is, $m = 4$ states but only $g = 2$ disturbances:
+
+```{r}
+#| label: ssm-simulator
+#| fig-width: 7
+#| fig-height: 4
+simulate_ssm <- function(n, F, G, R, W, s2e, state) {
+  x <- numeric(n)
+  states <- matrix(0, n, length(state))
+  for (t in 1:n) {
+    states[t, ] <- state
+    # observation
+    x[t] <- F %*% state + rnorm(1, 0, sqrt(s2e))
+    # transition to the next state
+    eta <- rnorm(nrow(W), 0, sqrt(diag(W)))
+    state <- G %*% state + R %*% eta
+  }
+  list(x = x, states = states)
+}
+F <- matrix(c(1, 1, 0, 0), 1)
+G <- rbind(c(1,  0,  0,  0),
+           c(0, -1, -1, -1),
+           c(0,  1,  0,  0),
+           c(0,  0,  1,  0))
+R <- rbind(c(1, 0), c(0, 1), 0, 0)
+W <- diag(c(0.3, 0.02))
+sim <- simulate_ssm(60, F, G, R, W, s2e = 0.5,
+                    state = c(20, 4, -1, -3))
+plot(sim$x, type = "o", pch = 20, col = "grey50",
+     ylim = c(13, 29), xlab = "t", ylab = "")
+lines(sim$states[, 1], lwd = 2, col = "#4e79a7")
+legend("topleft", c("observations", "level"), lwd = 2,
+       col = c("grey50", "#4e79a7"), bty = "n")
+```
+
+The function knows nothing about seasons or trends. We change the matrices and simulate any other model.
+
+::: {.ix-panel}
+::: {.ix-title}
+Pick the matrices, watch the series
+:::
+
+```{ojs}
+//| echo: false
+viewof md159 = Inputs.radio(new Map([["Local level", "ll"], ["Local linear trend", "llt"], ["Level + seasonality (4)", "sea"], ["Cycle (period 20)", "cyc"]]), {value: "ll", label: "Model"})
+viewof se159 = Inputs.range([0, 4], {value: 1.5, step: 0.1, label: "Measurement error σ_ε"})
+viewof sh159 = Inputs.range([0, 2], {value: 0.5, step: 0.05, label: "State disturbance σ_η"})
+viewof hd159 = Inputs.toggle({label: "Reveal the hidden state", value: false})
+viewof ag159 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = 100, md = md159, sh = sh159, f = v => String(+v.toFixed(3)).replace("-", "−").replace(".", dec); let s = 47 + 7919 * ag159;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const c = 0.99 * Math.cos(2 * Math.PI / 20), q = 0.99 * Math.sin(2 * Math.PI / 20);
+  const M = {ll: {F: [1], G: [[1]], R: [[1]], w: [1], a: [0], show: [0], nm: ["μ"]},
+    llt: {F: [1, 0], G: [[1, 1], [0, 1]], R: [[1, 0], [0, 1]], w: [1, 0.04], a: [0, 0.3], show: [0, 1], nm: ["μ", "υ"]},
+    sea: {F: [1, 1, 0, 0], G: [[1, 0, 0, 0], [0, -1, -1, -1], [0, 1, 0, 0], [0, 0, 1, 0]], R: [[1, 0], [0, 1], [0, 0], [0, 0]], w: [1, 0.04], a: [0, 4, -1, -3], show: [0, 1], nm: ["μ", "γ₁"]},
+    cyc: {F: [1, 0], G: [[c, q], [-q, c]], R: [[1, 0], [0, 1]], w: [1, 1], a: [4, 0], show: [0, 1], nm: ["α₁", "α₂"]}}[md];
+  // προσομοίωση: παρατήρηση, μετά μετάβαση στην επόμενη κατάσταση
+  let st = M.a.slice(); const S = [], X = [];
+  for (let t = 0; t < n; t++) { S.push(st); X.push(d3.sum(M.F, (v, i) => v * st[i]) + se159 * Z()); const e = M.w.map(v => sh * Math.sqrt(v) * Z()); st = M.G.map((g, i) => d3.sum(g, (v, j) => v * st[j]) + d3.sum(e, (v, j) => v * M.R[i][j])); }
+  const sig = S.map(v => d3.sum(M.F, (u, i) => u * v[i]));
+  const plot = (L, H) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([1, n], [46, W - 14]), all = L.flatMap(l => l.v); let [lo, hi] = d3.extent(all); if (hi - lo < 1e-6) { lo -= 1; hi += 1; } const y = d3.scaleLinear([lo, hi], [H - 42, 12]).nice(4);
+    g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [1, 20, 40, 60, 80, 100].forEach(t => T(x(t), H - 24, t)); T((W + 32) / 2, H - 5, "time t");
+    L.forEach(l => { g.append("path").attr("d", d3.line((_, i) => x(i + 1), v => y(v))(l.v)).attr("fill", "none").attr("stroke", l.c).attr("stroke-width", l.w); if (l.p) g.selectAll(null).data(l.v).join("circle").attr("cx", (_, i) => x(i + 1)).attr("cy", v => y(v)).attr("r", 2.2).attr("fill", l.c); }); return g.node(); };
+  const mat = (nm, A) => `<span style="display:inline-flex;align-items:center;margin:4px 14px 4px 0">${nm} =&nbsp;<span style="display:inline-grid;grid-template-columns:repeat(${A[0].length},auto);gap:1px 9px;border-left:2px solid #555;border-right:2px solid #555;border-radius:7px;padding:2px 8px;text-align:right">${A.flat().map(v => `<span>${f(v)}</span>`).join("")}</span></span>`;
+  const mx = html`<div></div>`; mx.innerHTML = mat("F", [M.F]) + mat("G", M.G) + mat("R", M.R) + mat("W", M.w.map((v, i) => M.w.map((_, j) => i === j ? v * sh * sh : 0)));
+  const L = [{v: X, c: "#8d99a6", w: 1.1, p: 1}]; if (hd159) L.push({v: sig, c: "#f28e2b", w: 2.6});
+  return html`<div>${mx}<div class="ix-note">The observations (grey)${hd159 ? " and the signal Fα (orange)" : ""}</div>${plot(L, 210)}${hd159 ? html`<div>${M.show.map(i => html`<div><div class="ix-note">Hidden state: ${M.nm[i]}</div>${plot([{v: S.map(v => v[i]), c: i ? "#59a14f" : "#4e79a7", w: 2.2}], 140)}</div>`)}</div>` : ""}</div>`;
+}
+```
+:::
+
+At first you see only the observations, just as in practice. Try to imagine the signal behind them and then reveal the hidden state. Set $\sigma_\varepsilon$ to zero: the observations coincide with the signal. Set $\sigma_\eta$ to zero: the state evolves without chance, so the trend becomes a straight line and the seasonal pattern repeats exactly.
+
+## Mean and variance
+
+If at time $t$ the state has mean $m_t$ and covariance matrix $P_t$, then by the state equation
+
+$$m_{t+1} = G\, m_t$$
+
+$$P_{t+1} = G P_t G' + R W_\eta R'.$$
+
+For the observation we have $E(X_t) = F m_t$ and $Var(X_t) = F P_t F' + \sigma_\varepsilon^2$. Since everything is linear and the disturbances are normal, every resulting distribution is normal too, so these two quantities are enough.
+
+Let us check this for the local linear trend, starting from $\mu_1 = 10$ and $\upsilon_1 = 2$:
+
+```{r}
+#| label: ssm-moments
+G <- rbind(c(1, 1), c(0, 1))
+W <- diag(c(1, 0.25)); F <- matrix(c(1, 0), 1)
+m <- c(10, 2); P <- matrix(0, 2, 2)
+for (h in 1:5) {                 # five steps ahead
+  m <- G %*% m
+  P <- G %*% P %*% t(G) + W
+}
+s2e <- 2
+x6 <- replicate(5000,             # check by simulation
+  simulate_ssm(6, F, G, diag(2), W, s2e, c(10, 2))$x[6])
+round(rbind(theory = c(F %*% m, F %*% P %*% t(F) + s2e),
+            simulation = c(mean(x6), var(x6))), 2)
+```
+
+Remember these two formulas: they are the prediction step of the Kalman filter.
+
+## What we gain
+
+- **Interpretation.** Level, slope and seasonality are separate quantities that we can estimate and plot.
+- **Non-stationarity without differencing.** The series does not have to be made stationary first.
+- **Missing values.** The state keeps evolving even when a measurement is missing.
+- **One algorithm.** A single program, the Kalman filter, estimates the state in all these models.
+
+A word of caution: the same series can be written with different states. The matrices are not unique, the distribution of the observations is.
+
+## Summary
+
+- An SSM has two equations: one for what we see and one for the hidden state.
+- The state contains all the memory the system needs.
+- Trend and seasonality combine like building blocks inside the matrices $F, G, R$.
+- Mean and variance move forward by $m \to Gm$ and $P \to GPG' + RW_\eta R'$.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz159 = [
+  {q: 'A thermometer makes random errors. Which term do they belong to?', opts: ['ε, the observation error', 'η, the state disturbance', 'the matrix G'], ans: 0, why: 'The error of the instrument does not change the true temperature.'},
+  {q: 'In the local level model we set ση = 0. What series do we get?', opts: ['white noise around a constant', 'a random walk', 'a line with a slope'], ans: 0, why: 'The level never changes and only the measurement error is left.'},
+  {q: 'What does the matrix F tell us?', opts: ['which states show up in the observation', 'how the state evolves', 'how large the disturbances are'], ans: 0, why: 'G describes the evolution and W the disturbances.'},
+  {q: 'Which process always has the Markov property?', opts: ['the state α', 'the observation X', 'neither of them'], ans: 0, why: 'The next state depends only on the present one.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz159.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz159.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check159 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** A model for monthly data: local linear trend plus seasonality with period 12. How many states are needed?
+
+```{ojs}
+//| echo: false
+check159(13)
+```
+
+**3.** In a local linear trend the level today is 10 and the slope is 2. What is the expected value of the observation 3 steps ahead?
+
+```{ojs}
+//| echo: false
+check159(16)
+```
+
+**4.** In a local level model with $\sigma_\varepsilon^2 = 2$ and $\sigma_\eta^2 = 1$ we know $\mu_t$ with variance 4. What is the variance of $X_{t+2}$?
+
+```{ojs}
+//| echo: false
+check159(8)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Level and slope, plus $12 - 1 = 11$ seasonal states: $2 + 11 = 13$.
+3. $10 + 3 \cdot 2 = 16$. The disturbances have mean 0.
+4. Two steps add $2 \cdot 1$ and the measurement another 2: $4 + 2 + 2 = 8$.
+:::
+
+---
+
+**Next article:** *Classical models as special cases: ARMA in state-space form.*

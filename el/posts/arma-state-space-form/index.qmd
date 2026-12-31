@@ -1,0 +1,274 @@
+---
+title: "Κλασικά μοντέλα ως ειδικές περιπτώσεις: ARMA σε μορφή χώρου-κατάστασης"
+description: "Πώς γράφεται κάθε μοντέλο ARMA με δύο εξισώσεις χώρου-κατάστασης, τι σχέση έχουν οι ιδιοτιμές του πίνακα μετάβασης με τη στασιμότητα και πώς το χρησιμοποιεί η arima της R."
+date: 2027-09-15
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [ARMA, μορφή χώρου-κατάστασης, state space, companion matrix, ιδιοτιμές, στασιμότητα, βάρη ψ, arima, R]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στο [προηγούμενο άρθρο](../state-space-models/index.qmd) γνωρίσαμε το γενικό μοντέλο χώρου-κατάστασης:
+
+$$X_t = F\alpha_t + \varepsilon_t, \quad \alpha_{t+1} = G\alpha_t + R\eta_t.$$
+
+Μοιάζει με κάτι εντελώς διαφορετικό από τα ARIMA. Στην πραγματικότητα κάθε ARMA είναι ειδική περίπτωσή του. Το ερώτημα είναι πάντα το ίδιο: **τι πρέπει να θυμόμαστε σήμερα, ώστε το αύριο να εξαρτάται μόνο από αυτό και από νέο θόρυβο;**
+
+## Από το AR(1) στο AR(2)
+
+Στο [AR(1)](../autoregressive-models-ar/index.qmd), $X_{t+1} = \phi X_t + w_{t+1}$, αρκεί η σημερινή τιμή. Κατάσταση είναι η ίδια η $X_t$, με $F = 1$, $G = \phi$, $R = 1$, $\eta_t = w_{t+1}$ και χωρίς σφάλμα μέτρησης, δηλαδή $\sigma_\varepsilon^2 = 0$.
+
+Στο AR(2) χρειαζόμαστε και τη χθεσινή τιμή. Τη βάζουμε μέσα στην κατάσταση, $\alpha_t = (X_t, X_{t-1})'$, και γράφουμε
+
+$$\alpha_{t+1} = \begin{pmatrix} \phi_1 & \phi_2 \\ 1 & 0 \end{pmatrix} \alpha_t + \begin{pmatrix} 1 \\ 0 \end{pmatrix} w_{t+1}.$$
+
+Η πρώτη γραμμή είναι το μοντέλο. Η δεύτερη λέει απλώς «θυμήσου». Μια εξίσωση με δύο υστερήσεις έγινε εξίσωση με μία υστέρηση, αλλά σε διανύσματα.
+
+## Και το μέρος MA;
+
+Στο [ARMA(1,1)](../arma-arima-models/index.qmd), $X_{t+1} = \phi X_t + w_{t+1} + \theta w_t$, η αυριανή τιμή χρειάζεται και τον σημερινό θόρυβο. Αντί να τον αποθηκεύσουμε σκέτο, κρατάμε κατευθείαν **ό,τι θα περάσει στο επόμενο βήμα**, δηλαδή το $\theta w_t$. Με την ίδια ιδέα, για το ARMA(2,1) ορίζουμε
+
+$$\alpha_t = \begin{pmatrix} X_t \\ \phi_2 X_{t-1} + \theta_1 w_t \end{pmatrix}$$
+
+και παίρνουμε
+
+$$\alpha_{t+1} = \begin{pmatrix} \phi_1 & 1 \\ \phi_2 & 0 \end{pmatrix} \alpha_t + \begin{pmatrix} 1 \\ \theta_1 \end{pmatrix} w_{t+1}$$
+
+$$X_t = (1 \;\; 0)\, \alpha_t.$$
+
+Ελέγξτε το: η πρώτη γραμμή προσθέτει στο $\phi_1 X_t$ το «πακέτο» $\phi_2 X_{t-1} + \theta_1 w_t$ και τον νέο θόρυβο $w_{t+1}$, άρα δίνει την $X_{t+1}$. Η δεύτερη ετοιμάζει το επόμενο πακέτο, $\phi_2 X_t + \theta_1 w_{t+1}$.
+
+## Η γενική μορφή
+
+Για το ARMA(p, q) παίρνουμε $m = \max(p,\, q+1)$ καταστάσεις, συμπληρώνουμε με μηδενικά όσους συντελεστές λείπουν και γράφουμε
+
+$$G = \begin{pmatrix} \phi_1 & 1 & 0 & \cdots & 0 \\ \phi_2 & 0 & 1 & \cdots & 0 \\ \vdots & \vdots & & \ddots & \vdots \\ \phi_{m-1} & 0 & 0 & \cdots & 1 \\ \phi_m & 0 & 0 & \cdots & 0 \end{pmatrix}$$
+
+$$R = \begin{pmatrix} 1 \\ \theta_1 \\ \vdots \\ \theta_{m-1} \end{pmatrix}$$
+
+με $F = (1, 0, \ldots, 0)$ και $W_\eta = \sigma_w^2$. Οι συντελεστές AR μπαίνουν στην πρώτη στήλη του $G$ και οι MA στον $R$. Στο AR(2) αυτή η μορφή έχει διαφορετική κατάσταση από εκείνη που γράψαμε παραπάνω. Και οι δύο είναι σωστές, αφού δίνουν την ίδια σειρά.
+
+Ας παράγουμε ένα ARMA(2,1) με τους δύο τρόπους, από τον ίδιο θόρυβο:
+
+```{r}
+#| label: two-ways
+phi <- c(0.5, 0.3); theta <- 0.4
+G <- cbind(phi, c(1, 0))
+R <- c(1, theta)
+w <- rnorm(200)
+# με την αναδρομή του ARMA
+x <- numeric(200)
+x[1] <- w[1]
+x[2] <- phi[1] * x[1] + w[2] + theta * w[1]
+for (t in 3:200)
+  x[t] <- sum(phi * x[t - 1:2]) + w[t] + theta * w[t - 1]
+# με τον πίνακα G
+y <- numeric(200)
+state <- c(0, 0)
+for (t in 1:200) {
+  state <- G %*% state + R * w[t]
+  y[t] <- state[1]
+}
+max(abs(x - y))
+```
+
+Η διαφορά είναι όση το σφάλμα στρογγύλευσης του υπολογιστή.
+
+## Τι μας λέει ο πίνακας G
+
+**Στασιμότητα.** Σε κάθε βήμα η κατάσταση πολλαπλασιάζεται με τον $G$. Για να σβήνει το παρελθόν, πρέπει όλες οι **ιδιοτιμές** του $G$ να έχουν μέτρο μικρότερο από 1. Εδώ είναι οι λύσεις της $\lambda^2 - \phi_1\lambda - \phi_2 = 0$, δηλαδή οι αντίστροφοι των ριζών του χαρακτηριστικού πολυωνύμου $1 - \phi_1 z - \phi_2 z^2$. Είναι η γνωστή συνθήκη «ρίζες έξω από τον μοναδιαίο κύκλο», από την ανάποδη.
+
+**Επίδραση ενός σοκ.** Ένα σοκ $w_t = 1$ μπαίνει στην κατάσταση μέσω του $R$ και $k$ βήματα αργότερα έχει γίνει $G^k R$. Στην παρατήρηση φαίνεται ως
+
+$$\psi_k = F\, G^k R,$$
+
+που είναι ακριβώς τα βάρη $\psi$ των [διαστημάτων πρόβλεψης](../time-series-forecasting-intervals/index.qmd).
+
+**Αρχική διακύμανση.** Σε στάσιμη σειρά η διακύμανση της κατάστασης δεν αλλάζει, άρα ικανοποιεί την $P = GPG' + \sigma_w^2 RR'$. Είναι γραμμικό σύστημα και λύνεται αμέσως. Το πρώτο στοιχείο του $P$ είναι η διακύμανση της σειράς.
+
+```{r}
+#| label: initial-variance
+Q <- R %*% t(R)                    # με σ² = 1
+P <- matrix(solve(diag(4) - G %x% G, c(Q)), 2)
+psi <- c(1, ARMAtoMA(phi, theta, 200))
+round(c(P11 = P[1, 1], psi_sum = sum(psi^2)), 4)
+# ιδιοτιμές: όλες με μέτρο κάτω από 1
+round(eigen(G)$values, 3)
+# βάρη ψ με δύο τρόπους
+v <- R; out <- numeric(5)
+for (k in 1:5) { out[k] <- v[1]; v <- G %*% v }
+round(rbind(GkR = out, ARMAtoMA = psi[1:5]), 3)
+```
+
+::: {.ix-panel}
+::: {.ix-title}
+Ο πίνακας G στο μικροσκόπιο
+:::
+
+```{ojs}
+//| echo: false
+viewof p1160 = Inputs.range([-1.8, 1.8], {value: 0.5, step: 0.05, label: "φ₁"})
+viewof p2160 = Inputs.range([-0.95, 0.95], {value: 0.3, step: 0.05, label: "φ₂"})
+viewof t1160 = Inputs.range([-1.5, 1.5], {value: 0.4, step: 0.05, label: "θ₁"})
+viewof ag160 = Inputs.button("Νέος θόρυβος")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", a = p1160, b = p2160, th = t1160, n = 80, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 13 + 7919 * ag160;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  // ιδιοτιμές του G: ρίζες της λ² − φ₁λ − φ₂
+  const D = a * a + 4 * b, ev = D >= 0 ? [[(a + Math.sqrt(D)) / 2, 0], [(a - Math.sqrt(D)) / 2, 0]] : [[a / 2, Math.sqrt(-D) / 2], [a / 2, -Math.sqrt(-D) / 2]], r = d3.max(ev, e => Math.hypot(...e)), ok = r < 1 - 1e-9;
+  // βάρη ψ: πρώτο στοιχείο του G^k R
+  const psi = []; let v = [1, th]; for (let k = 0; k <= 15; k++) { psi.push(v[0]); v = [a * v[0] + v[1], b * v[0]]; }
+  // η ίδια σειρά με δύο τρόπους, με τον ίδιο θόρυβο
+  const w = d3.range(n).map(Z), x = [], y = []; let st = [0, 0];
+  for (let t = 0; t < n; t++) { x.push(a * (x[t - 1] || 0) + b * (x[t - 2] || 0) + w[t] + th * (w[t - 1] || 0)); st = [a * st[0] + st[1] + w[t], b * st[0] + th * w[t]]; y.push(st[0]); }
+  const mat = (nm, A) => `<span style="display:inline-flex;align-items:center;margin:4px 14px 4px 0">${nm} =&nbsp;<span style="display:inline-grid;grid-template-columns:repeat(${A[0].length},auto);gap:1px 9px;border-left:2px solid #555;border-right:2px solid #555;border-radius:7px;padding:2px 8px;text-align:right">${A.flat().map(v => `<span>${Number.isInteger(v) ? v : f(v)}</span>`).join("")}</span></span>`;
+  const mx = html`<div></div>`; mx.innerHTML = mat("F", [[1, 0]]) + mat("G", [[a, 1], [b, 0]]) + mat("R", [[1], [th]]);
+  // μοναδιαίος κύκλος και βάρη ψ
+  const H = 214, g = svg(H), T = tx(g), cx = 88, cy = 92, u = 48; g.append("circle").attr("cx", cx).attr("cy", cy).attr("r", u).attr("fill", "#4e79a7").attr("fill-opacity", 0.14).attr("stroke", "#4e79a7").attr("stroke-width", 2);
+  g.append("line").attr("x1", 4).attr("x2", 172).attr("y1", cy).attr("y2", cy).attr("stroke", "#aaa"); g.append("line").attr("x1", cx).attr("x2", cx).attr("y1", 24).attr("y2", 160).attr("stroke", "#aaa");
+  ev.forEach(e => g.append("circle").attr("cx", cx + u * Math.max(-1.7, Math.min(1.7, e[0]))).attr("cy", cy - u * e[1]).attr("r", 6).attr("fill", Math.hypot(...e) < 1 - 1e-9 ? "#59a14f" : "#c62828")); T(cx, H - 6, "ιδιοτιμές του G");
+  const X = d3.scaleLinear([0, 15], [222, W - 14]), y0 = Math.min(0, d3.min(psi)), y1 = Math.max(0, d3.max(psi)), Y = d3.scaleLinear([y0, y1], [H - 48, 16]).nice(3); Y.ticks(4).forEach(t => { T(208, Y(t) + 5, t, "end"); g.append("line").attr("x1", 212).attr("x2", W - 6).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); });
+  psi.forEach((p, k) => g.append("line").attr("x1", X(k)).attr("x2", X(k)).attr("y1", Y(0)).attr("y2", Y(p)).attr("stroke", "#f28e2b").attr("stroke-width", 8)); g.append("line").attr("x1", 212).attr("x2", W - 6).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); [0, 5, 10, 15].forEach(t => T(X(t), H - 28, t)); T(340, H - 6, "βάρη ψ ανά βήμα k");
+  const g2 = drawTs(x, "χρόνος t", 176), yy = d3.scaleLinear(d3.extent(x), [128, 14]).nice(4), xx = d3.scaleLinear([0, n - 1], [46, W - 14]); g2.selectAll(null).data(y).join("circle").attr("cx", (_, i) => xx(i)).attr("cy", q => yy(q)).attr("r", 2.7).attr("fill", "#f28e2b");
+  const lam = D >= 0 ? `${f(ev[0][0])}, ${f(ev[1][0])}` : `${f(a / 2)} ± ${f(ev[0][1])}i`;
+  return html`<div>${mx}${g.node()}<div class="ix-note">Ιδιοτιμές: ${lam}. ${ok ? "Όλες μέσα στον κύκλο: η σειρά είναι στάσιμη." : "Κάποια δεν είναι μέσα στον κύκλο: η σειρά δεν είναι στάσιμη."}</div><div class="ix-note">Η σειρά με την αναδρομή του ARMA (γραμμή) και με τον πίνακα G (κουκκίδες)</div>${g2.node()}</div>`;
+}
+```
+:::
+
+Δοκιμάστε $\phi_1 = 1{,}6$ και $\phi_2 = -0{,}8$: οι ιδιοτιμές γίνονται μιγαδικές και το σοκ σβήνει με ταλαντώσεις. Μετά βάλτε $\phi_1 = 0{,}7$ και $\phi_2 = 0{,}3$: μία ιδιοτιμή γίνεται 1 και το σοκ δεν σβήνει ποτέ. Τέλος, αλλάξτε το $\theta_1$. Οι ιδιοτιμές δεν κουνιούνται, γιατί η στασιμότητα εξαρτάται μόνο από το μέρος AR.
+
+## Αυτό κάνει η `arima()`
+
+Η R χρησιμοποιεί εσωτερικά αυτή τη μορφή για να υπολογίσει την ακριβή [πιθανοφάνεια](../time-series-maximum-likelihood/index.qmd). Οι πίνακες βρίσκονται μέσα στο αποτέλεσμα, με άλλα ονόματα: `T` ο δικός μας $G$, `Z` ο $F$ και `h` το $\sigma_\varepsilon^2$.
+
+```{r}
+#| label: huron-arima-ssm
+fit <- arima(LakeHuron, order = c(1, 0, 1))
+round(coef(fit), 3)
+round(fit$model$T, 3)
+fit$model$Z
+fit$model$h
+```
+
+Στην πρώτη στήλη του `T` είναι το $\hat\phi$, και το `h` είναι 0, αφού ένα ARMA δεν έχει σφάλμα μέτρησης. Γι' αυτό η `arima()` δέχεται και σειρές με ελλιπείς τιμές.
+
+Για μοντέλα ARIMA με $d > 0$ προσθέτουμε στην κατάσταση και τις τελευταίες τιμές της αρχικής σειράς. Τότε ο $G$ έχει ιδιοτιμή ίση με 1 και στάσιμη αρχική διακύμανση δεν υπάρχει.
+
+## Σύνοψη
+
+- Κάθε ARMA(p, q) γράφεται ως SSM με $m = \max(p, q+1)$ καταστάσεις και χωρίς σφάλμα μέτρησης.
+- Η κατάσταση κρατά τη σημερινή τιμή και ό,τι θα περάσει στα επόμενα βήματα.
+- Στασιμότητα σημαίνει ότι όλες οι ιδιοτιμές του $G$ έχουν μέτρο μικρότερο από 1.
+- Τα βάρη $\psi_k = FG^kR$ δείχνουν πώς ταξιδεύει ένα σοκ στον χρόνο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz160 = [
+  {q: 'Πού βρίσκονται οι συντελεστές MA στη γενική μορφή;', opts: ['στον πίνακα R', 'στην πρώτη στήλη του G', 'στον πίνακα F'], ans: 0, why: 'Ο G περιέχει μόνο τους συντελεστές AR.'},
+  {q: 'Οι ιδιοτιμές του G είναι 0,9 και −0,4. Η σειρά είναι:', opts: ['στάσιμη', 'μη στάσιμη', 'στάσιμη μόνο αν θ = 0'], ans: 0, why: 'Και οι δύο έχουν μέτρο μικρότερο από 1.'},
+  {q: 'Γιατί στην κατάσταση του ARMA(1,1) υπάρχει το θw;', opts: ['θα χρειαστεί στην επόμενη τιμή', 'είναι το σφάλμα μέτρησης', 'για να γίνει ο G αντιστρέψιμος'], ans: 0, why: 'Η κατάσταση κρατά ό,τι περνά στο επόμενο βήμα.'},
+  {q: 'Δύο διαφορετικές μορφές χώρου-κατάστασης για το ίδιο AR(2):', opts: ['δίνουν την ίδια κατανομή για τη σειρά', 'δεν μπορούν να υπάρχουν', 'δίνουν διαφορετικές προβλέψεις'], ans: 0, why: 'Η κατάσταση δεν είναι μοναδική, η κατανομή των παρατηρήσεων είναι.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz160.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz160.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check160 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Πόσες καταστάσεις έχει η γενική μορφή ενός ARMA(2,3);
+
+```{ojs}
+//| echo: false
+check160(4)
+```
+
+**3.** Σε ένα ARMA(2,1) είναι $\phi_1 = 0{,}5$, $\phi_2 = 0{,}3$ και $\theta_1 = 0{,}4$. Βρείτε το $\psi_2$.
+
+```{ojs}
+//| echo: false
+check160(0.75)
+```
+
+**4.** Σε AR(1) με $\phi = 0{,}6$ και $\sigma_w^2 = 3{,}2$, ποια είναι η στάσιμη διακύμανση $P$ της κατάστασης;
+
+```{ojs}
+//| echo: false
+check160(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $m = \max(2,\, 3 + 1) = 4$.
+3. $\psi_1 = \phi_1 + \theta_1 = 0{,}9$ και $\psi_2 = \phi_1\psi_1 + \phi_2 = 0{,}45 + 0{,}3 = 0{,}75$.
+4. $P = 0{,}36P + 3{,}2$, άρα $P = 3{,}2/0{,}64 = 5$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Τυχαίος περίπατος με θόρυβο και τοπική γραμμική τάση.*
