@@ -259,4 +259,4 @@ check184(52)
 
 ---
 
-This completes the series on time series and state-space models. **From the beginning:** [What is a time series? Stationarity and autocorrelation](../time-series-stationarity-autocorrelation/index.qmd).
+**Next article:** *Worked problems: Bayes and MCMC.*

@@ -1,0 +1,317 @@
+---
+title: "Worked problems: Bayes and MCMC"
+description: "Nine worked problems: posterior distributions, particles, detailed balance, Metropolis–Hastings, Gibbs, R-hat and FFBS, with a problem generator."
+date: 2027-11-12
+image: thumbnail.png
+categories: [Time series, Stochastic processes, Exercises, R, Interactive]
+keywords: [Bayesian statistics worked problems, MCMC exercises, Metropolis-Hastings, Gibbs sampler, R-hat, FFBS, particle filters]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We close the section with nine problems that need pencil, paper and at most a pocket calculator. Write down your own answer first and then open the solution.
+
+| Question | Tool |
+|---|---|
+| What do we know after the data? | [Bayes](../bayesian-statistics-prior-posterior/index.qmd) |
+| How many particles are working? | [particles](../particle-filters/index.qmd) |
+| Where does the chain settle? | [chains](../markov-chains-for-mcmc/index.qmd) |
+| Do we accept the step? | [Metropolis](../metropolis-hastings/index.qmd) |
+| One parameter at a time? | [Gibbs](../gibbs-sampler/index.qmd) |
+| Should we believe it? | [diagnostics](../mcmc-convergence-diagnostics/index.qmd) |
+| Which path? | [FFBS](../ffbs-state-space-mcmc/index.qmd) |
+
+```{ojs}
+//| echo: false
+check185 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+
+## Problem 1: two in a row
+
+For the success probability $\theta$ we start from Beta(1, 1) and see 2 successes in 3 trials. What is the probability that **both** of the next two trials succeed?
+
+```{ojs}
+//| echo: false
+check185(0.4)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The posterior is Beta(3, 2). For known $\theta$ the probability would be $\theta^2$, so we want $E(\theta^2 \mid x)$. We go step by step: the first succeeds with probability $3/5$. If it does, the distribution becomes Beta(4, 2) and the second succeeds with $4/6$:
+
+$$\frac35 \cdot \frac46 = 0.4.$$
+
+The value $0.6^2 = 0.36$ is smaller, because it ignores that we do not know $\theta$. The two trials are independent only if $\theta$ is known.
+:::
+
+## Problem 2: how many data to change my mind?
+
+For a mean we believe $\theta \sim N(50, 4)$. Each measurement has variance 16. How many measurements are needed for the sample mean to have weight 80% in the posterior mean?
+
+```{ojs}
+//| echo: false
+check185(16)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The weight is $K = \frac{4}{4 + 16/n}$. We want $K = 0.8$, that is $4 + 16/n = 5$ and $n = 16$.
+
+The prior knowledge is worth $16/4 = 4$ measurements. With 16 new ones, their weight is $16/(16 + 4) = 0.8$.
+:::
+
+## Problem 3: a posterior on a grid
+
+For $\sigma_\eta$ in a local level model we consider three values:
+
+| $\sigma_\eta$ | 0 | 10 | 20 |
+|---|---|---|---|
+| prior | 1/2 | 1/4 | 1/4 |
+| likelihood (up to a constant) | 1 | 2 | 4 |
+
+What is the posterior mean of $\sigma_\eta$?
+
+```{ojs}
+//| echo: false
+check185(12.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The products are $1/2,\ 1/2,\ 1$ with sum 2. The probabilities become $1/4,\ 1/4,\ 1/2$ and
+
+$$0 \cdot \tfrac14 + 10 \cdot \tfrac14 + 20 \cdot \tfrac12 = 12.5.$$
+
+Maximum likelihood would give 20. The prior, which favoured 0, pulled the answer down.
+:::
+
+## Problem 4: the lost particle
+
+Four particles have weights $0.4$, $0.4$, $0.2$ and $0$. We resample: 4 independent draws with these probabilities. What is the probability that the **third** particle is lost?
+
+```{ojs}
+//| echo: false
+check185(0.4096)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+Each draw avoids it with probability $0.8$, so $0.8^4 \approx 0.41$.
+
+The $ESS$ before the draws is $1/(0.16 + 0.16 + 0.04) \approx 2.78$. Resampling throws away some useful particles together with the useless ones. This is why we do it only when the $ESS$ has fallen enough.
+:::
+
+## Problem 5: how often does it stay put?
+
+A Metropolis algorithm has three states with weights 1, 2 and 4. At each step it proposes one of the **other two**, with probability 1/2 each. If it is in the third, what is the probability that it stays there?
+
+```{ojs}
+//| echo: false
+check185(0.625)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+To the first: proposal $1/2$, acceptance $1/4$, so $1/8$. To the second: $\frac12 \cdot \frac24 = \frac14$. It stays with probability
+
+$$1 - \tfrac18 - \tfrac14 = \tfrac58 = 0.625.$$
+
+Check of balance for the pair 1–3: $1 \cdot \frac12 = 4 \cdot \frac18$. Rejections are not a defect. This is how the most probable state collects the time it deserves.
+:::
+
+## Problem 6: do not forget Hastings
+
+The target is the exponential $\pi(x) \propto e^{-x}$, $x > 0$. We propose $y = x\,e^{Z}$ with $Z \sim N(0, 1)$. We are at $x = 1$ and the proposal is $y = 2$. What is the acceptance probability?
+
+```{ojs}
+//| echo: false
+check185(2*Math.exp(-1))
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The ratio of the targets is $e^{-2}/e^{-1} = e^{-1}$. The proposal is asymmetric, with density $q(y \mid x) = \frac1y\,\varphi(\ln y - \ln x)$, where $\varphi$ is the density of $N(0,1)$. Since $\varphi$ is symmetric, $\frac{q(x \mid y)}{q(y \mid x)} = \frac{y}{x} = 2$ and
+
+$$A = 2e^{-1} \approx 0.736.$$
+
+Without the correction the algorithm would sample from a distribution proportional to $e^{-x}/x$. This does not even have a finite integral near 0, so the chain would sink towards zero.
+:::
+
+## Problem 7: one Gibbs step
+
+Yearly Poisson counts change rate after year $k$. For the first rate $\lambda_1$ the prior is Gamma(2, 1). In the current iteration $k = 4$, and the first four values are 3, 5, 4, 4. What is the mean of the full conditional of $\lambda_1$?
+
+```{ojs}
+//| echo: false
+check185(3.6)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+We keep only what contains $\lambda_1$:
+
+$$\lambda_1^{2-1} e^{-\lambda_1} \cdot \lambda_1^{16} e^{-4\lambda_1} = \lambda_1^{17} e^{-5\lambda_1}.$$
+
+This is Gamma(18, 5), with mean $18/5 = 3.6$. The values after year $k$ play no role in this step. In the next iteration $k$ will have changed, and the distribution with it.
+:::
+
+## Problem 8: have they converged?
+
+Three very long chains have averages 4, 7 and 10. The variance within each is 16. What is $\hat R$?
+
+```{ojs}
+//| echo: false
+check185(1.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The variance of the averages is $B/n = \frac{9 + 0 + 9}{2} = 9$. For large $n$ we have $\hat V \approx 16 + 9 = 25$ and
+
+$$\hat R = \sqrt{25/16} = 1.25.$$
+
+Far above 1.01. The value 1.25 looks small, yet the averages are up to 1.5 standard deviations apart.
+:::
+
+## Problem 9: up or down?
+
+In a local level model with $\sigma_\eta^2 = 2$ the filter gave $\hat\mu_{t|t} = 50$ with $P_{t|t} = 6$. In the backward pass of FFBS we have just drawn $\mu_{t+1} = 54$. What is the probability that the $\mu_t$ we are about to draw is **larger** than 54?
+
+```{ojs}
+//| echo: false
+check185(0.207)
+```
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+The gain is $J_t = 6/8 = 0.75$. The mean is $50 + 0.75 \cdot 4 = 53$ and the variance $0.25 \cdot 6 = 1.5$. Hence
+
+$$P(\mu_t > 54) = P\left(Z > \tfrac{1}{\sqrt{1.5}}\right) \approx 0.207.$$
+
+If we repeat the calculation in many paths, their proportion gives the probability that the level fell in that year.
+:::
+
+## More practice
+
+::: {.ix-panel}
+::: {.ix-title}
+Problem generator
+:::
+
+```{ojs}
+//| echo: false
+viewof ty185 = Inputs.radio(new Map([["Beta and binomial", 0], ["Particle weights", 1], ["Metropolis", 2], ["FFBS step", 3]]), {value: 0, label: "Topic"})
+viewof ag185 = Inputs.button("New problem")
+```
+
+```{ojs}
+//| echo: false
+gen185 = {
+  const dec = ".", ty = ty185, f = (v, d = 3) => String(+v.toFixed(d)).replace("-", "−").replace(".", dec); let s = 89 + 7919 * ag185 + 104729 * ty;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  d3.range(20).forEach(() => U()); const pick = v => v[Math.floor(v.length * U())];
+  if (ty === 0) { const a = pick([1, 2, 3, 5]), b = pick([1, 2, 4, 6]), n = pick([5, 8, 10, 20]), k = Math.floor((n + 1) * U()), r = (a + k) / (a + b + n); return {q: `Prior Beta(${a}, ${b}). Successes: ${k} in trials: ${n}. What is the posterior mean?`, v: r, s: `Beta(${a + k}, ${b + n - k}): ${a + k}/${a + b + n} = ${f(r)}`}; }
+  if (ty === 1) { const w = pick([[1, 1, 2], [1, 2, 3], [2, 2, 1, 5], [1, 1, 1, 3], [4, 3, 2, 1], [1, 0, 3, 0], [5, 5, 1, 1]]), q = d3.sum(w), z = d3.sum(w, t => t * t), r = q * q / z; return {q: `Particles with unnormalised weights ${w.join("; ")}. What is the ESS?`, v: r, s: `ESS = (${w.join(" + ")})² / (${w.map(t => t + "²").join(" + ")}) = ${q * q}/${z} = ${f(r)}`}; }
+  if (ty === 2) { const x = pick([0, 1, -1, 2]), y = pick([-3, -2, 0.5, 1.5, 3, 2.5]), d = (y * y - x * x) / 2, r = Math.min(1, Math.exp(-d)); return {q: `Target N(0, 1), symmetric proposal. From ${f(x)} the proposal is ${f(y)}. What is the acceptance probability?`, v: r, s: d <= 0 ? `|${f(y)}| ≤ |${f(x)}|, A = 1` : `A = exp(−(${f(y * y)} − ${f(x * x)})/2) = exp(−${f(d)}) = ${f(r)}`}; }
+  const P = pick([2, 3, 4, 6]), h = pick([1, 2, 4]), m = pick([10, 50, 100]), d = pick([-6, -4, 3, 5, 8]), J = P / (P + h), r = m + J * d; return {q: `Local level: the filter gave ${m}, P = ${P}, σ_η² = ${h}, and we have just drawn for the next time point ${m + d}. From which mean do we draw now?`, v: r, s: `J = ${P}/${P + h} = ${f(J)}, ${m} + ${f(J)} · (${f(d)}) = ${f(r)}`};
+}
+```
+
+```{ojs}
+//| echo: false
+html`<div>${gen185.q}</div>`
+```
+
+```{ojs}
+//| echo: false
+check185(gen185.v)
+```
+
+```{ojs}
+//| echo: false
+viewof so185 = { gen185; return Inputs.toggle({label: "Show the solution", value: false}); }
+so185 ? html`<div class="ix-note">${gen185.s}</div>` : html`<div></div>`
+```
+:::
+
+## Check in R
+
+```{r}
+#| label: check-r
+set.seed(1)
+# Problem 1
+mean(rbeta(1e5, 3, 2)^2)
+# Problem 4
+draw <- function() sample(4, 4, replace = TRUE,
+                          prob = c(.4, .4, .2, 0))
+lost <- replicate(1e5, !3 %in% draw())
+mean(lost)
+# Problem 5
+w <- c(1, 2, 4)
+P <- 0.5 * pmin(outer(w, w, function(i, j) j / i), 1)
+diag(P) <- 0; diag(P) <- 1 - rowSums(P)
+P
+w %*% P
+# Problem 6
+walk <- function(correct, n = 1e5) {
+  x <- numeric(n); cur <- 1
+  for (i in 1:n) {
+    new <- cur * exp(rnorm(1))
+    r <- exp(cur - new) * if (correct) new / cur else 1
+    if (runif(1) < r) cur <- new
+    x[i] <- cur
+  }
+  mean(x)
+}
+round(c(with = walk(TRUE), without = walk(FALSE)), 2)
+# Problem 9
+1 - pnorm((54 - 53) / sqrt(1.5))
+```
+
+In problem 6 the correct chain has an average near 1, like the exponential. Without the Hastings correction the program runs without any complaint, but the chain sinks towards zero.
+
+## Summary
+
+- Predictions average over the unknown parameter, they do not replace it by a single estimate.
+- In Metropolis the rejections give the probable points their correct weight, and asymmetric proposals need a correction.
+- For a full conditional we keep only the factors that contain the parameter.
+- Before we believe a result, we compare the variance between the chains with that within them.
+
+---
+
+This completes the series on time series and state-space models. **From the beginning:** [What is a time series? Stationarity and autocorrelation](../time-series-stationarity-autocorrelation/index.qmd).
