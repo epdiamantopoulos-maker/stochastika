@@ -8,10 +8,15 @@ R-bloggers) συνδέσμους όπως "../../../en/posts/x/index.html", σχ
 Στις ροές με πλήρες κείμενο αφαιρεί και τα διαδραστικά (OJS). Εκεί δεν
 λειτουργούν, και ο κώδικας JavaScript που στο site είναι κρυμμένος θα
 εμφανιζόταν ολόκληρος. Στη θέση τους μπαίνει σύνδεσμος προς το άρθρο.
+Οι μαθηματικοί τύποι: βλ. feed_math.py.
 """
 import os
 import pathlib
 import re
+import sys
+
+sys.dont_write_bytecode = True
+from feed_math import replace_math
 
 SITE = "https://www.stochastika.com/"
 out = pathlib.Path(os.environ.get("QUARTO_PROJECT_OUTPUT_DIR", "_site"))
@@ -79,6 +84,7 @@ for f in out.glob("*/*.xml"):
     new = re.sub(rf'(href="{SITE}[^"#]*/)index\.html', r"\1", new)
     lang = "el" if f.parent.name == "el" else "en"
     new = re.sub(r"<item>.*?</item>", lambda m: clean_item(m, lang), new, flags=re.S)
+    new = replace_math(new, out, SITE)
     if new != text:
         f.write_text(new, encoding="utf-8")
         print(f"fix_feed_links: {f}")
