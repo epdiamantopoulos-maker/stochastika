@@ -64,13 +64,13 @@ Step 1 is the mean and variance of a linear transformation. For step 3 we need j
 
 $$E(M \mid x) = E(M) + \frac{C}{V}\,(x - E(X))$$
 
-$$Var(M \mid x) = Var(M) - \frac{C^2}{V}$$
+$$\operatorname{Var}(M \mid x) = \operatorname{Var}(M) - \frac{C^2}{V}$$
 
-where $C = Cov(M, X)$ and $V = Var(X)$.
+where $C = \operatorname{Cov}(M, X)$ and $V = \operatorname{Var}(X)$.
 
 In place of $M$ we put the state $\alpha_t$ and in place of $X$ the observation $X_t$, with the past $x_1, \ldots, x_{t-1}$ already given. Then:
 
-- $E(X_t) = F\hat\alpha_{t|t-1}$ and $Var(X_t) = S_t$,
+- $E(X_t) = F\hat\alpha_{t|t-1}$ and $\operatorname{Var}(X_t) = S_t$,
 - $Cov(\alpha_t, X_t) = P_{t|t-1}F'$, because $\varepsilon_t$ is independent of $\alpha_t$.
 
 The ratio $C/V$ is exactly $K_t$. So the Kalman gain is a **regression coefficient**: how much the estimate of the state changes for each unit of surprise in the observation.

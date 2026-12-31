@@ -160,7 +160,7 @@ $$m_{t+1} = G\, m_t$$
 
 $$P_{t+1} = G P_t G' + R W_\eta R'.$$
 
-For the observation we have $E(X_t) = F m_t$ and $Var(X_t) = F P_t F' + \sigma_\varepsilon^2$. Since everything is linear and the disturbances are normal, every resulting distribution is normal too, so these two quantities are enough.
+For the observation we have $E(X_t) = F m_t$ and $\operatorname{Var}(X_t) = F P_t F' + \sigma_\varepsilon^2$. Since everything is linear and the disturbances are normal, every resulting distribution is normal too, so these two quantities are enough.
 
 Let us check this for the local linear trend, starting from $\mu_1 = 10$ and $\upsilon_1 = 2$:
 

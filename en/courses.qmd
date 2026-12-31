@@ -1,0 +1,14 @@
+---
+title: "Courses"
+description-meta: "The Stochastika posts organised in three courses: Probability and Statistics, Stochastic Processes, Time Series."
+toc: false
+---
+
+The same posts, in the order in which they are best read. Each course has its own page, with all its posts by lecture or unit.
+
+```{r}
+#| echo: false
+#| results: asis
+source("../assets/course.R", encoding = "UTF-8")
+course_index("en")
+```

@@ -1,0 +1,16 @@
+---
+title: "Stochastic Time-Series Analysis"
+subtitle: "Stochastika posts, unit by unit"
+description-meta: "Stationarity, ARIMA, state-space models, the Kalman filter and MCMC: the Stochastika posts on time series, in order."
+toc: true
+toc-depth: 2
+---
+
+Optional material for the graduate course, and for anyone who wants to read the subject in order. Posts not yet published are listed with their date.
+
+```{r}
+#| echo: false
+#| results: asis
+source("../assets/course.R", encoding = "UTF-8")
+course_list("en", "time-series")
+```

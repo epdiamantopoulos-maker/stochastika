@@ -1,0 +1,438 @@
+[
+ {
+  "page": "course",
+  "anchor": "d",
+  "unit_el": "%dη διάλεξη",
+  "unit_en": "Lecture %d",
+  "title_el": "Θεωρία Πιθανοτήτων και Στατιστική",
+  "title_en": "Probability Theory and Statistics",
+  "about_el": "Προπτυχιακό μάθημα. Από τα πειράματα τύχης έως τους ελέγχους υποθέσεων και την παλινδρόμηση. Δεν προϋποθέτει γνώσεις πιθανοτήτων.",
+  "about_en": "An undergraduate course. From random experiments to hypothesis testing and regression. No previous knowledge of probability is needed.",
+  "before": [],
+  "units": [
+   {
+    "el": "Πειράματα τύχης, πιθανότητα και απαρίθμηση",
+    "en": "Random experiments, probability and counting",
+    "posts": [
+     "random-experiments",
+     "sample-spaces-events",
+     "probability-definition",
+     "kolmogorov-axioms",
+     "probability-approaches",
+     "counting-principle",
+     "permutations-arrangements",
+     "bertrand-paradox",
+     "foundations-exercises"
+    ],
+    "intro_el": "Τι είναι πιθανότητα και πώς μετράμε περιπτώσεις.",
+    "intro_en": "What probability is and how to count cases."
+   },
+   {
+    "el": "Συνδυασμοί, δεσμευμένη πιθανότητα και Bayes",
+    "en": "Combinations, conditional probability and Bayes",
+    "posts": [
+     "combinations",
+     "conditional-probability",
+     "multiplication-rule",
+     "independence",
+     "total-probability",
+     "bayes-theorem",
+     "monty-hall",
+     "sensitivity-specificity",
+     "base-rate-fallacy",
+     "roc-auc",
+     "system-reliability",
+     "conditional-exercises"
+    ],
+    "intro_el": "Πώς η νέα πληροφορία αλλάζει μια πιθανότητα, και γιατί ξεγελιόμαστε εύκολα.",
+    "intro_en": "How new information changes a probability, and why we are easily fooled."
+   },
+   {
+    "el": "Τυχαίες μεταβλητές",
+    "en": "Random variables",
+    "posts": [
+     "random-variables",
+     "probability-mass-function",
+     "cumulative-distribution-function",
+     "probability-density-function",
+     "expected-value",
+     "law-of-large-numbers",
+     "mode-median",
+     "variance",
+     "skewness-kurtosis",
+     "moment-generating-function",
+     "probability-generating-function",
+     "rv-exercises"
+    ],
+    "intro_el": "Από το πείραμα στους αριθμούς: κατανομή, μέση τιμή, διακύμανση.",
+    "intro_en": "From the experiment to numbers: distribution, mean, variance."
+   },
+   {
+    "el": "Δύο τυχαίες μεταβλητές και διακριτές κατανομές",
+    "en": "Two random variables and discrete distributions",
+    "posts": [
+     "joint-distributions",
+     "independent-random-variables",
+     "conditional-expectation",
+     "covariance",
+     "correlation-coefficient",
+     "joint-exercises",
+     "binomial-distribution",
+     "binomial-practice",
+     "hypergeometric-distribution",
+     "poisson-distribution",
+     "poisson-limit-sum",
+     "geometric-distribution",
+     "negative-binomial-distribution",
+     "discrete-distributions-summary"
+    ],
+    "intro_el": "Δύο μεταβλητές μαζί, και οι κατανομές που μετρούν επιτυχίες και γεγονότα.",
+    "intro_en": "Two variables together, and the distributions that count successes and events."
+   },
+   {
+    "el": "Ομοιόμορφη και εκθετική κατανομή",
+    "en": "Uniform and exponential distributions",
+    "posts": [
+     "uniform-distribution",
+     "exponential-distribution",
+     "memoryless-property",
+     "erlang-arrival-times",
+     "exponential-exercises"
+    ],
+    "intro_el": "Οι χρόνοι αναμονής και η έλλειψη μνήμης.",
+    "intro_en": "Waiting times and the memoryless property."
+   },
+   {
+    "el": "Κανονική και άλλες συνεχείς κατανομές",
+    "en": "The normal and other continuous distributions",
+    "posts": [
+     "normal-distribution",
+     "normal-computations",
+     "normal-approximation",
+     "gamma-distribution",
+     "beta-distribution",
+     "functions-of-random-variables",
+     "inverse-transform-sampling"
+    ],
+    "intro_el": "Η κανονική κατανομή, η γάμμα, η βήτα και πώς προσομοιώνουμε κάθε κατανομή.",
+    "intro_en": "The normal, gamma and beta distributions, and how to simulate any distribution."
+   },
+   {
+    "el": "Επανάληψη στις Πιθανότητες",
+    "en": "Probability review",
+    "posts": [
+     "review-problems-1",
+     "review-problems-2",
+     "review-problems-3"
+    ],
+    "intro_el": "Λυμένα θέματα σε όλη την ύλη των Πιθανοτήτων.",
+    "intro_en": "Worked problems on all of probability."
+   },
+   {
+    "el": "Περιγραφική στατιστική, δειγματοληψία και εκτίμηση",
+    "en": "Descriptive statistics, sampling and estimation",
+    "posts": [
+     "frequency-tables",
+     "arithmetic-harmonic-geometric-mean",
+     "quartiles-boxplot",
+     "sample-variance-skewness-kurtosis",
+     "descriptive-statistics-exercises",
+     "samples-and-statistics",
+     "chi-square-t-f-distributions",
+     "sampling-distribution-of-the-mean",
+     "markov-chebyshev-inequalities",
+     "weak-strong-law-of-large-numbers",
+     "central-limit-theorem",
+     "cauchy-heavy-tails",
+     "limit-theorems-inference",
+     "simulating-limit-theorems-r",
+     "limit-theorems-exercises",
+     "statistical-models-parameters",
+     "estimators-and-estimates",
+     "unbiased-estimators",
+     "consistency-efficiency-bias-variance",
+     "point-estimation-in-practice",
+     "method-of-moments",
+     "maximum-likelihood",
+     "maximum-likelihood-optim",
+     "confidence-intervals-meaning",
+     "confidence-interval-mean-z-or-t",
+     "confidence-intervals-variance-proportion",
+     "sample-size",
+     "estimation-exercises"
+    ],
+    "intro_el": "Από τα δεδομένα στις παραμέτρους: περιγραφή, νόμοι ορίων, εκτιμητές, διαστήματα εμπιστοσύνης.",
+    "intro_en": "From data to parameters: description, limit theorems, estimators, confidence intervals."
+   },
+   {
+    "el": "Έλεγχοι υποθέσεων",
+    "en": "Hypothesis testing",
+    "posts": [
+     "hypothesis-testing-logic",
+     "null-alternative-hypotheses",
+     "type-i-ii-errors-power",
+     "test-statistic-recipe",
+     "z-test-t-test-mean",
+     "proportion-z-tests",
+     "variance-tests-chi-square-f",
+     "two-sample-t-tests",
+     "p-value"
+    ],
+    "intro_el": "Πώς αποφασίζουμε με δεδομένα και πόσο συχνά κάνουμε λάθος.",
+    "intro_en": "How we decide with data and how often we are wrong."
+   },
+   {
+    "el": "Πολλαπλοί έλεγχοι, κανονικότητα, χ², μη παραμετρικοί έλεγχοι",
+    "en": "Multiple testing, normality, chi-square, nonparametric tests",
+    "posts": [
+     "p-hacking-multiple-testing",
+     "normality-tests-qq-plot",
+     "chi-square-goodness-of-fit-independence",
+     "nonparametric-tests-wilcoxon-mann-whitney",
+     "tests-and-confidence-intervals",
+     "one-way-anova",
+     "hypothesis-testing-exercises"
+    ],
+    "intro_el": "Τι κάνουμε όταν οι έλεγχοι είναι πολλοί ή οι υποθέσεις τους δεν ισχύουν.",
+    "intro_en": "What to do when there are many tests or their assumptions fail."
+   },
+   {
+    "el": "Συσχέτιση και παλινδρόμηση",
+    "en": "Correlation and regression",
+    "posts": [
+     "what-is-regression",
+     "sample-correlation-coefficient",
+     "correlation-regression-anscombe-quartet",
+     "least-squares-normal-equations",
+     "simple-linear-regression-r",
+     "r-squared-residuals",
+     "regression-inference-t-f-tests",
+     "linear-regression-matrix-form",
+     "multiple-regression-multicollinearity",
+     "partial-correlation",
+     "mediation-moderation",
+     "logistic-regression",
+     "polynomial-regression-overfitting",
+     "nonlinear-models-linearisation",
+     "nls-curve-fitting-r",
+     "regression-exercises"
+    ],
+    "intro_el": "Σχέσεις ανάμεσα σε μεταβλητές, από την ευθεία έως τις μη γραμμικές καμπύλες.",
+    "intro_en": "Relations between variables, from the straight line to nonlinear curves."
+   }
+  ]
+ },
+ {
+  "page": "stochastic-processes",
+  "anchor": "u",
+  "unit_el": "Ενότητα %d",
+  "unit_en": "Unit %d",
+  "title_el": "Στοχαστικές Διεργασίες",
+  "title_en": "Stochastic Processes",
+  "about_el": "Προπτυχιακό μάθημα επιλογής. Συστήματα που εξελίσσονται τυχαία στον χρόνο: αλυσίδες Markov, πληθυσμοί, αφίξεις και ουρές.",
+  "about_en": "An undergraduate elective. Systems that evolve randomly in time: Markov chains, populations, arrivals and queues.",
+  "before": [
+   "total-probability",
+   "conditional-expectation",
+   "probability-generating-function",
+   "poisson-distribution",
+   "exponential-distribution",
+   "memoryless-property"
+  ],
+  "units": [
+   {
+    "el": "Πρώτες έννοιες",
+    "en": "First concepts",
+    "intro_el": "Πολλές τυχαίες μεταβλητές μαζί, και μεταβλητές που εξελίσσονται στον χρόνο.",
+    "intro_en": "Many random variables together, and variables that evolve in time.",
+    "posts": [
+     "multivariate-normal-distribution",
+     "stochastic-processes-increments"
+    ]
+   },
+   {
+    "el": "Μαρκοβιανές αλυσίδες",
+    "en": "Markov chains",
+    "intro_el": "Το μέλλον εξαρτάται μόνο από το παρόν: πίνακες μετάβασης, κλάσεις, απορρόφηση, ισορροπία.",
+    "intro_en": "The future depends only on the present: transition matrices, classes, absorption, equilibrium.",
+    "posts": [
+     "markov-chains-transition-matrix",
+     "chapman-kolmogorov-equation",
+     "communicating-classes-markov-chains",
+     "recurrent-transient-periodic-states",
+     "absorbing-markov-chains",
+     "stationary-distribution-markov-chains",
+     "markov-chains-exercises"
+    ]
+   },
+   {
+    "el": "Διαδικασίες διακλάδωσης",
+    "en": "Branching processes",
+    "intro_el": "Πληθυσμοί που αναπαράγονται τυχαία: πόσο μεγαλώνουν και αν θα εξαφανιστούν.",
+    "intro_en": "Populations that reproduce at random: how they grow and whether they die out.",
+    "posts": [
+     "law-of-total-variance-random-sums",
+     "branching-processes-mean-variance",
+     "extinction-probability-branching",
+     "time-to-extinction-branching",
+     "branching-processes-exercises"
+    ]
+   },
+   {
+    "el": "Διαδικασία Poisson και συνεχής χρόνος",
+    "en": "The Poisson process and continuous time",
+    "intro_el": "Γεγονότα που συμβαίνουν οποιαδήποτε στιγμή.",
+    "intro_en": "Events that can happen at any moment.",
+    "posts": [
+     "poisson-process",
+     "merging-splitting-poisson-processes",
+     "continuous-time-markov-chains",
+     "stationary-distribution-continuous-time"
+    ]
+   },
+   {
+    "el": "Ουρές αναμονής",
+    "en": "Queues",
+    "intro_el": "Πόσοι περιμένουν και για πόση ώρα.",
+    "intro_en": "How many are waiting, and for how long.",
+    "posts": [
+     "mm1-queue-number-in-system",
+     "mm1-queue-waiting-times",
+     "poisson-queues-exercises"
+    ]
+   }
+  ]
+ },
+ {
+  "page": "time-series",
+  "anchor": "u",
+  "unit_el": "Ενότητα %d",
+  "unit_en": "Unit %d",
+  "title_el": "Στοχαστική Ανάλυση Χρονοσειρών",
+  "title_en": "Stochastic Time-Series Analysis",
+  "about_el": "Μεταπτυχιακό επίπεδο. Από τη στασιμότητα και τα ARIMA έως το φίλτρο Kalman και το MCMC.",
+  "about_en": "Graduate level. From stationarity and ARIMA to the Kalman filter and MCMC.",
+  "before": [
+   "covariance",
+   "correlation-coefficient",
+   "normal-distribution",
+   "maximum-likelihood",
+   "confidence-intervals-meaning",
+   "hypothesis-testing-logic",
+   "simple-linear-regression-r",
+   "multivariate-normal-distribution"
+  ],
+  "units": [
+   {
+    "el": "Βασικές έννοιες",
+    "en": "Basic concepts",
+    "intro_el": "Τι κάνει μια σειρά στάσιμη και πώς μετράμε τη μνήμη της.",
+    "intro_en": "What makes a series stationary and how we measure its memory.",
+    "posts": [
+     "time-series-stationarity-autocorrelation",
+     "white-noise-random-walk"
+    ]
+   },
+   {
+    "el": "Μοντέλα AR, MA και ARIMA",
+    "en": "AR, MA and ARIMA models",
+    "intro_el": "Τα κλασικά μοντέλα: το σήμερα από το χθες και από τα παλιά σφάλματα.",
+    "intro_en": "The classical models: today from yesterday and from past errors.",
+    "posts": [
+     "autoregressive-models-ar",
+     "moving-average-models-ma",
+     "arma-arima-models"
+    ]
+   },
+   {
+    "el": "Εκτίμηση και προβλέψεις",
+    "en": "Estimation and forecasting",
+    "intro_el": "Από τα δεδομένα στις παραμέτρους και από εκεί στο μέλλον.",
+    "intro_en": "From data to parameters, and from there to the future.",
+    "posts": [
+     "time-series-least-squares",
+     "time-series-maximum-likelihood",
+     "time-series-forecasting-intervals"
+    ]
+   },
+   {
+    "el": "Επιλογή και έλεγχος μοντέλου",
+    "en": "Model choice and checking",
+    "intro_el": "Ποιο μοντέλο ταιριάζει, πώς το ελέγχουμε, και μια πλήρης ανάλυση.",
+    "intro_en": "Which model fits, how to check it, and a complete analysis.",
+    "posts": [
+     "time-series-model-identification",
+     "time-series-residual-diagnostics",
+     "time-series-case-study-r",
+     "arima-exercises"
+    ]
+   },
+   {
+    "el": "Μοντέλα χώρου-κατάστασης",
+    "en": "State-space models",
+    "intro_el": "Μια κρυφή κατάσταση πίσω από τις μετρήσεις.",
+    "intro_en": "A hidden state behind the measurements.",
+    "posts": [
+     "state-space-models",
+     "arma-state-space-form",
+     "local-level-linear-trend-models",
+     "prediction-error-decomposition"
+    ]
+   },
+   {
+    "el": "Το φίλτρο Kalman",
+    "en": "The Kalman filter",
+    "intro_el": "Πρόβλεψη, σύγκριση, διόρθωση: από τη διαίσθηση έως τον κώδικα.",
+    "intro_en": "Predict, compare, correct: from the intuition to the code.",
+    "posts": [
+     "kalman-filter-intuition",
+     "kalman-filter-recursions",
+     "kalman-filter-prediction-step",
+     "kalman-filter-update-gain",
+     "kalman-filter-from-scratch-r",
+     "kalman-filter-applications"
+    ]
+   },
+   {
+    "el": "Εξομάλυνση και προβλέψεις με το φίλτρο Kalman",
+    "en": "Smoothing and forecasting with the Kalman filter",
+    "intro_el": "Πώς ξεκινά, πού καταλήγει και τι λέει για το παρελθόν και το μέλλον.",
+    "intro_en": "How it starts, where it settles, and what it says about the past and the future.",
+    "posts": [
+     "kalman-filter-steady-state",
+     "diffuse-initialisation",
+     "kalman-smoothing",
+     "forecasting-local-level",
+     "forecasting-local-linear-trend",
+     "state-space-exercises"
+    ]
+   },
+   {
+    "el": "Πέρα από τα γραμμικά μοντέλα",
+    "en": "Beyond linear models",
+    "intro_el": "Όταν ο θόρυβος δεν είναι κανονικός ή οι εξισώσεις δεν είναι γραμμικές.",
+    "intro_en": "When the noise is not normal or the equations are not linear.",
+    "posts": [
+     "non-gaussian-state-space-models",
+     "extended-unscented-kalman-filter",
+     "particle-filters"
+    ]
+   },
+   {
+    "el": "Μπεϋζιανή ανάλυση και MCMC",
+    "en": "Bayesian analysis and MCMC",
+    "intro_el": "Κατανομές και για τις παραμέτρους, και πώς παίρνουμε δείγμα από αυτές.",
+    "intro_en": "Distributions for the parameters too, and how to sample from them.",
+    "posts": [
+     "bayesian-statistics-prior-posterior",
+     "bayesian-time-series-models",
+     "markov-chains-for-mcmc",
+     "metropolis-hastings",
+     "gibbs-sampler",
+     "mcmc-convergence-diagnostics",
+     "ffbs-state-space-mcmc"
+    ]
+   }
+  ]
+ }
+]

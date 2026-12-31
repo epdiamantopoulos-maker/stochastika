@@ -64,13 +64,13 @@ $$P_{t|t} = (I - K_t F)\, P_{t|t-1}$$
 
 $$E(M \mid x) = E(M) + \frac{C}{V}\,(x - E(X))$$
 
-$$Var(M \mid x) = Var(M) - \frac{C^2}{V}$$
+$$\operatorname{Var}(M \mid x) = \operatorname{Var}(M) - \frac{C^2}{V}$$
 
-όπου $C = Cov(M, X)$ και $V = Var(X)$.
+όπου $C = \operatorname{Cov}(M, X)$ και $V = \operatorname{Var}(X)$.
 
 Βάζουμε στη θέση του $M$ την κατάσταση $\alpha_t$ και του $X$ την παρατήρηση $X_t$, με δεδομένο ήδη το παρελθόν $x_1, \ldots, x_{t-1}$. Τότε:
 
-- $E(X_t) = F\hat\alpha_{t|t-1}$ και $Var(X_t) = S_t$,
+- $E(X_t) = F\hat\alpha_{t|t-1}$ και $\operatorname{Var}(X_t) = S_t$,
 - $Cov(\alpha_t, X_t) = P_{t|t-1}F'$, επειδή το $\varepsilon_t$ είναι ανεξάρτητο από την $\alpha_t$.
 
 Το πηλίκο $C/V$ είναι ακριβώς το $K_t$. Το κέρδος Kalman είναι λοιπόν ένας **συντελεστής παλινδρόμησης**: πόσο αλλάζει η εκτίμηση της κατάστασης για κάθε μονάδα έκπληξης στην παρατήρηση.
