@@ -1436,6 +1436,19 @@ thumbs[["kalman-filter-from-scratch-r"]] <- function() {
   x <- as.numeric(Nile)[1:70]; g <- 26:48; m <- 0; P <- 1e7; e <- s <- numeric(70); for (t in 1:70) { P <- P + 1469; if (!(t %in% g)) { K <- P / (P + 15099); m <- m + K * (x[t] - m); P <- (1 - K) * P }; e[t] <- m; s[t] <- 1.96 * sqrt(P) }
   blank(c(1, 70), c(420, 1400)); polygon(c(1:70, 70:1), c(e - s, rev(e + s)), border = NA, col = a(col["orange"], 0.35)); points((1:70)[-g], x[-g], pch = 19, cex = 2.4, col = col["blue"]); lines(1:70, e, lwd = 11, col = col["orange"])
 }
+thumbs[["kalman-filter-applications"]] <- function() {
+  set.seed(5); u <- seq(0, 2 * pi, length.out = 60); x <- 3 * sin(u); y <- 1.6 * sin(2 * u); blank(c(-3.6, 3.6), c(-2.4, 2.4)); lines(x, y, lwd = 26, col = grey(0.86))
+  points(x + rnorm(60, 0, 0.28), y + rnorm(60, 0, 0.28), pch = 19, cex = 2.3, col = a(col["blue"], 0.75)); lines(x + 0.07 * sin(9 * u), y + 0.07 * cos(7 * u), lwd = 9, col = col["orange"])
+}
+thumbs[["kalman-filter-steady-state"]] <- function() {
+  blank(c(-0.2, 12), c(-1, 46)); k <- col[c("blue", "green", "red", "orange")]; s <- c(44, 24, 0, 34)
+  for (i in 1:4) { p <- s[i]; o <- p; for (t in 1:12) { p <- p * 14 / (p + 14) + 3; o <- c(o, p) }; lines(0:12, o, lwd = 10, col = k[i]); points(0, s[i], pch = 19, cex = 4.5, col = k[i]) }
+  h <- (3 + sqrt(9 + 4 * 3 * 14)) / 2; segments(0, h, 12, h, lwd = 6, lty = 2, col = ink)
+}
+thumbs[["diffuse-initialisation"]] <- function() {
+  u <- seq(-6, 6, 0.05); blank(c(-6, 6), c(-0.02, 1.02)); s <- c(3.8, 1.6, 0.7); k <- col[c("blue", "green", "orange")]; h <- c(0.2, 0.48, 1); m <- c(0, 0.7, 1.4)
+  for (i in 1:3) { d <- h[i] * exp(-(u - m[i])^2 / (2 * s[i]^2)); polygon(c(-6, u, 6), c(0, d, 0), border = NA, col = a(k[i], 0.25)); lines(u, d, lwd = 11, col = k[i]) }; segments(-6, 0, 6, 0, lwd = 6, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

@@ -1,0 +1,251 @@
+---
+title: "Steady state of state-space models"
+description: "Why the Kalman gain converges to a constant, how to find it, the Riccati equation, the link with exponential smoothing and ARIMA(0,1,1), and when there is no convergence."
+date: 2027-10-06
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [steady state, Riccati equation, Kalman gain, exponential smoothing, ARIMA, convergence, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Something odd kept happening in the previous examples. The Kalman gain changed for a few steps and then hardly moved, however much data followed. The filter went on learning, but its uncertainty did not shrink any further. This balance is called the **steady state**. Where is it, and do we always get there?
+
+## A balance between two forces
+
+In the [local level model](../local-level-linear-trend-models/index.qmd) every prediction adds uncertainty $\sigma_\eta^2$ and every measurement removes some. If we are very uncertain, the measurement removes a lot. If we are already confident, it removes little. Somewhere in between, gain and loss cancel out.
+
+From one prediction to the next the variance follows the recursion
+
+$$P_{t+1|t} = \frac{P_{t|t-1}\,\sigma_\varepsilon^2}{P_{t|t-1} + \sigma_\varepsilon^2} + \sigma_\eta^2.$$
+
+In equilibrium the two $P$ are equal to the same value $\bar P$. After some algebra a quadratic remains:
+
+$$\bar P^2 - \sigma_\eta^2 \bar P - \sigma_\eta^2\sigma_\varepsilon^2 = 0,$$
+
+with one positive solution,
+
+$$\bar P = \frac{\sigma_\eta^2 + \sqrt{\sigma_\eta^4 + 4\sigma_\eta^2\sigma_\varepsilon^2}}{2}$$
+
+$$\bar K = \frac{\bar P}{\bar P + \sigma_\varepsilon^2}.$$
+
+The gain $\bar K$ depends only on the ratio $\sigma_\eta^2/\sigma_\varepsilon^2$: how much we listen to the measurements is determined by the proportion of signal to noise.
+
+::: {.ix-panel}
+::: {.ix-title}
+All roads lead to the same point
+:::
+
+```{ojs}
+//| echo: false
+viewof se169 = Inputs.range([0.5, 6], {value: 3, step: 0.1, label: "Measurement error σ_ε"})
+viewof sh169 = Inputs.range([0, 4], {value: 1, step: 0.1, label: "Level disturbance σ_η"})
+viewof P0169 = Inputs.range([0, 60], {value: 40, step: 1, label: "Initial variance P"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", e2 = se169 ** 2, h2 = sh169 ** 2, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec), n = 25;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // αναδρομή της διακύμανσης πρόβλεψης P(t+1|t)
+  const run = p => { const o = [p]; for (let i = 0; i < n; i++) { p = p * e2 / (p + e2) + h2; o.push(p); } return o; };
+  const Pb = (h2 + Math.sqrt(h2 * h2 + 4 * h2 * e2)) / 2, K = Pb / (Pb + e2), A = [0, 5, 15, 30, 60].map(run), B = run(P0169), H = 220, g = svg(H), T = tx(g), X = d3.scaleLinear([0, n], [46, W - 14]), Y = d3.scaleLinear([0, 60], [H - 42, 12]);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); [0, 20, 40, 60].forEach(t => { T(41, Y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [0, 5, 10, 15, 20, 25].forEach(t => T(X(t), H - 24, t)); T((W + 32) / 2, H - 5, "step");
+  const ln = d3.line((_, i) => X(i), v => Y(v)); A.forEach(o => g.append("path").attr("d", ln(o)).attr("fill", "none").attr("stroke", "#9ecae1").attr("stroke-width", 1.8)); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(Pb)).attr("y2", Y(Pb)).attr("stroke", "#59a14f").attr("stroke-width", 2).attr("stroke-dasharray", "7 4"); g.append("path").attr("d", ln(B)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.8); g.selectAll(null).data(B).join("circle").attr("cx", (_, i) => X(i)).attr("cy", v => Y(v)).attr("r", 3).attr("fill", "#f28e2b");
+  const w = d3.range(16).map(j => h2 > 0 ? K * (1 - K) ** j : 1 / n), H2 = 160, g2 = svg(H2), T2 = tx(g2), X2 = d3.scaleBand(d3.range(16), [46, W - 14]).padding(0.25), Y2 = d3.scaleLinear([0, Math.max(0.1, d3.max(w))], [H2 - 44, 10]).nice(3); Y2.ticks(3).forEach(t => { T2(41, Y2(t) + 5, t, "end"); g2.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y2(t)).attr("y2", Y2(t)).attr("stroke", "#eee"); });
+  if (h2 > 0) w.forEach((v, j) => g2.append("rect").attr("x", X2(j)).attr("y", Y2(v)).attr("width", X2.bandwidth()).attr("height", Y2(0) - Y2(v)).attr("fill", "#4e79a7")); [0, 3, 6, 9, 12, 15].forEach(j => T2(X2(j) + X2.bandwidth() / 2, H2 - 26, j)); T2((W + 32) / 2, H2 - 6, "steps back j");
+  const st = h2 > 0 ? B.findIndex((_, i) => B.slice(i).every(v => Math.abs(v / Pb - 1) < 0.01)) : -1, tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Equilibrium P</td><td>${f(Pb)}</td></tr><tr><td>Gain K</td><td><b>${f(K)}</b></td></tr><tr><td>Steps until within 1%</td><td>${st < 0 ? "> 25" : st}</td></tr><tr><td>θ = K − 1</td><td>${f(K - 1)}</td></tr>`;
+  return html`<div><div class="ix-note">Prediction variance from various starts, and equilibrium (green)</div>${g.node()}${tab}<div class="ix-note">${h2 > 0 ? "Weights of older observations in the estimate" : "With σ_η = 0 the gain tends to 0 and all observations get equal weight."}</div>${h2 > 0 ? g2.node() : ""}</div>`;
+}
+```
+:::
+
+The light blue lines start from different initial variances and all end at the same value. Increase $\sigma_\eta$: the equilibrium rises and convergence is faster. Reduce it towards 0: convergence is slow. At 0 there is no longer an equilibrium with a positive gain.
+
+## The Nile gets there quickly
+
+```{r}
+#| label: nile-gain
+s2e <- 15099; s2h <- 1469
+P <- 1e7; K <- numeric(100)
+for (t in 1:100) {
+  P <- P + s2h
+  K[t] <- P / (P + s2e)
+  P <- (1 - K[t]) * P
+}
+round(K[c(1, 2, 3, 5, 10, 20, 100)], 3)
+# the formula
+P_bar <- (s2h + sqrt(s2h^2 + 4 * s2h * s2e)) / 2
+K_bar <- P_bar / (P_bar + s2e)
+ma <- unname(coef(arima(Nile, order = c(0, 1, 1))))
+round(c(P_bar = P_bar, K_bar = K_bar,
+        theta = K_bar - 1, arima = ma), 3)
+```
+
+The first value of $K$ is almost 1, since we knew nothing. Within 10 years it has already reached 0.268. Every step multiplies the distance from equilibrium by about $(1-\bar K)^2 \approx 0.54$, so it is almost halved.
+
+So we do not need to compute $P$ and $K$ forever. After a few steps we use the constant $\bar K$, and the filter becomes a single operation per measurement.
+
+## Three faces of the same rule
+
+With a constant gain the update is
+
+$$\hat\mu_{t|t} = \bar K x_t + (1 - \bar K)\,\hat\mu_{t-1|t-1}.$$
+
+**Exponential smoothing.** Unrolling the recursion, the estimate is a weighted average of all the values. The weight of the value $j$ steps ago is $\bar K(1-\bar K)^j$ and dies out geometrically. This is the old, empirical method of simple exponential smoothing, and now we know for which model it is optimal.
+
+**ARIMA(0,1,1).** The same forecasting rule also comes from an [ARIMA(0,1,1)](../local-level-linear-trend-models/index.qmd) with
+
+$$\theta = \bar K - 1.$$
+
+We see it in the code: $0.267 - 1 = -0.733$, exactly what `arima()` estimated. In steady state the filter's error $v_t$ is the white noise $w_t$ of the ARIMA model.
+
+## The general case
+
+With matrices the equilibrium satisfies the **algebraic Riccati equation**
+
+$$\bar P = G\left(\bar P - \bar P F' S^{-1} F \bar P\right)G' + Q,$$
+
+where $S = F\bar P F' + \sigma_\varepsilon^2$. A closed formula rarely exists, but we do not need one: we repeat the recursion until it stops changing. For the local linear trend:
+
+```{r}
+#| label: riccati
+G <- rbind(c(1, 1), c(0, 1)); F <- matrix(c(1, 0), 1)
+Q <- diag(c(0.5, 0.1)); s2e <- 4
+steady <- function(P, tol = 1e-10) {
+  for (i in 1:1000) {
+    K <- P %*% t(F) / c(F %*% P %*% t(F) + s2e)
+    new <- G %*% (P - K %*% F %*% P) %*% t(G) + Q
+    if (max(abs(new - P)) < tol) break
+    P <- new
+  }
+  list(P = new, K = c(K), steps = i)
+}
+# large initial uncertainty
+one <- steady(diag(1000, 2))
+# no uncertainty
+two <- steady(matrix(0, 2, 2))
+max(abs(one$P - two$P))
+round(one$K, 3)
+# how fast initial errors die out
+L <- G %*% (diag(2) - one$K %*% F)
+round(Mod(eigen(L)$values), 3)
+```
+
+The same result from two extreme starting points. The eigenvalues of the matrix $G(I - \bar K F)$ have modulus below 1, so any error in the initial values is forgotten geometrically.
+
+## When there is no steady state
+
+- **No disturbance** ($\sigma_\eta = 0$). The level never changes, so every measurement helps and the gain is about $1/t$. The variance $P$ tends to 0: the filter simply computes the sample mean.
+- **A state that does not show.** If a non-stationary state does not affect the measurements at all, its uncertainty grows without bound.
+- **A changing model.** With missing values, or with an $F_t$ that depends on time, as in [time-varying regression](../kalman-filter-applications/index.qmd), the balance is constantly disturbed.
+
+A word of caution about terms: steady state does **not** mean a stationary series. In our model the Nile is non-stationary. What settles down is our uncertainty.
+
+## Summary
+
+- The prediction variance converges to $\bar P$, where prediction and measurement balance.
+- In steady state the gain is constant and the filter becomes exponential smoothing.
+- For the local level model $\theta = \bar K - 1$, the link with the ARIMA(0,1,1).
+- The initial values are forgotten, as long as the state changes and shows up in the measurements.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz169 = [
+  {q: 'We double both variances. The steady-state gain:', opts: ['stays the same', 'doubles', 'is halved'], ans: 0, why: 'It depends only on the ratio of the variances.'},
+  {q: 'With K = 0.9 exponential smoothing:', opts: ['forgets the past quickly', 'gives equal weights to all values', 'ignores the last value'], ans: 0, why: 'The weight falls to one tenth with every step back.'},
+  {q: 'The level never changes (ση = 0). After 50 measurements with a diffuse start, K is:', opts: ['1/50', '1/2', '1'], ans: 0, why: 'The filter computes the sample mean.'},
+  {q: 'What settles down in steady state?', opts: ['the variance of the estimate', 'the estimate itself', 'the series of observations'], ans: 0, why: 'The estimate keeps following the data.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz169.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz169.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check169 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: a local level model with $\sigma_\varepsilon^2 = 12$ and $\sigma_\eta^2 = 2$.
+
+**2.** Find $\bar P$.
+
+```{ojs}
+//| echo: false
+check169(6)
+```
+
+**3.** Find the gain $\bar K$ (fraction or decimal).
+
+```{ojs}
+//| echo: false
+check169(1/3)
+```
+
+**4.** What weight does the observation 1 step ago ($j = 1$) have in the present estimate?
+
+```{ojs}
+//| echo: false
+check169(2/9)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\bar P = \frac{2 + \sqrt{4 + 96}}{2} = 6$.
+3. $\bar K = 6/18 = 1/3$.
+4. $\bar K(1-\bar K) = \frac13 \cdot \frac23 = \frac29 \approx 0.222$.
+:::
+
+---
+
+**Next article:** *Choosing initial values: diffuse initialisation.*

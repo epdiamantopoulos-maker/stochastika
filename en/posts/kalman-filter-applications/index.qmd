@@ -1,0 +1,250 @@
+---
+title: "Kalman filter applications: from navigation to econometrics"
+description: "Where the Kalman filter is used: motion tracking, sensor fusion and regression with time-varying coefficients, with a stock-market beta example in R."
+date: 2027-10-04
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter applications, navigation, Apollo, sensor fusion, time-varying regression, stock beta, EuStockMarkets]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Shortly after the filter was published, engineers at NASA's Ames Research Center tried it in [studies for the navigation of Apollo](https://ntrs.nasa.gov/citations/19860003843) around the Moon. Today the same scheme tracks mobile phones, aircraft and inflation. How can one algorithm fit such different problems?
+
+## Same mathematics, other names
+
+Every application answers the same two questions: what is the hidden **state**, and what do we **measure** of it?
+
+| Field | Hidden state | Measurement |
+|---|---|---|
+| Navigation | position and speed | GPS, radar |
+| Robotics | position and angle | camera, wheels |
+| Economics | trend and cycle of GDP | published GDP |
+| Finance | beta of a stock | returns |
+| Hydrology | true water level | gauge |
+
+Once we write down the matrices $F, G, R$ and the variances, the [same code](../kalman-filter-from-scratch-r/index.qmd) works everywhere. We will look at three typical uses.
+
+## 1. Tracking motion
+
+An object moves in the plane and the GPS gives its position with an error. On each axis we take the state (position, speed) and tell the filter that the speed changes a little, by [random accelerations](../kalman-filter-prediction-step/index.qmd) with standard deviation $\sigma_\eta$. The filter does **not** know the shape of the route.
+
+::: {.ix-panel}
+::: {.ix-title}
+Follow the route
+:::
+
+```{ojs}
+//| echo: false
+viewof pt168 = Inputs.radio(new Map([["Closed route", "loop"], ["Zigzag", "zig"], ["Straight line", "line"]]), {value: "loop", label: "Route"})
+viewof se168 = Inputs.range([0.5, 8], {value: 4, step: 0.5, label: "GPS error σ_ε (m)"})
+viewof sa168 = Inputs.range([0, 2], {value: 0.5, step: 0.02, label: "Random acceleration σ_η"})
+viewof tn168 = Inputs.toggle({label: "Tunnel (no signal)", value: false})
+viewof ag168 = Inputs.button("New measurements")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = 60, e2 = se168 ** 2, q = sa168 ** 2, pt = pt168, f = (v, d = 1) => v.toFixed(d).replace(".", dec); let s = 61 + 7919 * ag168;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  const C = d3.range(n).map(t => pt === "loop" ? [50 + 38 * Math.sin(2 * Math.PI * t / 59), 29 - 25 * Math.cos(2 * Math.PI * t / 59)] : pt === "zig" ? [6 + 1.5 * t, 12 + 36 * Math.abs(((t / 15) % 2) - 1)] : [6 + 1.5 * t, 12 + 0.6 * t]), X0 = C.map(c => [c[0] + se168 * Z(), c[1] + se168 * Z()]), gap = t => tn168 && t >= 37 && t < 44;
+  // ίδιο φίλτρο (θέση, ταχύτητα) σε κάθε άξονα
+  const axis = j => { let m = X0[0][j], v = 0, a = e2, c = 0, d = 9; const o = [m]; for (let t = 1; t < n; t++) { m += v; a += 2 * c + d + q / 4; c += d + q / 2; d += q; if (!gap(t)) { const S = a + e2, k1 = a / S, k2 = c / S, r = X0[t][j] - m; m += k1 * r; v += k2 * r; d -= k2 * c; c *= 1 - k1; a *= 1 - k1; } o.push(m); } return o; };
+  const ex = axis(0), ey = axis(1), E = C.map((_, t) => [ex[t], ey[t]]), rm = (A, w) => Math.sqrt(d3.mean(C.map((c, t) => w(t) ? (A[t][0] - c[0]) ** 2 + (A[t][1] - c[1]) ** 2 : null).filter(u => u !== null)));
+  const H = 300, g = svg(H), x = d3.scaleLinear([-8, 108], [8, W - 8]), y = d3.scaleLinear([-8, 66], [H - 8, 8]), ln = d3.line(d => x(d[0]), d => y(d[1])); g.append("rect").attr("x", 1).attr("y", 1).attr("width", W - 2).attr("height", H - 2).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  g.append("path").attr("d", ln(C)).attr("fill", "none").attr("stroke", "#b8c1cb").attr("stroke-width", 7).attr("stroke-linecap", "round"); g.selectAll(null).data(X0.filter((_, t) => !gap(t))).join("circle").attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 3.2).attr("fill", "#4e79a7").attr("opacity", 0.75); g.append("path").attr("d", ln(E)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.8);
+  if (tn168) g.append("path").attr("d", ln(E.slice(36, 45))).attr("fill", "none").attr("stroke", "#e15759").attr("stroke-width", 3.4);
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Typical GPS error</td><td>${f(rm(X0, t => !gap(t)))} m</td></tr><tr><td>Typical filter error</td><td><b>${f(rm(E, t => !gap(t)))} m</b></td></tr>` + (tn168 ? `<tr><td>Filter inside the tunnel</td><td>${f(rm(E, gap))} m</td></tr>` : "");
+  return html`<div><div class="ix-note">True route (grey), measurements (blue), filter (orange)${tn168 ? ", no signal (red)" : ""}</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+First try $\sigma_\eta$ on the closed route. With a value near 0 the filter expects a straight line and runs wide in the turns. With the value 2 it chases every measurement. The good setting is somewhere in between, and it is different for the straight line. Then switch on the "tunnel": while the signal is missing, the filter goes straight on with the last speed (red line), and at the exit it is corrected.
+
+In reality the measurements of a radar (distance and angle) are not linear functions of the position. Variants are then used, such as the **extended Kalman filter**, which linearise the model at every step. Such a form was needed for Apollo as well.
+
+## 2. Sensor fusion
+
+A phone has a GPS, an accelerometer, a compass and a barometer. If two instruments measure at the same moment with independent errors, we simply perform **two updates** in a row.
+
+Take a prediction with variance $P = 6$ and two measurements with variances 3 and 2. The precisions add up:
+
+$$\frac{1}{P_{\text{new}}} = \frac16 + \frac13 + \frac12 = 1.$$
+
+The final variance is 1, smaller even than that of the better instrument. The order of the updates does not matter, and if one instrument falls silent, we simply skip its update.
+
+## 3. Coefficients that change over time
+
+In economics the hidden state is often not a position but a **relationship**. The "beta" of an investment measures how much it moves when the market moves. Simple [linear regression](../simple-linear-regression-r/index.qmd) treats it as constant. But what if it changes? We write
+
+$$Y_t = \beta_t x_t + \varepsilon_t, \qquad \beta_t = \beta_{t-1} + \eta_t.$$
+
+This is a state-space model with state $\beta_t$ and $F_t = x_t$: the "matrix" $F$ changes at every time point, and the filter has no problem with that. We apply it to the German index DAX in relation to the British FTSE, with five-day returns from the data set `EuStockMarkets`.
+
+```{r}
+#| label: beta-filter
+# one value every 5 trading days
+prices <- EuStockMarkets[seq(1, 1860, by = 5), ]
+r <- 100 * diff(log(prices))
+y <- r[, "DAX"]; x <- r[, "FTSE"]
+tv_beta <- function(p) {
+  s2e <- exp(p[1]); s2h <- exp(p[2])
+  m <- 0; P <- 1e4; loglik <- 0
+  est <- se <- numeric(length(y))
+  for (t in seq_along(y)) {
+    P <- P + s2h
+    v <- y[t] - x[t] * m           # F = x[t]
+    S <- x[t]^2 * P + s2e
+    K <- P * x[t] / S
+    if (t > 1)
+      loglik <- loglik + dnorm(v, 0, sqrt(S), log = TRUE)
+    m <- m + K * v
+    P <- (1 - K * x[t]) * P
+    est[t] <- m; se[t] <- sqrt(P)
+  }
+  list(loglik = loglik, est = est, se = se)
+}
+opt <- optim(c(0, -5), function(p) -tv_beta(p)$loglik)
+round(exp(opt$par / 2), 3)
+```
+
+The second value is $\hat\sigma_\eta$: the beta changes little at each step, but the small changes add up.
+
+```{r}
+#| label: beta-plot
+#| fig-width: 7
+#| fig-height: 4
+fit <- tv_beta(opt$par)
+year <- time(EuStockMarkets)[seq(6, 1860, by = 5)]
+keep <- 15:length(y)
+plot(year[keep], fit$est[keep], type = "l", lwd = 2,
+     col = "#f28e2b", ylim = c(0, 1.5),
+     xlab = "", ylab = "")
+for (s in c(-1.96, 1.96))
+  lines(year[keep], (fit$est + s * fit$se)[keep], lty = 2,
+        col = "#f28e2b")
+abline(h = coef(lm(y ~ 0 + x)), lwd = 2, col = "#4e79a7")
+legend("bottomright", c("time-varying beta",
+       "constant beta"),
+       lwd = 2, col = c("#f28e2b", "#4e79a7"), bty = "n")
+```
+
+The regression gives a single number, about 0.77. The filter shows that the link between the two markets was looser in 1992–1993, with a beta near 0.5, and became stronger by 1998. Notice the band as well. At the start it is huge, since the filter has not seen much data yet. It stays wide later too, so the small wiggles of the line are not worth interpreting.
+
+The same trick makes ordinary regression recursive. If $\sigma_\eta = 0$, after the last observation the filter gives exactly the least-squares estimate without an intercept (with a very large initial $P$), updating it with every new point.
+
+## When not to use it
+
+- When the relationship between state and measurement is **strongly non-linear**.
+- When the measurements contain **outliers**. A wrong measurement pulls the estimate just as much as a correct one. In practice we first check whether $|v_t|/\sqrt{S_t}$ is unreasonably large.
+- When the state takes **discrete values**, such as "recession or growth". Hidden Markov models are the right tool there.
+
+## Summary
+
+- An application of the filter starts from two questions: what is the state, and what do we measure.
+- In navigation the filter also estimates the speed, which is why it copes with loss of signal.
+- Several instruments are combined by successive updates, and their precisions add up.
+- With $F_t = x_t$ we obtain a regression whose coefficients change over time.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz168 = [
+  {q: 'We want a regression with a changing coefficient. What is the hidden state?', opts: ['the coefficient', 'the dependent variable', 'the regression error'], ans: 0, why: 'The explanatory variable plays the role of F.'},
+  {q: 'In turns the filter lags behind. What do we change?', opts: ['we increase ση', 'we decrease ση', 'we increase σε'], ans: 0, why: 'The model must allow larger changes of speed.'},
+  {q: 'Two independent instruments measure at the same moment. What do we do?', opts: ['two updates in a row', 'keep only the more accurate one', 'take the simple average'], ans: 0, why: 'Each instrument contributes according to its precision.'},
+  {q: 'A measurement is 12 standard deviations away from the prediction. The most sensible thing is:', opts: ['to check it before the update', 'to restart the filter from the beginning', 'to accept it like any other'], ans: 0, why: 'The filter does not recognise outliers by itself.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz168.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz168.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check168 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The prediction has variance 4. Two independent instruments measure with variances 4 and 2. What is the final variance?
+
+```{ojs}
+//| echo: false
+check168(1)
+```
+
+**3.** In the model $Y_t = \beta_t x_t + \varepsilon_t$ we have $P_{t|t-1} = 0.5$, $x_t = 2$ and $\sigma_\varepsilon^2 = 2$. What is the gain $K_t$?
+
+```{ojs}
+//| echo: false
+check168(0.25)
+```
+
+**4.** The prediction of the coefficient was 1 and we observe $y_t = 4$. What is the new estimate of $\beta_t$?
+
+```{ojs}
+//| echo: false
+check168(1.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\frac14 + \frac14 + \frac12 = 1$, so the variance is 1.
+3. $S_t = 2^2 \cdot 0.5 + 2 = 4$ and $K_t = 0.5 \cdot 2/4 = 0.25$.
+4. $v_t = 4 - 2 \cdot 1 = 2$, so $1 + 0.25 \cdot 2 = 1.5$.
+:::
+
+---
+
+**Next article:** *Steady state of state-space models.*
