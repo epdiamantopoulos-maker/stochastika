@@ -1486,6 +1486,19 @@ thumbs[["bayesian-time-series-models"]] <- function() {
   set.seed(6); x <- cumsum(rnorm(26, 0, 0.5)) + rnorm(26, 0, 0.7); h <- 0:16; blank(c(1, 42.5), c(min(x) - 4.6, max(x) + 4.6)); m <- mean(tail(x, 4))
   for (i in 1:22) { q <- c(0, abs(rnorm(1, 0, 0.75)))[2]; lines(26 + h, m + c(0, cumsum(rnorm(16, 0, q))), lwd = 4, col = a(col["orange"], 0.45)) }; lines(1:26, x, lwd = 11, col = col["blue"]); points(26, x[26], pch = 19, cex = 4, col = col["blue"])
 }
+thumbs[["markov-chains-for-mcmc"]] <- function() {
+  w <- c(1, 2, 4, 6, 3, 2, 5, 3); blank(c(0.3, 8.7), c(-1.6, 6.6)); rect(1:8 - 0.38, 0, 1:8 + 0.38, w, col = a(col["blue"], 0.75), border = NA)
+  set.seed(4); p <- c(1, 2, 3, 4, 4, 5, 6, 7, 7, 8); y <- -1.2 + 0.0 * p; for (i in 1:7) { u <- seq(0, pi, length.out = 30); lines(i + 0.5 - 0.5 * cos(u), w[i] + (w[i + 1] - w[i]) * (1 - cos(u)) / 2 + 0.75 * sin(u), lwd = 7, col = col["orange"]) }
+  points(1:8, w, pch = 19, cex = 4, col = col["orange"]); segments(0.4, 0, 8.6, 0, lwd = 6, col = ink)
+}
+thumbs[["metropolis-hastings"]] <- function() {
+  u <- seq(-4, 6, 0.02); d <- function(t) 0.6 * exp(-(t + 0.8)^2 / 1.6) + 0.95 * exp(-(t - 2.6)^2 / 1.1); blank(c(-4, 6), c(-0.12, 1.2)); polygon(c(-4, u, 6), c(0, d(u), 0), border = NA, col = a(col["blue"], 0.25)); lines(u, d(u), lwd = 11, col = col["blue"])
+  p <- c(-2.6, -1.6, -0.7, 0.1, 1.2, 2.1, 2.7); points(p, d(p), pch = 19, cex = 4.2, col = col["orange"]); arrows(2.7, d(2.7), 4.2, d(4.2), lwd = 8, col = col["red"], length = 0.3, lty = 1); points(4.35, d(4.35), pch = 4, cex = 4.5, lwd = 11, col = col["red"])
+}
+thumbs[["gibbs-sampler"]] <- function() {
+  set.seed(12); r <- 0.8; k <- sqrt(1 - r^2); an <- seq(0, 2 * pi, 0.02); blank(c(-5.2, 5.2), c(-3.1, 3.1)); for (q in c(2.45, 1.4)) polygon(q * cos(an) * 1.5, q * (r * cos(an) + k * sin(an)), border = col["blue"], lwd = 7, col = a(col["blue"], 0.14))
+  x <- -2.4; y <- 2.6; P <- c(x, y); for (i in 1:9) { x <- r * y + k * rnorm(1); P <- rbind(P, c(x, y)); y <- r * x + k * rnorm(1); P <- rbind(P, c(x, y)) }; lines(P[, 1] * 1.5, P[, 2], lwd = 7, col = col["orange"]); points(P[, 1] * 1.5, P[, 2], pch = 19, cex = 2.4, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

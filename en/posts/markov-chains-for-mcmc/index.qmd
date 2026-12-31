@@ -1,0 +1,240 @@
+---
+title: "Markov chains: what you need to understand MCMC"
+description: "How to sample from a distribution by letting a Markov chain walk: detailed balance, ergodicity, warm-up and effective sample size, with R."
+date: 2027-11-01
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Markov chains, MCMC, detailed balance, ergodic theorem, burn-in, effective sample size, stationary distribution]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the [previous article](../bayesian-time-series-models/index.qmd) the grid worked for two parameters and would collapse with ten. The solution that changed Bayesian statistics is an unexpected one: instead of mapping the whole distribution, we send a walker to tour it. If the walk is properly designed, it will spend more time where the probability is large. Its positions are our sample.
+
+This is **MCMC** (Markov chain Monte Carlo). Here we collect what we need from Markov chains to understand why it works and when it does not.
+
+## The problem turned upside down
+
+In a [Markov chain](../markov-chains-transition-matrix/index.qmd) the next position depends only on the current one. Under reasonable conditions the chain forgets its starting point and settles into its [stationary distribution](../stationary-distribution-markov-chains/index.qmd) $\pi$, for which $\pi P = \pi$.
+
+Until now we were given the matrix $P$ and looked for $\pi$. In MCMC it is the other way round: we know the $\pi$ we want, for example a posterior distribution, and we **construct** a chain that has it as its stationary distribution.
+
+## Detailed balance
+
+Checking the whole system $\pi P = \pi$ is hard when there are infinitely many states. But there is a simpler condition, checked pair by pair:
+
+$$\pi_i P_{ij} = \pi_j P_{ji} \quad \text{for all } i, j.$$
+
+It is called **detailed balance**: as much probability flows from $i$ to $j$ as flows back. If it holds, $\pi$ is stationary, because
+
+$$\sum_i \pi_i P_{ij} = \sum_i \pi_j P_{ji} = \pi_j.$$
+
+The converse does not always hold, but this does not bother us. We only need one way to hit the target.
+
+There is also a gift. If we write $\pi_i = w_i / c$, the constant $c$ cancels on both sides. We need only the **weights** $w_i$. In [Bayesian statistics](../bayesian-statistics-prior-posterior/index.qmd) the weight is prior times likelihood, and the difficult constant is $p(x)$.
+
+```{r}
+#| label: balance
+w <- c(1, 2, 3)
+P <- rbind(c(0,   1/2, 1/2),
+           c(1/4, 1/4, 1/2),
+           c(1/6, 1/3, 1/2))
+# flow from i to j: it must be symmetric
+flow <- w * P
+all.equal(flow, t(flow))
+# w does not change
+w %*% P
+# frequencies of a long walk
+set.seed(1)
+s <- 1; visits <- numeric(10000)
+for (t in 1:10000) {
+  s <- sample(3, 1, prob = P[s, ])
+  visits[t] <- s
+}
+table(visits) / 10000
+```
+
+The frequencies approach 1/6, 2/6, 3/6, as the weights 1, 2, 3 required.
+
+## Four chains, one target
+
+::: {.ix-panel}
+::: {.ix-title}
+Does the walker reach the target?
+:::
+
+```{ojs}
+//| echo: false
+viewof ch180 = Inputs.radio(new Map([["Correct", 0], ["Hesitant", 1], ["No balance", 2], ["Broken bridge", 3]]), {value: 0, label: "Chain"})
+viewof nn180 = Inputs.range([10, 50000], {value: 200, step: 10, transform: Math.log, label: "Steps n"})
+viewof s0180 = Inputs.range([1, 8], {value: 1, step: 1, label: "Starting point"})
+viewof ag180 = Inputs.button("New walk")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = nn180, c = ch180, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 41 + 7919 * ag180;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // στόχος: βάρη w, κατανομή π = w / 26
+  const w = [1, 2, 4, 6, 3, 2, 5, 3], Q = d3.sum(w), pi = w.map(v => v / Q), cnt = new Array(8).fill(0), v = []; let i = s0180 - 1;
+  for (let t = 0; t < n; t++) { const a = U(), b = U(), lz = U(); if (!(c === 1 && lz > 0.02)) { const j = a < 0.5 ? i - 1 : i + 1, cut = c === 3 && Math.min(i, j) === 3; if (j >= 0 && j < 8 && !cut && (c === 2 || b < w[j] / w[i])) i = j; } cnt[i]++; v.push(i + 1); }
+  const fr = cnt.map(k => k / n), H = 220, g = svg(H), T = tx(g), X = d3.scaleBand(d3.range(8), [16, W - 16]).padding(0.25), Y = d3.scaleLinear([0, Math.max(0.3, d3.max(fr))], [H - 44, 12]);
+  fr.forEach((u, k) => { g.append("rect").attr("x", X(k)).attr("width", X.bandwidth()).attr("y", Y(u)).attr("height", Y(0) - Y(u)).attr("fill", "#4e79a7").attr("opacity", 0.8); g.append("circle").attr("cx", X(k) + X.bandwidth() / 2).attr("cy", Y(pi[k])).attr("r", 6).attr("fill", "#f28e2b").attr("stroke", "#fff").attr("stroke-width", 1.5); T(X(k) + X.bandwidth() / 2, H - 25, k + 1); }); T(W / 2, H - 5, "state"); g.append("line").attr("x1", 16).attr("x2", W - 16).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888");
+  const m = d3.mean(v), d0 = d3.sum(v, u => (u - m) ** 2), r1 = d0 ? d3.sum(d3.range(1, n), t => (v[t] - m) * (v[t - 1] - m)) / d0 : null;
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Mean of the target</td><td>${f(d3.sum(pi, (p, k) => p * (k + 1)))}</td></tr><tr><td>Average of the walk</td><td><b>${f(m)}</b></td></tr><tr><td>Distance from the target</td><td>${f(50 * d3.sum(pi, (p, k) => Math.abs(p - fr[k])), 1)}%</td></tr><tr><td>Autocorrelation at lag 1</td><td>${r1 === null ? "–" : f(r1)}</td></tr>`;
+  return html`<div><div class="ix-note">Share of time in each state (bars) and target (orange dots)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+All four move at most one position at a time. Increase the steps in each:
+
+- **Correct:** the bars approach the dots.
+- **Hesitant:** it has the right target but hardly ever moves. It needs many more steps for the same accuracy.
+- **No balance:** it moves briskly and converges quickly, to the wrong distribution.
+- **Broken bridge:** it never crosses from 4 to 5. Detailed balance holds, yet the walker sees only half of the distribution. Change the starting point and it will see the other half.
+
+The last one shows that a stationary distribution is not enough. The chain must be [irreducible](../communicating-classes-markov-chains/index.qmd), that is, able to get everywhere.
+
+## Averages along the way
+
+The **ergodic theorem** is the law of large numbers for chains. If the chain is irreducible and has stationary distribution $\pi$, then
+
+$$\frac1n \sum_{t=1}^n g(X_t) \;\to\; E_\pi[g(X)].$$
+
+In this way we find means, variances and probabilities (with $g$ an indicator function) from a single walk. If in addition the chain is aperiodic, the distribution of the position $X_t$ also approaches $\pi$, wherever we start.
+
+The first steps still remember the starting point. This is why we usually throw them away, and that part is called **burn-in** or warm-up.
+
+## A dependent sample, less information
+
+Successive positions resemble each other. A thousand steps are worth less than a thousand independent values. How much less is told by the **effective sample size**:
+
+$$ESS = \frac{n}{1 + 2\sum_{k=1}^{\infty} \rho_k},$$
+
+where $\rho_k$ is the [autocorrelation](../time-series-stationarity-autocorrelation/index.qmd) of the chain at lag $k$. An example with continuous values: the [AR(1)](../autoregressive-models-ar/index.qmd) is a Markov chain with a normal stationary distribution and $\rho_k = \phi^k$. Then $ESS = n\,\frac{1 - \phi}{1 + \phi}$.
+
+```{r}
+#| label: ess
+phi <- 0.9; n <- 1000
+means <- replicate(4000, {
+  # starts from the stationary N(0, 1)
+  z <- rnorm(1)
+  e <- rnorm(n - 1, 0, sqrt(1 - phi^2))
+  mean(filter(c(z, e), phi, "recursive"))
+})
+1 / var(means)
+# the formula
+n * (1 - phi) / (1 + phi)
+```
+
+With $\phi = 0.9$, a thousand steps give an average as accurate as about 53 independent observations. The standard error of any MCMC result is roughly the standard deviation over $\sqrt{ESS}$, not over $\sqrt n$.
+
+## Summary
+
+- In MCMC we know the target $\pi$ and construct a chain that has it as stationary distribution.
+- Detailed balance $\pi_i P_{ij} = \pi_j P_{ji}$ is sufficient and does not need the normalising constant.
+- The chain must be able to get everywhere. Then the averages along it converge to the means of the target.
+- The sample is dependent: what counts is the $ESS$, not the number of steps.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz180 = [
+  {q: 'What is known and what do we look for in MCMC?', opts: ['the target is known, we look for a chain', 'the chain is known, we look for the target', 'both are unknown'], ans: 0, why: 'We know the distribution, even without its constant, and build a chain that has it as stationary.'},
+  {q: 'Why do we not need the normalising constant?', opts: ['it cancels in detailed balance', 'it is always equal to 1', 'burn-in computes it'], ans: 0, why: 'It appears on both sides of the equation.'},
+  {q: 'A chain satisfies detailed balance but is not irreducible. What do we risk?', opts: ['seeing only a part of the target', 'having no stationary distribution at all', 'nothing, balance is enough'], ans: 0, why: 'The walker stays in the class where it started.'},
+  {q: 'We double the steps of a chain. The ESS approximately:', opts: ['doubles', 'stays the same', 'quadruples'], ans: 0, why: 'It is proportional to n, with a factor that depends on the autocorrelations.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz180.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz180.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check180 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Two states have weights $w_1 = 1$ and $w_2 = 4$. If $P_{12} = 0.8$, what must $P_{21}$ be for detailed balance?
+
+```{ojs}
+//| echo: false
+check180(0.2)
+```
+
+**3.** A chain has autocorrelations $\rho_k = 0.8^k$. What is the $ESS$ for $n = 9000$ steps?
+
+```{ojs}
+//| echo: false
+check180(1000)
+```
+
+**4.** In a chain with two states $P_{12} = 0.3$ and $P_{21} = 0.1$. What proportion of the time does it spend in state 1 in the long run (a number from 0 to 1)?
+
+```{ojs}
+//| echo: false
+check180(0.25)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $1 \cdot 0.8 = 4 \cdot P_{21}$, hence $P_{21} = 0.2$.
+3. $ESS = 9000 \cdot \frac{1 - 0.8}{1 + 0.8} = 1000$.
+4. $\pi_1 \cdot 0.3 = \pi_2 \cdot 0.1$, hence $\pi_2 = 3\pi_1$ and $\pi_1 = 1/4$.
+:::
+
+---
+
+**Next article:** *The Metropolis–Hastings algorithm.*

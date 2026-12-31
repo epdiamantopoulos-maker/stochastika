@@ -1,0 +1,240 @@
+---
+title: "The Gibbs sampler"
+description: "When the joint distribution is hard but the conditionals are easy: we update one parameter at a time. Bivariate normal, a change point in the Nile with R, and why correlation slows it down."
+date: 2027-11-05
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Gibbs sampler, MCMC, full conditional distributions, change point, Bayesian statistics, Nile, bivariate normal]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+When did the flow of the Nile drop? Unknown are the year of the change, the mean flow before, the mean flow after, and the spread. All together they are tangled. But if we knew the year, the two means would be a routine exercise. And if we knew the means, the year would follow easily. The **Gibbs sampler** does exactly this: it solves one easy piece after the other, again and again.
+
+## One coordinate at a time
+
+Suppose we want a sample from the joint distribution $\pi(\theta_1, \theta_2, \dots, \theta_d)$. In each iteration:
+
+1. we draw a new $\theta_1$ from its distribution given the current values of all the others,
+2. we draw a new $\theta_2$ given the others, with the **new** $\theta_1$,
+3. we go on up to $\theta_d$.
+
+These distributions are called **full conditionals**. To find them, we write the product of prior and likelihood and keep only what contains the parameter in question.
+
+Why does it work? If the pair $(\theta_1, \theta_2)$ already follows $\pi$ and we replace $\theta_1$ by a new value from $\pi(\theta_1 \mid \theta_2)$, the pair follows $\pi$ again. So each step leaves it stationary. We can also see it as [Metropolis–Hastings](../metropolis-hastings/index.qmd) with the conditional distribution as proposal. Then the acceptance ratio is always 1: there are no rejections, and no step to tune.
+
+The name is that of the physicist J. W. Gibbs, but the algorithm was introduced by the brothers Geman in [1984](https://arxiv.org/abs/0808.2902) for image processing.
+
+## Bivariate normal
+
+For two standard normals with correlation $\rho$, the [conditionals](../multivariate-normal-distribution/index.qmd) are
+
+$$X \mid Y = y \sim N(\rho y,\ 1 - \rho^2)$$
+
+and symmetrically for $Y$.
+
+::: {.ix-panel}
+::: {.ix-title}
+Stairs towards the distribution
+:::
+
+```{ojs}
+//| echo: false
+viewof rh182 = Inputs.range([-0.99, 0.99], {value: 0.6, step: 0.01, label: "Correlation ρ"})
+viewof nn182 = Inputs.range([1, 5000], {value: 15, step: 1, transform: Math.log, label: "Iterations n"})
+viewof ag182 = Inputs.button("New chain")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = nn182, rho = rh182, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 23 + 7919 * ag182;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // δύο εναλλασσόμενες δεσμευμένες κανονικές
+  const c = Math.sqrt(1 - rho * rho), P = [[-3, 3]], S = [[-3, 3]]; let x = -3, y = 3; for (let t = 0; t < n; t++) { x = rho * y + c * Z(); if (t < 25) S.push([x, y]); y = rho * x + c * Z(); if (t < 25) S.push([x, y]); P.push([x, y]); }
+  const H = 330, g = svg(H), T = tx(g), L = 150, X = d3.scaleLinear([-4, 4], [W / 2 - L, W / 2 + L]).clamp(true), Y = d3.scaleLinear([-4, 4], [H - 30, 0]).clamp(true); g.append("rect").attr("x", X(-4)).attr("y", 0.5).attr("width", 2 * L).attr("height", H - 30).attr("fill", "none").attr("stroke", "#c9d1da");
+  [0.5, 0.95].forEach(p => { const r = Math.sqrt(-2 * Math.log(1 - p)); g.append("path").attr("d", d3.line(a => X(r * Math.cos(a)), a => Y(r * (rho * Math.cos(a) + c * Math.sin(a))))(d3.range(0, 6.34, 0.05))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4); });
+  P.slice(1).forEach(p => g.append("circle").attr("cx", X(p[0])).attr("cy", Y(p[1])).attr("r", n > 300 ? 1.7 : 3.2).attr("fill", "#4e79a7").attr("opacity", n > 300 ? 0.35 : 0.8)); g.append("path").attr("d", d3.line(p => X(p[0]), p => Y(p[1]))(S)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 1.5).attr("opacity", n > 300 ? 0.5 : 0.85); g.append("circle").attr("cx", X(-3)).attr("cy", Y(3)).attr("r", 5).attr("fill", "#c62828"); [-4, -2, 0, 2, 4].forEach(t => T(X(t), H - 12, f(t, 0))); [-2, 0, 2].forEach(t => T(X(-4) - 6, Y(t) + 5, f(t, 0), "end"));
+  const v = P.slice(1), ac = k => { const u = v.map(p => p[0]), m = d3.mean(u), q = d3.sum(u, a => (a - m) ** 2); return d3.sum(d3.range(k, u.length), i => (u[i] - m) * (u[i - k] - m)) / q; }, mx = d3.mean(v, p => p[0]), my = d3.mean(v, p => p[1]), co = d3.sum(v, p => (p[0] - mx) * (p[1] - my)) / Math.sqrt(d3.sum(v, p => (p[0] - mx) ** 2) * d3.sum(v, p => (p[1] - my) ** 2));
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Average of x (target 0)</td><td>${f(mx)}</td></tr><tr><td>Sample correlation</td><td>${n > 2 ? f(co) : "–"}</td></tr><tr><td>Autocorrelation of x, lag 1</td><td>${n > 2 ? f(ac(1)) : "–"}</td></tr><tr><td>Theoretical value ρ²</td><td>${f(rho * rho)}</td></tr><tr><td>ESS from the formula</td><td><b>${f(n * (1 - rho * rho) / (1 + rho * rho), 0)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Start (red), the first 25 steps (line), sample (blue), 50% and 95% regions (orange)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+The path consists only of horizontal and vertical moves. With $\rho = 0.6$ a few steps are enough. Set $\rho = 0.98$: the ellipse becomes a narrow corridor and the stairs shrink, because neither of the two moves can go far without leaving it. The autocorrelation of the chain is $\rho^2$ per step, hence
+
+$$ESS = n\,\frac{1 - \rho^2}{1 + \rho^2}.$$
+
+## When did the Nile change?
+
+We assume that the first $k$ values are $N(\mu_1, \sigma^2)$ and the rest $N(\mu_2, \sigma^2)$. We take a flat prior for $\mu_1, \mu_2$, one proportional to $1/\sigma^2$ for $\sigma^2$, and every $k$ equally probable. The first three full conditionals are known distributions:
+
+$$\mu_1 \mid \cdot \sim N\left(\bar x_{1:k},\ \sigma^2 / k\right)$$
+
+$$\mu_2 \mid \cdot \sim N\left(\bar x_{k+1:n},\ \sigma^2 / (n - k)\right)$$
+
+$$1/\sigma^2 \mid \cdot \sim \text{Gamma}\left(n/2,\ SS/2\right)$$
+
+where $SS$ is the sum of squared deviations from the corresponding mean. The variable $k$ takes $n - 1$ values, with probabilities proportional to the likelihood.
+
+```{r}
+#| label: gibbs-change-point
+x <- as.numeric(Nile); n <- length(x)
+gibbs <- function(N, k) {
+  s2 <- var(x)
+  out <- matrix(0, N, 4)
+  colnames(out) <- c("mu1", "mu2", "sigma", "year")
+  for (i in 1:N) {
+    before <- x[1:k]; after <- x[(k + 1):n]
+    # the two means
+    mu1 <- rnorm(1, mean(before), sqrt(s2 / k))
+    mu2 <- rnorm(1, mean(after), sqrt(s2 / (n - k)))
+    # the variance
+    SS <- sum((before - mu1)^2) + sum((after - mu2)^2)
+    s2 <- 1 / rgamma(1, n / 2, rate = SS / 2)
+    # the change point
+    d <- (x - mu1)^2 - (x - mu2)^2
+    lw <- -cumsum(d)[1:(n - 1)] / (2 * s2)
+    k <- sample(n - 1, 1, prob = exp(lw - max(lw)))
+    out[i, ] <- c(mu1, mu2, sqrt(s2), 1870 + k)
+  }
+  out
+}
+post <- gibbs(6000, k = 50)[-(1:1000), ]
+round(apply(post, 2, quantile, c(0.025, 0.5, 0.975)))
+# probability of each last year of the old level
+round(table(post[, "year"]) / 5000, 3)
+# 95% for the drop
+quantile(post[, "mu1"] - post[, "mu2"], c(0.025, 0.975))
+```
+
+With probability about 75%, 1898 is the last year of the old level. We obtain a distribution for an **integer** unknown, something that classical theory with derivatives and standard errors does not give easily.
+
+```{r}
+#| label: change-point-plot
+#| fig-width: 7
+#| fig-height: 4
+par(mar = c(4, 4, 1, 1))
+plot(Nile, col = "grey60", xlab = "", ylab = "")
+level <- sapply(1871:1970, function(y)
+  mean(ifelse(y <= post[, "year"],
+              post[, "mu1"], post[, "mu2"])))
+lines(1871:1970, level, lwd = 3, col = "#f28e2b")
+```
+
+The orange line is the average over all possible years of change, which is why the drop is not completely vertical. The model assumes **one** change. It does not prove that there was only one, nor does it explain its cause.
+
+## When we prefer it
+
+- **Yes**, when the full conditionals are known distributions: conjugate priors, hierarchical models, hidden variables.
+- **Take care** with strongly correlated parameters. It helps to update a whole group together. In [state-space models](../state-space-models/index.qmd) this means drawing the whole path of the state at once.
+- **A combination.** If only one conditional is awkward, we use a Metropolis step for that one. This is called Metropolis within Gibbs.
+
+## Summary
+
+- We update one parameter at a time from its full conditional distribution.
+- There are no rejections and no step to tune, but we need easy conditionals.
+- Strong correlation means small stairs and a small $ESS$.
+- It can handle continuous and discrete parameters together, such as a change point.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz182 = [
+  {q: 'What does the Gibbs sampler need?', opts: ['drawing from the full conditionals', 'knowing the constant of the joint distribution', 'a well-tuned step'], ans: 0, why: 'Each step is a draw from a conditional distribution.'},
+  {q: 'What is the acceptance rate of Gibbs, seen as Metropolis–Hastings?', opts: ['100%', '23.4%', '50%'], ans: 0, why: 'The acceptance ratio is always 1.'},
+  {q: 'Two parameters with posterior correlation 0.99. What do we expect?', opts: ['a slow chain', 'many rejections', 'a wrong stationary distribution'], ans: 0, why: 'The stairs are small, but the target remains correct.'},
+  {q: 'What does the distribution of k represent for the Nile?', opts: ['our uncertainty about when the change happened', 'how many changes there were', 'the cause of the change'], ans: 0, why: 'It gives a probability to each year, given that one change happened.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz182.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz182.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check182 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Standard bivariate normal with $\rho = 0.6$. If now $y = 2$, what is the mean of the distribution from which we draw the new $x$?
+
+```{ojs}
+//| echo: false
+check182(1.2)
+```
+
+**3.** What is its variance?
+
+```{ojs}
+//| echo: false
+check182(0.64)
+```
+
+**4.** In the Nile model, let $k = 25$, $\sigma^2 = 10000$ and mean of the first 25 values 1100. What is the standard deviation of the full conditional of $\mu_1$?
+
+```{ojs}
+//| echo: false
+check182(20)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\rho y = 0.6 \cdot 2 = 1.2$.
+3. $1 - \rho^2 = 1 - 0.36 = 0.64$.
+4. $\sqrt{10000 / 25} = 20$. The mean 1100 is not needed.
+:::
+
+---
+
+**Next article:** *MCMC convergence diagnostics: trace plots, R-hat, effective sample size.*
