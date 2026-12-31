@@ -1,0 +1,288 @@
+---
+title: "The recursive equations of the Kalman filter"
+description: "The Kalman filter equations for the general state-space model: where they come from, an example by hand, R code for one step and a check against the conditional normal distribution."
+date: 2027-09-24
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter, Kalman equations, recursion, Kalman gain, conditional normal distribution, prediction error, state space]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the [previous article](../kalman-filter-intuition/index.qmd) we combined a prediction and a measurement for a single quantity. Now we write the equations for any [state-space model](../state-space-models/index.qmd):
+
+$$X_t = F\alpha_t + \varepsilon_t$$
+
+$$\alpha_t = G\alpha_{t-1} + R\eta_{t-1},$$
+
+with known matrices and variances. What do we know about the hidden state $\alpha_t$ once we have seen $x_1, \ldots, x_t$?
+
+## Notation: what we know and when
+
+Everything is linear and normal, so the answer is always a normal distribution. A mean and a covariance matrix are enough. The second index tells us up to which time we have data:
+
+| Symbol | Meaning |
+|---|---|
+| $\hat\alpha_{t\mid t-1},\; P_{t\mid t-1}$ | for $\alpha_t$, **before** we see $x_t$ |
+| $\hat\alpha_{t\mid t},\; P_{t\mid t}$ | for $\alpha_t$, **after** we see $x_t$ |
+
+## The equations
+
+We start from $\hat\alpha_{0|0}$ and $P_{0|0}$. For each $t = 1, 2, \ldots, n$:
+
+**1. Prediction of the state.**
+
+$$\hat\alpha_{t|t-1} = G\,\hat\alpha_{t-1|t-1}$$
+
+$$P_{t|t-1} = G\,P_{t-1|t-1}\,G' + R W_\eta R'$$
+
+**2. Prediction error of the observation.**
+
+$$v_t = x_t - F\hat\alpha_{t|t-1}$$
+
+$$S_t = F P_{t|t-1} F' + \sigma_\varepsilon^2$$
+
+**3. Update.**
+
+$$K_t = P_{t|t-1} F' / S_t$$
+
+$$\hat\alpha_{t|t} = \hat\alpha_{t|t-1} + K_t v_t$$
+
+$$P_{t|t} = (I - K_t F)\, P_{t|t-1}$$
+
+Step 3 feeds step 1 of the next time point. In the local level model ($F = G = R = 1$) the matrices become numbers and we recover the familiar $K_t = P_{t|t-1}/(P_{t|t-1} + \sigma_\varepsilon^2)$.
+
+## Where they come from
+
+Step 1 is the mean and variance of a linear transformation. For step 3 we need just one lemma. If $M$ and $X$ are jointly normal, then $M$ given $X = x$ is [also normal](../multivariate-normal-distribution/index.qmd), with
+
+$$E(M \mid x) = E(M) + \frac{C}{V}\,(x - E(X))$$
+
+$$Var(M \mid x) = Var(M) - \frac{C^2}{V}$$
+
+where $C = Cov(M, X)$ and $V = Var(X)$.
+
+In place of $M$ we put the state $\alpha_t$ and in place of $X$ the observation $X_t$, with the past $x_1, \ldots, x_{t-1}$ already given. Then:
+
+- $E(X_t) = F\hat\alpha_{t|t-1}$ and $Var(X_t) = S_t$,
+- $Cov(\alpha_t, X_t) = P_{t|t-1}F'$, because $\varepsilon_t$ is independent of $\alpha_t$.
+
+The ratio $C/V$ is exactly $K_t$. So the Kalman gain is a **regression coefficient**: how much the estimate of the state changes for each unit of surprise in the observation.
+
+## By hand
+
+Local level with $\sigma_\varepsilon^2 = \sigma_\eta^2 = 1$ and start $\hat\mu_{0|0} = 0$, $P_{0|0} = 100$. We observe 10, 12, 11. The first step:
+
+- $P_{1|0} = 100 + 1 = 101$ and $S_1 = 101 + 1 = 102$
+- $K_1 = 101/102 \approx 0.990$ and $v_1 = 10 - 0 = 10$
+- $\hat\mu_{1|1} \approx 9.90$ and $P_{1|1} \approx 0.990$
+
+The initial value 0 was forgotten at once, because we had given it a huge variance. You can follow the next steps one by one here:
+
+::: {.ix-panel}
+::: {.ix-title}
+The filter step by step
+:::
+
+```{ojs}
+//| echo: false
+viewof ob164 = Inputs.text({label: "Observations", value: "10 12 11 14 ? 15 13", submit: "OK"})
+viewof e2164 = Inputs.range([0.1, 10], {value: 1, step: 0.1, label: "Measurement variance σ_ε²"})
+viewof h2164 = Inputs.range([0, 10], {value: 1, step: 0.1, label: "Level variance σ_η²"})
+viewof P0164 = Inputs.range([0, 1000], {value: 100, step: 1, label: "Initial variance P"})
+```
+
+```{ojs}
+//| echo: false
+xs164 = ob164.trim().split(/\s+/).slice(0, 30).map(u => u === "?" ? null : +u.replace(",", ".")).filter(u => u === null || Number.isFinite(u))
+viewof st164 = Inputs.range([1, Math.max(2, xs164.length)], {value: 1, step: 1, label: "Time t"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", x = xs164, e2 = e2164, h2 = h2164, f = (v, d = 3) => String(+v.toFixed(d)).replace("-", "−").replace(".", dec), j = v => v < 0 ? `(${f(v)})` : f(v); if (x.length < 2) return html`<div class="ix-note">Type at least two numbers.</div>`;
+  const W = 460, L = []; let m = 0, P = P0164;
+  for (const u of x) { const q = {m0: m, P0: P, x: u, Pp: P + h2}; q.S = q.Pp + e2; if (u === null) { q.K = 0; q.m = m; q.P = q.Pp; } else { q.v = u - m; q.K = q.S > 0 ? q.Pp / q.S : 0; q.m = m + q.K * q.v; q.P = (1 - q.K) * q.Pp; } m = q.m; P = q.P; L.push(q); }
+  const t = Math.min(st164, x.length), c = L[t - 1], sb = (a, b) => `${a}<sub>${b}</sub>`, r = (a, b, z) => `<tr><td>${a}</td><td>${b} = <b>${z}</b></td></tr>`, M = '<span style="position:relative">μ<span style="position:absolute;left:0.08em;top:-0.45em">^</span></span>', tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = r(sb(M, `${t}|${t - 1}`), sb(M, `${t - 1}|${t - 1}`), f(c.m0)) + r(sb("P", `${t}|${t - 1}`), `${f(c.P0)} + ${f(h2)}`, f(c.Pp)) + (c.x === null ? `<tr><td colspan="2">The observation is missing: we keep the prediction.</td></tr>` : r(sb("v", t), `${f(c.x)} − ${j(c.m0)}`, f(c.v)) + r(sb("S", t), `${f(c.Pp)} + ${f(e2)}`, f(c.S)) + r(sb("K", t), `${f(c.Pp)} / ${f(c.S)}`, f(c.K)) + r(sb(M, `${t}|${t}`), `${f(c.m0)} + ${f(c.K)} · ${j(c.v)}`, f(c.m)) + r(sb("P", `${t}|${t}`), `(1 − ${f(c.K)}) · ${f(c.Pp)}`, f(c.P)));
+  const H = 214, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (u, v, s, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(s).replace("-", "−").replace(".", dec));
+  const w = L.map(d => 1.96 * Math.sqrt(d.P)), X = d3.scaleLinear([1, x.length], [62, W - 28]); let [lo, hi] = d3.extent(x.filter(v => v !== null).concat(L.map((d, i) => d.m - w[i]), L.map((d, i) => d.m + w[i]))); if (!(hi - lo > 1e-9)) { lo -= 1; hi += 1; } const Y = d3.scaleLinear([lo, hi], [H - 42, 12]).nice(4);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(v => { T(41, Y(v) + 5, v, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(v)).attr("y2", Y(v)).attr("stroke", "#eee"); }); X.ticks(Math.min(8, x.length)).filter(Number.isInteger).forEach(v => T(X(v), H - 24, v)); T((W + 32) / 2, H - 5, "time t");
+  L.forEach((d, i) => { if (i < t) g.append("line").attr("x1", X(i + 1)).attr("x2", X(i + 1)).attr("y1", Y(d.m - w[i])).attr("y2", Y(d.m + w[i])).attr("stroke", "#f28e2b").attr("stroke-width", 12).attr("opacity", i === t - 1 ? 0.5 : 0.22); }); g.append("path").attr("d", d3.line((_, i) => X(i + 1), d => Y(d.m))(L.slice(0, t))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4);
+  L.forEach((d, i) => { if (i < t) g.append("circle").attr("cx", X(i + 1)).attr("cy", Y(d.m)).attr("r", 4).attr("fill", "#f28e2b"); if (d.x !== null) g.append("circle").attr("cx", X(i + 1)).attr("cy", Y(d.x)).attr("r", 4.5).attr("fill", i < t ? "#4e79a7" : "#fff").attr("stroke", "#4e79a7").attr("stroke-width", 1.5); });
+  return html`<div>${tab}<div class="ix-note">Observations (blue), estimate and 95% interval (orange) up to time t</div>${g.node()}</div>`;
+}
+```
+:::
+
+Type your own observations, separated by spaces, and press the button. The symbol ? means that the value is missing. At the fifth time point of the example there is no update and the interval widens. Then change an observation: the estimates change, but $P$, $S$ and $K$ stay the same.
+
+## In R: one step for any model
+
+The function writes the equations as they are. The argument `Q` is $RW_\eta R'$.
+
+```{r}
+#| label: one-step
+kalman_step <- function(m, P, x, F, G, Q, s2e) {
+  m <- G %*% m                       # prediction
+  P <- G %*% P %*% t(G) + Q
+  v <- c(x - F %*% m)                # prediction error
+  S <- c(F %*% P %*% t(F) + s2e)
+  K <- P %*% t(F) / S
+  list(m = m + K * v,                # update
+       P = P - K %*% F %*% P, v = v, S = S, K = K)
+}
+one <- matrix(1)
+state <- list(m = one * 0, P = one * 100)
+for (x in c(10, 12, 11)) {
+  state <- kalman_step(state$m, state$P, x,
+                       one, one, one, s2e = 1)
+  print(round(unlist(state), 3))
+}
+```
+
+Is this really the conditional distribution? We check it without any recursion. The variables $\mu_3, X_1, X_2, X_3$ are jointly normal, and the conditioning takes a single matrix operation:
+
+```{r}
+#| label: direct-check
+Sigma <- 100 + outer(1:3, 1:3, pmin) + diag(3)
+cov_mu3 <- 100 + 1:3                 # Cov(mu_3, X)
+w <- solve(Sigma, cov_mu3)
+round(c(estimate = sum(w * c(10, 12, 11)),
+        variance = 103 - sum(w * cov_mu3)), 3)
+```
+
+Exactly the values of the third step. The recursion is not an approximation. It is a fast way to compute the same thing.
+
+## Learning what we do not measure
+
+The power of matrices shows when the state has two elements, position and speed, while we measure **only the position**:
+
+```{r}
+#| label: speed
+G <- rbind(c(1, 1), c(0, 1)); F <- matrix(c(1, 0), 1)
+state <- list(m = c(0, 0), P = diag(100, 2))
+# only position is measured
+for (x in c(2.1, 3.8, 6.2, 8.1, 9.9)) {
+  state <- kalman_step(state$m, state$P, x,
+                       F, G, 0.01 * diag(2), s2e = 0.1)
+  print(round(c(state$m, K = state$K), 2))
+}
+```
+
+The second column is the estimate of the speed. It starts from 0 and within a few steps gets close to 2, although we never measured it. The prediction step links the two elements inside $P$: if we find ourselves further ahead than expected, we are probably also going faster. This is why $K_t$ is a vector, with one gain for each element of the state.
+
+## Worth remembering
+
+- The quantities $P$, $S_t$ and $K_t$ **do not depend on the observations**. They can be computed before we see any data.
+- If $x_t$ is missing, we skip step 3.
+- The $v_t$ and $S_t$ are exactly what the [likelihood](../prediction-error-decomposition/index.qmd) needs. We get them at no extra cost.
+- If the noises are not normal, the filter still gives the best **linear** estimate, but not always the best possible one.
+
+## Summary
+
+- Every step has a prediction, a prediction error and an update.
+- The update equations are the conditional distribution of the multivariate normal.
+- The gain $K_t = P_{t|t-1}F'/S_t$ is the regression coefficient of the state on the observation.
+- Elements of the state that are not measured are estimated through the covariances.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz164 = [
+  {q: 'What does the index t|t−1 mean?', opts: ['an estimate for time t with data up to t−1', 'an estimate for time t−1 with data up to t', 't divided by t−1'], ans: 0, why: 'The second index tells us up to when we have observations.'},
+  {q: 'We replace one observation by another. Which of these changes?', opts: ['the estimate of the state', 'the gain K', 'the variance P'], ans: 0, why: 'K and P depend only on the model.'},
+  {q: 'The state has 3 elements and the observation is a single number. K is:', opts: ['a 3 × 1 vector', 'a single number', 'a 3 × 3 matrix'], ans: 0, why: 'One gain for each element of the state.'},
+  {q: 'The prediction error v came out exactly 0. After the update:', opts: ['the estimate stays the same and P shrinks', 'nothing changes', 'P becomes zero'], ans: 0, why: 'A measurement that confirms the prediction is information too.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz164.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz164.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check164 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4 we have a local level model with $\sigma_\varepsilon^2 = 4$, $\sigma_\eta^2 = 1$. In the previous step we found $\hat\mu_{t-1|t-1} = 20$ and $P_{t-1|t-1} = 3$, and now we observe $x_t = 26$.
+
+**2.** What is the gain $K_t$?
+
+```{ojs}
+//| echo: false
+check164(0.5)
+```
+
+**3.** What is the new estimate $\hat\mu_{t|t}$?
+
+```{ojs}
+//| echo: false
+check164(23)
+```
+
+**4.** What is the new variance $P_{t|t}$?
+
+```{ojs}
+//| echo: false
+check164(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $P_{t|t-1} = 3 + 1 = 4$ and $S_t = 4 + 4 = 8$, so $K_t = 0.5$.
+3. $v_t = 26 - 20 = 6$, so $20 + 0.5 \cdot 6 = 23$.
+4. $(1 - 0.5) \cdot 4 = 2$.
+:::
+
+---
+
+**Next article:** *The Kalman filter prediction step.*

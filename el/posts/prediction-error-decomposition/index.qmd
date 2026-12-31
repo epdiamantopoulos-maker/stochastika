@@ -1,0 +1,268 @@
+---
+title: "Πιθανοφάνεια συσχετιζόμενων παρατηρήσεων: η ανάλυση σφαλμάτων πρόβλεψης"
+description: "Πώς υπολογίζεται η πιθανοφάνεια όταν οι παρατηρήσεις συσχετίζονται: από τον πίνακα συνδιακύμανσης στα σφάλματα πρόβλεψης ενός βήματος, με Cholesky και παράδειγμα σε R."
+date: 2027-09-20
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [πιθανοφάνεια, σφάλματα πρόβλεψης, prediction error decomposition, innovations, Cholesky, πίνακας συνδιακύμανσης, μοντέλα χώρου-κατάστασης, StructTS]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στο [μοντέλο τοπικού επιπέδου](../local-level-linear-trend-models/index.qmd) οι άγνωστοι είναι δύο διακυμάνσεις. Για να τις εκτιμήσουμε με [μέγιστη πιθανοφάνεια](../maximum-likelihood/index.qmd), πρέπει πρώτα να υπολογίσουμε πόσο πιθανά είναι τα δεδομένα μας. Οι παρατηρήσεις όμως συσχετίζονται όλες μεταξύ τους, αφού κουβαλούν το ίδιο κρυφό επίπεδο. Πώς γράφεται μια τέτοια πιθανοφάνεια, και πώς υπολογίζεται γρήγορα;
+
+## Ο ευθύς δρόμος
+
+Σε ένα γραμμικό μοντέλο με κανονικό θόρυβο, όλες οι παρατηρήσεις μαζί ακολουθούν [πολυδιάστατη κανονική κατανομή](../multivariate-normal-distribution/index.qmd). Αν $x$ είναι το διάνυσμά τους, με μέση τιμή 0 για απλότητα και πίνακα συνδιακύμανσης $\Sigma$, τότε
+
+$$\ell = -\tfrac{n}{2}\ln(2\pi) - \tfrac12 \ln|\Sigma| - \tfrac12\, x'\Sigma^{-1}x.$$
+
+Ο τύπος είναι σωστός αλλά άβολος. Χρειάζεται ορίζουσα και αντίστροφο ενός πίνακα $n \times n$, με πράξεις ανάλογες του $n^3$. Με δεκαπλάσια δεδομένα έχουμε χιλιαπλάσια δουλειά, και αυτό σε **κάθε** δοκιμή του αλγορίθμου βελτιστοποίησης.
+
+## Ο έξυπνος δρόμος: ένα βήμα τη φορά
+
+Από τον πολλαπλασιαστικό κανόνα, η κοινή πυκνότητα είναι γινόμενο δεσμευμένων πυκνοτήτων. Στην [πιθανοφάνεια του AR(1)](../time-series-maximum-likelihood/index.qmd) από το παρελθόν μετρούσε μόνο το χθες. Εδώ μετρούν όλες οι προηγούμενες τιμές, η ιδέα όμως μένει ίδια. Κάθε δεσμευμένη κατανομή είναι κανονική και την περιγράφουν δύο αριθμοί:
+
+- η πρόβλεψη $\hat x_{t|t-1}$, δηλαδή η μέση τιμή της $X_t$ με όσα ξέραμε ως χθες,
+- η διακύμανση $S_t$ αυτής της πρόβλεψης.
+
+Το **σφάλμα πρόβλεψης** (innovation) είναι $v_t = x_t - \hat x_{t|t-1}$. Τότε
+
+$$\ell = -\tfrac{n}{2}\ln(2\pi) - \tfrac12\sum_{t=1}^{n}\left(\ln S_t + \frac{v_t^2}{S_t}\right).$$
+
+Αυτή είναι η **ανάλυση σφαλμάτων πρόβλεψης** (prediction error decomposition). Οι παρατηρήσεις ήταν συσχετισμένες, τα $v_t$ όμως είναι **ανεξάρτητα**, με $v_t \sim N(0, S_t)$. Κάθε $v_t$ περιέχει μόνο ό,τι νέο έφερε η στιγμή $t$, γι' αυτό λέγονται και καινοτομίες.
+
+## Ένα παράδειγμα με δύο τιμές
+
+Παίρνουμε τοπικό επίπεδο με γνωστή αφετηρία $\mu_0 = 0$ και $\sigma_\varepsilon^2 = \sigma_\eta^2 = 1$. Τότε $X_1 = \eta_1 + \varepsilon_1$ και $X_2 = \eta_1 + \eta_2 + \varepsilon_2$, άρα
+
+$$\Sigma = \begin{pmatrix} 2 & 1 \\ 1 & 3 \end{pmatrix}.$$
+
+Για την πρώτη τιμή προβλέπουμε 0, οπότε $v_1 = x_1$ και $S_1 = 2$. Για τη δεύτερη, από τη δεσμευμένη κανονική κατανομή,
+
+$$\hat x_{2|1} = \tfrac12 x_1, \qquad S_2 = 3 - \tfrac{1^2}{2} = 2{,}5.$$
+
+Το γινόμενο $S_1 S_2 = 5$ είναι ακριβώς η ορίζουσα του $\Sigma$. Δεν είναι σύμπτωση: ισχύει πάντα $|\Sigma| = S_1 S_2 \cdots S_n$.
+
+## Τι σχέση έχει ο Cholesky
+
+Τα σφάλματα προκύπτουν από τις παρατηρήσεις με πράξεις που κοιτούν μόνο προς τα πίσω. Με πίνακες, $x = Lv$, όπου ο $L$ είναι κάτω τριγωνικός με μονάδες στη διαγώνιο, και
+
+$$\Sigma = L\, D\, L', \quad D = \mathrm{diag}(S_1, \ldots, S_n).$$
+
+Είναι η γνωστή παραγοντοποίηση **Cholesky**, με στατιστική ερμηνεία. Ας επιβεβαιώσουμε σε τέσσερις τιμές ότι οι δύο δρόμοι συμπίπτουν:
+
+```{r}
+#| label: three-ways
+s2e <- 1; s2h <- 1
+x <- c(2, 0, 1, 3)
+n <- length(x)
+Sigma <- s2h * outer(1:n, 1:n, pmin) + s2e * diag(n)
+# ο ευθύς δρόμος
+direct <- -0.5 * (n * log(2 * pi) + log(det(Sigma)) +
+                  sum(x * solve(Sigma, x)))
+# σφάλματα πρόβλεψης από τον Cholesky
+C <- t(chol(Sigma))
+S <- diag(C)^2
+L <- C %*% diag(1 / diag(C))
+v <- forwardsolve(L, x)
+# ένας όρος για κάθε βήμα
+by_step <- sum(dnorm(v, 0, sqrt(S), log = TRUE))
+round(rbind(v = v, S = S), 3)
+c(direct = direct, by_step = by_step)
+```
+
+Η $S_t$ ξεκινά από το 2, επειδή γνωρίζαμε ακριβώς την αφετηρία. Μεγαλώνει όσο το επίπεδο απομακρύνεται από αυτήν, αλλά σταθεροποιείται γρήγορα, αφού κάθε νέα παρατήρηση μας ξαναδίνει πληροφορία.
+
+## Δύο δυνάμεις που ισορροπούν
+
+Μέσα στο άθροισμα δύο όροι τραβούν αντίθετα.
+
+- Ο $v_t^2/S_t$ τιμωρεί τα **λάθη**: πρόβλεψη που έπεσε έξω πολύ περισσότερο απ' όσο δήλωνε.
+- Ο $\ln S_t$ τιμωρεί την **ασάφεια**: πρόβλεψη με τόσο φαρδύ διάστημα που δεν λέει τίποτα.
+
+Χωρίς τον δεύτερο, θα «βελτιώναμε» το μοντέλο απλώς μεγαλώνοντας τις διακυμάνσεις.
+
+::: {.ix-panel}
+::: {.ix-title}
+Βρείτε τις καλύτερες διακυμάνσεις
+:::
+
+```{ojs}
+//| echo: false
+viewof se162 = Inputs.range([0.2, 6], {value: 0.6, step: 0.1, label: "Σφάλμα μέτρησης σ_ε"})
+viewof sh162 = Inputs.range([0, 4], {value: 0.3, step: 0.1, label: "Διαταραχή επιπέδου σ_η"})
+viewof mx162 = Inputs.toggle({label: "Δείξε το μέγιστο", value: false})
+viewof ag162 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = 40, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 23 + 7919 * ag162;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const x = []; let lev = 20; for (let t = 0; t < n; t++) { x.push(lev + 2 * Z()); lev += Z(); }
+  // προβλέψεις ενός βήματος για το τοπικό επίπεδο
+  const run = (e2, h2) => { let m = x[0], P = e2; const o = []; for (let t = 1; t < n; t++) { P += h2; const S = P + e2, v = x[t] - m, K = P / S; o.push({t: t + 1, m, S, v}); m += K * v; P *= 1 - K; } return o; };
+  const o = run(se162 ** 2, sh162 ** 2), N1 = o.length, A = d3.sum(o, d => Math.log(d.S)), B = d3.sum(o, d => d.v * d.v / d.S), l = -0.5 * (N1 * Math.log(2 * Math.PI) + A + B);
+  // μέγιστο: για κάθε λόγο διακυμάνσεων η κλίμακα βρίσκεται με τύπο
+  const best = d3.greatest([0].concat(d3.range(-7, 7.01, 0.02).map(Math.exp)).map(q => { const r = run(1, q), k = d3.mean(r, d => d.v * d.v / d.S); return {q, k, l: -0.5 * (N1 * Math.log(2 * Math.PI * k) + d3.sum(r, d => Math.log(d.S)) + N1)}; }), d => d.l);
+  const X = d3.scaleLinear([1, n], [46, W - 14]), H = 214, g = svg(H), T = tx(g), w = o.map(d => 1.96 * Math.sqrt(d.S)), y = d3.scaleLinear([Math.min(d3.min(x), d3.min(o, (d, i) => d.m - w[i])), Math.max(d3.max(x), d3.max(o, (d, i) => d.m + w[i]))], [H - 42, 12]).nice(4);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [1, 10, 20, 30, 40].forEach(t => T(X(t), H - 24, t)); T((W + 32) / 2, H - 5, "χρόνος t");
+  g.append("path").attr("d", d3.area(d => X(d.t), (d, i) => y(d.m - w[i]), (d, i) => y(d.m + w[i]))(o)).attr("fill", "#f28e2b").attr("opacity", 0.2); g.append("path").attr("d", d3.line(d => X(d.t), d => y(d.m))(o)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4); g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(i + 1)).attr("cy", v => y(v)).attr("r", 3).attr("fill", "#4e79a7");
+  const H2 = 170, g2 = svg(H2), T2 = tx(g2), z = o.map(d => d.v / Math.sqrt(d.S)), M = Math.max(3, d3.max(z, Math.abs)), y2 = d3.scaleLinear([-M, M], [H2 - 42, 10]); g2.append("rect").attr("x", 46).attr("width", W - 60).attr("y", y2(1.96)).attr("height", y2(-1.96) - y2(1.96)).attr("fill", "#4e79a7").attr("opacity", 0.14); y2.ticks(5).forEach(t => T2(41, y2(t) + 5, t, "end")); g2.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y2(0)).attr("y2", y2(0)).attr("stroke", "#888");
+  z.forEach((v, i) => g2.append("line").attr("x1", X(o[i].t)).attr("x2", X(o[i].t)).attr("y1", y2(0)).attr("y2", y2(v)).attr("stroke", Math.abs(v) > 1.96 ? "#e15759" : "#4e79a7").attr("stroke-width", 6)); [1, 10, 20, 30, 40].forEach(t => T2(X(t), H2 - 24, t)); T2((W + 32) / 2, H2 - 5, "χρόνος t");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Σ ln S<sub>t</sub></td><td>${f(A)}</td></tr><tr><td>Σ v<sub>t</sub>² / S<sub>t</sub></td><td>${f(B)}</td></tr><tr><td>Λογάριθμος πιθανοφάνειας</td><td><b>${f(l)}</b></td></tr>` + (mx162 ? `<tr><td>Μέγιστη τιμή</td><td>${f(best.l)}</td></tr><tr><td>Στο σημείο</td><td>σ_ε = ${f(Math.sqrt(best.k))}, σ_η = ${f(Math.sqrt(best.k * best.q))}</td></tr>` : "");
+  return html`<div><div class="ix-note">Παρατηρήσεις, πρόβλεψη ενός βήματος και ζώνη 95%</div>${g.node()}<div class="ix-note">Τυποποιημένα σφάλματα πρόβλεψης v/√S</div>${g2.node()}${tab}<div class="ix-note">${B / N1 > 1.5 ? "Τα σφάλματα είναι μεγαλύτερα απ’ όσο δηλώνει το μοντέλο: οι διακυμάνσεις είναι μικρές." : B / N1 < 0.67 ? "Τα σφάλματα είναι μικρότερα απ’ όσο δηλώνει το μοντέλο: οι διακυμάνσεις είναι μεγάλες." : "Το μέγεθος των σφαλμάτων ταιριάζει με όσα δηλώνει το μοντέλο."}</div></div>`;
+}
+```
+:::
+
+Στην αρχή και οι δύο διακυμάνσεις είναι πολύ μικρές. Η ζώνη είναι στενή, οι παρατηρήσεις πέφτουν έξω και πολλές ράβδοι είναι κόκκινες. Μετακινήστε τους δύο δείκτες ώστε να μεγαλώσει η πιθανοφάνεια, και μετά ανοίξτε το μέγιστο για να δείτε πόσο κοντά φτάσατε. Τα δεδομένα παράχθηκαν με $\sigma_\varepsilon = 2$ και $\sigma_\eta = 1$. Με 40 τιμές οι εκτιμήσεις μπορεί να απέχουν αρκετά από αυτά.
+
+## Σε R: οι διακυμάνσεις του Νείλου
+
+Το επίπεδο $\mu_t$ δεν είναι στάσιμο και δεν ξέρουμε πού ξεκινά. Το παρακάμπτουμε δουλεύοντας με τις διαφορές $\Delta X_t$, που είναι στάσιμες. Στο [προηγούμενο άρθρο](../local-level-linear-trend-models/index.qmd) βρήκαμε τις αυτοδιασπορές τους, άρα ξέρουμε ολόκληρο τον $\Sigma$:
+
+```{r}
+#| label: nile-likelihood
+y <- as.numeric(diff(Nile))
+n <- length(y)
+minus_loglik <- function(p) {
+  s2e <- exp(p[1]); s2h <- exp(p[2])
+  # διασπορά στη διαγώνιο, -s2e δίπλα της
+  Sigma <- diag(s2h + 2 * s2e, n)
+  Sigma[abs(row(Sigma) - col(Sigma)) == 1] <- -s2e
+  C <- t(chol(Sigma))
+  z <- forwardsolve(C, y)         # v / sqrt(S)
+  0.5 * n * log(2 * pi) + sum(log(diag(C))) + sum(z^2) / 2
+}
+opt <- optim(rep(log(var(y)), 2), minus_loglik,
+             method = "BFGS")
+ts <- StructTS(Nile, type = "level")$coef
+round(rbind(by_hand = exp(opt$par),
+            StructTS = ts[c("epsilon", "level")]))
+```
+
+Οι εκτιμήσεις συμφωνούν με της `StructTS()`. Γράφουμε τις διακυμάνσεις ως $e^p$, ώστε να μένουν πάντα θετικές.
+
+## Και ο πίνακας;
+
+Στον κώδικα χτίσαμε και πάλι έναν μεγάλο πίνακα. Για 99 τιμές δεν πειράζει, για 100.000 είναι αδύνατο. Χρειαζόμαστε έναν τρόπο να βρίσκουμε τα $v_t$ και $S_t$ **χωρίς** να σχηματίζουμε ποτέ τον $\Sigma$, κρατώντας από κάθε βήμα μόνο ό,τι χρειάζεται το επόμενο. Στα μοντέλα χώρου-κατάστασης αυτό γίνεται, επειδή όλη η μνήμη χωρά μέσα στην κατάσταση. Η μέθοδος είναι το φίλτρο Kalman, με κόστος ανάλογο του $n$ αντί για $n^3$.
+
+Όταν εκτιμήσουμε το μοντέλο, τα τυποποιημένα σφάλματα $v_t/\sqrt{S_t}$ παίζουν τον ρόλο των υπολοίπων. Αν το μοντέλο είναι σωστό μοιάζουν με λευκό θόρυβο, και το ελέγχουμε με τα [γνωστά διαγνωστικά](../time-series-residual-diagnostics/index.qmd).
+
+## Σύνοψη
+
+- Η πιθανοφάνεια συσχετισμένων παρατηρήσεων γράφεται με τα σφάλματα πρόβλεψης ενός βήματος $v_t$ και τις διακυμάνσεις τους $S_t$.
+- Τα $v_t$ είναι ανεξάρτητα, ακόμη κι αν οι παρατηρήσεις δεν είναι.
+- Ισχύει $|\Sigma| = \prod S_t$ και $x'\Sigma^{-1}x = \sum v_t^2/S_t$.
+- Ο όρος $v_t^2/S_t$ τιμωρεί τα λάθη και ο $\ln S_t$ την υπερβολική ασάφεια.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz162 = [
+  {q: 'Τι ιδιότητα έχουν τα σφάλματα πρόβλεψης ενός σωστού μοντέλου;', opts: ['είναι ανεξάρτητα μεταξύ τους', 'είναι όλα ίσα με 0', 'έχουν όλα διακύμανση 1'], ans: 0, why: 'Διακύμανση 1 έχουν μόνο αφού διαιρεθούν με τη ρίζα της S.'},
+  {q: 'Διπλασιάζουμε όλες τις διακυμάνσεις του μοντέλου. Τι παθαίνει ο όρος Σ v²/S;', opts: ['μικραίνει', 'μεγαλώνει', 'μένει ίδιος'], ans: 0, why: 'Οι προβλέψεις μένουν ίδιες, οι S διπλασιάζονται. Μεγαλώνει όμως ο Σ ln S.'},
+  {q: 'Γιατί αποφεύγουμε τον τύπο με τον αντίστροφο του Σ;', opts: ['το κόστος μεγαλώνει με τον κύβο του n', 'δίνει λάθος αποτέλεσμα', 'ισχύει μόνο για λευκό θόρυβο'], ans: 0, why: 'Οι δύο τύποι δίνουν ακριβώς το ίδιο.'},
+  {q: 'Στο φίλτρο το σφάλμα πρόβλεψης είναι η διαφορά:', opts: ['παρατήρηση μείον πρόβλεψη ενός βήματος', 'παρατήρηση μείον μέση τιμή του δείγματος', 'παρατήρηση μείον προηγούμενη παρατήρηση'], ans: 0, why: 'Η πρόβλεψη χρησιμοποιεί όλες τις προηγούμενες τιμές.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz162.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz162.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check162 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2–4 δύο παρατηρήσεις έχουν μέση τιμή 0 και $\Sigma = \begin{pmatrix} 4 & 2 \\ 2 & 5 \end{pmatrix}$. Παρατηρήσαμε $x_1 = 2$ και $x_2 = 3$.
+
+**2.** Βρείτε το σφάλμα πρόβλεψης $v_2$.
+
+```{ojs}
+//| echo: false
+check162(2)
+```
+
+**3.** Βρείτε τη διακύμανση $S_2$.
+
+```{ojs}
+//| echo: false
+check162(4)
+```
+
+**4.** Πόσο είναι το άθροισμα $\sum v_t^2/S_t$;
+
+```{ojs}
+//| echo: false
+check162(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\hat x_{2|1} = \frac{2}{4}\cdot 2 = 1$, άρα $v_2 = 3 - 1 = 2$.
+3. $S_2 = 5 - \frac{2^2}{4} = 4$. Έλεγχος: $S_1 S_2 = 16 = 4\cdot 5 - 2^2 = |\Sigma|$.
+4. $\frac{2^2}{4} + \frac{2^2}{4} = 2$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Το φίλτρο Kalman: η διαισθητική ιδέα.*
