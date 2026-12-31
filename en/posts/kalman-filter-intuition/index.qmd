@@ -1,0 +1,262 @@
+---
+title: "The Kalman filter: the intuition"
+description: "What the Kalman filter does, without matrices: how to combine a prediction with a noisy measurement, what the Kalman gain is, and why the result beats both."
+date: 2027-09-22
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Kalman filter, Kalman gain, predict and update, GPS, sensor fusion, weighted average, variance]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+You are driving on the motorway and enter a tunnel. The GPS loses its signal, and yet the dot on the map keeps moving. When you come out, it is gently corrected to the right place. Behind this behaviour there is usually an algorithm [published in 1960](https://doi.org/10.1115/1.3662552) by Rudolf Kálmán. Its idea fits in one sentence: **predict, measure, and trust each one as much as it deserves.**
+
+## Two pieces of information, neither perfect
+
+A car moves along a straight road. At this moment we have two pieces of information about its position:
+
+- The **prediction**: from the previous position and the speed we calculate 100 m, with variance $P = 4$.
+- The **measurement**: the GPS shows 106 m, with error variance $\sigma_\varepsilon^2 = 2$.
+
+Which one should we believe? If we keep only one, we throw away useful information. The simple average, 103 m, treats them as equals, although the measurement is more accurate. We want a **weighted** average:
+
+$$\hat x = m + K\,(x - m),$$
+
+where $m$ is the prediction, $x$ the measurement and $\hat x$ the new estimate.
+
+The number $K$, between 0 and 1, is called the **Kalman gain**. With $K = 0$ we ignore the measurement, with $K = 1$ we adopt it.
+
+## Which K is best?
+
+If the errors of the prediction and of the measurement are independent, the estimate has variance
+
+$$(1-K)^2 P + K^2 \sigma_\varepsilon^2.$$
+
+This is a parabola in $K$ and is smallest when
+
+$$K = \frac{P}{P + \sigma_\varepsilon^2}.$$
+
+In the example $K = 4/6 = 2/3$, so the estimate is $100 + \frac23 \cdot 6 = 104$ m. Its variance is
+
+$$(1 - K)P = \tfrac13 \cdot 4 = \tfrac43,$$
+
+**smaller than both of the original ones**. This is the reward of cooperation: even a poor measurement has something to offer. The precisions, that is, the reciprocals of the variances, simply add up: $\frac34 = \frac14 + \frac12$.
+
+For the normal distribution there is a second route. Each piece of information is a bell curve. We multiply the two curves, as in [Bayes' theorem](../bayes-theorem/index.qmd), and get a third, narrower one:
+
+```{r}
+#| label: combine
+combine <- function(m, P, x, s2e) {
+  K <- P / (P + s2e)
+  c(K = K, estimate = m + K * (x - m),
+    variance = (1 - K) * P)
+}
+round(combine(m = 100, P = 4, x = 106, s2e = 2), 3)
+# the same, as a product of two bell curves
+u <- seq(80, 120, by = 0.001)
+d <- dnorm(u, 100, sqrt(4)) * dnorm(u, 106, sqrt(2))
+d <- d / sum(d)                  # so that it sums to 1
+mean_u <- sum(u * d)
+round(c(mean = mean_u, var = sum((u - mean_u)^2 * d)), 3)
+```
+
+One detail is surprising: the new variance does not depend on **what** we measured, only on how accurate the two sources are.
+
+## The cycle: predict, correct, predict…
+
+Time goes by and the story repeats itself.
+
+1. **Prediction.** We move the estimate as far as the model says. Because the real motion also has an unpredictable part (brakes, traffic, wind), the uncertainty **grows**: $P \to P + \sigma_\eta^2$.
+2. **Correction.** The measurement arrives, we compute $K$ and correct. The uncertainty **shrinks**: $P \to (1-K)P$.
+
+The result of the correction is the starting point of the next prediction. From the whole past we keep only two numbers, the estimate and its variance. That is why the algorithm ran comfortably even on the computers of the 1960s.
+
+::: {.ix-panel}
+::: {.ix-title}
+Track the car
+:::
+
+```{ojs}
+//| echo: false
+viewof st163 = Inputs.range([0, 20], {value: 0, step: 1, label: "Stage"})
+viewof se163 = Inputs.range([1, 15], {value: 6, step: 0.5, label: "GPS error σ_ε (m)"})
+viewof sh163 = Inputs.range([0, 8], {value: 3, step: 0.5, label: "Unpredictable motion σ_η (m)"})
+viewof ag163 = Inputs.button("New trip")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", k = st163, e2 = se163 ** 2, h2 = sh163 ** 2, f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 5 + 7919 * ag163;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  // στάδια: 0 = αρχή, περιττά = πρόβλεψη, άρτια = μέτρηση
+  const z = [d3.range(10).map(Z), d3.range(10).map(Z)], z0 = Z(); let tr = 8 * z0, m = 0, P = 64; const L = [{m, P, tr}];
+  for (let i = 0; i < 10; i++) { tr += 10 + sh163 * z[0][i]; m += 10; P += h2; L.push({m, P, tr}); const x = tr + se163 * z[1][i], K = P / (P + e2); m += K * (x - m); P *= 1 - K; L.push({m, P, tr, x, K}); }
+  const c = L[k], o = k ? L[k - 1] : null, upd = k > 0 && k % 2 === 0, cur = [];
+  if (o) cur.push({m: o.m, P: o.P, c: upd ? "#4e79a7" : "#9aa5b1"}); if (upd) cur.push({m: c.x, P: e2, c: "#59a14f"}); cur.push({m: c.m, P: c.P, c: upd || !k ? "#f28e2b" : "#4e79a7", b: 1});
+  const lo = d3.min(cur, d => d.m - 3 * Math.sqrt(d.P)), hi = d3.max(cur, d => d.m + 3 * Math.sqrt(d.P)), H = 214, g = svg(H), T = tx(g), x = d3.scaleLinear([Math.min(lo, c.tr - 2), Math.max(hi, c.tr + 2)], [14, W - 14]), pdf = (u, d) => Math.exp(-((u - d.m) ** 2) / (2 * d.P)) / Math.sqrt(2 * Math.PI * d.P), y = d3.scaleLinear([0, 1.06 * d3.max(cur, d => pdf(d.m, d))], [H - 44, 10]);
+  cur.forEach(d => { const q = d3.range(201).map(i => x.domain()[0] + (x.domain()[1] - x.domain()[0]) * i / 200); if (d.b) g.append("path").attr("d", d3.area(u => x(u), y(0), u => y(pdf(u, d)))(q)).attr("fill", d.c).attr("opacity", 0.22); g.append("path").attr("d", d3.line(u => x(u), u => y(pdf(u, d)))(q)).attr("fill", "none").attr("stroke", d.c).attr("stroke-width", d.b ? 3.2 : 2.2); });
+  g.append("line").attr("x1", 14).attr("x2", W - 14).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); g.append("path").attr("d", `M${x(c.tr)},${y(0) - 1}l-7,-13h14z`).attr("fill", "#2c3e50"); x.ticks(6).forEach(t => T(x(t), H - 26, t)); T(W / 2, H - 6, "position (m)");
+  const H2 = 158, g2 = svg(H2), T2 = tx(g2), X = d3.scaleLinear([0, 20], [46, W - 18]), sd = L.map(d => Math.sqrt(d.P)), Y = d3.scaleLinear([0, d3.max(sd) * 1.05], [H2 - 42, 10]); Y.ticks(3).forEach(t => { T2(41, Y(t) + 5, t, "end"); g2.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); });
+  g2.append("path").attr("d", d3.line((_, i) => X(i), v => Y(v))(sd.slice(0, k + 1))).attr("fill", "none").attr("stroke", "#8d99a6").attr("stroke-width", 1.6); g2.selectAll(null).data(sd.slice(0, k + 1)).join("circle").attr("cx", (_, i) => X(i)).attr("cy", v => Y(v)).attr("r", (_, i) => i === k ? 7 : 4).attr("fill", (_, i) => i % 2 ? "#4e79a7" : "#f28e2b"); d3.range(0, 21, 4).forEach(t => T2(X(t), H2 - 24, t)); T2((W + 32) / 2, H2 - 5, "stage");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Estimated position</td><td><b>${f(c.m)} m</b></td></tr><tr><td>Standard deviation √P</td><td>${f(Math.sqrt(c.P))} m</td></tr>` + (upd ? `<tr><td>GPS measurement</td><td>${f(c.x)} m</td></tr><tr><td>Gain K</td><td>${f(c.K, 2)}</td></tr>` : "") + `<tr><td>True position (▼)</td><td>${f(c.tr)} m</td></tr>`;
+  return html`<div><div class="ix-note">${!k ? "Start: roughly at 0, with large uncertainty." : upd ? "Correction: prediction (blue) and measurement (green) give the new estimate (orange)." : "Prediction: the previous estimate (grey) moves 10 m and spreads out (blue)."}</div>${g.node()}${tab}<div class="ix-note">Uncertainty √P: after prediction (blue) and correction (orange)</div>${g2.node()}</div>`;
+}
+```
+:::
+
+Go through the stages one by one. At odd stages the curve moves 10 m to the right and gets lower. At even stages the prediction (blue) and the measurement (green) give the new estimate (orange), which is always narrower than both. The lower plot shows the uncertainty moving like a saw blade and settling down.
+
+Then experiment:
+
+- **A bad GPS** ($\sigma_\varepsilon = 15$): $K$ decreases and the filter relies on the model.
+- **An unpredictable driver** ($\sigma_\eta = 8$): $K$ increases and the filter follows the measurements.
+- **Perfectly known motion** ($\sigma_\eta = 0$): the uncertainty keeps falling, and $K$ with it.
+
+## Is it worth it?
+
+Let us compare three methods over 1,000 seconds of driving: the model alone (10 m every second), the GPS alone, and the filter.
+
+```{r}
+#| label: car-tracking
+set.seed(7)
+n <- 1000; s2e <- 36; s2h <- 9
+truth <- cumsum(10 + rnorm(n, 0, sqrt(s2h)))
+gps <- truth + rnorm(n, 0, sqrt(s2e))
+est <- numeric(n)
+m <- 0; P <- 0                   # the starting point is known
+for (t in 1:n) {
+  m <- m + 10; P <- P + s2h      # prediction
+  K <- P / (P + s2e)             # correction
+  m <- m + K * (gps[t] - m)
+  P <- (1 - K) * P
+  est[t] <- m
+}
+rmse <- function(e) sqrt(mean(e^2))
+round(c(model = rmse(10 * 1:n - truth),
+        gps = rmse(gps - truth),
+        filter = rmse(est - truth), sqrt_P = sqrt(P)), 2)
+```
+
+The numbers are typical errors in metres. On its own the model gets lost, because its small errors accumulate. The GPS never gets lost, but it jitters. The filter is better than both, and its error agrees with the $\sqrt P$ that it computed **itself**. It does not just give an answer, it also tells us how far to trust it.
+
+## What happened in the tunnel?
+
+Without a measurement the correction is simply skipped. The prediction remains, and the uncertainty grows at every step. At the exit $P$ is large, hence so is $K$, and the first measurement corrects a lot.
+
+The same happens with any hidden quantity that is measured with noise. Put "river level" in place of the car and drop the constant speed: you have the [local level model](../local-level-linear-trend-models/index.qmd).
+
+One limitation: the filter is only as good as the model we give it. If we claim that the GPS is more accurate than it is, the filter will believe us. We estimate the variances from the data, with the [method of the previous article](../prediction-error-decomposition/index.qmd).
+
+## Summary
+
+- The Kalman filter combines a prediction and a measurement with weights that reflect their precision.
+- The gain $K = P/(P + \sigma_\varepsilon^2)$ tells us how far to correct towards the measurement.
+- Prediction increases the uncertainty, correction reduces it.
+- From the past we need only the last estimate and its variance.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz163 = [
+  {q: 'Our thermometer is almost perfect. The gain K is:', opts: ['close to 1', 'close to 0', 'exactly 1/2'], ans: 0, why: 'With almost no measurement error we adopt the measurement.'},
+  {q: 'The measurement coincides exactly with the prediction. What changes?', opts: ['the uncertainty shrinks, the estimate stays the same', 'nothing changes', 'the estimate becomes certain'], ans: 0, why: 'The variance falls to (1 − K)P whatever the measurement is.'},
+  {q: 'One measurement is missing. What does the filter do?', opts: ['it keeps the prediction, with more uncertainty', 'it starts again from the beginning', 'it uses a measurement equal to 0'], ans: 0, why: 'Only the correction step is skipped.'},
+  {q: 'Why does the prediction step increase the variance?', opts: ['the motion also has an unpredictable part', 'the measurement has an error', 'time is measured inaccurately'], ans: 0, why: 'The variance of the state disturbance is added.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz163.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz163.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check163 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** The prediction for a temperature is 20 °C with variance 3. The thermometer shows 26 °C with variance 1. What is the new estimate?
+
+```{ojs}
+//| echo: false
+check163(24.5)
+```
+
+**3.** What is its variance?
+
+```{ojs}
+//| echo: false
+check163(0.75)
+```
+
+**4.** By the next hour the temperature changes randomly, with variance 2.25. What will be the variance of the next prediction?
+
+```{ojs}
+//| echo: false
+check163(3)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $K = 3/4$, so $20 + 0.75 \cdot 6 = 24.5$ °C.
+3. $(1 - 0.75) \cdot 3 = 0.75$.
+4. $0.75 + 2.25 = 3$. We are back to the initial variance, so the next $K$ will also be $3/4$: the filter has settled down.
+:::
+
+---
+
+**Next article:** *The recursive equations of the Kalman filter.*

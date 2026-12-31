@@ -1412,6 +1412,18 @@ thumbs[["local-level-linear-trend-models"]] <- function() {
   set.seed(12); m <- cumsum(rnorm(60, 0.05, 0.45)); x <- m + rnorm(60, 0, 1.3); blank(c(0, 61), range(x) + c(-0.4, 0.4))
   points(1:60, x, pch = 19, cex = 2.6, col = grey(0.65)); lines(1:60, m, lwd = 12, col = col["orange"])
 }
+thumbs[["prediction-error-decomposition"]] <- function() {
+  blank(c(-0.2, 11), c(-0.2, 6.2)); for (i in 1:6) for (j in 1:i) rect(j - 0.95, 6 - i, j - 0.05, 6.9 - i, border = NA, col = if (i == j) col["orange"] else a(col["blue"], 0.75 - 0.11 * (i - j)))
+  v <- c(1.9, -1.2, 0.8, 1.5, -2, 1.1); segments(6.7 + 0:5 * 0.75, 3, 6.7 + 0:5 * 0.75, 3 + v, lwd = 24, lend = 1, col = col["green"]); segments(6.2, 3, 10.9, 3, lwd = 6, col = ink)
+}
+thumbs[["kalman-filter-intuition"]] <- function() {
+  u <- seq(90, 112, 0.05); d <- list(dnorm(u, 98, 2.6), dnorm(u, 104.5, 1.9), dnorm(u, 102.2, 1.3)); blank(c(90, 112), c(-0.01, 0.33)); k <- col[c("blue", "green", "orange")]
+  for (i in 1:3) { polygon(c(u, rev(u)), c(d[[i]], 0 * u), border = NA, col = a(k[i], 0.25)); lines(u, d[[i]], lwd = 11, col = k[i]) }; segments(90, 0, 112, 0, lwd = 6, col = ink)
+}
+thumbs[["kalman-filter-recursions"]] <- function() {
+  n <- 7; x <- c(2.2, 3.6, 2.9, 4.4, 3.7, 4.9, 5.3); m <- 0; P <- 9; blank(c(0.3, 7.7), c(-1.2, 6.9)); o <- NULL; for (t in 1:n) { P <- P + 0.5; K <- P / (P + 1); m <- m + K * (x[t] - m); P <- (1 - K) * P; o <- rbind(o, c(m, 1.96 * sqrt(P))) }
+  o <- rbind(c(1.4, 2.4), o[-1, ]); segments(1:n, o[, 1] - o[, 2], 1:n, o[, 1] + o[, 2], lwd = 30, lend = 1, col = a(col["orange"], 0.35)); lines(1:n, o[, 1], lwd = 10, col = col["orange"]); points(1:n, o[, 1], pch = 19, cex = 4, col = col["orange"]); points(1:n, x + c(0.9, 0.5, -0.8, 0.7, -0.8, 0.6, 0.5), pch = 15, cex = 3.6, col = col["blue"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

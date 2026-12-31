@@ -1,0 +1,288 @@
+---
+title: "Οι επαναληπτικές εξισώσεις του φίλτρου Kalman"
+description: "Οι εξισώσεις του φίλτρου Kalman για το γενικό μοντέλο χώρου-κατάστασης: πού βασίζονται, παράδειγμα με το χέρι, κώδικας R για ένα βήμα και έλεγχος με τη δεσμευμένη κανονική κατανομή."
+date: 2027-09-24
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [φίλτρο Kalman, εξισώσεις Kalman, αναδρομή, κέρδος Kalman, δεσμευμένη κανονική κατανομή, σφάλμα πρόβλεψης, χώρος-κατάσταση]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Στο [προηγούμενο άρθρο](../kalman-filter-intuition/index.qmd) συνδυάσαμε μια πρόβλεψη και μια μέτρηση για μία μόνο ποσότητα. Τώρα γράφουμε τις εξισώσεις για οποιοδήποτε [μοντέλο χώρου-κατάστασης](../state-space-models/index.qmd):
+
+$$X_t = F\alpha_t + \varepsilon_t$$
+
+$$\alpha_t = G\alpha_{t-1} + R\eta_{t-1},$$
+
+με γνωστούς πίνακες και διακυμάνσεις. Τι ξέρουμε για την κρυφή κατάσταση $\alpha_t$, αφού έχουμε δει τα $x_1, \ldots, x_t$;
+
+## Συμβολισμός: τι ξέρουμε και πότε
+
+Όλα είναι γραμμικά και κανονικά, άρα η απάντηση είναι πάντα μια κανονική κατανομή. Αρκούν μια μέση τιμή και ένας πίνακας συνδιακύμανσης. Ο δεύτερος δείκτης δηλώνει ως ποια στιγμή έχουμε δεδομένα:
+
+| Σύμβολο | Σημασία |
+|---|---|
+| $\hat\alpha_{t\mid t-1},\; P_{t\mid t-1}$ | για την $\alpha_t$, **πριν** δούμε την $x_t$ |
+| $\hat\alpha_{t\mid t},\; P_{t\mid t}$ | για την $\alpha_t$, **αφού** δούμε την $x_t$ |
+
+## Οι εξισώσεις
+
+Ξεκινάμε από $\hat\alpha_{0|0}$ και $P_{0|0}$. Για κάθε $t = 1, 2, \ldots, n$:
+
+**1. Πρόβλεψη της κατάστασης.**
+
+$$\hat\alpha_{t|t-1} = G\,\hat\alpha_{t-1|t-1}$$
+
+$$P_{t|t-1} = G\,P_{t-1|t-1}\,G' + R W_\eta R'$$
+
+**2. Σφάλμα πρόβλεψης της παρατήρησης.**
+
+$$v_t = x_t - F\hat\alpha_{t|t-1}$$
+
+$$S_t = F P_{t|t-1} F' + \sigma_\varepsilon^2$$
+
+**3. Ενημέρωση.**
+
+$$K_t = P_{t|t-1} F' / S_t$$
+
+$$\hat\alpha_{t|t} = \hat\alpha_{t|t-1} + K_t v_t$$
+
+$$P_{t|t} = (I - K_t F)\, P_{t|t-1}$$
+
+Το βήμα 3 τροφοδοτεί το βήμα 1 της επόμενης στιγμής. Στο τοπικό επίπεδο ($F = G = R = 1$) οι πίνακες γίνονται αριθμοί και βρίσκουμε το γνωστό $K_t = P_{t|t-1}/(P_{t|t-1} + \sigma_\varepsilon^2)$.
+
+## Από πού προκύπτουν
+
+Το βήμα 1 είναι η μέση τιμή και η διακύμανση ενός γραμμικού μετασχηματισμού. Για το βήμα 3 χρειάζεται μόνο ένα λήμμα. Αν τα $M$ και $X$ ακολουθούν μαζί κανονική κατανομή, τότε η $M$, δεδομένου ότι $X = x$, είναι [επίσης κανονική](../multivariate-normal-distribution/index.qmd), με
+
+$$E(M \mid x) = E(M) + \frac{C}{V}\,(x - E(X))$$
+
+$$Var(M \mid x) = Var(M) - \frac{C^2}{V}$$
+
+όπου $C = Cov(M, X)$ και $V = Var(X)$.
+
+Βάζουμε στη θέση του $M$ την κατάσταση $\alpha_t$ και του $X$ την παρατήρηση $X_t$, με δεδομένο ήδη το παρελθόν $x_1, \ldots, x_{t-1}$. Τότε:
+
+- $E(X_t) = F\hat\alpha_{t|t-1}$ και $Var(X_t) = S_t$,
+- $Cov(\alpha_t, X_t) = P_{t|t-1}F'$, επειδή το $\varepsilon_t$ είναι ανεξάρτητο από την $\alpha_t$.
+
+Το πηλίκο $C/V$ είναι ακριβώς το $K_t$. Το κέρδος Kalman είναι λοιπόν ένας **συντελεστής παλινδρόμησης**: πόσο αλλάζει η εκτίμηση της κατάστασης για κάθε μονάδα έκπληξης στην παρατήρηση.
+
+## Με το χέρι
+
+Τοπικό επίπεδο με $\sigma_\varepsilon^2 = \sigma_\eta^2 = 1$ και αρχή $\hat\mu_{0|0} = 0$, $P_{0|0} = 100$. Παρατηρούμε 10, 12, 11. Το πρώτο βήμα:
+
+- $P_{1|0} = 100 + 1 = 101$ και $S_1 = 101 + 1 = 102$
+- $K_1 = 101/102 \approx 0{,}990$ και $v_1 = 10 - 0 = 10$
+- $\hat\mu_{1|1} \approx 9{,}90$ και $P_{1|1} \approx 0{,}990$
+
+Η αρχική τιμή 0 ξεχάστηκε αμέσως, γιατί της είχαμε δώσει τεράστια διακύμανση. Τα επόμενα βήματα μπορείτε να τα δείτε ένα ένα εδώ:
+
+::: {.ix-panel}
+::: {.ix-title}
+Το φίλτρο βήμα προς βήμα
+:::
+
+```{ojs}
+//| echo: false
+viewof ob164 = Inputs.text({label: "Παρατηρήσεις", value: "10 12 11 14 ? 15 13", submit: "OK"})
+viewof e2164 = Inputs.range([0.1, 10], {value: 1, step: 0.1, label: "Διακύμανση μέτρησης σ_ε²"})
+viewof h2164 = Inputs.range([0, 10], {value: 1, step: 0.1, label: "Διακύμανση επιπέδου σ_η²"})
+viewof P0164 = Inputs.range([0, 1000], {value: 100, step: 1, label: "Αρχική διακύμανση P"})
+```
+
+```{ojs}
+//| echo: false
+xs164 = ob164.trim().split(/\s+/).slice(0, 30).map(u => u === "?" ? null : +u.replace(",", ".")).filter(u => u === null || Number.isFinite(u))
+viewof st164 = Inputs.range([1, Math.max(2, xs164.length)], {value: 1, step: 1, label: "Στιγμή t"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", x = xs164, e2 = e2164, h2 = h2164, f = (v, d = 3) => String(+v.toFixed(d)).replace("-", "−").replace(".", dec), j = v => v < 0 ? `(${f(v)})` : f(v); if (x.length < 2) return html`<div class="ix-note">Γράψτε τουλάχιστον δύο αριθμούς.</div>`;
+  const W = 460, L = []; let m = 0, P = P0164;
+  for (const u of x) { const q = {m0: m, P0: P, x: u, Pp: P + h2}; q.S = q.Pp + e2; if (u === null) { q.K = 0; q.m = m; q.P = q.Pp; } else { q.v = u - m; q.K = q.S > 0 ? q.Pp / q.S : 0; q.m = m + q.K * q.v; q.P = (1 - q.K) * q.Pp; } m = q.m; P = q.P; L.push(q); }
+  const t = Math.min(st164, x.length), c = L[t - 1], sb = (a, b) => `${a}<sub>${b}</sub>`, r = (a, b, z) => `<tr><td>${a}</td><td>${b} = <b>${z}</b></td></tr>`, M = '<span style="position:relative">μ<span style="position:absolute;left:0.08em;top:-0.45em">^</span></span>', tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = r(sb(M, `${t}|${t - 1}`), sb(M, `${t - 1}|${t - 1}`), f(c.m0)) + r(sb("P", `${t}|${t - 1}`), `${f(c.P0)} + ${f(h2)}`, f(c.Pp)) + (c.x === null ? `<tr><td colspan="2">Λείπει η παρατήρηση: κρατάμε την πρόβλεψη.</td></tr>` : r(sb("v", t), `${f(c.x)} − ${j(c.m0)}`, f(c.v)) + r(sb("S", t), `${f(c.Pp)} + ${f(e2)}`, f(c.S)) + r(sb("K", t), `${f(c.Pp)} / ${f(c.S)}`, f(c.K)) + r(sb(M, `${t}|${t}`), `${f(c.m0)} + ${f(c.K)} · ${j(c.v)}`, f(c.m)) + r(sb("P", `${t}|${t}`), `(1 − ${f(c.K)}) · ${f(c.Pp)}`, f(c.P)));
+  const H = 214, g = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), T = (u, v, s, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(s).replace("-", "−").replace(".", dec));
+  const w = L.map(d => 1.96 * Math.sqrt(d.P)), X = d3.scaleLinear([1, x.length], [62, W - 28]); let [lo, hi] = d3.extent(x.filter(v => v !== null).concat(L.map((d, i) => d.m - w[i]), L.map((d, i) => d.m + w[i]))); if (!(hi - lo > 1e-9)) { lo -= 1; hi += 1; } const Y = d3.scaleLinear([lo, hi], [H - 42, 12]).nice(4);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(v => { T(41, Y(v) + 5, v, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(v)).attr("y2", Y(v)).attr("stroke", "#eee"); }); X.ticks(Math.min(8, x.length)).filter(Number.isInteger).forEach(v => T(X(v), H - 24, v)); T((W + 32) / 2, H - 5, "χρόνος t");
+  L.forEach((d, i) => { if (i < t) g.append("line").attr("x1", X(i + 1)).attr("x2", X(i + 1)).attr("y1", Y(d.m - w[i])).attr("y2", Y(d.m + w[i])).attr("stroke", "#f28e2b").attr("stroke-width", 12).attr("opacity", i === t - 1 ? 0.5 : 0.22); }); g.append("path").attr("d", d3.line((_, i) => X(i + 1), d => Y(d.m))(L.slice(0, t))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4);
+  L.forEach((d, i) => { if (i < t) g.append("circle").attr("cx", X(i + 1)).attr("cy", Y(d.m)).attr("r", 4).attr("fill", "#f28e2b"); if (d.x !== null) g.append("circle").attr("cx", X(i + 1)).attr("cy", Y(d.x)).attr("r", 4.5).attr("fill", i < t ? "#4e79a7" : "#fff").attr("stroke", "#4e79a7").attr("stroke-width", 1.5); });
+  return html`<div>${tab}<div class="ix-note">Παρατηρήσεις (μπλε), εκτίμηση και διάστημα 95% (πορτοκαλί) ως τη στιγμή t</div>${g.node()}</div>`;
+}
+```
+:::
+
+Γράψτε τις δικές σας παρατηρήσεις, χωρισμένες με κενά, και πατήστε το κουμπί. Το σύμβολο ? σημαίνει ότι λείπει η τιμή. Στην πέμπτη στιγμή του παραδείγματος δεν υπάρχει ενημέρωση και το διάστημα ανοίγει. Μετά αλλάξτε μια παρατήρηση: οι εκτιμήσεις αλλάζουν, αλλά τα $P$, $S$ και $K$ μένουν ίδια.
+
+## Σε R: ένα βήμα για κάθε μοντέλο
+
+Η συνάρτηση γράφει τις εξισώσεις όπως είναι. Στο όρισμα `Q` δίνουμε τον $RW_\eta R'$.
+
+```{r}
+#| label: one-step
+kalman_step <- function(m, P, x, F, G, Q, s2e) {
+  m <- G %*% m                       # πρόβλεψη
+  P <- G %*% P %*% t(G) + Q
+  v <- c(x - F %*% m)                # σφάλμα πρόβλεψης
+  S <- c(F %*% P %*% t(F) + s2e)
+  K <- P %*% t(F) / S
+  list(m = m + K * v,                # ενημέρωση
+       P = P - K %*% F %*% P, v = v, S = S, K = K)
+}
+one <- matrix(1)
+state <- list(m = one * 0, P = one * 100)
+for (x in c(10, 12, 11)) {
+  state <- kalman_step(state$m, state$P, x,
+                       one, one, one, s2e = 1)
+  print(round(unlist(state), 3))
+}
+```
+
+Είναι πράγματι αυτή η δεσμευμένη κατανομή; Το ελέγχουμε χωρίς καμία αναδρομή. Οι $\mu_3, X_1, X_2, X_3$ είναι από κοινού κανονικές και η δέσμευση γίνεται με μία μόνο πράξη πινάκων:
+
+```{r}
+#| label: direct-check
+Sigma <- 100 + outer(1:3, 1:3, pmin) + diag(3)
+cov_mu3 <- 100 + 1:3                 # Cov(mu_3, X)
+w <- solve(Sigma, cov_mu3)
+round(c(estimate = sum(w * c(10, 12, 11)),
+        variance = 103 - sum(w * cov_mu3)), 3)
+```
+
+Ακριβώς οι τιμές του τρίτου βήματος. Η αναδρομή δεν είναι προσέγγιση. Είναι ένας γρήγορος τρόπος να υπολογίσουμε το ίδιο πράγμα.
+
+## Μαθαίνουμε και ό,τι δεν μετράμε
+
+Η δύναμη των πινάκων φαίνεται όταν η κατάσταση έχει δύο στοιχεία, θέση και ταχύτητα, ενώ μετράμε **μόνο τη θέση**:
+
+```{r}
+#| label: speed
+G <- rbind(c(1, 1), c(0, 1)); F <- matrix(c(1, 0), 1)
+state <- list(m = c(0, 0), P = diag(100, 2))
+# μετράμε μόνο θέση
+for (x in c(2.1, 3.8, 6.2, 8.1, 9.9)) {
+  state <- kalman_step(state$m, state$P, x,
+                       F, G, 0.01 * diag(2), s2e = 0.1)
+  print(round(c(state$m, K = state$K), 2))
+}
+```
+
+Η δεύτερη στήλη είναι η εκτίμηση της ταχύτητας. Ξεκινά από το 0 και σε λίγα βήματα πλησιάζει το 2, παρόλο που δεν τη μετρήσαμε ποτέ. Το βήμα της πρόβλεψης συνδέει τα δύο στοιχεία μέσα στον $P$: αν βρεθήκαμε πιο μπροστά απ' όσο περιμέναμε, μάλλον πηγαίνουμε και πιο γρήγορα. Γι' αυτό το $K_t$ είναι διάνυσμα, με ένα κέρδος για κάθε στοιχείο της κατάστασης.
+
+## Τι αξίζει να θυμόμαστε
+
+- Τα $P$, $S_t$ και $K_t$ **δεν εξαρτώνται από τις παρατηρήσεις**. Μπορούν να υπολογιστούν πριν δούμε δεδομένα.
+- Αν λείπει η $x_t$, παραλείπουμε το βήμα 3.
+- Τα $v_t$ και $S_t$ είναι ακριβώς όσα χρειάζεται η [πιθανοφάνεια](../prediction-error-decomposition/index.qmd). Τα παίρνουμε χωρίς πρόσθετο κόστος.
+- Αν οι θόρυβοι δεν είναι κανονικοί, το φίλτρο δίνει και πάλι την καλύτερη **γραμμική** εκτίμηση, όχι όμως πάντα την καλύτερη δυνατή.
+
+## Σύνοψη
+
+- Κάθε βήμα έχει πρόβλεψη, σφάλμα πρόβλεψης και ενημέρωση.
+- Οι εξισώσεις ενημέρωσης είναι η δεσμευμένη κατανομή της πολυδιάστατης κανονικής.
+- Το κέρδος $K_t = P_{t|t-1}F'/S_t$ είναι συντελεστής παλινδρόμησης της κατάστασης στην παρατήρηση.
+- Στοιχεία της κατάστασης που δεν μετριούνται εκτιμώνται μέσω των συνδιακυμάνσεων.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz164 = [
+  {q: 'Τι σημαίνει ο δείκτης t|t−1;', opts: ['εκτίμηση για τη στιγμή t με δεδομένα ως την t−1', 'εκτίμηση για τη στιγμή t−1 με δεδομένα ως την t', 'διαίρεση του t με το t−1'], ans: 0, why: 'Ο δεύτερος δείκτης δηλώνει ως πότε έχουμε παρατηρήσεις.'},
+  {q: 'Αντικαθιστούμε μια παρατήρηση με άλλη. Τι από αυτά αλλάζει;', opts: ['η εκτίμηση της κατάστασης', 'το κέρδος K', 'η διακύμανση P'], ans: 0, why: 'Τα K και P εξαρτώνται μόνο από το μοντέλο.'},
+  {q: 'Η κατάσταση έχει 3 στοιχεία και η παρατήρηση είναι ένας αριθμός. Το K είναι:', opts: ['διάνυσμα 3 × 1', 'ένας αριθμός', 'πίνακας 3 × 3'], ans: 0, why: 'Ένα κέρδος για κάθε στοιχείο της κατάστασης.'},
+  {q: 'Το σφάλμα πρόβλεψης v βγήκε ακριβώς 0. Μετά την ενημέρωση:', opts: ['η εκτίμηση μένει ίδια και το P μικραίνει', 'δεν αλλάζει τίποτα', 'το P μηδενίζεται'], ans: 0, why: 'Μια μέτρηση που επιβεβαιώνει την πρόβλεψη είναι κι αυτή πληροφορία.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz164.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz164.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check164 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2–4 έχουμε τοπικό επίπεδο με $\sigma_\varepsilon^2 = 4$, $\sigma_\eta^2 = 1$. Στο προηγούμενο βήμα βρήκαμε $\hat\mu_{t-1|t-1} = 20$ και $P_{t-1|t-1} = 3$, και τώρα παρατηρούμε $x_t = 26$.
+
+**2.** Πόσο είναι το κέρδος $K_t$;
+
+```{ojs}
+//| echo: false
+check164(0.5)
+```
+
+**3.** Πόση είναι η νέα εκτίμηση $\hat\mu_{t|t}$;
+
+```{ojs}
+//| echo: false
+check164(23)
+```
+
+**4.** Πόση είναι η νέα διακύμανση $P_{t|t}$;
+
+```{ojs}
+//| echo: false
+check164(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $P_{t|t-1} = 3 + 1 = 4$ και $S_t = 4 + 4 = 8$, άρα $K_t = 0{,}5$.
+3. $v_t = 26 - 20 = 6$, άρα $20 + 0{,}5 \cdot 6 = 23$.
+4. $(1 - 0{,}5) \cdot 4 = 2$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Εξισώσεις πρόβλεψης του φίλτρου Kalman.*

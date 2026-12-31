@@ -1,0 +1,268 @@
+---
+title: "Likelihood of correlated observations: the prediction error decomposition"
+description: "How to compute the likelihood when observations are correlated: from the covariance matrix to one-step prediction errors, with Cholesky and an example in R."
+date: 2027-09-20
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [likelihood, prediction errors, prediction error decomposition, innovations, Cholesky, covariance matrix, state-space models, StructTS]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the [local level model](../local-level-linear-trend-models/index.qmd) the unknowns are two variances. To estimate them by [maximum likelihood](../maximum-likelihood/index.qmd), we must first compute how likely our data are. But the observations are all correlated with one another, since they carry the same hidden level. How do we write such a likelihood, and how do we compute it quickly?
+
+## The direct route
+
+In a linear model with normal noise, all observations together follow a [multivariate normal distribution](../multivariate-normal-distribution/index.qmd). If $x$ is their vector, with mean 0 for simplicity and covariance matrix $\Sigma$, then
+
+$$\ell = -\tfrac{n}{2}\ln(2\pi) - \tfrac12 \ln|\Sigma| - \tfrac12\, x'\Sigma^{-1}x.$$
+
+The formula is correct but inconvenient. It needs the determinant and the inverse of an $n \times n$ matrix, with a number of operations proportional to $n^3$. Ten times more data means a thousand times more work, and that for **every** trial of the optimisation algorithm.
+
+## The clever route: one step at a time
+
+By the multiplication rule, the joint density is a product of conditional densities. In the [likelihood of the AR(1)](../time-series-maximum-likelihood/index.qmd) only yesterday mattered. Here all previous values matter, but the idea is the same. Every conditional distribution is normal and is described by two numbers:
+
+- the prediction $\hat x_{t|t-1}$, that is, the mean of $X_t$ given what we knew up to yesterday,
+- the variance $S_t$ of that prediction.
+
+The **prediction error** (innovation) is $v_t = x_t - \hat x_{t|t-1}$. Then
+
+$$\ell = -\tfrac{n}{2}\ln(2\pi) - \tfrac12\sum_{t=1}^{n}\left(\ln S_t + \frac{v_t^2}{S_t}\right).$$
+
+This is the **prediction error decomposition**. The observations were correlated, but the $v_t$ are **independent**, with $v_t \sim N(0, S_t)$. Each $v_t$ contains only what is new at time $t$, hence the name innovations.
+
+## An example with two values
+
+Take a local level with known starting point $\mu_0 = 0$ and $\sigma_\varepsilon^2 = \sigma_\eta^2 = 1$. Then $X_1 = \eta_1 + \varepsilon_1$ and $X_2 = \eta_1 + \eta_2 + \varepsilon_2$, so
+
+$$\Sigma = \begin{pmatrix} 2 & 1 \\ 1 & 3 \end{pmatrix}.$$
+
+For the first value we predict 0, so $v_1 = x_1$ and $S_1 = 2$. For the second, by the conditional normal distribution,
+
+$$\hat x_{2|1} = \tfrac12 x_1, \qquad S_2 = 3 - \tfrac{1^2}{2} = 2.5.$$
+
+The product $S_1 S_2 = 5$ is exactly the determinant of $\Sigma$. This is no coincidence: we always have $|\Sigma| = S_1 S_2 \cdots S_n$.
+
+## Where Cholesky comes in
+
+The errors are obtained from the observations by operations that only look backwards. In matrix form, $x = Lv$, where $L$ is lower triangular with ones on the diagonal, and
+
+$$\Sigma = L\, D\, L', \quad D = \mathrm{diag}(S_1, \ldots, S_n).$$
+
+This is the familiar **Cholesky** factorisation, with a statistical meaning. Let us confirm with four values that the two routes agree:
+
+```{r}
+#| label: three-ways
+s2e <- 1; s2h <- 1
+x <- c(2, 0, 1, 3)
+n <- length(x)
+Sigma <- s2h * outer(1:n, 1:n, pmin) + s2e * diag(n)
+# the direct route
+direct <- -0.5 * (n * log(2 * pi) + log(det(Sigma)) +
+                  sum(x * solve(Sigma, x)))
+# prediction errors from Cholesky
+C <- t(chol(Sigma))
+S <- diag(C)^2
+L <- C %*% diag(1 / diag(C))
+v <- forwardsolve(L, x)
+# one term per step
+by_step <- sum(dnorm(v, 0, sqrt(S), log = TRUE))
+round(rbind(v = v, S = S), 3)
+c(direct = direct, by_step = by_step)
+```
+
+The variance $S_t$ starts from 2, because we knew the starting point exactly. It grows as the level moves away from it, but soon settles down, since every new observation gives us information again.
+
+## Two forces in balance
+
+Inside the sum two terms pull in opposite directions.
+
+- The term $v_t^2/S_t$ penalises **mistakes**: a prediction that missed by much more than it claimed.
+- The term $\ln S_t$ penalises **vagueness**: a prediction with an interval so wide that it says nothing.
+
+Without the second one, we could "improve" the model simply by increasing the variances.
+
+::: {.ix-panel}
+::: {.ix-title}
+Find the best variances
+:::
+
+```{ojs}
+//| echo: false
+viewof se162 = Inputs.range([0.2, 6], {value: 0.6, step: 0.1, label: "Measurement error σ_ε"})
+viewof sh162 = Inputs.range([0, 4], {value: 0.3, step: 0.1, label: "Level disturbance σ_η"})
+viewof mx162 = Inputs.toggle({label: "Reveal the maximum", value: false})
+viewof ag162 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = 40, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 23 + 7919 * ag162;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const x = []; let lev = 20; for (let t = 0; t < n; t++) { x.push(lev + 2 * Z()); lev += Z(); }
+  // προβλέψεις ενός βήματος για το τοπικό επίπεδο
+  const run = (e2, h2) => { let m = x[0], P = e2; const o = []; for (let t = 1; t < n; t++) { P += h2; const S = P + e2, v = x[t] - m, K = P / S; o.push({t: t + 1, m, S, v}); m += K * v; P *= 1 - K; } return o; };
+  const o = run(se162 ** 2, sh162 ** 2), N1 = o.length, A = d3.sum(o, d => Math.log(d.S)), B = d3.sum(o, d => d.v * d.v / d.S), l = -0.5 * (N1 * Math.log(2 * Math.PI) + A + B);
+  // μέγιστο: για κάθε λόγο διακυμάνσεων η κλίμακα βρίσκεται με τύπο
+  const best = d3.greatest([0].concat(d3.range(-7, 7.01, 0.02).map(Math.exp)).map(q => { const r = run(1, q), k = d3.mean(r, d => d.v * d.v / d.S); return {q, k, l: -0.5 * (N1 * Math.log(2 * Math.PI * k) + d3.sum(r, d => Math.log(d.S)) + N1)}; }), d => d.l);
+  const X = d3.scaleLinear([1, n], [46, W - 14]), H = 214, g = svg(H), T = tx(g), w = o.map(d => 1.96 * Math.sqrt(d.S)), y = d3.scaleLinear([Math.min(d3.min(x), d3.min(o, (d, i) => d.m - w[i])), Math.max(d3.max(x), d3.max(o, (d, i) => d.m + w[i]))], [H - 42, 12]).nice(4);
+  g.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); [1, 10, 20, 30, 40].forEach(t => T(X(t), H - 24, t)); T((W + 32) / 2, H - 5, "time t");
+  g.append("path").attr("d", d3.area(d => X(d.t), (d, i) => y(d.m - w[i]), (d, i) => y(d.m + w[i]))(o)).attr("fill", "#f28e2b").attr("opacity", 0.2); g.append("path").attr("d", d3.line(d => X(d.t), d => y(d.m))(o)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4); g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(i + 1)).attr("cy", v => y(v)).attr("r", 3).attr("fill", "#4e79a7");
+  const H2 = 170, g2 = svg(H2), T2 = tx(g2), z = o.map(d => d.v / Math.sqrt(d.S)), M = Math.max(3, d3.max(z, Math.abs)), y2 = d3.scaleLinear([-M, M], [H2 - 42, 10]); g2.append("rect").attr("x", 46).attr("width", W - 60).attr("y", y2(1.96)).attr("height", y2(-1.96) - y2(1.96)).attr("fill", "#4e79a7").attr("opacity", 0.14); y2.ticks(5).forEach(t => T2(41, y2(t) + 5, t, "end")); g2.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y2(0)).attr("y2", y2(0)).attr("stroke", "#888");
+  z.forEach((v, i) => g2.append("line").attr("x1", X(o[i].t)).attr("x2", X(o[i].t)).attr("y1", y2(0)).attr("y2", y2(v)).attr("stroke", Math.abs(v) > 1.96 ? "#e15759" : "#4e79a7").attr("stroke-width", 6)); [1, 10, 20, 30, 40].forEach(t => T2(X(t), H2 - 24, t)); T2((W + 32) / 2, H2 - 5, "time t");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Σ ln S<sub>t</sub></td><td>${f(A)}</td></tr><tr><td>Σ v<sub>t</sub>² / S<sub>t</sub></td><td>${f(B)}</td></tr><tr><td>Log-likelihood</td><td><b>${f(l)}</b></td></tr>` + (mx162 ? `<tr><td>Maximum value</td><td>${f(best.l)}</td></tr><tr><td>Attained at</td><td>σ_ε = ${f(Math.sqrt(best.k))}, σ_η = ${f(Math.sqrt(best.k * best.q))}</td></tr>` : "");
+  return html`<div><div class="ix-note">Observations, one-step prediction and 95% band</div>${g.node()}<div class="ix-note">Standardised prediction errors v/√S</div>${g2.node()}${tab}<div class="ix-note">${B / N1 > 1.5 ? "The errors are larger than the model claims: the variances are too small." : B / N1 < 0.67 ? "The errors are smaller than the model claims: the variances are too large." : "The size of the errors matches what the model claims."}</div></div>`;
+}
+```
+:::
+
+At first both variances are far too small. The band is narrow, the observations fall outside it and many bars are red. Move the two sliders so that the likelihood increases, and then reveal the maximum to see how close you came. The data were generated with $\sigma_\varepsilon = 2$ and $\sigma_\eta = 1$. With 40 values the estimates may be quite far from these.
+
+## In R: the variances of the Nile
+
+The level $\mu_t$ is not stationary and we do not know where it starts. We get round this by working with the differences $\Delta X_t$, which are stationary. In the [previous article](../local-level-linear-trend-models/index.qmd) we found their autocovariances, so we know the whole of $\Sigma$:
+
+```{r}
+#| label: nile-likelihood
+y <- as.numeric(diff(Nile))
+n <- length(y)
+minus_loglik <- function(p) {
+  s2e <- exp(p[1]); s2h <- exp(p[2])
+  # variance on the diagonal, -s2e next to it
+  Sigma <- diag(s2h + 2 * s2e, n)
+  Sigma[abs(row(Sigma) - col(Sigma)) == 1] <- -s2e
+  C <- t(chol(Sigma))
+  z <- forwardsolve(C, y)         # v / sqrt(S)
+  0.5 * n * log(2 * pi) + sum(log(diag(C))) + sum(z^2) / 2
+}
+opt <- optim(rep(log(var(y)), 2), minus_loglik,
+             method = "BFGS")
+ts <- StructTS(Nile, type = "level")$coef
+round(rbind(by_hand = exp(opt$par),
+            StructTS = ts[c("epsilon", "level")]))
+```
+
+The estimates agree with those of `StructTS()`. We write the variances as $e^p$, so that they always stay positive.
+
+## And the matrix?
+
+In the code we built a large matrix once again. For 99 values this is fine, for 100,000 it is impossible. We need a way to find $v_t$ and $S_t$ **without** ever forming $\Sigma$, keeping from each step only what the next one needs. In state-space models this can be done, because all the memory fits inside the state. The method is the Kalman filter, with a cost proportional to $n$ instead of $n^3$.
+
+Once the model has been estimated, the standardised errors $v_t/\sqrt{S_t}$ play the role of the residuals. If the model is correct they look like white noise, and we check this with the [usual diagnostics](../time-series-residual-diagnostics/index.qmd).
+
+## Summary
+
+- The likelihood of correlated observations can be written in terms of the one-step prediction errors $v_t$ and their variances $S_t$.
+- The $v_t$ are independent, even though the observations are not.
+- We have $|\Sigma| = \prod S_t$ and $x'\Sigma^{-1}x = \sum v_t^2/S_t$.
+- The term $v_t^2/S_t$ penalises mistakes and $\ln S_t$ penalises excessive vagueness.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz162 = [
+  {q: 'What property do the prediction errors of a correct model have?', opts: ['they are independent of each other', 'they are all equal to 0', 'they all have variance 1'], ans: 0, why: 'They have variance 1 only after division by the square root of S.'},
+  {q: 'We double all the variances of the model. What happens to the term Σ v²/S?', opts: ['it decreases', 'it increases', 'it stays the same'], ans: 0, why: 'The predictions stay the same, the S double. But Σ ln S increases.'},
+  {q: 'Why do we avoid the formula with the inverse of Σ?', opts: ['its cost grows with the cube of n', 'it gives a wrong result', 'it holds only for white noise'], ans: 0, why: 'The two formulas give exactly the same value.'},
+  {q: 'In the filter the prediction error is the difference:', opts: ['observation minus one-step prediction', 'observation minus sample mean', 'observation minus previous observation'], ans: 0, why: 'The prediction uses all previous values.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz162.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz162.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check162 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4 two observations have mean 0 and $\Sigma = \begin{pmatrix} 4 & 2 \\ 2 & 5 \end{pmatrix}$. We observed $x_1 = 2$ and $x_2 = 3$.
+
+**2.** Find the prediction error $v_2$.
+
+```{ojs}
+//| echo: false
+check162(2)
+```
+
+**3.** Find the variance $S_2$.
+
+```{ojs}
+//| echo: false
+check162(4)
+```
+
+**4.** What is the sum $\sum v_t^2/S_t$?
+
+```{ojs}
+//| echo: false
+check162(2)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\hat x_{2|1} = \frac{2}{4}\cdot 2 = 1$, so $v_2 = 3 - 1 = 2$.
+3. $S_2 = 5 - \frac{2^2}{4} = 4$. Check: $S_1 S_2 = 16 = 4\cdot 5 - 2^2 = |\Sigma|$.
+4. $\frac{2^2}{4} + \frac{2^2}{4} = 2$.
+:::
+
+---
+
+**Next article:** *The Kalman filter: the intuition.*
