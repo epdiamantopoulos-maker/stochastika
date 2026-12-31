@@ -1,0 +1,276 @@
+---
+title: "Random walk plus noise and the local linear trend"
+description: "The two basic structural time-series models: the local level and the local linear trend, their link with ARIMA(0,1,1) and ARIMA(0,2,2), and how to estimate them with StructTS in R."
+date: 2027-09-17
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [random walk plus noise, local level model, local linear trend, structural time series, StructTS, ARIMA, signal-to-noise ratio, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Every year we measure the flow of the Nile, and this year's value is lower than last year's. Has something changed in the river, or was it just a bad year? The answer lies in the ratio of two variances, and we can estimate it from the data.
+
+## Local level
+
+The simplest [state-space model](../state-space-models/index.qmd) is a [random walk](../white-noise-random-walk/index.qmd) seen through noise:
+
+$$X_t = \mu_t + \varepsilon_t, \qquad \mu_t = \mu_{t-1} + \eta_t,$$
+
+with $\varepsilon_t \sim N(0, \sigma_\varepsilon^2)$ and $\eta_t \sim N(0, \sigma_\eta^2)$, all independent. We already know the two extremes:
+
+- If $\sigma_\varepsilon = 0$, then $X_t$ is a pure random walk. Every change is real.
+- If $\sigma_\eta = 0$, then $X_t$ is white noise around a constant level. No change is real.
+
+The interesting cases lie in between, and they are governed by the **signal-to-noise ratio** $c = \sigma_\eta^2/\sigma_\varepsilon^2$.
+
+## The footprint it leaves in the differences
+
+We cannot see $\mu_t$, but we can see the differences:
+
+$$\Delta X_t = \eta_t + \varepsilon_t - \varepsilon_{t-1}.$$
+
+Two consecutive differences share $\varepsilon_{t-1}$, with opposite signs. Hence
+
+$$\gamma(0) = \sigma_\eta^2 + 2\sigma_\varepsilon^2, \qquad \gamma(1) = -\sigma_\varepsilon^2$$
+
+$$\gamma(k) = 0 \;\text{ for } k > 1,$$
+
+and $\rho(1) = -1/(2 + c)$. This is the ACF of an [MA(1)](../moving-average-models-ma/index.qmd), with an autocorrelation always between $-1/2$ and 0. So if the differences have a **positive** autocorrelation at lag 1, the local level model does not fit.
+
+The first two relations are solved at once: $\sigma_\varepsilon^2 = -\gamma(1)$ and $\sigma_\eta^2 = \gamma(0) + 2\gamma(1)$. For the Nile:
+
+```{r}
+#| label: nile-moments
+y <- diff(Nile)
+r <- acf(y, plot = FALSE, type = "covariance")$acf
+# two equations, two unknowns
+s2e <- -r[2]
+s2h <- r[1] - 2 * s2e
+round(c(rho1 = r[2] / r[1], s2_eps = s2e, s2_eta = s2h), 3)
+```
+
+The measurement variance comes out about twice that of the level. This is a rough estimate, since it uses only two numbers.
+
+## It is an ARIMA(0,1,1)
+
+Since the differences are an MA(1), the local level model is an ARIMA(0,1,1). Setting $\rho(1)$ equal to $\theta/(1+\theta^2)$ and keeping the invertible solution, we find
+
+$$\theta = -1 - \frac{c}{2} + \frac{1}{2}\sqrt{c^2 + 4c}.$$
+
+The value of $\theta$ is always between $-1$ and 0. An ARIMA(0,1,1) with positive $\theta$ cannot be written as a local level model with independent disturbances.
+
+The R function `StructTS()` estimates the two variances by maximum likelihood. Let us see whether it agrees with `arima()`:
+
+```{r}
+#| label: nile-structts
+fit <- StructTS(Nile, type = "level")
+round(fit$coef, 1)
+c0 <- unname(fit$coef["level"] / fit$coef["epsilon"])
+theta <- -1 - c0 / 2 + sqrt(c0^2 + 4 * c0) / 2
+ma <- unname(coef(arima(Nile, order = c(0, 1, 1))))
+round(c(from_StructTS = theta, from_arima = ma), 3)
+```
+
+The same $\theta$ by two different routes. Maximum likelihood also gives the level a much smaller variance than the rough estimate did: most of what we see from year to year is noise.
+
+## Local linear trend
+
+The local level has no direction, which is why its forecast is a horizontal line. If the series keeps rising or falling, we add a **slope** that also changes over time:
+
+$$X_t = \mu_t + \varepsilon_t$$
+
+$$\mu_{t+1} = \mu_t + \upsilon_t + \xi_t$$
+
+$$\upsilon_{t+1} = \upsilon_t + \zeta_t.$$
+
+The special cases are familiar:
+
+| Variances | Model |
+|---|---|
+| $\sigma_\zeta = 0$ | random walk with constant drift, plus noise |
+| $\sigma_\xi = \sigma_\zeta = 0$ | straight line plus white noise |
+| $\sigma_\xi = 0$ | smooth trend, only the slope changes |
+
+Now two differences are needed to make the series stationary. The second differences have
+
+$$\gamma(0) = \sigma_\zeta^2 + 2\sigma_\xi^2 + 6\sigma_\varepsilon^2$$
+
+$$\gamma(1) = -\sigma_\xi^2 - 4\sigma_\varepsilon^2, \quad \gamma(2) = \sigma_\varepsilon^2,$$
+
+and zero from there on. This is an MA(2), so the model is an ARIMA(0,2,2).
+
+::: {.ix-panel}
+::: {.ix-title}
+Signal or noise?
+:::
+
+```{ojs}
+//| echo: false
+viewof se161 = Inputs.range([0, 5], {value: 3, step: 0.1, label: "Measurement error σ_ε"})
+viewof sh161 = Inputs.range([0, 3], {value: 1, step: 0.1, label: "Level disturbance σ_η (or σ_ξ)"})
+viewof sz161 = Inputs.range([0, 1], {value: 0, step: 0.05, label: "Slope disturbance σ_ζ"})
+viewof nn161 = Inputs.range([50, 500], {value: 200, step: 10, label: "Series length n"})
+viewof ag161 = Inputs.button("New series")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = nn161, e2 = se161 ** 2, h2 = sh161 ** 2, z2 = sz161 ** 2, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 91 + 7919 * ag161;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const x = [], lev = []; let m = 0, v = 0; for (let t = 0; t < n; t++) { const a = Z(), b = Z(), c = Z(); lev.push(m); x.push(m + se161 * a); m += v + sh161 * b; v += sz161 * c; }
+  const dif = q => q.slice(1).map((t, i) => t - q[i]), two = z2 > 0, y = two ? dif(dif(x)) : dif(x);
+  // θεωρητικές αυτοδιασπορές των διαφορών
+  const g = two ? [z2 + 2 * h2 + 6 * e2, -h2 - 4 * e2, e2] : [h2 + 2 * e2, -e2, 0], K = 12, th = d3.range(K + 1).map(k => g[0] > 0 && k < 3 ? g[k] / g[0] : 0);
+  const G = svg(214), T = tx(G), X = d3.scaleLinear([1, n], [46, W - 14]); let [lo, hi] = d3.extent(x.concat(lev)); if (hi - lo < 1e-6) { lo -= 1; hi += 1; } const Y = d3.scaleLinear([lo, hi], [172, 12]).nice(4);
+  G.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", 160).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(t => { T(41, Y(t) + 5, t, "end"); G.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(5).forEach(t => T(X(t), 190, t)); T((W + 32) / 2, 209, "time t");
+  G.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(i + 1)).attr("cy", t => Y(t)).attr("r", n > 250 ? 1.7 : 2.4).attr("fill", "#8d99a6"); G.append("path").attr("d", d3.line((_, i) => X(i + 1), t => Y(t))(lev)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4);
+  const c = h2 / e2, tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = two ? `<tr><td>Equivalent model</td><td>ARIMA(0,2,2)</td></tr>` : e2 === 0 ? `<tr><td>Equivalent model</td><td>random walk</td></tr>` : h2 === 0 ? `<tr><td>Equivalent model</td><td>white noise</td></tr>` : `<tr><td>Equivalent model</td><td>ARIMA(0,1,1)</td></tr><tr><td>c = σ_η² / σ_ε²</td><td>${f(c)}</td></tr><tr><td>θ</td><td><b>${f(-1 - c / 2 + Math.sqrt(c * c + 4 * c) / 2)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Observations (dots) and hidden level (line)</div>${G.node()}<div class="ix-note">${two ? "ACF of the second differences. Dots: theory" : "ACF of the first differences. Dots: theory"}</div>${g[0] > 0 ? drawAcf(acf(y, K), y.length, th, "lag", 176).node() : ""}${tab}</div>`;
+}
+```
+:::
+
+Start with $\sigma_\zeta = 0$. Increase $\sigma_\varepsilon$ and watch the first bar approach $-0.5$. Set it to zero and the bar disappears. Then give $\sigma_\zeta$ a small value, such as 0.1: the slope takes on a life of its own and the series travels far from where it started.
+
+## The choice shows in the forecasts
+
+The series `BJsales` contains the sales of a product at 150 time points. We forecast 20 steps ahead with the two models:
+
+```{r}
+#| label: sales-forecast
+#| fig-width: 7
+#| fig-height: 4
+f1 <- predict(StructTS(BJsales, type = "level"), 20)
+f2 <- predict(StructTS(BJsales, type = "trend"), 20)
+plot(BJsales, xlim = c(80, 170), ylim = c(200, 330),
+     lwd = 2, ylab = "", xlab = "t")
+band <- function(f, col) {
+  lines(f$pred, col = col, lwd = 3)
+  lines(f$pred - 1.96 * f$se, col = col, lty = 2)
+  lines(f$pred + 1.96 * f$se, col = col, lty = 2)
+}
+band(f1, "#4e79a7")
+band(f2, "#f28e2b")
+legend("topleft", c("local level",
+       "local linear trend"), lwd = 3,
+       col = c("#4e79a7", "#f28e2b"), bty = "n")
+```
+
+The local level continues horizontally from the last estimate of the level. The local linear trend continues with the last slope, and pays for it: the uncertainty of the slope is multiplied by the horizon, and the intervals widen much faster. For long-range forecasts the local linear trend needs care.
+
+A practical note: `StructTS()` often returns some variance exactly equal to 0. This is not an error. It means that the data do not need that source of randomness.
+
+## Summary
+
+- A local level model is a random walk plus measurement error, and is equivalent to an ARIMA(0,1,1) with $-1 < \theta < 0$.
+- The ratio $c = \sigma_\eta^2/\sigma_\varepsilon^2$ tells us how much of what we see is real change.
+- The local linear trend adds a varying slope and is equivalent to an ARIMA(0,2,2).
+- As forecasts, one gives a horizontal line and the other a sloping line with wider intervals.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz161 = [
+  {q: 'The ratio c is very small. A sudden drop in the series is probably:', opts: ['noise', 'a change of level', 'a change of slope'], ans: 0, why: 'The measurement variance is much larger than that of the level.'},
+  {q: 'The first differences have ρ(1) = +0.4. The local level model:', opts: ['does not fit', 'fits, with a large c', 'fits, with a small c'], ans: 0, why: 'In a local level model ρ(1) of the differences is never positive.'},
+  {q: 'What is the shape of the forecast in a local level model?', opts: ['a horizontal line', 'a sloping line', 'a curve that returns to the mean'], ans: 0, why: 'Future changes of the level have mean 0.'},
+  {q: 'The local linear trend is equivalent to:', opts: ['ARIMA(0,2,2)', 'ARIMA(0,1,1)', 'ARIMA(2,1,0)'], ans: 0, why: 'The second differences are an MA(2).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz161.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz161.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check161 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In a local level model $\sigma_\varepsilon^2 = 2$ and $\sigma_\eta^2 = 1$. Find $\rho(1)$ of the first differences.
+
+```{ojs}
+//| echo: false
+check161(-0.4)
+```
+
+**3.** What is the $\theta$ of the equivalent ARIMA(0,1,1) in the same model?
+
+```{ojs}
+//| echo: false
+check161(-0.5)
+```
+
+**4.** The first differences of a series have $\hat\gamma(0) = 10$ and $\hat\gamma(1) = -3$. Estimate $\sigma_\eta^2$.
+
+```{ojs}
+//| echo: false
+check161(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $c = 0.5$, so $\rho(1) = -1/2.5 = -0.4$.
+3. $\theta = -1 - 0.25 + \frac{1}{2}\sqrt{0.25 + 2} = -1.25 + 0.75 = -0.5$. Indeed, $-0.5/1.25 = -0.4$.
+4. $\sigma_\varepsilon^2 = 3$ and $\sigma_\eta^2 = 10 - 2 \cdot 3 = 4$.
+:::
+
+---
+
+**Next article:** *The likelihood of correlated observations: the prediction error decomposition.*

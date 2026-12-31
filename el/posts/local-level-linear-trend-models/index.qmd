@@ -1,0 +1,276 @@
+---
+title: "Τυχαίος περίπατος με θόρυβο και τοπική γραμμική τάση"
+description: "Τα δύο βασικά δομικά μοντέλα χρονοσειρών: τοπικό επίπεδο και τοπική γραμμική τάση, η σχέση τους με τα ARIMA(0,1,1) και ARIMA(0,2,2) και η εκτίμησή τους με τη StructTS της R."
+date: 2027-09-17
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [τυχαίος περίπατος με θόρυβο, local level, local linear trend, δομικά μοντέλα, StructTS, ARIMA, λόγος σήματος προς θόρυβο, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Μετράμε κάθε χρόνο την παροχή του Νείλου και η σημερινή τιμή είναι χαμηλότερη από την περσινή. Άλλαξε κάτι στο ποτάμι ή ήταν απλώς μια κακή χρονιά; Η απάντηση κρύβεται στον λόγο δύο διακυμάνσεων, και μπορούμε να τον εκτιμήσουμε από τα δεδομένα.
+
+## Τοπικό επίπεδο
+
+Το απλούστερο [μοντέλο χώρου-κατάστασης](../state-space-models/index.qmd) είναι ένας [τυχαίος περίπατος](../white-noise-random-walk/index.qmd) που τον βλέπουμε μέσα από θόρυβο:
+
+$$X_t = \mu_t + \varepsilon_t, \qquad \mu_t = \mu_{t-1} + \eta_t,$$
+
+με $\varepsilon_t \sim N(0, \sigma_\varepsilon^2)$ και $\eta_t \sim N(0, \sigma_\eta^2)$, όλα ανεξάρτητα. Τα δύο άκρα τα ξέρουμε ήδη:
+
+- Αν $\sigma_\varepsilon = 0$, η $X_t$ είναι καθαρός τυχαίος περίπατος. Κάθε μεταβολή είναι πραγματική.
+- Αν $\sigma_\eta = 0$, η $X_t$ είναι λευκός θόρυβος γύρω από σταθερό επίπεδο. Καμία μεταβολή δεν είναι πραγματική.
+
+Το ενδιαφέρον βρίσκεται ανάμεσα, και το ρυθμίζει ο **λόγος σήματος προς θόρυβο** $c = \sigma_\eta^2/\sigma_\varepsilon^2$.
+
+## Τι αφήνει πίσω του στις διαφορές
+
+Η $\mu_t$ δεν φαίνεται, οι διαφορές όμως φαίνονται:
+
+$$\Delta X_t = \eta_t + \varepsilon_t - \varepsilon_{t-1}.$$
+
+Δύο διαδοχικές διαφορές έχουν κοινό το $\varepsilon_{t-1}$, με αντίθετα πρόσημα. Επομένως
+
+$$\gamma(0) = \sigma_\eta^2 + 2\sigma_\varepsilon^2, \qquad \gamma(1) = -\sigma_\varepsilon^2$$
+
+$$\gamma(k) = 0 \;\text{ για } k > 1,$$
+
+και $\rho(1) = -1/(2 + c)$. Αυτή είναι η ACF ενός [MA(1)](../moving-average-models-ma/index.qmd), με την αυτοσυσχέτιση πάντα ανάμεσα στο $-1/2$ και στο 0. Αν λοιπόν οι διαφορές έχουν **θετική** αυτοσυσχέτιση στην υστέρηση 1, το τοπικό επίπεδο δεν ταιριάζει.
+
+Οι δύο πρώτες σχέσεις λύνονται αμέσως: $\sigma_\varepsilon^2 = -\gamma(1)$ και $\sigma_\eta^2 = \gamma(0) + 2\gamma(1)$. Στον Νείλο:
+
+```{r}
+#| label: nile-moments
+y <- diff(Nile)
+r <- acf(y, plot = FALSE, type = "covariance")$acf
+# δύο εξισώσεις, δύο άγνωστοι
+s2e <- -r[2]
+s2h <- r[1] - 2 * s2e
+round(c(rho1 = r[2] / r[1], s2_eps = s2e, s2_eta = s2h), 3)
+```
+
+Η διακύμανση της μέτρησης βγαίνει περίπου διπλάσια από του επιπέδου. Είναι μια πρόχειρη εκτίμηση, αφού χρησιμοποιεί μόνο δύο αριθμούς.
+
+## Είναι ένα ARIMA(0,1,1)
+
+Αφού οι διαφορές είναι MA(1), το μοντέλο τοπικού επιπέδου είναι ένα ARIMA(0,1,1). Εξισώνοντας το $\rho(1)$ με το $\theta/(1+\theta^2)$ και κρατώντας την αντιστρέψιμη λύση, βρίσκουμε
+
+$$\theta = -1 - \frac{c}{2} + \frac{1}{2}\sqrt{c^2 + 4c}.$$
+
+Το $\theta$ βγαίνει πάντα μεταξύ $-1$ και 0. Ένα ARIMA(0,1,1) με θετικό $\theta$ δεν γράφεται ως τοπικό επίπεδο με ανεξάρτητες διαταραχές.
+
+Η `StructTS()` της R εκτιμά τις δύο διακυμάνσεις με μέγιστη πιθανοφάνεια. Ας δούμε αν συμφωνεί με την `arima()`:
+
+```{r}
+#| label: nile-structts
+fit <- StructTS(Nile, type = "level")
+round(fit$coef, 1)
+c0 <- unname(fit$coef["level"] / fit$coef["epsilon"])
+theta <- -1 - c0 / 2 + sqrt(c0^2 + 4 * c0) / 2
+ma <- unname(coef(arima(Nile, order = c(0, 1, 1))))
+round(c(from_StructTS = theta, from_arima = ma), 3)
+```
+
+Ίδιο $\theta$ από δύο διαφορετικούς δρόμους. Η μέγιστη πιθανοφάνεια δίνει επίσης πολύ μικρότερη διακύμανση στο επίπεδο από την πρόχειρη εκτίμηση: το μεγαλύτερο μέρος όσων βλέπουμε από χρονιά σε χρονιά είναι θόρυβος.
+
+## Τοπική γραμμική τάση
+
+Το τοπικό επίπεδο δεν έχει κατεύθυνση, γι' αυτό η πρόβλεψή του είναι οριζόντια γραμμή. Αν η σειρά ανεβαίνει ή κατεβαίνει επίμονα, προσθέτουμε **κλίση** που και αυτή αλλάζει με τον χρόνο:
+
+$$X_t = \mu_t + \varepsilon_t$$
+
+$$\mu_{t+1} = \mu_t + \upsilon_t + \xi_t$$
+
+$$\upsilon_{t+1} = \upsilon_t + \zeta_t.$$
+
+Οι ειδικές περιπτώσεις είναι γνώριμες:
+
+| Διακυμάνσεις | Μοντέλο |
+|---|---|
+| $\sigma_\zeta = 0$ | τυχαίος περίπατος με σταθερή κλίση, συν θόρυβο |
+| $\sigma_\xi = \sigma_\zeta = 0$ | ευθεία γραμμή συν λευκός θόρυβος |
+| $\sigma_\xi = 0$ | ομαλή τάση, μόνο η κλίση αλλάζει |
+
+Τώρα χρειάζονται δύο διαφορές για να γίνει η σειρά στάσιμη. Οι δεύτερες διαφορές έχουν
+
+$$\gamma(0) = \sigma_\zeta^2 + 2\sigma_\xi^2 + 6\sigma_\varepsilon^2$$
+
+$$\gamma(1) = -\sigma_\xi^2 - 4\sigma_\varepsilon^2, \quad \gamma(2) = \sigma_\varepsilon^2,$$
+
+και μηδέν από εκεί και πέρα. Πρόκειται για MA(2), άρα το μοντέλο είναι ένα ARIMA(0,2,2).
+
+::: {.ix-panel}
+::: {.ix-title}
+Σήμα ή θόρυβος;
+:::
+
+```{ojs}
+//| echo: false
+viewof se161 = Inputs.range([0, 5], {value: 3, step: 0.1, label: "Σφάλμα μέτρησης σ_ε"})
+viewof sh161 = Inputs.range([0, 3], {value: 1, step: 0.1, label: "Διαταραχή επιπέδου σ_η (ή σ_ξ)"})
+viewof sz161 = Inputs.range([0, 1], {value: 0, step: 0.05, label: "Διαταραχή κλίσης σ_ζ"})
+viewof nn161 = Inputs.range([50, 500], {value: 200, step: 10, label: "Μήκος σειράς n"})
+viewof ag161 = Inputs.button("Νέα σειρά")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = nn161, e2 = se161 ** 2, h2 = sh161 ** 2, z2 = sz161 ** 2, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 91 + 7919 * ag161;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  const x = [], lev = []; let m = 0, v = 0; for (let t = 0; t < n; t++) { const a = Z(), b = Z(), c = Z(); lev.push(m); x.push(m + se161 * a); m += v + sh161 * b; v += sz161 * c; }
+  const dif = q => q.slice(1).map((t, i) => t - q[i]), two = z2 > 0, y = two ? dif(dif(x)) : dif(x);
+  // θεωρητικές αυτοδιασπορές των διαφορών
+  const g = two ? [z2 + 2 * h2 + 6 * e2, -h2 - 4 * e2, e2] : [h2 + 2 * e2, -e2, 0], K = 12, th = d3.range(K + 1).map(k => g[0] > 0 && k < 3 ? g[k] / g[0] : 0);
+  const G = svg(214), T = tx(G), X = d3.scaleLinear([1, n], [46, W - 14]); let [lo, hi] = d3.extent(x.concat(lev)); if (hi - lo < 1e-6) { lo -= 1; hi += 1; } const Y = d3.scaleLinear([lo, hi], [172, 12]).nice(4);
+  G.append("rect").attr("x", 46).attr("y", 12).attr("width", W - 60).attr("height", 160).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(t => { T(41, Y(t) + 5, t, "end"); G.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(5).forEach(t => T(X(t), 190, t)); T((W + 32) / 2, 209, "χρόνος t");
+  G.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(i + 1)).attr("cy", t => Y(t)).attr("r", n > 250 ? 1.7 : 2.4).attr("fill", "#8d99a6"); G.append("path").attr("d", d3.line((_, i) => X(i + 1), t => Y(t))(lev)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.4);
+  const c = h2 / e2, tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = two ? `<tr><td>Ισοδύναμο μοντέλο</td><td>ARIMA(0,2,2)</td></tr>` : e2 === 0 ? `<tr><td>Ισοδύναμο μοντέλο</td><td>τυχαίος περίπατος</td></tr>` : h2 === 0 ? `<tr><td>Ισοδύναμο μοντέλο</td><td>λευκός θόρυβος</td></tr>` : `<tr><td>Ισοδύναμο μοντέλο</td><td>ARIMA(0,1,1)</td></tr><tr><td>c = σ_η² / σ_ε²</td><td>${f(c)}</td></tr><tr><td>θ</td><td><b>${f(-1 - c / 2 + Math.sqrt(c * c + 4 * c) / 2)}</b></td></tr>`;
+  return html`<div><div class="ix-note">Παρατηρήσεις (κουκκίδες) και κρυφό επίπεδο (γραμμή)</div>${G.node()}<div class="ix-note">${two ? "ACF των δεύτερων διαφορών. Κουκκίδες: θεωρία" : "ACF των πρώτων διαφορών. Κουκκίδες: θεωρία"}</div>${g[0] > 0 ? drawAcf(acf(y, K), y.length, th, "υστέρηση", 176).node() : ""}${tab}</div>`;
+}
+```
+:::
+
+Ξεκινήστε με $\sigma_\zeta = 0$. Μεγαλώστε το $\sigma_\varepsilon$ και δείτε την πρώτη ράβδο να πλησιάζει το $-0{,}5$. Μηδενίστε το και η ράβδος χάνεται. Μετά δώστε μια μικρή τιμή στο $\sigma_\zeta$, π.χ. 0,1: η κλίση παίρνει δική της ζωή και η σειρά ταξιδεύει μακριά από την αρχή της.
+
+## Η επιλογή φαίνεται στις προβλέψεις
+
+Η σειρά `BJsales` περιέχει τις πωλήσεις ενός προϊόντος σε 150 χρονικές στιγμές. Προβλέπουμε 20 βήματα μπροστά με τα δύο μοντέλα:
+
+```{r}
+#| label: sales-forecast
+#| fig-width: 7
+#| fig-height: 4
+f1 <- predict(StructTS(BJsales, type = "level"), 20)
+f2 <- predict(StructTS(BJsales, type = "trend"), 20)
+plot(BJsales, xlim = c(80, 170), ylim = c(200, 330),
+     lwd = 2, ylab = "", xlab = "t")
+band <- function(f, col) {
+  lines(f$pred, col = col, lwd = 3)
+  lines(f$pred - 1.96 * f$se, col = col, lty = 2)
+  lines(f$pred + 1.96 * f$se, col = col, lty = 2)
+}
+band(f1, "#4e79a7")
+band(f2, "#f28e2b")
+legend("topleft", c("τοπικό επίπεδο",
+       "τοπική γραμμική τάση"), lwd = 3,
+       col = c("#4e79a7", "#f28e2b"), bty = "n")
+```
+
+Το τοπικό επίπεδο συνεχίζει οριζόντια από την τελευταία εκτίμηση του επιπέδου. Η τοπική τάση συνεχίζει με την τελευταία κλίση, και πληρώνει γι' αυτό: η αβεβαιότητα της κλίσης πολλαπλασιάζεται με τον ορίζοντα και τα διαστήματα ανοίγουν πολύ πιο γρήγορα. Για μακρινές προβλέψεις η τοπική γραμμική τάση θέλει προσοχή.
+
+Μια πρακτική σημείωση: συχνά η `StructTS()` δίνει κάποια διακύμανση ακριβώς 0. Δεν είναι σφάλμα. Σημαίνει ότι τα δεδομένα δεν χρειάζονται αυτή την πηγή τυχαιότητας.
+
+## Σύνοψη
+
+- Τοπικό επίπεδο είναι τυχαίος περίπατος συν σφάλμα μέτρησης, και ισοδυναμεί με ARIMA(0,1,1) με $-1 < \theta < 0$.
+- Ο λόγος $c = \sigma_\eta^2/\sigma_\varepsilon^2$ λέει πόσο από όσα βλέπουμε είναι πραγματική αλλαγή.
+- Η τοπική γραμμική τάση προσθέτει μεταβλητή κλίση και ισοδυναμεί με ARIMA(0,2,2).
+- Στις προβλέψεις, το ένα δίνει οριζόντια γραμμή και το άλλο ευθεία με κλίση και πιο φαρδιά διαστήματα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz161 = [
+  {q: 'Ο λόγος c είναι πολύ μικρός. Μια απότομη πτώση της σειράς είναι μάλλον:', opts: ['θόρυβος', 'αλλαγή επιπέδου', 'αλλαγή κλίσης'], ans: 0, why: 'Η διακύμανση της μέτρησης είναι πολύ μεγαλύτερη από του επιπέδου.'},
+  {q: 'Οι πρώτες διαφορές έχουν ρ(1) = +0,4. Το τοπικό επίπεδο:', opts: ['δεν ταιριάζει', 'ταιριάζει, με μεγάλο c', 'ταιριάζει, με μικρό c'], ans: 0, why: 'Στο τοπικό επίπεδο το ρ(1) των διαφορών δεν είναι ποτέ θετικό.'},
+  {q: 'Ποιο είναι το σχήμα της πρόβλεψης στο τοπικό επίπεδο;', opts: ['οριζόντια γραμμή', 'ευθεία με κλίση', 'καμπύλη που γυρίζει στον μέσο'], ans: 0, why: 'Οι μελλοντικές μεταβολές του επιπέδου έχουν μέση τιμή 0.'},
+  {q: 'Η τοπική γραμμική τάση ισοδυναμεί με:', opts: ['ARIMA(0,2,2)', 'ARIMA(0,1,1)', 'ARIMA(2,1,0)'], ans: 0, why: 'Οι δεύτερες διαφορές είναι MA(2).'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz161.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz161.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check161 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Σε τοπικό επίπεδο είναι $\sigma_\varepsilon^2 = 2$ και $\sigma_\eta^2 = 1$. Βρείτε το $\rho(1)$ των πρώτων διαφορών.
+
+```{ojs}
+//| echo: false
+check161(-0.4)
+```
+
+**3.** Ποιο είναι το $\theta$ του ισοδύναμου ARIMA(0,1,1) στο ίδιο μοντέλο;
+
+```{ojs}
+//| echo: false
+check161(-0.5)
+```
+
+**4.** Οι πρώτες διαφορές μιας σειράς έχουν $\hat\gamma(0) = 10$ και $\hat\gamma(1) = -3$. Εκτιμήστε το $\sigma_\eta^2$.
+
+```{ojs}
+//| echo: false
+check161(4)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $c = 0{,}5$, άρα $\rho(1) = -1/2{,}5 = -0{,}4$.
+3. $\theta = -1 - 0{,}25 + \frac{1}{2}\sqrt{0{,}25 + 2} = -1{,}25 + 0{,}75 = -0{,}5$. Πράγματι, $-0{,}5/1{,}25 = -0{,}4$.
+4. $\sigma_\varepsilon^2 = 3$ και $\sigma_\eta^2 = 10 - 2 \cdot 3 = 4$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Πιθανοφάνεια συσχετιζόμενων παρατηρήσεων: η ανάλυση σφαλμάτων πρόβλεψης.*

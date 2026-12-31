@@ -1399,6 +1399,19 @@ thumbs[["arima-exercises"]] <- function() {
   blank(c(-1.9, 1.9), c(-1.25, 1.25)); u <- seq(0, 2 * pi, length.out = 200); polygon(cos(u), sin(u), border = ink, lwd = 7, col = a(col["blue"], 0.18)); segments(-1.8, 0, 1.8, 0, lwd = 4, col = grey(0.6)); segments(0, -1.2, 0, 1.2, lwd = 4, col = grey(0.6))
   points(c(1, 0.5, 0.5), c(0, 0.62, -0.62), pch = 19, cex = 5.5, col = c(col["red"], col["green"], col["green"])); points(-0.6, 0, pch = 15, cex = 5, col = col["orange"])
 }
+thumbs[["state-space-models"]] <- function() {
+  blank(c(0.4, 5.6), c(-0.45, 2.45)); y <- c(1.7, 1.95, 1.75, 2.05, 1.9); z <- c(0.35, 0.1, 0.4, 0.15, 0.3)
+  segments(1:5, y, 1:5, z, lwd = 7, lty = 3, col = grey(0.55)); arrows(1:4 + 0.22, y[-5], 2:5 - 0.24, y[-1], lwd = 8, length = 0.2, col = ink)
+  points(1:5, y, pch = 21, cex = 9, lwd = 6, col = col["orange"], bg = a(col["orange"], 0.35)); points(1:5, z, pch = 15, cex = 7.5, col = col["blue"])
+}
+thumbs[["arma-state-space-form"]] <- function() {
+  blank(c(-0.2, 9), c(-1.15, 1.15)); q <- matrix(c(0.8, 0.45, 0.25, 0.75, 0, 0.25, 0.4, 0, 0), 3); for (i in 1:3) for (j in 1:3) rect(j - 0.95, 1 - (i - 1) * 0.68, j - 0.05, 1 - (i - 1) * 0.68 - 0.6, border = ink, lwd = 5, col = a(col["blue"], 0.08 + q[i, j]))
+  p <- c(1, ARMAtoMA(c(1.3, -0.75), 0, 11)); x <- 3.8 + (0:11) * 0.45; segments(x, 0, x, p * 0.72, lwd = 20, lend = 1, col = col["orange"]); segments(3.5, 0, 9, 0, lwd = 6, col = ink)
+}
+thumbs[["local-level-linear-trend-models"]] <- function() {
+  set.seed(12); m <- cumsum(rnorm(60, 0.05, 0.45)); x <- m + rnorm(60, 0, 1.3); blank(c(0, 61), range(x) + c(-0.4, 0.4))
+  points(1:60, x, pch = 19, cex = 2.6, col = grey(0.65)); lines(1:60, m, lwd = 12, col = col["orange"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

@@ -1,0 +1,274 @@
+---
+title: "Classical models as special cases: ARMA in state-space form"
+description: "How any ARMA model can be written as a state-space model, how the eigenvalues of the transition matrix relate to stationarity, and how R's arima uses this form."
+date: 2027-09-15
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [ARMA, state-space form, companion matrix, eigenvalues, stationarity, psi weights, arima, R]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+In the [previous article](../state-space-models/index.qmd) we met the general state-space model:
+
+$$X_t = F\alpha_t + \varepsilon_t, \quad \alpha_{t+1} = G\alpha_t + R\eta_t.$$
+
+It looks completely different from ARIMA. In fact every ARMA model is a special case of it. The question is always the same: **what must we remember today, so that tomorrow depends only on that and on new noise?**
+
+## From AR(1) to AR(2)
+
+In the [AR(1)](../autoregressive-models-ar/index.qmd), $X_{t+1} = \phi X_t + w_{t+1}$, today's value is enough. The state is $X_t$ itself, with $F = 1$, $G = \phi$, $R = 1$, $\eta_t = w_{t+1}$ and no measurement error, that is, $\sigma_\varepsilon^2 = 0$.
+
+In the AR(2) we also need yesterday's value. We put it into the state, $\alpha_t = (X_t, X_{t-1})'$, and write
+
+$$\alpha_{t+1} = \begin{pmatrix} \phi_1 & \phi_2 \\ 1 & 0 \end{pmatrix} \alpha_t + \begin{pmatrix} 1 \\ 0 \end{pmatrix} w_{t+1}.$$
+
+The first row is the model. The second simply says "remember". An equation with two lags has become an equation with one lag, but in vectors.
+
+## What about the MA part?
+
+In the [ARMA(1,1)](../arma-arima-models/index.qmd), $X_{t+1} = \phi X_t + w_{t+1} + \theta w_t$, tomorrow's value also needs today's noise. Instead of storing it on its own, we keep directly **whatever will pass to the next step**, namely $\theta w_t$. With the same idea, for the ARMA(2,1) we define
+
+$$\alpha_t = \begin{pmatrix} X_t \\ \phi_2 X_{t-1} + \theta_1 w_t \end{pmatrix}$$
+
+and obtain
+
+$$\alpha_{t+1} = \begin{pmatrix} \phi_1 & 1 \\ \phi_2 & 0 \end{pmatrix} \alpha_t + \begin{pmatrix} 1 \\ \theta_1 \end{pmatrix} w_{t+1}$$
+
+$$X_t = (1 \;\; 0)\, \alpha_t.$$
+
+Check it: the first row adds to $\phi_1 X_t$ the "parcel" $\phi_2 X_{t-1} + \theta_1 w_t$ and the new noise $w_{t+1}$, which gives $X_{t+1}$. The second prepares the next parcel, $\phi_2 X_t + \theta_1 w_{t+1}$.
+
+## The general form
+
+For an ARMA(p, q) we take $m = \max(p,\, q+1)$ states, fill in any missing coefficients with zeros and write
+
+$$G = \begin{pmatrix} \phi_1 & 1 & 0 & \cdots & 0 \\ \phi_2 & 0 & 1 & \cdots & 0 \\ \vdots & \vdots & & \ddots & \vdots \\ \phi_{m-1} & 0 & 0 & \cdots & 1 \\ \phi_m & 0 & 0 & \cdots & 0 \end{pmatrix}$$
+
+$$R = \begin{pmatrix} 1 \\ \theta_1 \\ \vdots \\ \theta_{m-1} \end{pmatrix}$$
+
+with $F = (1, 0, \ldots, 0)$ and $W_\eta = \sigma_w^2$. The AR coefficients go into the first column of $G$ and the MA coefficients into $R$. For the AR(2) this form has a different state from the one we wrote above. Both are correct, since they give the same series.
+
+Let us generate an ARMA(2,1) in both ways, from the same noise:
+
+```{r}
+#| label: two-ways
+phi <- c(0.5, 0.3); theta <- 0.4
+G <- cbind(phi, c(1, 0))
+R <- c(1, theta)
+w <- rnorm(200)
+# with the ARMA recursion
+x <- numeric(200)
+x[1] <- w[1]
+x[2] <- phi[1] * x[1] + w[2] + theta * w[1]
+for (t in 3:200)
+  x[t] <- sum(phi * x[t - 1:2]) + w[t] + theta * w[t - 1]
+# with the matrix G
+y <- numeric(200)
+state <- c(0, 0)
+for (t in 1:200) {
+  state <- G %*% state + R * w[t]
+  y[t] <- state[1]
+}
+max(abs(x - y))
+```
+
+The difference is no larger than the rounding error of the computer.
+
+## What the matrix G tells us
+
+**Stationarity.** At every step the state is multiplied by $G$. For the past to fade away, all the **eigenvalues** of $G$ must have modulus less than 1. Here they are the solutions of $\lambda^2 - \phi_1\lambda - \phi_2 = 0$, that is, the reciprocals of the roots of the characteristic polynomial $1 - \phi_1 z - \phi_2 z^2$. This is the familiar condition "roots outside the unit circle", seen from the other side.
+
+**The effect of a shock.** A shock $w_t = 1$ enters the state through $R$, and $k$ steps later it has become $G^k R$. In the observation it appears as
+
+$$\psi_k = F\, G^k R,$$
+
+which are exactly the $\psi$ weights of the [prediction intervals](../time-series-forecasting-intervals/index.qmd).
+
+**Initial variance.** In a stationary series the variance of the state does not change, so it satisfies $P = GPG' + \sigma_w^2 RR'$. This is a linear system and is solved at once. The first element of $P$ is the variance of the series.
+
+```{r}
+#| label: initial-variance
+Q <- R %*% t(R)                    # with sigma^2 = 1
+P <- matrix(solve(diag(4) - G %x% G, c(Q)), 2)
+psi <- c(1, ARMAtoMA(phi, theta, 200))
+round(c(P11 = P[1, 1], psi_sum = sum(psi^2)), 4)
+# eigenvalues: all with modulus below 1
+round(eigen(G)$values, 3)
+# psi weights in two ways
+v <- R; out <- numeric(5)
+for (k in 1:5) { out[k] <- v[1]; v <- G %*% v }
+round(rbind(GkR = out, ARMAtoMA = psi[1:5]), 3)
+```
+
+::: {.ix-panel}
+::: {.ix-title}
+The matrix G under the microscope
+:::
+
+```{ojs}
+//| echo: false
+viewof p1160 = Inputs.range([-1.8, 1.8], {value: 0.5, step: 0.05, label: "φ₁"})
+viewof p2160 = Inputs.range([-0.95, 0.95], {value: 0.3, step: 0.05, label: "φ₂"})
+viewof t1160 = Inputs.range([-1.5, 1.5], {value: 0.4, step: 0.05, label: "θ₁"})
+viewof ag160 = Inputs.button("New noise")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", a = p1160, b = p2160, th = t1160, n = 80, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 13 + 7919 * ag160;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const acf = (v, K) => { const n = v.length, m = d3.mean(v), d = v.map(t => t - m), c0 = d3.sum(d, t => t * t); return d3.range(K + 1).map(h => { let q = 0; for (let i = h; i < n; i++) q += d[i] * d[i - h]; return c0 ? q / c0 : 0; }); };
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const drawAcf = (r, n, th, lab, H = 176) => { const g = svg(H), T = tx(g), K = r.length - 1, x = d3.scaleLinear([0, K], [52, W - 20]), y = d3.scaleLinear([Math.min(-0.45, d3.min(r) - 0.05), 1.03], [H - 42, 10]), b = 1.96 / Math.sqrt(n);
+    g.append("rect").attr("x", 42).attr("y", y(b)).attr("width", W - 52).attr("height", y(-b) - y(b)).attr("fill", "#4e79a7").attr("opacity", 0.14); g.append("line").attr("x1", 42).attr("x2", W - 10).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888"); [-1, -0.5, 0, 0.5, 1].filter(v => v >= y.domain()[0]).forEach(v => T(36, y(v) + 5, v, "end"));
+    r.forEach((v, h) => { g.append("line").attr("x1", x(h)).attr("x2", x(h)).attr("y1", y(0)).attr("y2", y(v)).attr("stroke", h && Math.abs(v) > b ? "#e15759" : "#4e79a7").attr("stroke-width", 7); if (th) g.append("circle").attr("cx", x(h)).attr("cy", y(th[h])).attr("r", 3.6).attr("fill", "#2c3e50"); }); x.ticks(6).forEach(v => T(x(v), H - 24, v)); T((W + 32) / 2, H - 5, lab); return g; };
+  const drawTs = (v, lab, H = 190, i0 = 0) => { const g = svg(H), T = tx(g), x = d3.scaleLinear([i0, i0 + v.length - 1], [46, W - 14]), y = d3.scaleLinear(d3.extent(v), [H - 48, 14]).nice(4); g.append("rect").attr("x", 46).attr("y", 14).attr("width", W - 60).attr("height", H - 62).attr("fill", "#fff").attr("stroke", "#c9d1da"); y.ticks(4).forEach(t => { T(41, y(t) + 5, t, "end"); g.append("line").attr("x1", 46).attr("x2", W - 14).attr("y1", y(t)).attr("y2", y(t)).attr("stroke", "#eee"); }); x.ticks(6).forEach(t => T(x(t), H - 29, t)); T((W + 32) / 2, H - 7, lab); g.append("path").attr("d", d3.line((_, i) => x(i0 + i), t => y(t))(v)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 1.7); return g; };
+  d3.range(20).forEach(() => U());
+  // ιδιοτιμές του G: ρίζες της λ² − φ₁λ − φ₂
+  const D = a * a + 4 * b, ev = D >= 0 ? [[(a + Math.sqrt(D)) / 2, 0], [(a - Math.sqrt(D)) / 2, 0]] : [[a / 2, Math.sqrt(-D) / 2], [a / 2, -Math.sqrt(-D) / 2]], r = d3.max(ev, e => Math.hypot(...e)), ok = r < 1 - 1e-9;
+  // βάρη ψ: πρώτο στοιχείο του G^k R
+  const psi = []; let v = [1, th]; for (let k = 0; k <= 15; k++) { psi.push(v[0]); v = [a * v[0] + v[1], b * v[0]]; }
+  // η ίδια σειρά με δύο τρόπους, με τον ίδιο θόρυβο
+  const w = d3.range(n).map(Z), x = [], y = []; let st = [0, 0];
+  for (let t = 0; t < n; t++) { x.push(a * (x[t - 1] || 0) + b * (x[t - 2] || 0) + w[t] + th * (w[t - 1] || 0)); st = [a * st[0] + st[1] + w[t], b * st[0] + th * w[t]]; y.push(st[0]); }
+  const mat = (nm, A) => `<span style="display:inline-flex;align-items:center;margin:4px 14px 4px 0">${nm} =&nbsp;<span style="display:inline-grid;grid-template-columns:repeat(${A[0].length},auto);gap:1px 9px;border-left:2px solid #555;border-right:2px solid #555;border-radius:7px;padding:2px 8px;text-align:right">${A.flat().map(v => `<span>${Number.isInteger(v) ? v : f(v)}</span>`).join("")}</span></span>`;
+  const mx = html`<div></div>`; mx.innerHTML = mat("F", [[1, 0]]) + mat("G", [[a, 1], [b, 0]]) + mat("R", [[1], [th]]);
+  // μοναδιαίος κύκλος και βάρη ψ
+  const H = 214, g = svg(H), T = tx(g), cx = 88, cy = 92, u = 48; g.append("circle").attr("cx", cx).attr("cy", cy).attr("r", u).attr("fill", "#4e79a7").attr("fill-opacity", 0.14).attr("stroke", "#4e79a7").attr("stroke-width", 2);
+  g.append("line").attr("x1", 4).attr("x2", 172).attr("y1", cy).attr("y2", cy).attr("stroke", "#aaa"); g.append("line").attr("x1", cx).attr("x2", cx).attr("y1", 24).attr("y2", 160).attr("stroke", "#aaa");
+  ev.forEach(e => g.append("circle").attr("cx", cx + u * Math.max(-1.7, Math.min(1.7, e[0]))).attr("cy", cy - u * e[1]).attr("r", 6).attr("fill", Math.hypot(...e) < 1 - 1e-9 ? "#59a14f" : "#c62828")); T(cx, H - 6, "eigenvalues of G");
+  const X = d3.scaleLinear([0, 15], [222, W - 14]), y0 = Math.min(0, d3.min(psi)), y1 = Math.max(0, d3.max(psi)), Y = d3.scaleLinear([y0, y1], [H - 48, 16]).nice(3); Y.ticks(4).forEach(t => { T(208, Y(t) + 5, t, "end"); g.append("line").attr("x1", 212).attr("x2", W - 6).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); });
+  psi.forEach((p, k) => g.append("line").attr("x1", X(k)).attr("x2", X(k)).attr("y1", Y(0)).attr("y2", Y(p)).attr("stroke", "#f28e2b").attr("stroke-width", 8)); g.append("line").attr("x1", 212).attr("x2", W - 6).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); [0, 5, 10, 15].forEach(t => T(X(t), H - 28, t)); T(340, H - 6, "ψ weights by step k");
+  const g2 = drawTs(x, "time t", 176), yy = d3.scaleLinear(d3.extent(x), [128, 14]).nice(4), xx = d3.scaleLinear([0, n - 1], [46, W - 14]); g2.selectAll(null).data(y).join("circle").attr("cx", (_, i) => xx(i)).attr("cy", q => yy(q)).attr("r", 2.7).attr("fill", "#f28e2b");
+  const lam = D >= 0 ? `${f(ev[0][0])}, ${f(ev[1][0])}` : `${f(a / 2)} ± ${f(ev[0][1])}i`;
+  return html`<div>${mx}${g.node()}<div class="ix-note">Eigenvalues: ${lam}. ${ok ? "All inside the circle: the series is stationary." : "Some are not inside the circle: the series is not stationary."}</div><div class="ix-note">The series from the ARMA recursion (line) and from the matrix G (dots)</div>${g2.node()}</div>`;
+}
+```
+:::
+
+Try $\phi_1 = 1.6$ and $\phi_2 = -0.8$: the eigenvalues become complex and the shock dies out with oscillations. Then set $\phi_1 = 0.7$ and $\phi_2 = 0.3$: one eigenvalue becomes 1 and the shock never dies out. Finally, change $\theta_1$. The eigenvalues do not move, because stationarity depends only on the AR part.
+
+## This is what `arima()` does
+
+R uses this form internally to compute the exact [likelihood](../time-series-maximum-likelihood/index.qmd). The matrices are inside the result, under other names: `T` is our $G$, `Z` is $F$ and `h` is $\sigma_\varepsilon^2$.
+
+```{r}
+#| label: huron-arima-ssm
+fit <- arima(LakeHuron, order = c(1, 0, 1))
+round(coef(fit), 3)
+round(fit$model$T, 3)
+fit$model$Z
+fit$model$h
+```
+
+The first column of `T` contains $\hat\phi$, and `h` is 0, since an ARMA model has no measurement error. This is also why `arima()` accepts series with missing values.
+
+For ARIMA models with $d > 0$ we also add the last values of the original series to the state. Then $G$ has an eigenvalue equal to 1 and there is no stationary initial variance.
+
+## Summary
+
+- Every ARMA(p, q) can be written as an SSM with $m = \max(p, q+1)$ states and no measurement error.
+- The state keeps today's value and whatever will pass to the next steps.
+- Stationarity means that all eigenvalues of $G$ have modulus less than 1.
+- The weights $\psi_k = FG^kR$ show how a shock travels through time.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz160 = [
+  {q: 'Where are the MA coefficients in the general form?', opts: ['in the matrix R', 'in the first column of G', 'in the matrix F'], ans: 0, why: 'G contains only the AR coefficients.'},
+  {q: 'The eigenvalues of G are 0.9 and −0.4. The series is:', opts: ['stationary', 'non-stationary', 'stationary only if θ = 0'], ans: 0, why: 'Both have modulus less than 1.'},
+  {q: 'Why does the state of the ARMA(1,1) contain θw?', opts: ['it will be needed for the next value', 'it is the measurement error', 'to make G invertible'], ans: 0, why: 'The state keeps whatever passes to the next step.'},
+  {q: 'Two different state-space forms of the same AR(2):', opts: ['give the same distribution for the series', 'cannot exist', 'give different forecasts'], ans: 0, why: 'The state is not unique, the distribution of the observations is.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz160.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz160.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check160 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** How many states does the general form of an ARMA(2,3) have?
+
+```{ojs}
+//| echo: false
+check160(4)
+```
+
+**3.** In an ARMA(2,1) we have $\phi_1 = 0.5$, $\phi_2 = 0.3$ and $\theta_1 = 0.4$. Find $\psi_2$.
+
+```{ojs}
+//| echo: false
+check160(0.75)
+```
+
+**4.** In an AR(1) with $\phi = 0.6$ and $\sigma_w^2 = 3.2$, what is the stationary variance $P$ of the state?
+
+```{ojs}
+//| echo: false
+check160(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $m = \max(2,\, 3 + 1) = 4$.
+3. $\psi_1 = \phi_1 + \theta_1 = 0.9$ and $\psi_2 = \phi_1\psi_1 + \phi_2 = 0.45 + 0.3 = 0.75$.
+4. $P = 0.36P + 3.2$, so $P = 3.2/0.64 = 5$.
+:::
+
+---
+
+**Next article:** *Random walk plus noise and the local linear trend.*
