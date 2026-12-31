@@ -1,0 +1,273 @@
+---
+title: "Particle filters"
+description: "How to track a hidden state with a cloud of random guesses: move, weigh, resample, a check against the Kalman filter, and stochastic volatility in R."
+date: 2027-10-25
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [particle filters, bootstrap filter, sequential Monte Carlo, resampling, effective sample size, stochastic volatility]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A robot wakes up in a corridor and does not know where it is. It has a map with the doors and a sensor that says only "door" or "wall", and not always correctly. As soon as it sees a door, it knows that it is probably in front of one of the four. This knowledge is not a bell curve: it has four peaks. The [extended and unscented filters](../extended-unscented-kalman-filter/index.qmd) cannot describe it. The **particle filter** can.
+
+## The idea: a cloud of guesses
+
+Instead of describing the distribution by a formula, we keep many possible values of the state, the **particles**. Where there are many particles, the probability is large. At every time point we take three steps:
+
+1. **Move.** Each particle moves forward according to the model, with its own random disturbance.
+2. **Weigh.** Each particle receives a weight proportional to how well it explains the new measurement: $w^{(i)} \propto p(x_t \mid \alpha_t^{(i)})$.
+3. **Resample.** We choose new particles from the old ones, with replacement and with probabilities equal to the weights. Good guesses multiply, bad ones disappear.
+
+The first two steps are the prediction and the update of the [general Bayesian recursion](../non-gaussian-state-space-models/index.qmd), with simulation in place of the integral. This version is called the **bootstrap filter**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Where is the robot?
+:::
+
+```{ojs}
+//| echo: false
+viewof st177 = Inputs.range([0, 16], {value: 0, step: 1, label: "Step"})
+viewof np177 = Inputs.range([20, 1000], {value: 400, step: 20, label: "Particles N"})
+viewof rl177 = Inputs.range([0.5, 0.99], {value: 0.9, step: 0.01, label: "Sensor reliability"})
+viewof mv177 = Inputs.range([0.2, 3], {value: 0.8, step: 0.1, label: "Motion uncertainty (m)"})
+viewof ag177 = Inputs.button("New trip")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = np177, rl = rl177, f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 29 + 7919 * ag177;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // πόρτες του διαδρόμου και αισθητήρας «πόρτα / τοίχος»
+  const D = [12, 24, 52, 88], at = u => D.some(d => Math.abs(u - d) < 2.5); let tr = 7, p = d3.range(n).map(() => 100 * U()), see = null, ess = n, w = p.map(() => 1 / n);
+  for (let t = 1; t <= st177; t++) { tr += 5 + 0.3 * Z(); see = U() < rl ? at(tr) : !at(tr); p = p.map(u => u + 5 + mv177 * Z()); w = p.map(u => u < 0 || u > 100 ? 1e-9 : at(u) === see ? rl : 1 - rl); const q = d3.sum(w); w = w.map(v => v / q); ess = 1 / d3.sum(w, v => v * v); let c = 0, j = 0; const u0 = U() / n, r = []; const cw = w.map(v => c += v); for (let i = 0; i < n; i++) { while (j < n - 1 && cw[j] < u0 + i / n) j++; r.push(p[j]); } p = r; }
+  const H = 236, g = svg(H), T = tx(g), X = d3.scaleLinear([0, 100], [16, W - 16]), nb = 50, B = new Array(nb).fill(0); p.forEach(u => { const k = Math.floor(u / 2); if (k >= 0 && k < nb) B[k] += 1 / n; }); const Y = d3.scaleLinear([0, Math.max(0.1, d3.max(B))], [H - 86, 12]);
+  B.forEach((v, k) => g.append("rect").attr("x", X(2 * k) + 0.5).attr("width", X(2) - X(0) - 1).attr("y", Y(v)).attr("height", Y(0) - Y(v)).attr("fill", "#f28e2b").attr("opacity", 0.85)); g.append("line").attr("x1", X(0)).attr("x2", X(100)).attr("y1", H - 86).attr("y2", H - 86).attr("stroke", "#888");
+  g.append("rect").attr("x", X(0)).attr("width", X(100) - X(0)).attr("y", H - 66).attr("height", 14).attr("fill", "#d5dbe1"); D.forEach(d => g.append("rect").attr("x", X(d - 2.5)).attr("width", X(5) - X(0)).attr("y", H - 66).attr("height", 14).attr("fill", "#4e79a7")); if (tr <= 100) g.append("path").attr("d", `M${X(tr)},${H - 67}l-7,-13h14z`).attr("fill", "#c62828"); [0, 20, 40, 60, 80, 100].forEach(t => T(X(t), H - 28, t)); T(W / 2, H - 7, "position in the corridor (m)");
+  const m = d3.mean(p), tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>The sensor says</td><td><b>${see === null ? "–" : see ? "door" : "wall"}</b></td></tr><tr><td>Estimate ± std. deviation</td><td>${f(m)} ± ${f(d3.deviation(p))} m</td></tr><tr><td>True position</td><td>${f(tr)} m</td></tr><tr><td>Particles closer than 3 m</td><td>${f(100 * p.filter(u => Math.abs(u - tr) < 3).length / n, 0)}%</td></tr><tr><td>ESS at the last weighing</td><td>${f(ess, 0)}</td></tr>`;
+  return html`<div><div class="ix-note">Where the particles are (orange), doors (blue), true position (▼)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Go through the steps one by one. At first the particles are everywhere. After the first door they gather in **several groups**, one for each door on the map. As the robot moves on, the distances between the doors fit the wrong groups less and less, and in the end usually one remains. Try with only 20 particles and press "New trip" a few times: sometimes the correct group is lost at the start and is never born again.
+
+## Why resampling is needed
+
+If we simply multiplied the weights from step to step, soon one particle would carry almost all the weight and the rest would be useless. This is the **degeneracy** of the weights. We measure it by the **effective sample size**
+
+$$ESS = \frac{1}{\sum_i \left(w^{(i)}\right)^2},$$
+
+with weights that add up to 1. If all are equal, $ESS = N$. If one has all the weight, $ESS = 1$.
+
+Resampling also has a cost: it adds randomness and reduces variety, since some particles become copies. This is why in practice we often do it only when the $ESS$ falls below $N/2$.
+
+## A check: does it find the right answer?
+
+For the local level model we know the exact answer from the Kalman filter. We compare on the Nile:
+
+```{r}
+#| label: check-kalman
+s2e <- 15099; s2h <- 1469
+particle_filter <- function(x, N) {
+  mu <- rnorm(N, 1000, 300)
+  est <- ess <- numeric(length(x)); loglik <- 0
+  for (t in seq_along(x)) {
+    # move
+    mu <- mu + rnorm(N, 0, sqrt(s2h))
+    # weigh
+    w <- dnorm(x[t], mu, sqrt(s2e))
+    loglik <- loglik + log(mean(w))
+    w <- w / sum(w)
+    est[t] <- sum(w * mu); ess[t] <- 1 / sum(w^2)
+    # select
+    mu <- sample(mu, N, replace = TRUE, prob = w)
+  }
+  list(est = est, ess = ess, loglik = loglik)
+}
+# the exact solution: Kalman filter
+m <- 1000; P <- 300^2; exact <- numeric(100); ll <- 0
+for (t in 1:100) {
+  P <- P + s2h; S <- P + s2e
+  ll <- ll + dnorm(Nile[t], m, sqrt(S), log = TRUE)
+  m <- m + P / S * (Nile[t] - m); P <- P * s2e / S
+  exact[t] <- m
+}
+res <- sapply(c(50, 500, 5000, 50000), function(N) {
+  pf <- particle_filter(Nile, N)
+  c(N = N, rmse = sqrt(mean((pf$est - exact)^2)),
+    loglik = pf$loglik, min_ess = min(pf$ess))
+})
+round(res, 1)
+round(ll, 1)
+```
+
+With a hundred times more particles the error becomes about ten times smaller. This is the familiar $1/\sqrt N$ rule of simulation. The average of the weights before normalisation estimates the probability of the new observation, so we also get the log-likelihood almost for free.
+
+Of course, where the Kalman filter works, we prefer it. It is exact and much faster.
+
+## Where Kalman cannot reach
+
+In the stock market calm and turbulent periods alternate. In the **stochastic volatility** model the hidden state $h_t$ is the logarithm of the variance:
+
+$$h_t = m + \phi(h_{t-1} - m) + \sigma\eta_t$$
+
+$$r_t = e^{h_t/2}\,\varepsilon_t.$$
+
+The return $r_t$ always has mean 0, so it says nothing linear about $h_t$. If we give it to the ordinary Kalman filter, the gain will be 0. In the particle filter we change only two lines, the move and the weights. The data are the daily returns of the FTSE index, in per cent, 1991–1998:
+
+```{r}
+#| label: volatility
+r <- 100 * diff(log(EuStockMarkets[, "FTSE"]))
+r <- as.numeric(r - mean(r))
+vol_filter <- function(phi, sigma, N = 2000) {
+  m <- log(var(r))
+  h <- rnorm(N, m, sigma / sqrt(1 - phi^2))
+  vol <- numeric(length(r)); loglik <- 0
+  for (t in seq_along(r)) {
+    h <- m + phi * (h - m) + rnorm(N, 0, sigma)
+    # r has standard deviation exp(h/2)
+    w <- dnorm(r[t], 0, exp(h / 2))
+    loglik <- loglik + log(mean(w))
+    vol[t] <- sum(w * exp(h / 2)) / sum(w)
+    h <- sample(h, N, replace = TRUE, prob = w)
+  }
+  list(vol = vol, loglik = loglik)
+}
+sv <- vol_filter(phi = 0.98, sigma = 0.12)
+constant <- sum(dnorm(r, 0, sd(r), log = TRUE))
+round(c(stochastic = sv$loglik, constant = constant), 1)
+```
+
+The log-likelihood is almost 100 units larger than that of the model with constant variance. The values $\phi = 0.98$ and $\sigma = 0.12$ were found by a few trials. How to estimate them properly we will see with MCMC methods.
+
+```{r}
+#| label: volatility-plot
+#| fig-width: 7
+#| fig-height: 4
+year <- time(EuStockMarkets)[-1]
+plot(year, abs(r), type = "h", col = "grey75",
+     xlab = "", ylab = "")
+lines(year, sv$vol, lwd = 2, col = "#f28e2b")
+```
+
+The orange line is the estimated standard deviation of each day. It rises sharply after large moves and falls slowly.
+
+## The limits of the method
+
+- **Many states.** The number of particles needed grows exponentially with the dimension. For dozens of states the simple filter fails.
+- **Very accurate measurements.** If the likelihood is very narrow, hardly any particle falls inside it and the $ESS$ collapses. Strange but true: a better instrument makes life harder for the filter.
+- **Small or zero disturbance.** The copies never separate from each other and variety is lost.
+- **A random result.** Every run gives a slightly different answer. Repeat with another seed and see how much it changes.
+
+## Summary
+
+- The particle filter describes the distribution of the state by a random sample, so it can take any shape.
+- The cycle: move, weigh with the likelihood, resample.
+- $ESS = 1/\sum w_i^2$ shows how many particles are really working.
+- The average of the unnormalised weights gives the likelihood of the model.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz177 = [
+  {q: 'What determines the weight of a particle?', opts: ['how probable it makes the new measurement', 'how far it has moved', 'how many steps it has survived'], ans: 0, why: 'The weight is the likelihood of the measurement at that state.'},
+  {q: 'With 1000 particles we found ESS = 3. This means that:', opts: ['a few particles have almost all the weight', 'the estimate is very accurate', 'the distribution has 3 peaks'], ans: 0, why: 'The sample is worth 3 equally weighted particles.'},
+  {q: 'We want half the random error. How many particles do we need?', opts: ['four times as many', 'twice as many', 'the same, with another seed'], ans: 0, why: 'The error decreases like 1/√N.'},
+  {q: 'A linear model with normal noise. Which filter do we prefer?', opts: ['the Kalman filter', 'the particle filter', 'neither'], ans: 0, why: 'It gives the exact solution, without random error.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz177.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz177.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check177 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: four particles are at positions 1, 2, 3 and 6. The likelihoods of the new measurement are 0.1, 0.2, 0.1 and 0.
+
+**2.** What is the estimate of the state (weighted mean)?
+
+```{ojs}
+//| echo: false
+check177(2)
+```
+
+**3.** What is the $ESS$ (fraction or decimal)?
+
+```{ojs}
+//| echo: false
+check177(8/3)
+```
+
+**4.** What is the estimate of the probability $p(x_t \mid x_{1:t-1})$?
+
+```{ojs}
+//| echo: false
+check177(0.1)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. The weights become 0.25, 0.5, 0.25 and 0. Hence $0.25 \cdot 1 + 0.5 \cdot 2 + 0.25 \cdot 3 = 2$.
+3. $\frac{1}{0.0625 + 0.25 + 0.0625} = \frac{1}{0.375} = \frac83 \approx 2.67$.
+4. The average of the unnormalised weights: $0.4/4 = 0.1$. The particle with weight 0 counts too.
+:::
+
+---
+
+**Next article:** *Bayesian statistics: prior, likelihood, posterior.*

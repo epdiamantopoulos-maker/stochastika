@@ -1473,6 +1473,19 @@ thumbs[["extended-unscented-kalman-filter"]] <- function() {
   u <- seq(-0.6, 3.4, 0.02); f <- function(x) x^2; blank(c(-0.6, 3.6), c(-2.4, 11)); lines(u, f(u), lwd = 13, col = ink); lines(u, f(1.4) + 2.8 * (u - 1.4), lwd = 8, lty = 2, col = col["red"]); p <- c(0.2, 1.4, 2.6); points(p, f(p), pch = 19, cex = 6, col = col["green"])
   d <- 2 * exp(-(u - 1.4)^2 / (2 * 0.69^2)); polygon(c(-0.6, u, 3.4), c(-2.4, -2.4 + d, -2.4), border = NA, col = a(col["blue"], 0.5))
 }
+thumbs[["particle-filters"]] <- function() {
+  set.seed(8); blank(c(0.3, 5.7), c(-3.4, 3.4)); m <- c(-1.6, 0.4, 1.7, 0.9, -0.3); s <- c(1.1, 0.85, 0.6, 0.45, 0.4)
+  for (t in 1:5) { y <- rnorm(26, m[t], s[t]); points(t + runif(26, -0.16, 0.16), y, pch = 19, cex = 1.2 + 4.5 * exp(-(y - m[t])^2 / (0.8 * s[t]^2)), col = a(col["orange"], 0.5)) }
+  lines(1:5, m, lwd = 9, col = col["blue"]); points(1:5, m, pch = 19, cex = 4, col = col["blue"])
+}
+thumbs[["bayesian-statistics-prior-posterior"]] <- function() {
+  u <- seq(0, 1, 0.004); d <- list(dbeta(u, 4, 6), dbeta(u, 16, 5), dbeta(u, 19, 10)); k <- col[c("blue", "green", "orange")]; blank(c(0, 1), c(-0.12, 4.9))
+  for (i in 1:3) { polygon(c(0, u, 1), c(0, d[[i]], 0), border = NA, col = a(k[i], 0.22)); lines(u, d[[i]], lwd = 11, col = k[i]) }; segments(0, 0, 1, 0, lwd = 6, col = ink)
+}
+thumbs[["bayesian-time-series-models"]] <- function() {
+  set.seed(6); x <- cumsum(rnorm(26, 0, 0.5)) + rnorm(26, 0, 0.7); h <- 0:16; blank(c(1, 42.5), c(min(x) - 4.6, max(x) + 4.6)); m <- mean(tail(x, 4))
+  for (i in 1:22) { q <- c(0, abs(rnorm(1, 0, 0.75)))[2]; lines(26 + h, m + c(0, cumsum(rnorm(16, 0, q))), lwd = 4, col = a(col["orange"], 0.45)) }; lines(1:26, x, lwd = 11, col = col["blue"]); points(26, x[26], pch = 19, cex = 4, col = col["blue"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

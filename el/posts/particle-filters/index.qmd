@@ -1,0 +1,273 @@
+---
+title: "Φίλτρα σωματιδίων (particle filters)"
+description: "Πώς παρακολουθούμε μια κρυφή κατάσταση με ένα σύννεφο από τυχαίες εικασίες: κίνηση, ζύγισμα, επαναδειγματοληψία, έλεγχος με το φίλτρο Kalman και στοχαστική μεταβλητότητα σε R."
+date: 2027-10-25
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [φίλτρα σωματιδίων, particle filter, bootstrap filter, επαναδειγματοληψία, ενεργό μέγεθος δείγματος, στοχαστική μεταβλητότητα, Monte Carlo]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ένα ρομπότ ξυπνά σε έναν διάδρομο και δεν ξέρει πού βρίσκεται. Έχει τον χάρτη με τις πόρτες και έναν αισθητήρα που λέει μόνο «πόρτα» ή «τοίχος», και αυτό όχι πάντα σωστά. Μόλις δει πόρτα, ξέρει ότι πιθανότατα είναι μπροστά σε κάποια από τις τέσσερις. Αυτή η γνώση δεν είναι καμπάνα: έχει τέσσερις κορυφές. Το [επεκταμένο και το unscented φίλτρο](../extended-unscented-kalman-filter/index.qmd) δεν μπορούν να την περιγράψουν. Το **φίλτρο σωματιδίων** μπορεί.
+
+## Η ιδέα: ένα σύννεφο από εικασίες
+
+Αντί να περιγράφουμε την κατανομή με τύπο, κρατάμε πολλές πιθανές τιμές της κατάστασης, τα **σωματίδια**. Όπου υπάρχουν πολλά σωματίδια, εκεί η πιθανότητα είναι μεγάλη. Σε κάθε χρονική στιγμή κάνουμε τρία βήματα:
+
+1. **Κίνηση.** Κάθε σωματίδιο προχωρά σύμφωνα με το μοντέλο, με τη δική του τυχαία διαταραχή.
+2. **Ζύγισμα.** Κάθε σωματίδιο παίρνει βάρος ανάλογο με το πόσο καλά εξηγεί τη νέα μέτρηση: $w^{(i)} \propto p(x_t \mid \alpha_t^{(i)})$.
+3. **Επαναδειγματοληψία.** Διαλέγουμε νέα σωματίδια από τα παλιά, με επανάθεση και πιθανότητες ίσες με τα βάρη. Οι καλές εικασίες πολλαπλασιάζονται, οι κακές χάνονται.
+
+Τα δύο πρώτα βήματα είναι η πρόβλεψη και η ενημέρωση της [γενικής αναδρομής Bayes](../non-gaussian-state-space-models/index.qmd), με προσομοίωση στη θέση του ολοκληρώματος. Αυτή η εκδοχή λέγεται **bootstrap filter**.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πού είναι το ρομπότ;
+:::
+
+```{ojs}
+//| echo: false
+viewof st177 = Inputs.range([0, 16], {value: 0, step: 1, label: "Βήμα"})
+viewof np177 = Inputs.range([20, 1000], {value: 400, step: 20, label: "Σωματίδια N"})
+viewof rl177 = Inputs.range([0.5, 0.99], {value: 0.9, step: 0.01, label: "Αξιοπιστία αισθητήρα"})
+viewof mv177 = Inputs.range([0.2, 3], {value: 0.8, step: 0.1, label: "Αβεβαιότητα κίνησης (m)"})
+viewof ag177 = Inputs.button("Νέα διαδρομή")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = np177, rl = rl177, f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 29 + 7919 * ag177;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // πόρτες του διαδρόμου και αισθητήρας «πόρτα / τοίχος»
+  const D = [12, 24, 52, 88], at = u => D.some(d => Math.abs(u - d) < 2.5); let tr = 7, p = d3.range(n).map(() => 100 * U()), see = null, ess = n, w = p.map(() => 1 / n);
+  for (let t = 1; t <= st177; t++) { tr += 5 + 0.3 * Z(); see = U() < rl ? at(tr) : !at(tr); p = p.map(u => u + 5 + mv177 * Z()); w = p.map(u => u < 0 || u > 100 ? 1e-9 : at(u) === see ? rl : 1 - rl); const q = d3.sum(w); w = w.map(v => v / q); ess = 1 / d3.sum(w, v => v * v); let c = 0, j = 0; const u0 = U() / n, r = []; const cw = w.map(v => c += v); for (let i = 0; i < n; i++) { while (j < n - 1 && cw[j] < u0 + i / n) j++; r.push(p[j]); } p = r; }
+  const H = 236, g = svg(H), T = tx(g), X = d3.scaleLinear([0, 100], [16, W - 16]), nb = 50, B = new Array(nb).fill(0); p.forEach(u => { const k = Math.floor(u / 2); if (k >= 0 && k < nb) B[k] += 1 / n; }); const Y = d3.scaleLinear([0, Math.max(0.1, d3.max(B))], [H - 86, 12]);
+  B.forEach((v, k) => g.append("rect").attr("x", X(2 * k) + 0.5).attr("width", X(2) - X(0) - 1).attr("y", Y(v)).attr("height", Y(0) - Y(v)).attr("fill", "#f28e2b").attr("opacity", 0.85)); g.append("line").attr("x1", X(0)).attr("x2", X(100)).attr("y1", H - 86).attr("y2", H - 86).attr("stroke", "#888");
+  g.append("rect").attr("x", X(0)).attr("width", X(100) - X(0)).attr("y", H - 66).attr("height", 14).attr("fill", "#d5dbe1"); D.forEach(d => g.append("rect").attr("x", X(d - 2.5)).attr("width", X(5) - X(0)).attr("y", H - 66).attr("height", 14).attr("fill", "#4e79a7")); if (tr <= 100) g.append("path").attr("d", `M${X(tr)},${H - 67}l-7,-13h14z`).attr("fill", "#c62828"); [0, 20, 40, 60, 80, 100].forEach(t => T(X(t), H - 28, t)); T(W / 2, H - 7, "θέση στον διάδρομο (m)");
+  const m = d3.mean(p), tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Ο αισθητήρας λέει</td><td><b>${see === null ? "–" : see ? "πόρτα" : "τοίχος"}</b></td></tr><tr><td>Εκτίμηση ± τυπική απόκλιση</td><td>${f(m)} ± ${f(d3.deviation(p))} m</td></tr><tr><td>Πραγματική θέση</td><td>${f(tr)} m</td></tr><tr><td>Σωματίδια σε απόσταση κάτω από 3 m</td><td>${f(100 * p.filter(u => Math.abs(u - tr) < 3).length / n, 0)}%</td></tr><tr><td>ESS στο τελευταίο ζύγισμα</td><td>${f(ess, 0)}</td></tr>`;
+  return html`<div><div class="ix-note">Πού βρίσκονται τα σωματίδια (πορτοκαλί), πόρτες (μπλε), πραγματική θέση (▼)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Προχωρήστε ένα ένα τα βήματα. Στην αρχή τα σωματίδια είναι παντού. Μετά την πρώτη πόρτα μαζεύονται σε **πολλές ομάδες**, μία για κάθε πόρτα του χάρτη. Καθώς το ρομπότ προχωρά, οι αποστάσεις ανάμεσα στις πόρτες ταιριάζουν όλο και λιγότερο με τις λάθος ομάδες, και στο τέλος μένει συνήθως μία. Δοκιμάστε με 20 μόνο σωματίδια και πατήστε μερικές φορές «Νέα διαδρομή»: κάποιες φορές η σωστή ομάδα χάνεται στην αρχή και δεν ξαναγεννιέται ποτέ.
+
+## Γιατί χρειάζεται η επαναδειγματοληψία
+
+Αν απλώς πολλαπλασιάζαμε τα βάρη από βήμα σε βήμα, σύντομα ένα σωματίδιο θα είχε σχεδόν όλο το βάρος και τα υπόλοιπα θα ήταν άχρηστα. Αυτός είναι ο **εκφυλισμός** των βαρών. Τον μετράμε με το **ενεργό μέγεθος δείγματος**
+
+$$ESS = \frac{1}{\sum_i \left(w^{(i)}\right)^2},$$
+
+με βάρη που έχουν άθροισμα 1. Αν όλα είναι ίσα, $ESS = N$. Αν ένα έχει όλο το βάρος, $ESS = 1$.
+
+Η επαναδειγματοληψία έχει και κόστος: προσθέτει τυχαιότητα και μειώνει την ποικιλία, αφού κάποια σωματίδια γίνονται αντίγραφα. Γι' αυτό στην πράξη συχνά την κάνουμε μόνο όταν το $ESS$ πέσει κάτω από το $N/2$.
+
+## Έλεγχος: βρίσκει το σωστό;
+
+Στο τοπικό επίπεδο ξέρουμε την ακριβή απάντηση από το φίλτρο Kalman. Συγκρίνουμε στον Νείλο:
+
+```{r}
+#| label: check-kalman
+s2e <- 15099; s2h <- 1469
+particle_filter <- function(x, N) {
+  mu <- rnorm(N, 1000, 300)
+  est <- ess <- numeric(length(x)); loglik <- 0
+  for (t in seq_along(x)) {
+    # κίνηση
+    mu <- mu + rnorm(N, 0, sqrt(s2h))
+    # ζύγισμα
+    w <- dnorm(x[t], mu, sqrt(s2e))
+    loglik <- loglik + log(mean(w))
+    w <- w / sum(w)
+    est[t] <- sum(w * mu); ess[t] <- 1 / sum(w^2)
+    # επιλογή
+    mu <- sample(mu, N, replace = TRUE, prob = w)
+  }
+  list(est = est, ess = ess, loglik = loglik)
+}
+# η ακριβής λύση: φίλτρο Kalman
+m <- 1000; P <- 300^2; exact <- numeric(100); ll <- 0
+for (t in 1:100) {
+  P <- P + s2h; S <- P + s2e
+  ll <- ll + dnorm(Nile[t], m, sqrt(S), log = TRUE)
+  m <- m + P / S * (Nile[t] - m); P <- P * s2e / S
+  exact[t] <- m
+}
+res <- sapply(c(50, 500, 5000, 50000), function(N) {
+  pf <- particle_filter(Nile, N)
+  c(N = N, rmse = sqrt(mean((pf$est - exact)^2)),
+    loglik = pf$loglik, min_ess = min(pf$ess))
+})
+round(res, 1)
+round(ll, 1)
+```
+
+Με εκατονταπλάσια σωματίδια το σφάλμα γίνεται περίπου δέκα φορές μικρότερο. Είναι ο γνωστός κανόνας $1/\sqrt N$ των προσομοιώσεων. Ο μέσος όρος των βαρών πριν από την κανονικοποίηση εκτιμά την πιθανότητα της νέας παρατήρησης, άρα παίρνουμε και τον λογάριθμο της πιθανοφάνειας σχεδόν δωρεάν.
+
+Φυσικά, όπου δουλεύει το φίλτρο Kalman, αυτό προτιμάμε. Είναι ακριβές και πολύ πιο γρήγορο.
+
+## Εκεί που το Kalman δεν φτάνει
+
+Στο χρηματιστήριο οι ήρεμες και οι ταραγμένες περίοδοι εναλλάσσονται. Στο μοντέλο **στοχαστικής μεταβλητότητας** η κρυφή κατάσταση $h_t$ είναι ο λογάριθμος της διακύμανσης:
+
+$$h_t = m + \phi(h_{t-1} - m) + \sigma\eta_t$$
+
+$$r_t = e^{h_t/2}\,\varepsilon_t.$$
+
+Η $r_t$ έχει πάντα μέση τιμή 0, άρα δεν λέει τίποτα γραμμικό για την $h_t$. Αν της δώσουμε το απλό φίλτρο Kalman, το κέρδος θα είναι 0. Στο φίλτρο σωματιδίων αλλάζουμε μόνο δύο γραμμές, την κίνηση και το ζύγισμα. Τα δεδομένα είναι οι ημερήσιες αποδόσεις του δείκτη FTSE, σε ποσοστά, 1991–1998:
+
+```{r}
+#| label: volatility
+r <- 100 * diff(log(EuStockMarkets[, "FTSE"]))
+r <- as.numeric(r - mean(r))
+vol_filter <- function(phi, sigma, N = 2000) {
+  m <- log(var(r))
+  h <- rnorm(N, m, sigma / sqrt(1 - phi^2))
+  vol <- numeric(length(r)); loglik <- 0
+  for (t in seq_along(r)) {
+    h <- m + phi * (h - m) + rnorm(N, 0, sigma)
+    # η r έχει τυπική απόκλιση exp(h/2)
+    w <- dnorm(r[t], 0, exp(h / 2))
+    loglik <- loglik + log(mean(w))
+    vol[t] <- sum(w * exp(h / 2)) / sum(w)
+    h <- sample(h, N, replace = TRUE, prob = w)
+  }
+  list(vol = vol, loglik = loglik)
+}
+sv <- vol_filter(phi = 0.98, sigma = 0.12)
+constant <- sum(dnorm(r, 0, sd(r), log = TRUE))
+round(c(stochastic = sv$loglik, constant = constant), 1)
+```
+
+Ο λογάριθμος πιθανοφάνειας είναι σχεδόν 100 μονάδες μεγαλύτερος από του μοντέλου με σταθερή διακύμανση. Τις τιμές $\phi = 0{,}98$ και $\sigma = 0{,}12$ τις βρήκαμε με λίγες δοκιμές. Πώς τις εκτιμάμε σωστά θα το δούμε με τις μεθόδους MCMC.
+
+```{r}
+#| label: volatility-plot
+#| fig-width: 7
+#| fig-height: 4
+year <- time(EuStockMarkets)[-1]
+plot(year, abs(r), type = "h", col = "grey75",
+     xlab = "", ylab = "")
+lines(year, sv$vol, lwd = 2, col = "#f28e2b")
+```
+
+Η πορτοκαλί γραμμή είναι η εκτίμηση της τυπικής απόκλισης κάθε ημέρας. Ανεβαίνει απότομα μετά από μεγάλες κινήσεις και πέφτει αργά.
+
+## Τα όρια της μεθόδου
+
+- **Πολλές καταστάσεις.** Ο αριθμός των σωματιδίων που χρειάζονται μεγαλώνει εκθετικά με τη διάσταση. Για δεκάδες καταστάσεις το απλό φίλτρο αποτυγχάνει.
+- **Πολύ ακριβείς μετρήσεις.** Αν η πιθανοφάνεια είναι πολύ στενή, σχεδόν κανένα σωματίδιο δεν πέφτει μέσα της και το $ESS$ καταρρέει. Παράξενο αλλά αληθινό: το καλύτερο όργανο δυσκολεύει το φίλτρο.
+- **Μικρή ή μηδενική διαταραχή.** Τα αντίγραφα δεν ξεχωρίζουν ποτέ μεταξύ τους και η ποικιλία χάνεται.
+- **Τυχαίο αποτέλεσμα.** Κάθε εκτέλεση δίνει λίγο διαφορετική απάντηση. Επαναλάβετε με άλλο seed και δείτε πόσο αλλάζει.
+
+## Σύνοψη
+
+- Το φίλτρο σωματιδίων περιγράφει την κατανομή της κατάστασης με ένα τυχαίο δείγμα, άρα χωρά κάθε σχήμα.
+- Κύκλος: κίνηση, ζύγισμα με την πιθανοφάνεια, επαναδειγματοληψία.
+- Το $ESS = 1/\sum w_i^2$ δείχνει πόσα σωματίδια δουλεύουν πραγματικά.
+- Ο μέσος όρος των ακανόνιστων βαρών δίνει την πιθανοφάνεια του μοντέλου.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz177 = [
+  {q: 'Τι καθορίζει το βάρος ενός σωματιδίου;', opts: ['πόσο πιθανή κάνει τη νέα μέτρηση', 'πόσο μακριά μετακινήθηκε', 'πόσα βήματα έχει επιζήσει'], ans: 0, why: 'Το βάρος είναι η πιθανοφάνεια της μέτρησης σε εκείνη την κατάσταση.'},
+  {q: 'Με 1000 σωματίδια βρήκαμε ESS = 3. Αυτό σημαίνει ότι:', opts: ['σχεδόν όλο το βάρος έχουν λίγα σωματίδια', 'η εκτίμηση είναι πολύ ακριβής', 'η κατανομή έχει 3 κορυφές'], ans: 0, why: 'Το δείγμα αξίζει όσο 3 ισοδύναμα σωματίδια.'},
+  {q: 'Θέλουμε το τυχαίο σφάλμα στο μισό. Πόσα σωματίδια χρειαζόμαστε;', opts: ['τετραπλάσια', 'διπλάσια', 'τα ίδια, με άλλο seed'], ans: 0, why: 'Το σφάλμα μειώνεται όπως το 1/√N.'},
+  {q: 'Γραμμικό μοντέλο με κανονικό θόρυβο. Ποιο φίλτρο προτιμάμε;', opts: ['το Kalman', 'το σωματιδίων', 'κανένα'], ans: 0, why: 'Δίνει την ακριβή λύση, χωρίς τυχαίο σφάλμα.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz177.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz177.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check177 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2–4: τέσσερα σωματίδια βρίσκονται στις θέσεις 1, 2, 3 και 6. Οι πιθανοφάνειες της νέας μέτρησης είναι 0,1, 0,2, 0,1 και 0.
+
+**2.** Ποια είναι η εκτίμηση της κατάστασης (σταθμισμένος μέσος);
+
+```{ojs}
+//| echo: false
+check177(2)
+```
+
+**3.** Πόσο είναι το $ESS$ (κλάσμα ή δεκαδικός);
+
+```{ojs}
+//| echo: false
+check177(8/3)
+```
+
+**4.** Ποια είναι η εκτίμηση της πιθανότητας $p(x_t \mid x_{1:t-1})$;
+
+```{ojs}
+//| echo: false
+check177(0.1)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. Τα βάρη γίνονται 0,25, 0,5, 0,25 και 0. Άρα $0{,}25 \cdot 1 + 0{,}5 \cdot 2 + 0{,}25 \cdot 3 = 2$.
+3. $\frac{1}{0{,}0625 + 0{,}25 + 0{,}0625} = \frac{1}{0{,}375} = \frac83 \approx 2{,}67$.
+4. Ο μέσος όρος των ακανόνιστων βαρών: $0{,}4/4 = 0{,}1$. Μετράμε και το σωματίδιο με βάρος 0.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Μπεϋζιανή στατιστική: εκ των προτέρων, πιθανοφάνεια, εκ των υστέρων.*
