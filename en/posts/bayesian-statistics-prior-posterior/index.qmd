@@ -1,0 +1,231 @@
+---
+title: "Bayesian statistics: prior, likelihood, posterior"
+description: "What it means for an unknown parameter to have a probability distribution: prior, likelihood and posterior, credible intervals and the role of prior knowledge, with R."
+date: 2027-10-27
+image: thumbnail.png
+categories: [Statistics, Time series, R, Interactive]
+keywords: [Bayesian statistics, prior, posterior, likelihood, beta distribution, credible interval, conjugate priors]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A new restaurant has 3 reviews, all with five stars. Another has 180 positive ones out of 200. Which would you choose? The percentages say 100% against 90%, and yet most of us would prefer the second. Without thinking about it, we combined the data with what we already know about restaurants. **Bayesian statistics** does the same with numbers.
+
+## The parameter has a distribution
+
+Let $\theta$ be the unknown probability that a customer is satisfied. In classical statistics $\theta$ is a fixed number and only the data are random. In Bayesian statistics we describe **our uncertainty** about $\theta$ by a probability distribution.
+
+[Bayes' theorem](../bayes-theorem/index.qmd), which we know for events, also holds for densities:
+
+$$p(\theta \mid x) = \frac{p(x \mid \theta)\, p(\theta)}{p(x)}$$
+
+$$p(\theta \mid x) \propto p(x \mid \theta)\, p(\theta).$$
+
+- $p(\theta)$, the **prior**: what we believe before we see the data.
+- $p(x \mid \theta)$, the **likelihood**: how probable the data are for each $\theta$.
+- $p(\theta \mid x)$, the **posterior**: what we believe afterwards.
+
+The denominator $p(x)$ does not contain $\theta$. It is the number that makes the total area equal to 1.
+
+## Beta and binomial
+
+We ask $n$ customers and $k$ are satisfied. The likelihood is proportional to $\theta^k(1-\theta)^{n-k}$. As prior we choose a [beta distribution](../beta-distribution/index.qmd), which lives on $[0, 1]$ and has density proportional to $\theta^{\alpha-1}(1-\theta)^{\beta-1}$. The product has the same form:
+
+$$\theta \mid x \sim \text{Beta}(\alpha + k,\; \beta + n - k).$$
+
+All the statistics has become two additions. When prior and posterior belong to the same family, they are called **conjugate**. The parameters $\alpha$ and $\beta$ act like imaginary old data: Beta(2, 2) weighs as much as 2 satisfied and 2 dissatisfied customers.
+
+The posterior mean is a weighted average of our prior knowledge and the proportion in the data:
+
+$$\frac{\alpha + k}{\alpha + \beta + n} = (1 - w)\,\frac{\alpha}{\alpha + \beta} + w\,\frac{k}{n}$$
+
+$$w = \frac{n}{\alpha + \beta + n}.$$
+
+::: {.ix-panel}
+::: {.ix-title}
+How data change our mind
+:::
+
+```{ojs}
+//| echo: false
+viewof al178 = Inputs.range([1, 50], {value: 2, step: 1, label: "Prior α"})
+viewof be178 = Inputs.range([1, 50], {value: 2, step: 1, label: "Prior β"})
+viewof nn178 = Inputs.range([0, 200], {value: 10, step: 1, label: "Observations n"})
+viewof pc178 = Inputs.range([0, 100], {value: 80, step: 5, label: "Successes (%)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", al = al178, be = be178, n = nn178, k = Math.round(n * pc178 / 100), f = (v, d = 3) => v.toFixed(d).replace(".", dec);
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const G = d3.range(1, 1000).map(i => i / 1000), den = (u, v) => { const L = G.map(t => (u - 1) * Math.log(t) + (v - 1) * Math.log(1 - t)), m = d3.max(L), e = L.map(t => Math.exp(t - m)), s = d3.sum(e) / 1000; return e.map(t => t / s); };
+  const pr = den(al, be), lk = den(k + 1, n - k + 1), po = den(al + k, be + n - k), c = d3.cumsum(po, v => v / 1000), q = u => G[c.findIndex(v => v >= u)] ?? 0.999, lo = q(0.025), hi = q(0.975);
+  const H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([0, 1], [16, W - 16]), Y = d3.scaleLinear([0, 1.06 * d3.max(pr.concat(po, n ? lk : []))], [H - 44, 10]), ln = v => d3.line((_, i) => X(G[i]), u => Y(u))(v), I = d3.range(G.length).filter(i => G[i] >= lo && G[i] <= hi);
+  g.append("path").attr("d", d3.area(i => X(G[i]), Y(0), i => Y(po[i]))(I)).attr("fill", "#f28e2b").attr("opacity", 0.28); [[pr, "#4e79a7", 2.4]].concat(n ? [[lk, "#59a14f", 2.4]] : [], [[po, "#f28e2b", 3.4]]).forEach(([v, k, w]) => g.append("path").attr("d", ln(v)).attr("fill", "none").attr("stroke", k).attr("stroke-width", w)); g.append("line").attr("x1", 16).attr("x2", W - 16).attr("y1", Y(0)).attr("y2", Y(0)).attr("stroke", "#888"); [0, 0.2, 0.4, 0.6, 0.8, 1].forEach(t => T(X(t), H - 26, t)); T(W / 2, H - 6, "θ");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Successes / observations</td><td>${k} / ${n}</td></tr><tr><td>Posterior</td><td>Beta(${al + k}, ${be + n - k})</td></tr><tr><td>Mean</td><td><b>${f((al + k) / (al + be + n))}</b></td></tr><tr><td>95% credible interval</td><td>${f(lo)} to ${f(hi)}</td></tr><tr><td>P(θ > 0.5)</td><td>${f(d3.sum(po, (v, i) => G[i] > 0.5 ? v : G[i] === 0.5 ? v / 2 : 0) / 1000)}</td></tr><tr><td>Weight of the data w</td><td>${f(n / (al + be + n))}</td></tr>`;
+  return html`<div><div class="ix-note">Prior (blue), likelihood (green), posterior with 95% interval (orange)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Keep the percentage at 80% and increase $n$. The orange curve leaves the blue one, approaches the green one and becomes narrower. Then set $\alpha = \beta = 50$, a strong belief that $\theta \approx 0.5$: the same data now find it much harder to convince. With $\alpha = \beta = 1$ the prior is flat and the posterior coincides with the likelihood.
+
+## In R
+
+```{r}
+#| label: beta-posterior
+k <- 8; n <- 10
+alpha <- 2; beta <- 2
+post <- c(alpha + k, beta + n - k)
+# mean
+post[1] / sum(post)
+# 95% interval
+round(qbeta(c(0.025, 0.975), post[1], post[2]), 3)
+# P(theta > 0.5)
+round(1 - pbeta(0.5, post[1], post[2]), 3)
+# the same without formulas, on a grid
+theta <- seq(0.0005, 0.9995, by = 0.001)
+w <- dbeta(theta, alpha, beta) * dbinom(k, n, theta)
+w <- w / sum(w)
+sum(w * theta)
+```
+
+The last lines show that conjugacy is a convenience, not a requirement. We multiply prior and likelihood at many points and divide by the sum. This works for any prior.
+
+## Credible interval and confidence interval
+
+The interval we found contains $\theta$ with probability 95%, given the model, the prior and the data. It is called a **credible interval**, and it means exactly what most people think a [confidence interval](../confidence-intervals-meaning/index.qmd) means. The latter says something else: that the **method** succeeds in 95% of the samples.
+
+We can also answer directly questions such as "what is the probability that $\theta$ exceeds 0.5?". A [p-value](../p-value/index.qmd) does not answer that.
+
+## How much does the prior matter?
+
+```{r}
+#| label: priors
+priors <- rbind(flat = c(1, 1), mild = c(2, 2),
+                strong = c(30, 30))
+tab <- sapply(c(10, 100, 1000), function(n)
+  (priors[, 1] + 0.8 * n) / (rowSums(priors) + n))
+colnames(tab) <- c("8/10", "80/100", "800/1000")
+round(tab, 3)
+```
+
+With 10 observations the choice matters a lot. With 1000, the three answers almost coincide. The data win in the end, provided the prior has not given probability 0 to the correct value.
+
+Where does it come from? From earlier studies, from physical constraints (a variance is positive) or from a deliberately vague choice. The criticism that it is subjective is a serious one. The answer is to state it openly and to show how the result changes under other reasonable choices. A flat prior is not neutral in itself: if it is flat for $\theta$, it is not flat for $\theta^2$.
+
+## We have done this before
+
+If $\theta \sim N(m, P)$ and we observe $x \sim N(\theta, \sigma^2)$, the posterior is normal with mean $m + K(x - m)$ and variance $(1 - K)P$, where
+
+$$K = \frac{P}{P + \sigma^2}.$$
+
+This is the update of the [Kalman filter](../kalman-filter-intuition/index.qmd). And because today's posterior becomes tomorrow's prior, it does not matter whether the data arrive one by one or all together.
+
+For the two restaurants, with prior Beta(8, 2), which says "restaurants usually do well, around 80%", the estimates are $11/13 \approx 0.85$ and $188/210 \approx 0.90$. The second one is ahead.
+
+## Summary
+
+- The posterior is proportional to the prior times the likelihood.
+- With beta and binomial the update is Beta$(\alpha + k, \beta + n - k)$.
+- A credible interval contains the parameter with the stated probability, given the model.
+- With many data the influence of the prior fades, with few we must justify it.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz178 = [
+  {q: 'Which distribution describes what we know about the parameter after the data?', opts: ['the posterior', 'the prior', 'the likelihood'], ans: 0, why: 'It combines the other two.'},
+  {q: 'A flat prior on [0, 1]. The peak of the posterior is:', opts: ['at the maximum likelihood estimate', 'always at 0.5', 'at the mean of the prior'], ans: 0, why: 'The posterior then has the shape of the likelihood.'},
+  {q: '95% credible interval for θ: (0.46, 0.91). Correct interpretation:', opts: ['θ is in there with probability 95%, if we accept the model', '95% of the data fall in there', '95% of samples give this interval'], ans: 0, why: 'The probability refers to the parameter itself.'},
+  {q: 'Which prior is never corrected, however many data arrive?', opts: ['one that gives probability 0 to the correct value', 'the flat one', 'Beta(50, 50)'], ans: 0, why: 'Zero times any likelihood stays zero.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz178.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz178.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check178 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Prior Beta(1, 1) and 0 failures in 8 trials of a new component. What is the posterior probability of failure (mean)?
+
+```{ojs}
+//| echo: false
+check178(0.1)
+```
+
+**3.** Prior Beta(4, 6). After $n$ observations the posterior is Beta(19, 11). What was the proportion of successes in the data?
+
+```{ojs}
+//| echo: false
+check178(0.75)
+```
+
+**4.** For the mean temperature of a region we believe $\theta \sim N(20, 9)$. The mean of a sample is 24, with variance 3. What is the posterior mean?
+
+```{ojs}
+//| echo: false
+check178(23)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. Beta(1, 9), with mean $1/10 = 0.1$. Zero failures do not mean zero probability.
+3. 15 successes and 5 failures were added: $15/20 = 0.75$.
+4. $K = 9/12 = 0.75$ and $20 + 0.75 \cdot 4 = 23$.
+:::
+
+---
+
+**Next article:** *Bayesian time-series models and applications.*

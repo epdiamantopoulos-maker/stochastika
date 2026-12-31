@@ -1,0 +1,257 @@
+---
+title: "Bayesian time-series models and applications"
+description: "What we gain when the parameters of a time series have a distribution too: more honest prediction intervals, priors that stabilise small samples, and applications, with the Nile in R."
+date: 2027-10-29
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [Bayesian time series, posterior, prediction intervals, local level, BSTS, CausalImpact, BVAR, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+We have 15 years of Nile measurements, and [maximum likelihood](../prediction-error-decomposition/index.qmd) gives $\hat\sigma_\eta = 0$: the level, it says, never changes. The [prediction interval](../forecasting-local-level/index.qmd) then has the same width for next year and for ten years later. Do we believe it? From 15 values we cannot be that sure. The problem is not the estimate, it is that we then use it as if it were a certainty.
+
+## A distribution for the parameters too
+
+In [Bayesian statistics](../bayesian-statistics-prior-posterior/index.qmd) the unknown parameters $\theta$ have a distribution. In time series the parameters are the variances, the $\phi$, the coefficients. The recipe does not change:
+
+$$p(\theta \mid x) \propto L(\theta)\, p(\theta),$$
+
+where the likelihood $L(\theta)$ is computed by the Kalman filter. For the forecast we average over **all** possible values, weighted by their probability:
+
+$$\int p(x_{n+h} \mid \theta, x)\; p(\theta \mid x)\, d\theta.$$
+
+The variance of this forecast has two parts:
+
+$$E[Var(X_{n+h} \mid \theta)] + Var[E(X_{n+h} \mid \theta)].$$
+
+The first is the average of the usual variances. The second measures how much the possible parameters disagree about the forecast. When we plug in a single estimate, the second part is lost, and the first is computed at one point only.
+
+## The Nile on a grid
+
+With only two parameters, $\sigma_\varepsilon$ and $\sigma_\eta$, nothing advanced is needed. We compute the likelihood on a grid and normalise. As prior we take a uniform distribution within the limits of the grid.
+
+```{r}
+#| label: grid-posterior
+kf <- function(x, s2e, s2h) {
+  m <- x[1]; P <- s2e; ll <- 0
+  for (t in 2:length(x)) {
+    P <- P + s2h; S <- P + s2e; v <- x[t] - m
+    ll <- ll - 0.5 * (log(2 * pi * S) + v^2 / S)
+    m <- m + P / S * v; P <- P * s2e / S
+  }
+  c(ll = ll, m = m, P = P)
+}
+posterior <- function(x) {
+  g <- expand.grid(se = seq(60, 200, by = 4),
+                   sh = seq(0, 150, by = 5))
+  k <- t(mapply(function(a, b) kf(x, a^2, b^2),
+                g$se, g$sh))
+  # one filter per pair
+  g <- cbind(g, k)
+  # uniform prior
+  g$p <- exp(g$ll - max(g$ll))
+  g$p <- g$p / sum(g$p)
+  g
+}
+post <- posterior(as.numeric(Nile))
+# quantiles 2.5%, 50%, 97.5%
+quant <- function(v, p) {
+  o <- order(v); cdf <- cumsum(p[o])
+  sapply(c(0.025, 0.5, 0.975),
+         function(q) v[o][which(cdf >= q)[1]])
+}
+rbind(s_eps = quant(post$se, post$p),
+      s_eta = quant(post$sh, post$p))
+```
+
+The value of $\sigma_\varepsilon$ is well determined. That of $\sigma_\eta$ is not: the upper end is four times the lower one. And its distribution is asymmetric, something that "estimate ± 1.96 standard errors" would not show.
+
+## What changes in the forecasts
+
+```{r}
+#| label: predictive
+half_width <- function(g, h) {
+  V <- g$P + h * g$sh^2 + g$se^2
+  best <- which.max(g$ll)
+  # average variance
+  within <- sum(g$p * V)
+  # disagreement about the level
+  between <- sum(g$p * (g$m - sum(g$p * g$m))^2)
+  round(1.96 * sqrt(c(ML = V[best],
+                      Bayes = within + between)))
+}
+short <- posterior(as.numeric(Nile)[1:15])
+short[which.max(short$ll), c("se", "sh")]
+rbind(n15_h1 = half_width(short, 1),
+      n15_h10 = half_width(short, 10),
+      n100_h1 = half_width(post, 1),
+      n100_h10 = half_width(post, 10))
+```
+
+With 100 years of data the difference is smaller. With 15, the interval for ten years ahead is much wider in the Bayesian version. The classical one, with $\hat\sigma_\eta = 0$, does not widen at all. In reality, the great drop of 1899 came 14 years later.
+
+::: {.ix-panel}
+::: {.ix-title}
+How sure are we about the variances?
+:::
+
+```{ojs}
+//| echo: false
+viewof nn179 = Inputs.range([8, 100], {value: 15, step: 1, label: "Years of data n"})
+viewof pr179 = Inputs.radio(new Map([["Uniform", 0], ["Small values (scale 50)", 50], ["Very small (scale 15)", 15]]), {value: 0, label: "Prior for σ_η"})
+viewof hh179 = Inputs.range([1, 20], {value: 10, step: 1, label: "Horizon h (years)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = nn179, h = hh179, sc = pr179;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // πλέγμα (σ_ε, σ_η): πιθανοφάνεια από το φίλτρο Kalman επί εκ των προτέρων
+  const A = d3.range(36).map(i => 40 + 6 * i), B = d3.range(36).map(j => 5 * j), C = []; A.forEach((se, i) => B.forEach((sh, j) => { const e = se * se, q = sh * sh; let m = x[0], P = e, l = 0; for (let t = 1; t < n; t++) { P += q; const S = P + e, v = x[t] - m, K = P / S; l -= 0.5 * (Math.log(S) + v * v / S); m += K * v; P *= 1 - K; } C.push({i, j, se, sh, m, V: P + h * q + e, l, lp: l - (sc ? q / (2 * sc * sc) : 0)}); }));
+  const ml = d3.greatest(C, d => d.l), mx = d3.max(C, d => d.lp); C.forEach(d => d.p = Math.exp(d.lp - mx)); const s = d3.sum(C, d => d.p); C.forEach(d => d.p /= s); const M = d3.sum(C, d => d.p * d.m), V = d3.sum(C, d => d.p * (d.V + (d.m - M) ** 2)), med = (k, g) => { let c = 0; for (const [i, v] of d3.rollups(C, r => d3.sum(r, d => d.p), d => d[k]).sort((a, b) => a[0] - b[0])) { c += v; if (c >= 0.5) return i; } };
+  const H = 270, g = svg(H), T = tx(g), X = d3.scaleLinear([37, 253], [52, W - 14]), Y = d3.scaleLinear([-2.5, 177.5], [H - 44, 10]), pm = d3.max(C, d => d.p), col = d3.interpolateRgb("#ffffff", "#f28e2b"); C.forEach(d => g.append("rect").attr("x", X(d.se - 3)).attr("y", Y(d.sh + 2.5)).attr("width", X(6) - X(0) + 0.4).attr("height", Y(0) - Y(5) + 0.4).attr("fill", col(Math.sqrt(d.p / pm)))); g.append("rect").attr("x", 52).attr("y", 10).attr("width", W - 66).attr("height", H - 54).attr("fill", "none").attr("stroke", "#c9d1da");
+  [50, 100, 150, 200, 250].forEach(t => T(X(t), H - 26, t)); [0, 50, 100, 150].forEach(t => T(46, Y(t) + 5, t, "end")); T((W + 38) / 2, H - 6, "σ_ε (upwards: σ_η)"); g.append("path").attr("d", d3.symbol(d3.symbolCross, 130)()).attr("transform", `translate(${X(ml.se)},${Y(ml.sh)}) rotate(45)`).attr("fill", "#c62828"); g.append("circle").attr("cx", X(med("se"))).attr("cy", Y(med("sh"))).attr("r", 6).attr("fill", "#2c3e50");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td></td><td>ML</td><td>Bayes</td></tr><tr><td>σ_ε</td><td>${f(ml.se)}</td><td>${f(med("se"))}</td></tr><tr><td>σ_η</td><td>${f(ml.sh)}</td><td>${f(med("sh"))}</td></tr><tr><td>Forecast</td><td>${f(ml.m)}</td><td>${f(M)}</td></tr><tr><td>95% interval for h years</td><td><b>±${f(1.96 * Math.sqrt(ml.V))}</b></td><td><b>±${f(1.96 * Math.sqrt(V))}</b></td></tr>`;
+  return html`<div><div class="ix-note">Posterior of the two standard deviations. Red ✕: maximum likelihood. Black ●: medians</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Dark colour shows the most probable values. Start from 15 years: the red symbol, maximum likelihood, sits on the lower boundary, while the posterior spreads much higher. Add years and watch the spot contract. Then change the prior: with few years it has a large effect on $\sigma_\eta$, with 100 a smaller one.
+
+## Direct answers
+
+With the posterior we answer questions by a probability:
+
+```{r}
+#| label: questions
+# P(sigma_eta > sigma_eps / 2)
+sum(post$p[post$sh > 0.5 * post$se])
+# P(flow of 1971 < 800)
+sum(post$p * pnorm(800, post$m,
+                   sqrt(post$P + post$sh^2 + post$se^2)))
+```
+
+The second one takes three things into account: the measurement noise, the unknown level and the unknown variances.
+
+## The prior as a stabiliser
+
+In models with many parameters the prior also plays a practical role: it pulls the estimates towards reasonable values and prevents the model from learning the noise. Some well-known applications:
+
+- **Bayesian VARs (BVAR).** Ten economic series with 4 lags have 400 coefficients. The Minnesota-type prior says "every series looks like a random walk, unless the data prove otherwise".
+- **Structural time series (BSTS).** Trend, seasonality and regression with dozens of candidate variables, where the prior keeps only a few. Available in the package `bsts`.
+- **Estimating a causal effect.** We predict what would have happened **without** an advertising campaign and compare with what did happen. The package [`CausalImpact`](https://google.github.io/CausalImpact/CausalImpact.html) does this.
+- **Hierarchical models.** Many short series, such as sales per store, borrow information from each other.
+
+## The cost
+
+Our grid had 1,116 points for two parameters. With ten parameters and 30 values for each it would be $30^{10}$, about 590 trillion. We need a way to draw samples from the posterior without computing it everywhere. This is what MCMC methods do, the subject of the next articles.
+
+And a reminder: the Bayesian approach quantifies the uncertainty **within** the model. If the model itself is wrong, the intervals will be wrong too.
+
+## Summary
+
+- The posterior of the parameters comes from the Kalman filter likelihood times the prior.
+- The Bayesian forecast averages over the parameters, so its intervals include their uncertainty as well.
+- The difference is large for short series and fades with many data.
+- In large models the prior stabilises the estimates.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz179 = [
+  {q: 'Why was the Bayesian prediction interval wider with 15 years?', opts: ['it also contains the uncertainty of the parameters', 'it assumes larger measurement noise', 'it uses fewer data'], ans: 0, why: 'The classical one treats the estimates as known with certainty.'},
+  {q: 'Maximum likelihood gives ση = 0 in a small sample. This means that:', opts: ['0 is the most likely value, not the only one', 'the level is certainly constant', 'the model is wrong'], ans: 0, why: 'Many positive values explain the data almost equally well.'},
+  {q: 'With which data do the two approaches give almost the same forecasts?', opts: ['with a very long series', 'with a very short series', 'never'], ans: 0, why: 'The posterior concentrates around the estimate.'},
+  {q: 'What does the prior do in a VAR with 400 coefficients?', opts: ['it limits overfitting', 'it increases the number of coefficients', 'it removes the need for data'], ans: 0, why: 'It pulls the coefficients towards simple values.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz179.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz179.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check179 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Two parameter values are equally probable. Both give the same mean forecast, with variances 4 and 16. What is the variance of the Bayesian forecast?
+
+```{ojs}
+//| echo: false
+check179(10)
+```
+
+**3.** Two others, equally probable, give mean forecasts 10 and 14, both with variance 5. What is the variance now?
+
+```{ojs}
+//| echo: false
+check179(9)
+```
+
+**4.** In an AR(1) the data give $\hat\phi = 0.9$ with variance 0.01. The prior is $N(0.5,\ 0.04)$. With a normal approximation, what is the posterior mean?
+
+```{ojs}
+//| echo: false
+check179(0.82)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\frac{4 + 16}{2} + 0 = 10$.
+3. $5 + Var(\text{means}) = 5 + 2^2 = 9$, since the two mean forecasts are 2 away from 12.
+4. $K = \frac{0.04}{0.04 + 0.01} = 0.8$ and $0.5 + 0.8 \cdot 0.4 = 0.82$.
+:::
+
+---
+
+**Next article:** *Markov chains: what you need to understand MCMC.*
