@@ -1,0 +1,240 @@
+---
+title: "Forecasting with the random walk plus noise model"
+description: "How the local level model forecasts: the flat forecast, the three sources of uncertainty, prediction intervals and a comparison with simple methods on the Nile."
+date: 2027-10-13
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [forecasting, random walk plus noise, local level model, prediction intervals, StructTS, backtesting, RMSE, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+It is 1970 and we are asked for the flow of the Nile over the next ten years. The [local level model](../local-level-linear-trend-models/index.qmd) gives an answer that disappoints at first: the same number for all the years. Why is it reasonable, and how far can we trust it?
+
+## The forecast is a horizontal line
+
+By the model, the observation $h$ steps ahead is
+
+$$X_{n+h} = \mu_n + \sum_{j=1}^{h}\eta_{n+j} + \varepsilon_{n+h}.$$
+
+All future $\eta$ and $\varepsilon$ have mean 0 and are independent of what we have seen. Only the estimate of today's level remains:
+
+$$\hat x_{n+h|n} = \hat\mu_{n|n} \quad \text{for every } h.$$
+
+The model does not say that the flow will stay constant. It says that it does not know in which direction it will change. The forecast is neither the last value nor the mean of all of them. It is the [exponentially weighted average](../kalman-filter-steady-state/index.qmd) computed by the filter.
+
+## Three sources of uncertainty
+
+The forecast error is $e_h = X_{n+h} - \hat x_{n+h|n}$. Its parts are independent, so the variances add up:
+
+$$Var(e_h) = P_{n|n} + h\,\sigma_\eta^2 + \sigma_\varepsilon^2.$$
+
+- $P_{n|n}$: we do not know exactly **where the level is today**.
+- $h\sigma_\eta^2$: we do not know **how far it will move**. This term grows with the horizon.
+- $\sigma_\varepsilon^2$: even if we knew, every **measurement is noisy**.
+
+The 95% prediction interval is $\hat\mu_{n|n} \pm 1.96\sqrt{Var(e_h)}$. For large $h$ its width grows roughly like $\sqrt h$, without limit. In this it differs from a stationary series, where the [intervals](../time-series-forecasting-intervals/index.qmd) stop widening.
+
+If we care about the **level** and not the next measurement, we leave out the last term. An engineer who designs a dam cares about the level. A farmer who will irrigate next year cares about the measurement.
+
+## In R
+
+```{r}
+#| label: by-hand
+fit <- StructTS(Nile, type = "level")
+s2h <- fit$coef[["level"]]; s2e <- fit$coef[["epsilon"]]
+m <- Nile[1]; P <- s2e
+# filter up to 1970
+for (t in 2:100) {
+  P <- P + s2h
+  K <- P / (P + s2e)
+  m <- m + K * (Nile[t] - m)
+  P <- (1 - K) * P
+}
+h <- c(1, 2, 5, 10)
+R <- predict(fit, n.ahead = 10)
+round(rbind(h = h, forecast = m,
+            se = sqrt(P + h * s2h + s2e),
+            R_forecast = R$pred[h], R_se = R$se[h]), 1)
+```
+
+The formula agrees with `predict()`. From 1 to 10 years the standard error rises from 144 to 184: most of the uncertainty is already there in the first year, and it is measurement noise.
+
+::: {.ix-panel}
+::: {.ix-title}
+Forecast from any year you like
+:::
+
+```{ojs}
+//| echo: false
+viewof oy172 = Inputs.range([1880, 1965], {value: 1920, step: 1, label: "Origin (year)"})
+viewof hh172 = Inputs.range([1, 40], {value: 20, step: 1, label: "Horizon h (years)"})
+viewof se172 = Inputs.range([20, 250], {value: 123, step: 1, label: "Measurement error σ_ε"})
+viewof sh172 = Inputs.range([0, 150], {value: 38, step: 1, label: "Level disturbance σ_η"})
+viewof kd172 = Inputs.radio(new Map([["the measurement", "x"], ["the level", "m"]]), {value: "x", label: "Interval for"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = oy172 - 1870, h = hh172, e2 = se172 ** 2, h2 = sh172 ** 2, ob = kd172 === "x";
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  let m = x[0], P = e2; const E = [m]; for (let t = 1; t < n; t++) { P += h2; const K = P / (P + e2); m += K * (x[t] - m); P *= 1 - K; E.push(m); }
+  const w = d3.range(1, h + 1).map(j => 1.96 * Math.sqrt(P + j * h2 + (ob ? e2 : 0))), H = 250, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, Math.max(1970, oy172 + h)], [52, W - 14]), Y = d3.scaleLinear([Math.min(400, m - w[h - 1]), Math.max(1400, m + w[h - 1])], [H - 42, 12]).nice(5), fx = j => X(oy172 + j);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(5).forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "year");
+  const D = d3.range(h); g.append("path").attr("d", d3.area(j => fx(j + 1), j => Y(m - w[j]), j => Y(m + w[j]))(D)).attr("fill", "#f28e2b").attr("opacity", 0.26); if (h === 1) g.append("line").attr("x1", fx(1)).attr("x2", fx(1)).attr("y1", Y(m - w[0])).attr("y2", Y(m + w[0])).attr("stroke", "#f28e2b").attr("stroke-width", 5).attr("opacity", 0.4);
+  g.append("path").attr("d", d3.line((_, i) => X(1871 + i), v => Y(v))(E)).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2); g.append("line").attr("x1", fx(0)).attr("x2", fx(h)).attr("y1", Y(m)).attr("y2", Y(m)).attr("stroke", "#f28e2b").attr("stroke-width", 3); g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", v => Y(v)).attr("r", 2.8).attr("fill", (_, i) => i < n ? "#8d99a6" : i < n + h ? "#c62828" : "#e3e7eb");
+  const A = x.slice(n, n + h), r = Math.sqrt(d3.mean(A, v => (v - m) ** 2)), k = A.filter((v, j) => Math.abs(v - m) < w[j]).length, tab = html`<table class="ix-tbl"></table>`;
+  tab.innerHTML = `<tr><td>Forecast</td><td><b>${f(m)}</b></td></tr><tr><td>Interval for the first year</td><td>±&nbsp;${f(w[0])}</td></tr><tr><td>Interval for the last year</td><td>±&nbsp;${f(w[h - 1])}</td></tr><tr><td>Typical error of the forecast in practice</td><td>${f(r)}</td></tr>` + (ob ? `<tr><td>Values inside the interval</td><td>${k}&nbsp;/&nbsp;${A.length}</td></tr>` : "");
+  return html`<div><div class="ix-note">Filter (blue), forecast with 95% interval (orange), what happened (red)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+The red dots are what happened afterwards, which the model did not see. Try:
+
+- **Origin 1897.** The drop of 1899 comes right after, and the forecast stays high. No model of this kind predicts an abrupt change. The interval widens over time, and yet 8 of the next 20 values fall outside.
+- **$\sigma_\eta = 0$.** The forecast becomes the simple average and the interval does not widen at all.
+- **Interval for the level.** In the first years it is about half as wide. If some dots fall outside, this is not a mistake: it answers a different question.
+
+## Is it better than something simple?
+
+A method is worth using only if it beats the very simple ones. We run a **rolling-origin** check (backtesting): for every year from the 50th to the 90th, we estimate the model only with the data up to then, forecast ten years ahead and measure the errors.
+
+```{r}
+#| label: backtest
+x <- as.numeric(Nile); H <- 10
+origins <- 50:90
+err <- array(0, c(3, H, length(origins)))
+inside <- matrix(0, H, length(origins))
+for (i in seq_along(origins)) {
+  n <- origins[i]
+  p <- predict(StructTS(ts(x[1:n]), "level"), H)
+  y <- x[n + 1:H]
+  err[1, , i] <- y - x[n]             # last value
+  err[2, , i] <- y - mean(x[1:n])     # mean of all
+  err[3, , i] <- y - p$pred           # local level
+  inside[, i] <- abs(y - p$pred) < 1.96 * p$se
+}
+rmse <- sqrt(apply(err^2, c(1, 2), mean))
+rownames(rmse) <- c("last_value", "mean", "local_level")
+round(rmse[, c(1, 2, 5, 10)])
+mean(inside)
+```
+
+The local level beats both simple methods, at every horizon in the table. The "last value" is misled by noise. The "mean of all" remembers the rich years before 1899.
+
+The last line shows that in this check all the values fell inside the 95% intervals. We expected a few outside. After 1920 the Nile was calmer than in the first 50 years, so the intervals came out somewhat wide.
+
+## What the interval does not tell us
+
+- The two variances are **estimates**, but the formula treats them as known. With few data the intervals are narrower than they should be.
+- The errors at successive horizons are **not independent**. If the level rises next year, it will be high the year after as well. Do not add up variances to find the interval for a ten-year total.
+- If the series keeps **rising or falling**, the flat forecast lags behind systematically. Then a slope is needed.
+
+## Summary
+
+- The forecast is $\hat\mu_{n|n}$ for every horizon: a horizontal line.
+- The variance has three parts: today's level, future movements, measurement noise.
+- The interval for the level is narrower than the interval for the next measurement.
+- On the Nile the model beats both the last value and the mean of all values.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz172 = [
+  {q: 'The horizon doubles. Which part of the variance doubles?', opts: ['the σ²η term', 'the σ²ε term', 'the variance P of today’s level'], ans: 0, why: 'Every step adds one more disturbance of the level.'},
+  {q: 'Why is the forecast not the last observation?', opts: ['the last observation contains noise', 'the level returns to the mean', 'the model has a slope'], ans: 0, why: 'The filter weighs the last value against the earlier ones.'},
+  {q: 'With ση = 0 the forecast is:', opts: ['the sample mean', 'the last value', 'zero'], ans: 0, why: 'The level is constant and all values count equally.'},
+  {q: 'In a rolling-origin check the model is estimated:', opts: ['only with data before the forecast', 'with the whole series', 'with data after the forecast'], ans: 0, why: 'Otherwise it would already know the answers.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz172.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz172.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check172 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: $\hat\mu_{n|n} = 50$, $P_{n|n} = 2$, $\sigma_\eta^2 = 1$ and $\sigma_\varepsilon^2 = 4$.
+
+**2.** What is the variance of the forecast error for $h = 3$?
+
+```{ojs}
+//| echo: false
+check172(9)
+```
+
+**3.** What is the upper end of the 95% prediction interval for $h = 3$?
+
+```{ojs}
+//| echo: false
+check172(55.88)
+```
+
+**4.** What is the variance if we only care about the level $\mu_{n+3}$?
+
+```{ojs}
+//| echo: false
+check172(5)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $2 + 3 \cdot 1 + 4 = 9$.
+3. $50 + 1.96 \cdot 3 = 55.88$.
+4. $2 + 3 \cdot 1 = 5$.
+:::
+
+---
+
+**Next article:** *Forecasting with the local linear trend model.*

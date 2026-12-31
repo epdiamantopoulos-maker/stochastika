@@ -1,0 +1,259 @@
+---
+title: "Forecasting with the local linear trend model"
+description: "How a model with a varying slope forecasts, why its intervals widen so fast, what a damped trend offers, and a comparison of methods on real data."
+date: 2027-10-15
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [forecasting, local linear trend, damped trend, Holt's method, prediction intervals, BJsales, StructTS]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Sales have been rising for months. Will they go on? The [local level forecast](../forecasting-local-level/index.qmd) ignores the rise and gives a horizontal line. The **local linear trend** model extends it. We will see that this helps in short-term forecasts and often does harm in long-term ones.
+
+## The forecast is a straight line
+
+In the [model](../local-level-linear-trend-models/index.qmd) the level rises at each step by the slope, and the slope changes like a random walk:
+
+$$\mu_{t+1} = \mu_t + \upsilon_t + \xi_t$$
+
+$$\upsilon_{t+1} = \upsilon_t + \zeta_t.$$
+
+Future disturbances have mean 0, so the best forecast keeps the last slope:
+
+$$\hat x_{n+h|n} = \hat\mu_{n|n} + h\,\hat\upsilon_{n|n}.$$
+
+This line is not the regression line of the whole series. It starts from today's level with **today's** slope, as estimated by the filter, which gives more weight to recent data. In the [steady state](../kalman-filter-steady-state/index.qmd) of the filter the method coincides with **Holt's** double exponential smoothing.
+
+## Why the intervals widen so much
+
+With $P_{ij}$ the elements of $P_{n|n}$, the variance of the error for horizon $h$ is
+
+$$P_{11} + 2hP_{12} + h^2P_{22} \;+\; h\sigma_\xi^2$$
+
+$$+\; \frac{(h-1)h(2h-1)}{6}\,\sigma_\zeta^2 \;+\; \sigma_\varepsilon^2.$$
+
+Two terms make the difference:
+
+- $h^2P_{22}$: a small error in today's slope is **multiplied** by the horizon.
+- The term with $\sigma_\zeta^2$ grows like $h^3/3$. A disturbance of the slope tomorrow affects all later steps, so the disturbances are summed twice.
+
+In the local level model the variance grew only like $h$.
+
+## In R: the BJsales series
+
+The series `BJsales` has 150 observations of sales. We estimate the model and check the formulas against `predict()`.
+
+```{r}
+#| label: trend-by-hand
+fit <- StructTS(BJsales, type = "trend")
+round(fit$coef, 3)
+Q <- diag(fit$coef[1:2]); s2e <- fit$coef[["epsilon"]]
+G <- rbind(c(1, 1), c(0, 1)); F <- matrix(c(1, 0), 1)
+# filter with a diffuse slope
+m <- c(BJsales[1], 0); P <- diag(c(0, 1e6))
+for (t in 2:150) {
+  m <- G %*% m; P <- G %*% P %*% t(G) + Q
+  K <- P %*% t(F) / c(F %*% P %*% t(F) + s2e)
+  m <- m + K * c(BJsales[t] - F %*% m)
+  P <- P - K %*% F %*% P
+}
+h <- c(1, 5, 10, 20)
+# the variance formula
+v <- P[1, 1] + 2 * h * P[1, 2] + h^2 * P[2, 2] +
+  h * Q[1, 1] + s2e +
+  (h - 1) * h * (2 * h - 1) / 6 * Q[2, 2]
+R <- predict(fit, n.ahead = 20)
+round(rbind(h = h, forecast = m[1] + h * m[2],
+            se = sqrt(v),
+            R_forecast = R$pred[h], R_se = R$se[h]), 2)
+```
+
+They agree. The function `StructTS()` estimated zero measurement error, so the level coincides with the observations. From 1 to 20 steps the standard error has become more than ten times larger.
+
+## Damped trend
+
+A rise seldom continues forever at the same pace. A small change to the model takes this into account. We let the slope fade by a factor $\phi < 1$ at each step:
+
+$$\upsilon_{t+1} = \phi\,\upsilon_t + \zeta_t.$$
+
+The forecast becomes
+
+$$\hat x_{n+h|n} = \hat\mu_{n|n} + \frac{1 - \phi^h}{1 - \phi}\,\hat\upsilon_{n|n},$$
+
+where the fraction is the sum $1 + \phi + \cdots + \phi^{h-1}$. In the first steps it looks like a line, then it bends and settles at a distance $\hat\upsilon_{n|n}/(1-\phi)$ from today's level. With $\phi = 1$ we get the local linear trend, and with $\phi$ near 0 an almost flat forecast.
+
+::: {.ix-panel}
+::: {.ix-title}
+How far should we believe the trend?
+:::
+
+```{ojs}
+//| echo: false
+viewof on173 = Inputs.range([30, 140], {value: 100, step: 1, label: "Origin n"})
+viewof hh173 = Inputs.range([2, 40], {value: 20, step: 1, label: "Horizon h"})
+viewof ph173 = Inputs.range([0.5, 1], {value: 1, step: 0.01, label: "Damping φ"})
+viewof lv173 = Inputs.toggle({label: "Compare with local level", value: true})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [200.1,199.5,199.4,198.9,199,200.2,198.6,200,200.3,201.2,201.6,201.5,201.5,203.5,204.9,207.1,210.5,210.5,209.8,208.8,209.5,213.2,213.7,215.1,218.7,219.8,220.5,223.8,222.8,223.8,221.7,222.3,220.8,219.4,220.1,220.6,218.9,217.8,217.7,215,215.3,215.9,216.7,216.7,217.7,218.7,222.9,224.9,222.2,220.7,220,218.7,217,215.9,215.8,214.1,212.3,213.9,214.6,213.6,212.1,211.4,213.1,212.9,213.3,211.5,212.3,213,211,210.7,210.1,211.4,210,209.7,208.8,208.8,208.8,210.6,211.9,212.8,212.5,214.8,215.3,217.5,218.8,220.7,222.2,226.7,228.4,233.2,235.7,237.1,240.6,243.8,245.3,246,246.3,247.7,247.6,247.8,249.4,249,249.9,250.5,251.5,249,247.6,248.8,250.4,250.7,253,253.7,255,256.2,256,257.4,260.4,260,261.3,260.4,261.6,260.8,259.8,259,258.9,257.4,257.7,257.9,257.4,257.3,257.6,258.9,257.8,257.7,257.2,257.5,256.8,257.5,257,257.6,257.3,257.5,259.6,261.1,262.9,263.3,262.8,261.8,262.2,262.7], n = on173, h = hh173, ph = ph173;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  // κατάσταση (επίπεδο, κλίση) με διακυμάνσεις από τη StructTS, χωρίς σφάλμα μέτρησης
+  const q1 = 1.39, q2 = 0.114, st = s => [s[0] + s[1], ph * s[1], s[2] + 2 * s[3] + s[4] + q1, ph * (s[3] + s[4]), ph * ph * s[4] + q2]; let s = [x[0], 0, 1e-6, 0, 1e4]; const E = [x[0]];
+  for (let t = 1; t < n; t++) { s = st(s); const v = x[t] - s[0], S = s[2] + 1e-9, k1 = s[2] / S, k2 = s[3] / S; s = [s[0] + k1 * v, s[1] + k2 * v, (1 - k1) * s[2], (1 - k1) * s[3], s[4] - k2 * s[3]]; E.push(s[0]); }
+  const sl = s[1], F = []; let u = s; for (let j = 1; j <= h; j++) { u = st(u); F.push({t: n + j, m: u[0], w: 1.96 * Math.sqrt(u[2])}); }
+  const H = 260, g = svg(H), T = tx(g), X = d3.scaleLinear([1, Math.max(150, n + h)], [52, W - 14]), Y = d3.scaleLinear([150, 330], [H - 42, 12]); g.append("clipPath").attr("id", "cp173").append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); [150, 200, 250, 300].forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(6).forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "time t"); const c = g.append("g").attr("clip-path", "url(#cp173)");
+  c.append("path").attr("d", d3.area(d => X(d.t), d => Y(d.m - d.w), d => Y(d.m + d.w))(F)).attr("fill", "#f28e2b").attr("opacity", 0.24); const ln = d3.line((_, i) => X(1 + i), v => Y(v)); c.append("path").attr("d", d3.line((_, i) => X(n + 1 + i), v => Y(v))(x.slice(n, n + h))).attr("fill", "none").attr("stroke", "#c62828").attr("stroke-width", 2.4); c.append("path").attr("d", ln(x.slice(0, n))).attr("fill", "none").attr("stroke", "#4e79a7").attr("stroke-width", 2.4);
+  if (lv173) c.append("line").attr("x1", X(n)).attr("x2", X(n + h)).attr("y1", Y(x[n - 1])).attr("y2", Y(x[n - 1])).attr("stroke", "#59a14f").attr("stroke-width", 2.4).attr("stroke-dasharray", "6 4"); c.append("path").attr("d", d3.line(d => X(d.t), d => Y(d.m))([{t: n, m: s[0]}].concat(F))).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 3.2);
+  const A = x.slice(n, n + h), r = z => Math.sqrt(d3.mean(A, (v, j) => (v - z(j)) ** 2)), tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Slope today</td><td>${f(sl, 2)}</td></tr><tr><td>Forecast at the end of the horizon</td><td><b>${f(F[h - 1].m)}&nbsp;±&nbsp;${f(F[h - 1].w)}</b></td></tr><tr><td>Typical error in practice</td><td>${f(r(j => F[j].m))}</td></tr>` + (lv173 ? `<tr><td>Typical error of the local level</td><td>${f(r(() => x[n - 1]))}</td></tr>` : "");
+  return html`<div><div class="ix-note">Data (blue), forecast with 95% interval (orange), what happened (red)${lv173 ? ", local level (green)" : ""}</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Move the origin along the series. With origin $n = 86$, in the middle of the rise, the line easily beats the flat forecast. With $n = 94$, shortly before the rise slows down, it loses, and badly. Try $\phi = 0.85$ there: the forecast stops running away and the intervals become narrower.
+
+## Which model wins?
+
+We compare three models with a rolling origin: local level, local linear trend and an ARIMA(1,1,1). The last one corresponds to a damped trend when there is no measurement error, since the differences are then an AR(1) slope plus white noise.
+
+```{r}
+#| label: trend-backtest
+#| warning: false
+x <- as.numeric(BJsales); H <- 20
+origins <- 60:130
+err <- array(0, c(3, H, length(origins)))
+for (i in seq_along(origins)) {
+  n <- origins[i]; past <- ts(x[1:n]); y <- x[n + 1:H]
+  fits <- list(StructTS(past, "level"),
+               StructTS(past, "trend"),
+               arima(past, c(1, 1, 1)))
+  for (k in 1:3)
+    err[k, , i] <- y - predict(fits[[k]], H)$pred
+}
+rmse <- sqrt(apply(err^2, c(1, 2), mean))
+dimnames(rmse) <- list(c("level", "trend", "damped"), 1:H)
+round(rmse[, c(1, 2, 5, 10, 15, 20)], 1)
+```
+
+For a few steps the trend clearly beats the level. At about 10 steps they are level, and at 20 the trend is the **worst** of all. The damped trend is as good as the trend at short range, and the best at long range.
+
+This is not a quirk of this series. In large comparisons of forecasting methods the damped trend is consistently among the most [reliable simple choices](https://bauer.uh.edu/gardner/Damped-trend-Modelling.pdf).
+
+## Practical advice
+
+- Choose the model by the **horizon you care about**, not only by the one-step error.
+- If $\sigma_\zeta = 0$ is estimated, the slope is constant and you have a random walk with drift, perhaps with noise.
+- For quantities that grow in percentage terms, work with **logarithms**.
+- A very wide interval is not a failure of the model. It is an honest answer to a hard question.
+
+## Summary
+
+- The local linear trend forecasts a line with the last level and the last slope.
+- The variance grows like $h^3$, since the uncertainty of the slope accumulates.
+- The damped trend settles at a distance $\hat\upsilon_{n|n}/(1-\phi)$.
+- For the sales data the trend wins at short range and loses at long range, and the damped trend combines the two.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz173 = [
+  {q: 'The forecast of the local linear trend uses:', opts: ['the last estimate of the slope', 'the average slope of the whole series', 'a slope equal to 0'], ans: 0, why: 'Future changes of the slope have mean 0.'},
+  {q: 'Which term dominates the variance for very large h?', opts: ['the σ²ζ term', 'the σ²ε term', 'the σ²ξ term'], ans: 0, why: 'It grows like the cube of the horizon.'},
+  {q: 'With φ = 0.5 the forecast for a long horizon:', opts: ['settles down', 'rises without limit', 'returns to the mean of the series'], ans: 0, why: 'The total increase is twice today’s slope.'},
+  {q: 'Model A is best at 1 step. Model B is best at 12. We need an annual plan from monthly data. We choose:', opts: ['B', 'A', 'the one with fewer parameters'], ans: 0, why: 'What matters is the horizon of the decision.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz173.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz173.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check173 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: $\hat\mu_{n|n} = 50$ and $\hat\upsilon_{n|n} = 2$.
+
+**2.** What is the forecast of the local linear trend for $h = 5$?
+
+```{ojs}
+//| echo: false
+check173(60)
+```
+
+**3.** Let $P_{11} = 1$, $P_{12} = 0$, $P_{22} = 0.5$, $\sigma_\xi^2 = 1$, $\sigma_\zeta^2 = 1$ and $\sigma_\varepsilon^2 = 3$. What is the variance for $h = 2$?
+
+```{ojs}
+//| echo: false
+check173(9)
+```
+
+**4.** If the trend is damped with $\phi = 0.8$, at which value does the forecast settle?
+
+```{ojs}
+//| echo: false
+check173(60)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $50 + 5 \cdot 2 = 60$.
+3. $1 + 0 + 4 \cdot 0.5 + 2 \cdot 1 + \frac{1 \cdot 2 \cdot 3}{6} \cdot 1 + 3 = 9$.
+4. $50 + \frac{2}{1 - 0.8} = 60$. The damped trend never exceeds the value that the straight line reaches in 5 steps.
+:::
+
+---
+
+**Next article:** *Worked problems: state space and the Kalman filter.*

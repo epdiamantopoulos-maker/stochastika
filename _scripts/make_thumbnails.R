@@ -1449,6 +1449,18 @@ thumbs[["diffuse-initialisation"]] <- function() {
   u <- seq(-6, 6, 0.05); blank(c(-6, 6), c(-0.02, 1.02)); s <- c(3.8, 1.6, 0.7); k <- col[c("blue", "green", "orange")]; h <- c(0.2, 0.48, 1); m <- c(0, 0.7, 1.4)
   for (i in 1:3) { d <- h[i] * exp(-(u - m[i])^2 / (2 * s[i]^2)); polygon(c(-6, u, 6), c(0, d, 0), border = NA, col = a(k[i], 0.25)); lines(u, d, lwd = 11, col = k[i]) }; segments(-6, 0, 6, 0, lwd = 6, col = ink)
 }
+thumbs[["kalman-smoothing"]] <- function() {
+  set.seed(9); n <- 60; mu <- cumsum(rnorm(n, 0, 0.55)); x <- mu + rnorm(n, 0, 1.3); m <- P <- numeric(n); m[1] <- x[1]; P[1] <- 1.7; for (t in 2:n) { p <- P[t - 1] + 0.3; K <- p / (p + 1.7); m[t] <- m[t - 1] + K * (x[t] - m[t - 1]); P[t] <- (1 - K) * p }
+  s <- m; for (t in (n - 1):1) s[t] <- m[t] + P[t] / (P[t] + 0.3) * (s[t + 1] - m[t]); blank(c(0, 61), range(x) + c(-0.3, 0.3)); points(1:n, x, pch = 19, cex = 2.3, col = grey(0.7)); lines(1:n, m, lwd = 7, col = col["blue"]); lines(1:n, s, lwd = 13, col = col["orange"])
+}
+thumbs[["forecasting-local-level"]] <- function() {
+  x <- as.numeric(Nile)[31:80]; h <- 0:28; m <- mean(tail(x, 8)); w <- 2 * sqrt(4000 + h * 1469 + 15099); blank(c(1, 79), range(x, m - w, m + w)); polygon(c(50 + h, rev(50 + h)), c(m - w, rev(m + w)), border = NA, col = a(col["orange"], 0.35))
+  lines(1:50, x, lwd = 8, col = col["blue"]); lines(50 + h, rep(m, 29), lwd = 13, col = col["orange"])
+}
+thumbs[["forecasting-local-linear-trend"]] <- function() {
+  x <- as.numeric(BJsales)[60:100]; h <- 0:25; m <- x[41] + 0.95 * h; w <- 1.6 * sqrt(1.4 * h + 0.114 * h^3 / 3 + 0.3 * h^2); d <- x[41] + 0.95 * (1 - 0.88^h) / 0.12; blank(c(1, 66), range(x, m - w, m + w)); polygon(c(41 + h, rev(41 + h)), c(m - w, rev(m + w)), border = NA, col = a(col["orange"], 0.32))
+  lines(1:41, x, lwd = 12, col = col["blue"]); lines(41 + h, m, lwd = 12, col = col["orange"]); lines(41 + h, d, lwd = 9, lty = 2, col = col["green"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
