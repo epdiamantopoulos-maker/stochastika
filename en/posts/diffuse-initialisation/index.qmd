@@ -1,0 +1,249 @@
+---
+title: "Choosing initial values: diffuse initialisation"
+description: "Where the Kalman filter starts when we know nothing: stationary start, diffuse start, how large P should be, and what changes in the likelihood."
+date: 2027-10-08
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [diffuse initialization, initial values, Kalman filter, likelihood, stationary distribution, numerical precision]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+Every recursion needs a beginning. Before it sees the first measurement, the Kalman filter asks for an estimate of the state and its variance. What do we answer if we know nothing? A careless answer, such as "start from 0", can spoil the first estimates, and with them the variances that we estimate by maximum likelihood.
+
+## Three cases
+
+**We know the start.** A vehicle sets off from the garage. We enter its position and a small or zero variance.
+
+**The state is stationary.** In an [ARMA model](../arma-state-space-form/index.qmd) the series existed before we began to measure. We take its long-run distribution: mean 0 and the variance that solves $P = GPG' + Q$. For an AR(1) this is the familiar $\sigma_\eta^2/(1-\phi^2)$.
+
+**The state is not stationary.** A random walk has no long-run distribution, so there is no natural start. Level, slope and seasonality belong here, that is, almost all structural models. The solution is to tell the filter that **we do not know**: we use a huge initial variance. This is **diffuse initialisation**.
+
+## What the diffuse start does
+
+In the [local level model](../local-level-linear-trend-models/index.qmd), suppose that before the first measurement the level has mean $m_0$ and variance $P$. Then
+
+$$K_1 = \frac{P}{P + \sigma_\varepsilon^2}$$
+
+$$\hat\mu_{1|1} = m_0 + K_1(x_1 - m_0).$$
+
+As $P \to \infty$, $K_1$ tends to 1. Hence
+
+$$\hat\mu_{1|1} \to x_1$$
+
+$$P_{1|1} = \frac{P\sigma_\varepsilon^2}{P + \sigma_\varepsilon^2} \to \sigma_\varepsilon^2.$$
+
+The value $m_0$ has disappeared. The first measurement becomes our start, with an uncertainty equal to the error of the instrument. This is what common sense would do as well. We can even start directly from there, without any large number. This is the **exact** diffuse start.
+
+::: {.ix-panel}
+::: {.ix-title}
+What does a bad start cost?
+:::
+
+```{ojs}
+//| echo: false
+viewof m0170 = Inputs.range([0, 2000], {value: 0, step: 10, label: "Initial level"})
+viewof lp170 = Inputs.range([1, 9], {value: 3, step: 0.25, label: "Initial variance P (power of 10)"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", f = (v, d = 1) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840], n = x.length, e2 = 15099, h2 = 1469, P0 = 10 ** lp170;
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const run = (m, P, i0) => { const o = []; let l = 0, l1 = 0; for (let t = i0; t < n; t++) { if (t > 0) P += h2; const S = P + e2, v = x[t] - m, K = P / S, c = -0.5 * (Math.log(2 * Math.PI * S) + v * v / S); if (t === 0) l1 = c; else l += c; m += K * v; P *= 1 - K; o.push({t, m, P, K}); } return {o, l, l1}; };
+  // ακριβής διάχυτη αρχή: μετά την πρώτη τιμή, m = x1 και P = σ²ε
+  const A = run(m0170, P0, 0), D = run(x[0], e2, 1), d = [{t: 0, m: x[0], P: e2}].concat(D.o), H = 240, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1900], [52, W - 16]), lo = Math.min(600, d3.min(A.o, q => q.m)), hi = Math.max(1400, d3.max(A.o, q => q.m)), Y = d3.scaleLinear([lo, hi], [H - 42, 12]).nice(5);
+  g.append("rect").attr("x", 52).attr("y", 12).attr("width", W - 66).attr("height", H - 54).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(5).forEach(t => { T(47, Y(t) + 5, t, "end"); g.append("line").attr("x1", 52).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); [1875, 1880, 1885, 1890, 1895, 1900].forEach(t => T(X(t), H - 24, t)); T((W + 38) / 2, H - 5, "year");
+  g.selectAll(null).data(x).join("circle").attr("cx", (_, i) => X(1871 + i)).attr("cy", v => Y(v)).attr("r", 3).attr("fill", "#8d99a6"); const ln = d3.line(q => X(1871 + q.t), q => Y(q.m)); g.append("path").attr("d", ln(d)).attr("fill", "none").attr("stroke", "#59a14f").attr("stroke-width", 6).attr("opacity", 0.45); g.append("path").attr("d", ln(A.o)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.6);
+  const near = A.o.findIndex((_, i) => A.o.slice(i).every((q, j) => Math.abs(q.m - d[i + j].m) < 10)), tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>First gain K</td><td>${f(A.o[0].K, 3)}</td></tr><tr><td>Difference below 10 units from year</td><td><b>${near < 0 ? "–" : 1871 + near}</b></td></tr><tr><td>First term of the likelihood</td><td>${f(A.l1, 2)}</td></tr><tr><td>Sum of the other terms</td><td>${f(A.l, 2)}</td></tr><tr><td>Same with the exact diffuse start</td><td>${f(D.l, 2)}</td></tr>`;
+  return html`<div><div class="ix-note">Nile: estimate with your start (orange) and with the exact diffuse start (green)</div>${g.node()}<div class="ix-note">P = ${P0 >= 1e4 ? d3.format(",.0f")(P0).replace(/,/g, ",") : f(P0, 0)}</div>${tab}</div>`;
+}
+```
+:::
+
+The green line is the exact diffuse start. We deliberately begin from level 0 with a small variance: the filter believes the silly start and needs years to recover. Increase the variance and the two lines coincide. Then change the initial level: with a large variance it no longer matters.
+
+Look at the table as well. Beyond about $10^6$ the first term of the likelihood keeps falling without end as the initial variance grows, while the rest settle down.
+
+## The likelihood needs care
+
+The first term in the [prediction error decomposition](../prediction-error-decomposition/index.qmd) is
+
+$$-\tfrac12 \ln(2\pi S_1) - \frac{v_1^2}{2S_1}, \quad S_1 = P + \sigma_\varepsilon^2.$$
+
+As $P \to \infty$ it goes to $-\infty$. It says nothing about the data, only about the number we chose. So we leave it out. For the Nile:
+
+```{r}
+#| label: likelihood-first-term
+level_loglik <- function(m, P, first) {
+  s2e <- 15099; s2h <- 1469; ll <- 0
+  for (t in first:100) {
+    if (t > 1) P <- P + s2h
+    S <- P + s2e
+    v <- Nile[t] - m
+    ll <- c(ll, dnorm(v, 0, sqrt(S), log = TRUE))
+    m <- m + P / S * v; P <- P * s2e / S
+  }
+  ll[-1]
+}
+res <- sapply(10^c(5, 7, 9), function(P0) {
+  ll <- level_loglik(0, P0, 1)
+  c(all_terms = sum(ll), without_first = sum(ll[-1]))
+})
+colnames(res) <- c("1e5", "1e7", "1e9")
+round(res, 2)
+# exact diffuse start
+round(sum(level_loglik(Nile[1], 15099, 2)), 2)
+```
+
+The first row changes with every choice of $P$. The second settles down and agrees with the exact diffuse start.
+
+In general we leave out **as many initial terms as there are non-stationary states**: 1 for the local level, 2 for the local linear trend, 13 for the local trend with monthly seasonality. Intuitively, that many measurements are spent on finding the start. One measurement tells us nothing about a slope; we need two.
+
+This leads to a rule: we do not use the AIC to compare two models that left out a different number of terms, such as a local level and a local linear trend. Their likelihoods refer to different data.
+
+## How large is "huge"?
+
+Large enough for the start to be forgotten, but not so large that the precision of the computer is lost. A local linear trend with only three measurements, 3, 5 and 8, shows this:
+
+```{r}
+#| label: how-large
+trend_filter <- function(P0, x = c(3, 5, 8)) {
+  G <- rbind(c(1, 1), c(0, 1)); F <- matrix(c(1, 0), 1)
+  m <- c(0, 0); P <- diag(P0, 2)
+  for (t in seq_along(x)) {
+    m <- G %*% m
+    P <- G %*% P %*% t(G) + diag(0.1, 2)
+    K <- P %*% t(F) / c(F %*% P %*% t(F) + 1)
+    m <- m + K * c(x[t] - F %*% m)
+    P <- P - K %*% F %*% P
+  }
+  c(level = m[1], slope = m[2],
+    P11 = P[1, 1], P22 = P[2, 2])
+}
+P0 <- 10^c(0, 2, 4, 7, 16, 18)
+round(cbind(log10_P0 = log10(P0),
+            t(sapply(P0, trend_filter))), 3)
+```
+
+With $P_0 = 1$ the result is affected by the made-up zero of the start. From $10^4$ to $10^7$ it is stable. But at $10^{16}$ the variances come out wrong. The computer keeps about 16 significant digits, and in the subtraction $P - KFP$ of two huge, almost equal numbers, the useful information is lost.
+
+A practical rule is $P_0$ equal to $10^4$ to $10^7$ times the variance of the data. Specialised packages, such as `KFAS`, avoid the problem with exact formulas for $P \to \infty$.
+
+If some states are stationary and others are not, we give each what suits it: the stationary variance to the former, a diffuse one to the latter.
+
+## Does it matter?
+
+For the last estimates usually not. In the [steady state](../kalman-filter-steady-state/index.qmd) the start has been forgotten. But it does matter:
+
+- when the series is short,
+- when $\sigma_\eta$ is very small and the filter forgets slowly,
+- when we estimate variances: one huge artificial error at the start can inflate them all.
+
+## Summary
+
+- Stationary state: we start from its long-run distribution. Non-stationary: from a diffuse start.
+- With a diffuse start in the local level model, $\hat\mu_{1|1} = x_1$ and $P_{1|1} = \sigma_\varepsilon^2$.
+- From the likelihood we remove one term for each non-stationary state.
+- The value $P_0$ must be large relative to the data, but not at the limits of the computer's precision.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz170 = [
+  {q: 'The state is a stationary AR(1). Which start is appropriate?', opts: ['the stationary variance', 'a diffuse start', 'variance 0'], ans: 0, why: 'The long-run distribution exists and we know it.'},
+  {q: 'A monthly model with level, slope and seasonality 12. How many initial terms do we leave out?', opts: ['13', '2', '12'], ans: 0, why: 'Level, slope and 11 seasonal states.'},
+  {q: 'A start at 0 with a very small variance, while the series moves around 1000. What will we see?', opts: ['the first estimates rise slowly towards 1000', 'no difference', 'the filter corrects itself in one step'], ans: 0, why: 'The filter trusts the start too much.'},
+  {q: 'What is the problem with P₀ = 10¹⁸?', opts: ['significant digits are lost in subtractions', 'the start affects the estimate', 'the filter ignores the first measurement'], ans: 0, why: 'Almost equal, huge numbers are subtracted.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz170.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz170.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check170 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: a local level model with a diffuse start, $\sigma_\varepsilon^2 = 4$, $\sigma_\eta^2 = 4$ and observations $x_1 = 10$, $x_2 = 16$.
+
+**2.** What is the variance $P_{1|1}$?
+
+```{ojs}
+//| echo: false
+check170(4)
+```
+
+**3.** What is the gain $K_2$ (fraction or decimal)?
+
+```{ojs}
+//| echo: false
+check170(2/3)
+```
+
+**4.** What is the estimate $\hat\mu_{2|2}$?
+
+```{ojs}
+//| echo: false
+check170(14)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. With a diffuse start $P_{1|1} = \sigma_\varepsilon^2 = 4$ and $\hat\mu_{1|1} = 10$.
+3. $P_{2|1} = 4 + 4 = 8$, so $K_2 = 8/12 = 2/3$.
+4. $10 + \frac23 \cdot 6 = 14$.
+:::
+
+---
+
+**Next article:** *Kalman smoothing equations.*

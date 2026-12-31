@@ -1,0 +1,250 @@
+---
+title: "Εφαρμογές του φίλτρου Kalman: από την πλοήγηση στην οικονομετρία"
+description: "Πού χρησιμοποιείται το φίλτρο Kalman: παρακολούθηση κίνησης, συνδυασμός αισθητήρων και παλινδρόμηση με συντελεστές που αλλάζουν, με παράδειγμα χρηματιστηριακού βήτα σε R."
+date: 2027-10-04
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [εφαρμογές φίλτρου Kalman, πλοήγηση, Apollo, συνδυασμός αισθητήρων, χρονικά μεταβαλλόμενη παλινδρόμηση, βήτα μετοχής, EuStockMarkets]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Λίγο μετά τη δημοσίευση του φίλτρου, μηχανικοί στο κέντρο Ames της NASA το δοκίμασαν σε [μελέτες για την πλοήγηση του Apollo](https://ntrs.nasa.gov/citations/19860003843) γύρω από τη Σελήνη. Σήμερα το ίδιο σχήμα παρακολουθεί κινητά τηλέφωνα, αεροπλάνα και πληθωρισμό. Πώς γίνεται ένας αλγόριθμος να ταιριάζει σε τόσο διαφορετικά προβλήματα;
+
+## Ίδια μαθηματικά, άλλα ονόματα
+
+Κάθε εφαρμογή απαντά στις ίδιες δύο ερωτήσεις: ποια είναι η κρυφή **κατάσταση** και τι **μετράμε** από αυτήν;
+
+| Πεδίο | Κρυφή κατάσταση | Μέτρηση |
+|---|---|---|
+| Πλοήγηση | θέση και ταχύτητα | GPS, ραντάρ |
+| Ρομποτική | θέση και γωνία | κάμερα, τροχοί |
+| Οικονομία | τάση και κύκλος του ΑΕΠ | δημοσιευμένο ΑΕΠ |
+| Επενδύσεις | βήτα μιας μετοχής | αποδόσεις |
+| Υδρολογία | πραγματική στάθμη | σταθμήμετρο |
+
+Μόλις γράψουμε τους πίνακες $F, G, R$ και τις διακυμάνσεις, ο [ίδιος κώδικας](../kalman-filter-from-scratch-r/index.qmd) δουλεύει παντού. Θα δούμε τρεις χαρακτηριστικές χρήσεις.
+
+## 1. Παρακολούθηση κίνησης
+
+Ένα κινητό κινείται στο επίπεδο και το GPS δίνει τη θέση του με σφάλμα. Σε κάθε άξονα βάζουμε κατάσταση (θέση, ταχύτητα) και λέμε στο φίλτρο ότι η ταχύτητα αλλάζει λίγο, με [τυχαίες επιταχύνσεις](../kalman-filter-prediction-step/index.qmd) τυπικής απόκλισης $\sigma_\eta$. Το φίλτρο **δεν ξέρει** το σχήμα της διαδρομής.
+
+::: {.ix-panel}
+::: {.ix-title}
+Ακολουθήστε τη διαδρομή
+:::
+
+```{ojs}
+//| echo: false
+viewof pt168 = Inputs.radio(new Map([["Κλειστή διαδρομή", "loop"], ["Ζιγκ-ζαγκ", "zig"], ["Ευθεία", "line"]]), {value: "loop", label: "Διαδρομή"})
+viewof se168 = Inputs.range([0.5, 8], {value: 4, step: 0.5, label: "Σφάλμα GPS σ_ε (m)"})
+viewof sa168 = Inputs.range([0, 2], {value: 0.5, step: 0.02, label: "Τυχαία επιτάχυνση σ_η"})
+viewof tn168 = Inputs.toggle({label: "Σήραγγα (χωρίς σήμα)", value: false})
+viewof ag168 = Inputs.button("Νέες μετρήσεις")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", n = 60, e2 = se168 ** 2, q = sa168 ** 2, pt = pt168, f = (v, d = 1) => v.toFixed(d).replace(".", dec); let s = 61 + 7919 * ag168;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  const C = d3.range(n).map(t => pt === "loop" ? [50 + 38 * Math.sin(2 * Math.PI * t / 59), 29 - 25 * Math.cos(2 * Math.PI * t / 59)] : pt === "zig" ? [6 + 1.5 * t, 12 + 36 * Math.abs(((t / 15) % 2) - 1)] : [6 + 1.5 * t, 12 + 0.6 * t]), X0 = C.map(c => [c[0] + se168 * Z(), c[1] + se168 * Z()]), gap = t => tn168 && t >= 37 && t < 44;
+  // ίδιο φίλτρο (θέση, ταχύτητα) σε κάθε άξονα
+  const axis = j => { let m = X0[0][j], v = 0, a = e2, c = 0, d = 9; const o = [m]; for (let t = 1; t < n; t++) { m += v; a += 2 * c + d + q / 4; c += d + q / 2; d += q; if (!gap(t)) { const S = a + e2, k1 = a / S, k2 = c / S, r = X0[t][j] - m; m += k1 * r; v += k2 * r; d -= k2 * c; c *= 1 - k1; a *= 1 - k1; } o.push(m); } return o; };
+  const ex = axis(0), ey = axis(1), E = C.map((_, t) => [ex[t], ey[t]]), rm = (A, w) => Math.sqrt(d3.mean(C.map((c, t) => w(t) ? (A[t][0] - c[0]) ** 2 + (A[t][1] - c[1]) ** 2 : null).filter(u => u !== null)));
+  const H = 300, g = svg(H), x = d3.scaleLinear([-8, 108], [8, W - 8]), y = d3.scaleLinear([-8, 66], [H - 8, 8]), ln = d3.line(d => x(d[0]), d => y(d[1])); g.append("rect").attr("x", 1).attr("y", 1).attr("width", W - 2).attr("height", H - 2).attr("fill", "#fff").attr("stroke", "#c9d1da");
+  g.append("path").attr("d", ln(C)).attr("fill", "none").attr("stroke", "#b8c1cb").attr("stroke-width", 7).attr("stroke-linecap", "round"); g.selectAll(null).data(X0.filter((_, t) => !gap(t))).join("circle").attr("cx", d => x(d[0])).attr("cy", d => y(d[1])).attr("r", 3.2).attr("fill", "#4e79a7").attr("opacity", 0.75); g.append("path").attr("d", ln(E)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 2.8);
+  if (tn168) g.append("path").attr("d", ln(E.slice(36, 45))).attr("fill", "none").attr("stroke", "#e15759").attr("stroke-width", 3.4);
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Τυπικό σφάλμα GPS</td><td>${f(rm(X0, t => !gap(t)))} m</td></tr><tr><td>Τυπικό σφάλμα φίλτρου</td><td><b>${f(rm(E, t => !gap(t)))} m</b></td></tr>` + (tn168 ? `<tr><td>Φίλτρο μέσα στη σήραγγα</td><td>${f(rm(E, gap))} m</td></tr>` : "");
+  return html`<div><div class="ix-note">Πραγματική διαδρομή (γκρι), μετρήσεις (μπλε), φίλτρο (πορτοκαλί)${tn168 ? ", χωρίς σήμα (κόκκινο)" : ""}</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Δοκιμάστε πρώτα το $\sigma_\eta$ στην κλειστή διαδρομή. Με τιμή κοντά στο 0 το φίλτρο περιμένει ευθεία και ξεφεύγει στις στροφές. Με τιμή 2 κυνηγά κάθε μέτρηση. Η καλή ρύθμιση είναι κάπου ανάμεσα, και είναι διαφορετική για την ευθεία. Μετά ανοίξτε τη «σήραγγα»: όσο λείπει το σήμα, το φίλτρο συνεχίζει ίσια με την τελευταία ταχύτητα (κόκκινη γραμμή), και στην έξοδο διορθώνεται.
+
+Στην πραγματικότητα οι μετρήσεις ενός ραντάρ (απόσταση και γωνία) δεν είναι γραμμικές συναρτήσεις της θέσης. Τότε χρησιμοποιούνται παραλλαγές, όπως το **εκτεταμένο φίλτρο Kalman**, που γραμμικοποιούν το μοντέλο σε κάθε βήμα. Μια τέτοια μορφή χρειάστηκε και στο Apollo.
+
+## 2. Συνδυασμός αισθητήρων
+
+Ένα τηλέφωνο έχει GPS, επιταχυνσιόμετρο, πυξίδα και βαρόμετρο. Αν δύο όργανα μετρούν την ίδια στιγμή με ανεξάρτητα σφάλματα, κάνουμε απλώς **δύο ανανεώσεις** στη σειρά.
+
+Έστω πρόβλεψη με διακύμανση $P = 6$ και δύο μετρήσεις με διακυμάνσεις 3 και 2. Οι ακρίβειες προστίθενται:
+
+$$\frac{1}{P_{\text{new}}} = \frac16 + \frac13 + \frac12 = 1.$$
+
+Η τελική διακύμανση είναι 1, μικρότερη και από του καλύτερου οργάνου. Η σειρά των ανανεώσεων δεν παίζει ρόλο, και αν ένα όργανο σωπάσει, απλώς παραλείπουμε τη δική του.
+
+## 3. Συντελεστές που αλλάζουν με τον χρόνο
+
+Στα οικονομικά η κρυφή κατάσταση συχνά δεν είναι θέση αλλά **σχέση**. Το «βήτα» μιας επένδυσης μετρά πόσο κινείται όταν κινείται η αγορά. Η απλή [γραμμική παλινδρόμηση](../simple-linear-regression-r/index.qmd) το θεωρεί σταθερό. Αν όμως αλλάζει; Γράφουμε
+
+$$Y_t = \beta_t x_t + \varepsilon_t, \qquad \beta_t = \beta_{t-1} + \eta_t.$$
+
+Είναι μοντέλο χώρου-κατάστασης με κατάσταση $\beta_t$ και $F_t = x_t$: ο «πίνακας» $F$ αλλάζει σε κάθε στιγμή, και το φίλτρο δεν έχει κανένα πρόβλημα με αυτό. Θα το εφαρμόσουμε στον γερμανικό δείκτη DAX σε σχέση με τον βρετανικό FTSE, με αποδόσεις πέντε ημερών από τα δεδομένα `EuStockMarkets`.
+
+```{r}
+#| label: beta-filter
+# μία τιμή ανά 5 ημέρες συναλλαγών
+prices <- EuStockMarkets[seq(1, 1860, by = 5), ]
+r <- 100 * diff(log(prices))
+y <- r[, "DAX"]; x <- r[, "FTSE"]
+tv_beta <- function(p) {
+  s2e <- exp(p[1]); s2h <- exp(p[2])
+  m <- 0; P <- 1e4; loglik <- 0
+  est <- se <- numeric(length(y))
+  for (t in seq_along(y)) {
+    P <- P + s2h
+    v <- y[t] - x[t] * m           # F = x[t]
+    S <- x[t]^2 * P + s2e
+    K <- P * x[t] / S
+    if (t > 1)
+      loglik <- loglik + dnorm(v, 0, sqrt(S), log = TRUE)
+    m <- m + K * v
+    P <- (1 - K * x[t]) * P
+    est[t] <- m; se[t] <- sqrt(P)
+  }
+  list(loglik = loglik, est = est, se = se)
+}
+opt <- optim(c(0, -5), function(p) -tv_beta(p)$loglik)
+round(exp(opt$par / 2), 3)
+```
+
+Η δεύτερη τιμή είναι το $\hat\sigma_\eta$: το βήτα αλλάζει λίγο σε κάθε βήμα, αλλά οι μικρές αλλαγές αθροίζονται.
+
+```{r}
+#| label: beta-plot
+#| fig-width: 7
+#| fig-height: 4
+fit <- tv_beta(opt$par)
+year <- time(EuStockMarkets)[seq(6, 1860, by = 5)]
+keep <- 15:length(y)
+plot(year[keep], fit$est[keep], type = "l", lwd = 2,
+     col = "#f28e2b", ylim = c(0, 1.5),
+     xlab = "", ylab = "")
+for (s in c(-1.96, 1.96))
+  lines(year[keep], (fit$est + s * fit$se)[keep], lty = 2,
+        col = "#f28e2b")
+abline(h = coef(lm(y ~ 0 + x)), lwd = 2, col = "#4e79a7")
+legend("bottomright", c("βήτα που αλλάζει",
+       "σταθερό βήτα"),
+       lwd = 2, col = c("#f28e2b", "#4e79a7"), bty = "n")
+```
+
+Η παλινδρόμηση δίνει έναν μόνο αριθμό, περίπου 0,77. Το φίλτρο δείχνει ότι η σύνδεση των δύο αγορών ήταν πιο χαλαρή το 1992–1993, με βήτα κοντά στο 0,5, και δυνάμωσε ως το 1998. Προσέξτε και τη ζώνη. Στην αρχή είναι τεράστια, αφού το φίλτρο δεν έχει δει ακόμη πολλά δεδομένα. Μένει φαρδιά και αργότερα, άρα τις μικρές διακυμάνσεις της γραμμής δεν αξίζει να τις ερμηνεύσουμε.
+
+Με το ίδιο τέχνασμα γίνεται αναδρομική και η συνηθισμένη παλινδρόμηση. Αν $\sigma_\eta = 0$, το φίλτρο δίνει μετά την τελευταία παρατήρηση ακριβώς τα ελάχιστα τετράγωνα χωρίς σταθερό όρο (με πολύ μεγάλο αρχικό $P$), ενημερώνοντάς τα με κάθε νέο σημείο.
+
+## Πότε να μην το χρησιμοποιήσετε
+
+- Όταν η σχέση κατάστασης και μέτρησης είναι **έντονα μη γραμμική**.
+- Όταν οι μετρήσεις έχουν **ακραίες τιμές**. Μία λάθος μέτρηση τραβά την εκτίμηση όσο και μια σωστή. Στην πράξη ελέγχουμε πρώτα αν το $|v_t|/\sqrt{S_t}$ είναι παράλογα μεγάλο.
+- Όταν η κατάσταση παίρνει **διακριτές τιμές**, π.χ. «ύφεση ή ανάπτυξη». Εκεί ταιριάζουν τα κρυφά μοντέλα Markov.
+
+## Σύνοψη
+
+- Μια εφαρμογή του φίλτρου ξεκινά από δύο ερωτήσεις: ποια είναι η κατάσταση και τι μετράμε.
+- Στην πλοήγηση το φίλτρο εκτιμά και την ταχύτητα, γι' αυτό αντέχει σε απώλεια σήματος.
+- Πολλά όργανα συνδυάζονται με διαδοχικές ανανεώσεις, και οι ακρίβειες προστίθενται.
+- Με $F_t = x_t$ παίρνουμε παλινδρόμηση με συντελεστές που αλλάζουν στον χρόνο.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz168 = [
+  {q: 'Θέλουμε παλινδρόμηση με συντελεστή που αλλάζει. Ποια είναι η κρυφή κατάσταση;', opts: ['ο συντελεστής', 'η εξαρτημένη μεταβλητή', 'το σφάλμα της παλινδρόμησης'], ans: 0, why: 'Η ανεξάρτητη μεταβλητή παίζει τον ρόλο του F.'},
+  {q: 'Σε στροφές το φίλτρο μένει πίσω. Τι αλλάζουμε;', opts: ['μεγαλώνουμε το ση', 'μικραίνουμε το ση', 'μεγαλώνουμε το σε'], ans: 0, why: 'Το μοντέλο πρέπει να επιτρέπει μεγαλύτερες αλλαγές ταχύτητας.'},
+  {q: 'Δύο ανεξάρτητα όργανα μετρούν την ίδια στιγμή. Τι κάνουμε;', opts: ['δύο ανανεώσεις στη σειρά', 'κρατάμε μόνο το ακριβέστερο', 'παίρνουμε τον απλό μέσο όρο'], ans: 0, why: 'Κάθε όργανο συνεισφέρει ανάλογα με την ακρίβειά του.'},
+  {q: 'Μία μέτρηση απέχει 12 τυπικές αποκλίσεις από την πρόβλεψη. Το πιο συνετό είναι:', opts: ['να την ελέγξουμε πριν την ανανέωση', 'να ξεκινήσουμε το φίλτρο από την αρχή', 'να τη δεχτούμε όπως κάθε άλλη'], ans: 0, why: 'Το φίλτρο δεν αναγνωρίζει μόνο του τις ακραίες τιμές.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz168.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz168.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check168 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** Η πρόβλεψη έχει διακύμανση 4. Δύο ανεξάρτητα όργανα μετρούν με διακυμάνσεις 4 και 2. Ποια είναι η τελική διακύμανση;
+
+```{ojs}
+//| echo: false
+check168(1)
+```
+
+**3.** Στο μοντέλο $Y_t = \beta_t x_t + \varepsilon_t$ έχουμε $P_{t|t-1} = 0{,}5$, $x_t = 2$ και $\sigma_\varepsilon^2 = 2$. Πόσο είναι το κέρδος $K_t$;
+
+```{ojs}
+//| echo: false
+check168(0.25)
+```
+
+**4.** Η πρόβλεψη του συντελεστή ήταν 1 και παρατηρούμε $y_t = 4$. Ποια είναι η νέα εκτίμηση του $\beta_t$;
+
+```{ojs}
+//| echo: false
+check168(1.5)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $\frac14 + \frac14 + \frac12 = 1$, άρα η διακύμανση είναι 1.
+3. $S_t = 2^2 \cdot 0{,}5 + 2 = 4$ και $K_t = 0{,}5 \cdot 2/4 = 0{,}25$.
+4. $v_t = 4 - 2 \cdot 1 = 2$, άρα $1 + 0{,}25 \cdot 2 = 1{,}5$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Σταθερή κατάσταση των μοντέλων χώρου-κατάστασης.*
