@@ -1,0 +1,298 @@
+---
+title: "Μη γραμμικά μοντέλα: επεκταμένο και unscented φίλτρο Kalman"
+description: "Πώς προσαρμόζουμε το φίλτρο Kalman σε μη γραμμικά μοντέλα: γραμμικοποίηση με παραγώγους (EKF) ή λίγα καλά επιλεγμένα σημεία (UKF), με παράδειγμα ενός εκκρεμούς σε R."
+date: 2027-10-22
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [επεκταμένο φίλτρο Kalman, EKF, unscented φίλτρο Kalman, UKF, μη γραμμικά μοντέλα, sigma points, εκκρεμές]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ένα ραντάρ μετρά γωνίες, ένα εκκρεμές υπακούει σε ημίτονα, ένας πληθυσμός μεγαλώνει εκθετικά. Στον πραγματικό κόσμο οι ευθείες είναι η εξαίρεση. Το φίλτρο Kalman όμως ξέρει μόνο γραμμικές σχέσεις. Τι κάνουμε όταν το μοντέλο είναι
+
+$$\alpha_t = g(\alpha_{t-1}) + \eta_{t-1}$$
+
+$$X_t = f(\alpha_t) + \varepsilon_t.$$
+
+με καμπύλες $f$ και $g$;
+
+## Το πρόβλημα σε μία εικόνα
+
+Μια κανονική κατανομή που περνά από **ευθεία** μένει κανονική. Αν περάσει από **καμπύλη**, παραμορφώνεται: γέρνει, στενεύει από τη μία πλευρά, ίσως βγάζει και δεύτερη κορυφή. Το φίλτρο χρειάζεται μόνο τη μέση τιμή και τη διακύμανση του αποτελέσματος, αλλά και αυτές δεν βγαίνουν πια από απλό τύπο. Στο [προηγούμενο άρθρο](../non-gaussian-state-space-models/index.qmd) τις υπολογίζαμε με πλέγμα. Εδώ θέλουμε κάτι που να δουλεύει και με πολλές καταστάσεις.
+
+## Ιδέα 1: η καμπύλη μοιάζει με την εφαπτομένη της
+
+Το **επεκταμένο φίλτρο Kalman** (extended Kalman filter, EKF) αντικαθιστά την καμπύλη με την εφαπτομένη της στο σημείο της τρέχουσας εκτίμησης $m$:
+
+$$f(\alpha) \approx f(m) + f'(m)(\alpha - m).$$
+
+Μετά εφαρμόζει τις [γνωστές εξισώσεις](../kalman-filter-recursions/index.qmd), με $f'(m)$ στη θέση του $F$ και $g'(m)$ στη θέση του $G$. Με πολλές καταστάσεις οι παράγωγοι γίνονται πίνακες μερικών παραγώγων (Ιακωβιανοί). Για την ίδια τη μέση τιμή χρησιμοποιούμε την πλήρη συνάρτηση, όχι την εφαπτομένη.
+
+Δουλεύει όταν η καμπύλη είναι σχεδόν ευθεία μέσα στο εύρος της αβεβαιότητάς μας. Αν δεν είναι, το φίλτρο κάνει λάθος και, το χειρότερο, δεν το ξέρει.
+
+## Ιδέα 2: λίγα σημεία που ταξιδεύουν
+
+Το **unscented φίλτρο Kalman** (UKF) δεν προσεγγίζει τη συνάρτηση αλλά την **κατανομή**. Διαλέγει λίγα σημεία που έχουν ακριβώς τη μέση τιμή $m$ και τη διακύμανση $P$ της κατάστασης, τα περνά από την πραγματική καμπύλη και υπολογίζει τη μέση τιμή και τη διακύμανση όσων βγουν.
+
+Σε μία διάσταση αρκούν τρία σημεία:
+
+| Σημείο | Βάρος |
+|---|---|
+| $m$ | $2/3$ |
+| $m + \sqrt{3P}$ | $1/6$ |
+| $m - \sqrt{3P}$ | $1/6$ |
+
+Με $k$ καταστάσεις χρειάζονται $2k + 1$ σημεία. Παράγωγοι δεν χρειάζονται πουθενά. Υπάρχουν και άλλες επιλογές βαρών. Εδώ κρατάμε την πιο απλή, που ταιριάζει στην κανονική κατανομή.
+
+::: {.ix-panel}
+::: {.ix-title}
+Μια καμπάνα περνά από καμπύλη
+:::
+
+```{ojs}
+//| echo: false
+viewof fn176 = Inputs.radio(new Map([["x²", "sq"], ["eˣ", "ex"], ["sin x", "si"]]), {value: "sq", label: "Συνάρτηση f"})
+viewof m176 = Inputs.range([-2, 3], {value: 1, step: 0.1, label: "Μέση τιμή m"})
+viewof s176 = Inputs.range([0.1, 1.5], {value: 0.7, step: 0.05, label: "Τυπική απόκλιση √P"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", m = m176, s = s176, P = s * s, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec), [fn, df] = {sq: [u => u * u, u => 2 * u], ex: [Math.exp, Math.exp], si: [Math.sin, Math.cos]}[fn176];
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const G = d3.range(2001).map(i => m + s * (-6 + 12 * i / 2000)), w = G.map(u => Math.exp(-((u - m) ** 2) / (2 * P))), sw = d3.sum(w), tm = d3.sum(G, (u, i) => w[i] * fn(u)) / sw, tv = d3.sum(G, (u, i) => w[i] * (fn(u) - tm) ** 2) / sw;
+  // unscented: τρία σημεία με βάρη 2/3, 1/6, 1/6
+  const h = Math.sqrt(3) * s, pt = [m, m + h, m - h], wt = [2 / 3, 1 / 6, 1 / 6], um = d3.sum(pt, (u, i) => wt[i] * fn(u)), uv = d3.sum(pt, (u, i) => wt[i] * (fn(u) - um) ** 2), em = fn(m), ev = df(m) ** 2 * P;
+  const H = 290, g = svg(H), T = tx(g), X = d3.scaleLinear([m - 3 * s, m + 3 * s], [96, W - 14]), us = d3.range(121).map(i => m - 3 * s + 6 * s * i / 120), ys = us.map(fn).concat([em + 2.2 * Math.sqrt(ev), em - 2.2 * Math.sqrt(ev)]), Y = d3.scaleLinear(d3.extent(ys), [H - 88, 12]).nice(4);
+  g.append("rect").attr("x", 96).attr("y", 12).attr("width", W - 110).attr("height", H - 100).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(t => { T(38, Y(t) + 5, t, "end"); g.append("line").attr("x1", 96).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(6).forEach(t => T(X(t), H - 24, t)); T((W + 82) / 2, H - 5, "κατάσταση α");
+  const cl = g.append("clipPath").attr("id", "ck176").append("rect").attr("x", 96).attr("y", 12).attr("width", W - 110).attr("height", H - 100), c = g.append("g").attr("clip-path", "url(#ck176)"); c.append("path").attr("d", d3.line(u => X(u), u => Y(fn(u)))(us)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 2.6); c.append("path").attr("d", d3.line(u => X(u), u => Y(em + df(m) * (u - m)))(us)).attr("fill", "none").attr("stroke", "#e15759").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4"); pt.forEach(u => c.append("circle").attr("cx", X(u)).attr("cy", Y(fn(u))).attr("r", 5.5).attr("fill", "#59a14f"));
+  g.append("path").attr("d", d3.area(u => X(u), H - 42, u => H - 42 - 40 * Math.exp(-((u - m) ** 2) / (2 * P)))(us)).attr("fill", "#4e79a7").attr("opacity", 0.35);
+  // κατανομή της εξόδου: ιστόγραμμα με ακριβή βάρη και οι δύο κανονικές προσεγγίσεις
+  const [y0, y1] = Y.domain(), nb = 44, B = new Array(nb).fill(0); G.forEach((u, i) => { const k = Math.floor((fn(u) - y0) / (y1 - y0) * nb); if (k >= 0 && k < nb) B[k] += w[i] / sw * nb / (y1 - y0); }); const nd = (M, V) => d3.range(161).map(i => y0 + (y1 - y0) * i / 160).map(v => [v, V > 1e-9 ? Math.exp(-((v - M) ** 2) / (2 * V)) / Math.sqrt(2 * Math.PI * V) : 0]), E = nd(em, ev), U = nd(um, uv), mx = Math.max(d3.max(U, d => d[1]), d3.quantile(B, 0.95)), Q = d3.scaleLinear([0, mx], [92, 46]).clamp(true);
+  B.forEach((v, k) => g.append("rect").attr("x", Q(v)).attr("width", 92 - Q(v)).attr("y", Y(y0 + (k + 1) * (y1 - y0) / nb)).attr("height", (H - 100) / nb).attr("fill", "#f28e2b").attr("opacity", 0.45)); [[E, "#e15759"], [U, "#59a14f"]].forEach(([D, k]) => g.append("path").attr("d", d3.line(d => Q(d[1]), d => Y(d[0]))(D)).attr("fill", "none").attr("stroke", k).attr("stroke-width", 2));
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td></td><td>μέση τιμή</td><td>τυπ. απόκλιση</td></tr><tr><td>Πραγματικά</td><td><b>${f(tm)}</b></td><td><b>${f(Math.sqrt(tv))}</b></td></tr><tr><td>EKF</td><td>${f(em)}</td><td>${f(Math.sqrt(ev))}</td></tr><tr><td>UKF</td><td>${f(um)}</td><td>${f(Math.sqrt(uv))}</td></tr>`;
+  return html`<div><div class="ix-note">Καμπύλη f (μαύρο), εφαπτομένη EKF (κόκκινο), σημεία UKF (πράσινο). Αριστερά: κατανομή του f(α)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Η μπλε καμπάνα κάτω είναι η κατάσταση. Αριστερά, με πορτοκαλί, είναι η πραγματική κατανομή του αποτελέσματος. Βάλτε $f(x) = x^2$ και $m = 0$: η εφαπτομένη είναι οριζόντια, οπότε το EKF βγάζει τυπική απόκλιση **μηδέν**. Το UKF πετυχαίνει ακριβώς και τη μέση τιμή και τη διακύμανση. Στις άλλες δύο συναρτήσεις κανένα δεν είναι τέλειο, αλλά όσο μικραίνει η αβεβαιότητα τα δύο φίλτρα συμπίπτουν.
+
+## Σε R: ένα εκκρεμές
+
+Κατάσταση είναι η γωνία και η γωνιακή ταχύτητα. Η βαρύτητα τραβά με το **ημίτονο** της γωνίας, και το όργανό μας μετρά μόνο την οριζόντια θέση της μάζας, δηλαδή πάλι ένα ημίτονο, με μεγάλο θόρυβο. Έχουμε μη γραμμικότητα και στις δύο εξισώσεις.
+
+```{r}
+#| label: pendulum
+dt <- 0.05
+# μία κίνηση, με λίγη τριβή
+step <- function(s)
+  c(s[1] + s[2] * dt, 0.99 * (s[2] - 9.8 * sin(s[1]) * dt))
+set.seed(4)
+n <- 200; r <- 0.3; Q <- diag(c(1e-6, 0.002))
+truth <- matrix(0, n, 2); s <- c(1.2, 0)
+for (t in 1:n) {
+  s <- step(s) + c(0, rnorm(1, 0, sqrt(0.002)))
+  truth[t, ] <- s
+}
+# η μέτρηση
+x <- sin(truth[, 1]) + rnorm(n, 0, r)
+# μέγιστη γωνία σε ακτίνια
+round(max(abs(truth[, 1])), 2)
+```
+
+Η γωνία φτάνει πάνω από $\pi/2 \approx 1{,}57$. Εκεί το εκκρεμές έχει περάσει την οριζόντια θέση και η ίδια τιμή του ημιτόνου αντιστοιχεί σε δύο γωνίες. Μόνο από τη μέτρηση δεν θα ξέραμε ποια είναι η σωστή.
+
+Το EKF χρειάζεται δύο παραγώγους, που τις βρίσκουμε με το χέρι:
+
+```{r}
+#| label: ekf
+ekf <- function(m, P) {
+  est <- numeric(n)
+  for (t in 1:n) {
+    # παράγωγος της κίνησης
+    A <- rbind(c(1, dt),
+               0.99 * c(-9.8 * cos(m[1]) * dt, 1))
+    m <- step(m); P <- A %*% P %*% t(A) + Q
+    # παράγωγος του ημιτόνου
+    H <- matrix(c(cos(m[1]), 0), 1)
+    S <- c(H %*% P %*% t(H)) + r^2
+    K <- c(P %*% t(H)) / S
+    m <- m + K * (x[t] - sin(m[1]))
+    P <- P - S * K %*% t(K)
+    est[t] <- m[1]
+  }
+  est
+}
+```
+
+Το UKF χρειάζεται μόνο τις ίδιες τις συναρτήσεις:
+
+```{r}
+#| label: ukf
+# δύο καταστάσεις: 5 σημεία
+w <- c(1/3, rep(1/6, 4))
+sigma_points <- function(m, P) {
+  L <- sqrt(3) * t(chol(P))
+  cbind(m, m + L, m - L)
+}
+ukf <- function(m, P) {
+  est <- numeric(n)
+  for (t in 1:n) {
+    # τα σημεία κινούνται
+    Z <- apply(sigma_points(m, P), 2, step)
+    m <- c(Z %*% w)
+    P <- (Z - m) %*% (w * t(Z - m)) + Q
+    # και μετριούνται
+    Z <- sigma_points(m, P); y <- sin(Z[1, ])
+    y_hat <- sum(w * y)
+    S <- sum(w * (y - y_hat)^2) + r^2
+    K <- c((Z - m) %*% (w * (y - y_hat))) / S
+    m <- m + K * (x[t] - y_hat)
+    P <- P - S * K %*% t(K)
+    est[t] <- m[1]
+  }
+  est
+}
+rmse <- function(e) sqrt(mean((e - truth[, 1])^2))
+start <- list(m = c(0.8, 0), P = diag(0.1, 2))
+round(c(EKF = rmse(ekf(start$m, start$P)),
+        UKF = rmse(ukf(start$m, start$P))), 3)
+```
+
+```{r}
+#| label: pendulum-plot
+#| fig-width: 7
+#| fig-height: 4
+time <- 1:n * dt
+plot(time, truth[, 1], type = "l", lwd = 6, col = "grey80",
+     xlab = "", ylab = "", ylim = c(-3, 3.8))
+points(time, x, pch = 20, cex = 0.6, col = "#4e79a7")
+lines(time, ukf(start$m, start$P), lwd = 2,
+      col = "#f28e2b")
+legend("topright", c("γωνία", "μέτρηση", "UKF"),
+       lwd = 3, col = c("grey80", "#4e79a7", "#f28e2b"),
+       bty = "n", horiz = TRUE)
+```
+
+Και τα δύο ακολουθούν τη γωνία πολύ καλά, ακόμη κι εκεί που η μέτρηση είναι διφορούμενη, επειδή η κατάσταση θυμάται την κίνηση. Τα σφάλματά τους είναι παραπλήσια. Αυτό είναι συχνό: με καλή αρχή και μικρή αβεβαιότητα η επιλογή δεν παίζει μεγάλο ρόλο.
+
+## Ποιο να διαλέξω;
+
+| | EKF | UKF |
+|---|---|---|
+| Χρειάζεται παραγώγους | ναι | όχι |
+| Έντονη καμπυλότητα | αδύναμο | καλύτερο |
+| Κόστος | μικρό | λίγο μεγαλύτερο |
+| Σημεία όπου $f$ δεν έχει παράγωγο | πρόβλημα | δουλεύει |
+
+Και τα δύο έχουν το ίδιο όριο: στο τέλος κάθε βήματος κρατούν **μία καμπάνα**. Αν η πραγματική κατανομή έχει δύο κορυφές («ή εδώ ή εκεί»), θα δώσουν μια εκτίμηση κάπου στη μέση, όπου ίσως δεν είναι ποτέ η κατάσταση. Ξεκινήστε το εκκρεμές με πολύ λάθος αρχική γωνία και μπορεί να χαθούν τελείως. Για τέτοιες περιπτώσεις υπάρχουν τα φίλτρα σωματιδίων.
+
+## Σύνοψη
+
+- Σε μη γραμμικά μοντέλα οι κατανομές παύουν να είναι κανονικές, οπότε κάθε φίλτρο με μέση τιμή και διακύμανση είναι προσέγγιση.
+- Το EKF γραμμικοποιεί τη συνάρτηση με παραγώγους στην τρέχουσα εκτίμηση.
+- Το UKF περνά $2k+1$ σημεία από την πραγματική συνάρτηση, χωρίς παραγώγους.
+- Κανένα από τα δύο δεν περιγράφει κατανομές με δύο κορυφές.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz176 = [
+  {q: 'Πότε το EKF ταυτίζεται με το απλό φίλτρο Kalman;', opts: ['όταν οι f και g είναι γραμμικές', 'όταν ο θόρυβος είναι μεγάλος', 'ποτέ'], ans: 0, why: 'Η εφαπτομένη μιας ευθείας είναι η ίδια η ευθεία.'},
+  {q: 'Μοντέλο με 6 καταστάσεις. Πόσα σημεία χρησιμοποιεί το UKF;', opts: ['13', '6', '36'], ans: 0, why: 'Χρειάζονται 2k + 1 σημεία.'},
+  {q: 'Τι προσεγγίζει το UKF;', opts: ['την κατανομή της κατάστασης με λίγα σημεία', 'τη συνάρτηση με την εφαπτομένη της', 'τον θόρυβο με κατανομή t'], ans: 0, why: 'Η συνάρτηση χρησιμοποιείται όπως είναι.'},
+  {q: 'Η κατάσταση μπορεί να είναι κοντά στο −3 ή κοντά στο 3, με ίσες πιθανότητες. Τα EKF και UKF:', opts: ['δεν μπορούν να το περιγράψουν', 'το περιγράφουν ακριβώς', 'βρίσκουν μόνα τους τη σωστή'], ans: 0, why: 'Κρατούν μία μόνο μέση τιμή και διακύμανση.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz176.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz176.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check176 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2–4: η κατάσταση έχει μέση τιμή $m = 3$ και διακύμανση $P = 1$, και $f(\alpha) = \alpha^2$.
+
+**2.** Ποια διακύμανση δίνει το EKF για την $f(\alpha)$;
+
+```{ojs}
+//| echo: false
+check176(36)
+```
+
+**3.** Ποια μέση τιμή δίνει το UKF με τα τρία σημεία του άρθρου;
+
+```{ojs}
+//| echo: false
+check176(10)
+```
+
+**4.** Ποια διακύμανση δίνει το UKF;
+
+```{ojs}
+//| echo: false
+check176(38)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $f'(3)^2 P = 6^2 \cdot 1 = 36$, με μέση τιμή $f(3) = 9$.
+3. $\frac23 \cdot 9 + \frac16(3+\sqrt3)^2 + \frac16(3-\sqrt3)^2 = 6 + \frac{24}{6} = 10$. Είναι η ακριβής τιμή $m^2 + P$.
+4. Οι αποκλίσεις από το 10 είναι $-1$ και $2 \pm 6\sqrt3$. Άρα $\frac23 + \frac16 \cdot 2(4 + 108) = \frac23 + \frac{112}{3} = 38$, όσο ακριβώς και η πραγματική $4m^2P + 2P^2$.
+:::
+
+---
+
+**Επόμενο άρθρο:** *Φίλτρα σωματιδίων (particle filters).*

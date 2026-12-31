@@ -1,0 +1,298 @@
+---
+title: "Nonlinear models: extended and unscented Kalman filters"
+description: "How to adapt the Kalman filter to nonlinear models: linearisation with derivatives (EKF) or a few well-chosen points (UKF), with a pendulum example in R."
+date: 2027-10-22
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [extended Kalman filter, EKF, unscented Kalman filter, UKF, nonlinear models, sigma points, pendulum]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+A radar measures angles, a pendulum obeys sines, a population grows exponentially. In the real world straight lines are the exception. But the Kalman filter knows only linear relationships. What do we do when the model is
+
+$$\alpha_t = g(\alpha_{t-1}) + \eta_{t-1}$$
+
+$$X_t = f(\alpha_t) + \varepsilon_t.$$
+
+with curves $f$ and $g$?
+
+## The problem in one picture
+
+A normal distribution that passes through a **straight line** stays normal. If it passes through a **curve**, it is distorted: it leans, gets narrower on one side, perhaps even grows a second peak. The filter needs only the mean and the variance of the result, but even these no longer come from a simple formula. In the [previous article](../non-gaussian-state-space-models/index.qmd) we computed them on a grid. Here we want something that also works with many states.
+
+## Idea 1: a curve looks like its tangent
+
+The **extended Kalman filter** (EKF) replaces the curve by its tangent at the current estimate $m$:
+
+$$f(\alpha) \approx f(m) + f'(m)(\alpha - m).$$
+
+Then it applies the [familiar equations](../kalman-filter-recursions/index.qmd), with $f'(m)$ in place of $F$ and $g'(m)$ in place of $G$. With several states the derivatives become matrices of partial derivatives (Jacobians). For the mean itself we use the full function, not the tangent.
+
+It works when the curve is almost straight within the range of our uncertainty. If it is not, the filter is wrong and, worse still, does not know it.
+
+## Idea 2: a few points that travel
+
+The **unscented Kalman filter** (UKF) does not approximate the function but the **distribution**. It chooses a few points that have exactly the mean $m$ and the variance $P$ of the state, passes them through the actual curve and computes the mean and the variance of what comes out.
+
+In one dimension three points are enough:
+
+| Point | Weight |
+|---|---|
+| $m$ | $2/3$ |
+| $m + \sqrt{3P}$ | $1/6$ |
+| $m - \sqrt{3P}$ | $1/6$ |
+
+With $k$ states $2k + 1$ points are needed. No derivatives are needed anywhere. There are other choices of weights. Here we keep the simplest one, which suits the normal distribution.
+
+::: {.ix-panel}
+::: {.ix-title}
+A bell curve passes through a curve
+:::
+
+```{ojs}
+//| echo: false
+viewof fn176 = Inputs.radio(new Map([["x²", "sq"], ["eˣ", "ex"], ["sin x", "si"]]), {value: "sq", label: "Function f"})
+viewof m176 = Inputs.range([-2, 3], {value: 1, step: 0.1, label: "Mean m"})
+viewof s176 = Inputs.range([0.1, 1.5], {value: 0.7, step: 0.05, label: "Standard deviation √P"})
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", m = m176, s = s176, P = s * s, f = (v, d = 3) => v.toFixed(d).replace("-", "−").replace(".", dec), [fn, df] = {sq: [u => u * u, u => 2 * u], ex: [Math.exp, Math.exp], si: [Math.sin, Math.cos]}[fn176];
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  const G = d3.range(2001).map(i => m + s * (-6 + 12 * i / 2000)), w = G.map(u => Math.exp(-((u - m) ** 2) / (2 * P))), sw = d3.sum(w), tm = d3.sum(G, (u, i) => w[i] * fn(u)) / sw, tv = d3.sum(G, (u, i) => w[i] * (fn(u) - tm) ** 2) / sw;
+  // unscented: τρία σημεία με βάρη 2/3, 1/6, 1/6
+  const h = Math.sqrt(3) * s, pt = [m, m + h, m - h], wt = [2 / 3, 1 / 6, 1 / 6], um = d3.sum(pt, (u, i) => wt[i] * fn(u)), uv = d3.sum(pt, (u, i) => wt[i] * (fn(u) - um) ** 2), em = fn(m), ev = df(m) ** 2 * P;
+  const H = 290, g = svg(H), T = tx(g), X = d3.scaleLinear([m - 3 * s, m + 3 * s], [96, W - 14]), us = d3.range(121).map(i => m - 3 * s + 6 * s * i / 120), ys = us.map(fn).concat([em + 2.2 * Math.sqrt(ev), em - 2.2 * Math.sqrt(ev)]), Y = d3.scaleLinear(d3.extent(ys), [H - 88, 12]).nice(4);
+  g.append("rect").attr("x", 96).attr("y", 12).attr("width", W - 110).attr("height", H - 100).attr("fill", "#fff").attr("stroke", "#c9d1da"); Y.ticks(4).forEach(t => { T(38, Y(t) + 5, t, "end"); g.append("line").attr("x1", 96).attr("x2", W - 14).attr("y1", Y(t)).attr("y2", Y(t)).attr("stroke", "#eee"); }); X.ticks(6).forEach(t => T(X(t), H - 24, t)); T((W + 82) / 2, H - 5, "state α");
+  const cl = g.append("clipPath").attr("id", "ck176").append("rect").attr("x", 96).attr("y", 12).attr("width", W - 110).attr("height", H - 100), c = g.append("g").attr("clip-path", "url(#ck176)"); c.append("path").attr("d", d3.line(u => X(u), u => Y(fn(u)))(us)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 2.6); c.append("path").attr("d", d3.line(u => X(u), u => Y(em + df(m) * (u - m)))(us)).attr("fill", "none").attr("stroke", "#e15759").attr("stroke-width", 1.8).attr("stroke-dasharray", "6 4"); pt.forEach(u => c.append("circle").attr("cx", X(u)).attr("cy", Y(fn(u))).attr("r", 5.5).attr("fill", "#59a14f"));
+  g.append("path").attr("d", d3.area(u => X(u), H - 42, u => H - 42 - 40 * Math.exp(-((u - m) ** 2) / (2 * P)))(us)).attr("fill", "#4e79a7").attr("opacity", 0.35);
+  // κατανομή της εξόδου: ιστόγραμμα με ακριβή βάρη και οι δύο κανονικές προσεγγίσεις
+  const [y0, y1] = Y.domain(), nb = 44, B = new Array(nb).fill(0); G.forEach((u, i) => { const k = Math.floor((fn(u) - y0) / (y1 - y0) * nb); if (k >= 0 && k < nb) B[k] += w[i] / sw * nb / (y1 - y0); }); const nd = (M, V) => d3.range(161).map(i => y0 + (y1 - y0) * i / 160).map(v => [v, V > 1e-9 ? Math.exp(-((v - M) ** 2) / (2 * V)) / Math.sqrt(2 * Math.PI * V) : 0]), E = nd(em, ev), U = nd(um, uv), mx = Math.max(d3.max(U, d => d[1]), d3.quantile(B, 0.95)), Q = d3.scaleLinear([0, mx], [92, 46]).clamp(true);
+  B.forEach((v, k) => g.append("rect").attr("x", Q(v)).attr("width", 92 - Q(v)).attr("y", Y(y0 + (k + 1) * (y1 - y0) / nb)).attr("height", (H - 100) / nb).attr("fill", "#f28e2b").attr("opacity", 0.45)); [[E, "#e15759"], [U, "#59a14f"]].forEach(([D, k]) => g.append("path").attr("d", d3.line(d => Q(d[1]), d => Y(d[0]))(D)).attr("fill", "none").attr("stroke", k).attr("stroke-width", 2));
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td></td><td>mean</td><td>std. dev.</td></tr><tr><td>Actual</td><td><b>${f(tm)}</b></td><td><b>${f(Math.sqrt(tv))}</b></td></tr><tr><td>EKF</td><td>${f(em)}</td><td>${f(Math.sqrt(ev))}</td></tr><tr><td>UKF</td><td>${f(um)}</td><td>${f(Math.sqrt(uv))}</td></tr>`;
+  return html`<div><div class="ix-note">Curve f (black), EKF tangent (red), UKF points (green). On the left: distribution of f(α)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+The blue bell curve at the bottom is the state. On the left, in orange, is the actual distribution of the result. Choose $f(x) = x^2$ and $m = 0$: the tangent is horizontal, so the EKF gives standard deviation **zero**. The UKF gets both the mean and the variance exactly right. For the other two functions neither is perfect, but as the uncertainty gets smaller the two filters coincide.
+
+## In R: a pendulum
+
+The state is the angle and the angular velocity. Gravity pulls with the **sine** of the angle, and our instrument measures only the horizontal position of the mass, which is again a sine, with a lot of noise. Both equations are nonlinear.
+
+```{r}
+#| label: pendulum
+dt <- 0.05
+# one move, with a little friction
+step <- function(s)
+  c(s[1] + s[2] * dt, 0.99 * (s[2] - 9.8 * sin(s[1]) * dt))
+set.seed(4)
+n <- 200; r <- 0.3; Q <- diag(c(1e-6, 0.002))
+truth <- matrix(0, n, 2); s <- c(1.2, 0)
+for (t in 1:n) {
+  s <- step(s) + c(0, rnorm(1, 0, sqrt(0.002)))
+  truth[t, ] <- s
+}
+# the measurement
+x <- sin(truth[, 1]) + rnorm(n, 0, r)
+# largest angle in radians
+round(max(abs(truth[, 1])), 2)
+```
+
+The angle goes beyond $\pi/2 \approx 1.57$. There the pendulum has passed the horizontal position, and the same value of the sine corresponds to two angles. From the measurement alone we would not know which one is right.
+
+The EKF needs two derivatives, which we find by hand:
+
+```{r}
+#| label: ekf
+ekf <- function(m, P) {
+  est <- numeric(n)
+  for (t in 1:n) {
+    # derivative of the motion
+    A <- rbind(c(1, dt),
+               0.99 * c(-9.8 * cos(m[1]) * dt, 1))
+    m <- step(m); P <- A %*% P %*% t(A) + Q
+    # derivative of the sine
+    H <- matrix(c(cos(m[1]), 0), 1)
+    S <- c(H %*% P %*% t(H)) + r^2
+    K <- c(P %*% t(H)) / S
+    m <- m + K * (x[t] - sin(m[1]))
+    P <- P - S * K %*% t(K)
+    est[t] <- m[1]
+  }
+  est
+}
+```
+
+The UKF needs only the functions themselves:
+
+```{r}
+#| label: ukf
+# two states: 5 points
+w <- c(1/3, rep(1/6, 4))
+sigma_points <- function(m, P) {
+  L <- sqrt(3) * t(chol(P))
+  cbind(m, m + L, m - L)
+}
+ukf <- function(m, P) {
+  est <- numeric(n)
+  for (t in 1:n) {
+    # the points move
+    Z <- apply(sigma_points(m, P), 2, step)
+    m <- c(Z %*% w)
+    P <- (Z - m) %*% (w * t(Z - m)) + Q
+    # and are measured
+    Z <- sigma_points(m, P); y <- sin(Z[1, ])
+    y_hat <- sum(w * y)
+    S <- sum(w * (y - y_hat)^2) + r^2
+    K <- c((Z - m) %*% (w * (y - y_hat))) / S
+    m <- m + K * (x[t] - y_hat)
+    P <- P - S * K %*% t(K)
+    est[t] <- m[1]
+  }
+  est
+}
+rmse <- function(e) sqrt(mean((e - truth[, 1])^2))
+start <- list(m = c(0.8, 0), P = diag(0.1, 2))
+round(c(EKF = rmse(ekf(start$m, start$P)),
+        UKF = rmse(ukf(start$m, start$P))), 3)
+```
+
+```{r}
+#| label: pendulum-plot
+#| fig-width: 7
+#| fig-height: 4
+time <- 1:n * dt
+plot(time, truth[, 1], type = "l", lwd = 6, col = "grey80",
+     xlab = "", ylab = "", ylim = c(-3, 3.8))
+points(time, x, pch = 20, cex = 0.6, col = "#4e79a7")
+lines(time, ukf(start$m, start$P), lwd = 2,
+      col = "#f28e2b")
+legend("topright", c("angle", "measurement", "UKF"),
+       lwd = 3, col = c("grey80", "#4e79a7", "#f28e2b"),
+       bty = "n", horiz = TRUE)
+```
+
+Both follow the angle very well, even where the measurement is ambiguous, because the state remembers the motion. Their errors are similar. This is common: with a good start and small uncertainty the choice does not matter much.
+
+## Which one should I choose?
+
+| | EKF | UKF |
+|---|---|---|
+| Needs derivatives | yes | no |
+| Strong curvature | weak | better |
+| Cost | small | slightly larger |
+| Points where $f$ has no derivative | a problem | works |
+
+Both have the same limit: at the end of each step they keep **one bell curve**. If the actual distribution has two peaks ("either here or there"), they give an estimate somewhere in the middle, where the state may never be. Start the pendulum with a badly wrong initial angle and they may get lost altogether. Particle filters exist for such cases.
+
+## Summary
+
+- In nonlinear models the distributions stop being normal, so any filter that keeps a mean and a variance is an approximation.
+- The EKF linearises the function with derivatives at the current estimate.
+- The UKF passes $2k+1$ points through the actual function, without derivatives.
+- Neither can describe distributions with two peaks.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz176 = [
+  {q: 'When does the EKF coincide with the ordinary Kalman filter?', opts: ['when f and g are linear', 'when the noise is large', 'never'], ans: 0, why: 'The tangent of a straight line is the line itself.'},
+  {q: 'A model with 6 states. How many points does the UKF use?', opts: ['13', '6', '36'], ans: 0, why: '2k + 1 points are needed.'},
+  {q: 'What does the UKF approximate?', opts: ['the distribution of the state by a few points', 'the function by its tangent', 'the noise by a t distribution'], ans: 0, why: 'The function is used as it is.'},
+  {q: 'The state may be near −3 or near 3, with equal probabilities. The EKF and the UKF:', opts: ['cannot describe this', 'describe it exactly', 'find the right one by themselves'], ans: 0, why: 'They keep a single mean and variance.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz176.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz176.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check176 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+For questions 2–4: the state has mean $m = 3$ and variance $P = 1$, and $f(\alpha) = \alpha^2$.
+
+**2.** What variance does the EKF give for $f(\alpha)$?
+
+```{ojs}
+//| echo: false
+check176(36)
+```
+
+**3.** What mean does the UKF give with the three points of the article?
+
+```{ojs}
+//| echo: false
+check176(10)
+```
+
+**4.** What variance does the UKF give?
+
+```{ojs}
+//| echo: false
+check176(38)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $f'(3)^2 P = 6^2 \cdot 1 = 36$, with mean $f(3) = 9$.
+3. $\frac23 \cdot 9 + \frac16(3+\sqrt3)^2 + \frac16(3-\sqrt3)^2 = 6 + \frac{24}{6} = 10$. This is the exact value $m^2 + P$.
+4. The deviations from 10 are $-1$ and $2 \pm 6\sqrt3$. Hence $\frac23 + \frac16 \cdot 2(4 + 108) = \frac23 + \frac{112}{3} = 38$, exactly the true value $4m^2P + 2P^2$.
+:::
+
+---
+
+**Next article:** *Particle filters.*

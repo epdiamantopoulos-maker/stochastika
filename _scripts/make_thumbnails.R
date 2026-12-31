@@ -1461,6 +1461,18 @@ thumbs[["forecasting-local-linear-trend"]] <- function() {
   x <- as.numeric(BJsales)[60:100]; h <- 0:25; m <- x[41] + 0.95 * h; w <- 1.6 * sqrt(1.4 * h + 0.114 * h^3 / 3 + 0.3 * h^2); d <- x[41] + 0.95 * (1 - 0.88^h) / 0.12; blank(c(1, 66), range(x, m - w, m + w)); polygon(c(41 + h, rev(41 + h)), c(m - w, rev(m + w)), border = NA, col = a(col["orange"], 0.32))
   lines(1:41, x, lwd = 12, col = col["blue"]); lines(41 + h, m, lwd = 12, col = col["orange"]); lines(41 + h, d, lwd = 9, lty = 2, col = col["green"])
 }
+thumbs[["state-space-exercises"]] <- function() {
+  blank(c(0, 9), c(0, 6)); y <- c(4.7, 3, 1.3); segments(1.9, y, 8.4, y, lwd = 9, col = grey(0.82)); points(rep(0.95, 3), y, pch = 22, cex = 7, lwd = 8, col = col["blue"], bg = "white")
+  for (i in 1:3) lines(c(0.68, 0.9, 1.35), y[i] + c(0.02, -0.3, 0.42), lwd = 11, col = col["green"]); set.seed(3); for (i in 1:3) { u <- seq(1.9, 8.4, length.out = 25); m <- y[i] + 0.55 * sin(u * 1.2 + i); points(u, m + rnorm(25, 0, 0.28), pch = 19, cex = 1.7, col = col["blue"]); lines(u, m, lwd = 9, col = col["orange"]) }
+}
+thumbs[["non-gaussian-state-space-models"]] <- function() {
+  x <- as.numeric(discoveries); blank(c(0, 101), c(0, 12.6)); segments(1:100, 0, 1:100, x, lwd = 6, lend = 1, col = a(col["blue"], 0.6)); r <- lowess(1:100, x, f = 0.3)$y; u <- 1:100
+  polygon(c(u, rev(u)), c(r * 0.62, rev(r * 1.55)), border = NA, col = a(col["orange"], 0.35)); lines(u, r, lwd = 12, col = col["orange"]); segments(0, 0, 101, 0, lwd = 6, col = ink)
+}
+thumbs[["extended-unscented-kalman-filter"]] <- function() {
+  u <- seq(-0.6, 3.4, 0.02); f <- function(x) x^2; blank(c(-0.6, 3.6), c(-2.4, 11)); lines(u, f(u), lwd = 13, col = ink); lines(u, f(1.4) + 2.8 * (u - 1.4), lwd = 8, lty = 2, col = col["red"]); p <- c(0.2, 1.4, 2.6); points(p, f(p), pch = 19, cex = 6, col = col["green"])
+  d <- 2 * exp(-(u - 1.4)^2 / (2 * 0.69^2)); polygon(c(-0.6, u, 3.4), c(-2.4, -2.4 + d, -2.4), border = NA, col = a(col["blue"], 0.5))
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
