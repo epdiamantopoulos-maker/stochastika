@@ -1499,6 +1499,16 @@ thumbs[["gibbs-sampler"]] <- function() {
   set.seed(12); r <- 0.8; k <- sqrt(1 - r^2); an <- seq(0, 2 * pi, 0.02); blank(c(-5.2, 5.2), c(-3.1, 3.1)); for (q in c(2.45, 1.4)) polygon(q * cos(an) * 1.5, q * (r * cos(an) + k * sin(an)), border = col["blue"], lwd = 7, col = a(col["blue"], 0.14))
   x <- -2.4; y <- 2.6; P <- c(x, y); for (i in 1:9) { x <- r * y + k * rnorm(1); P <- rbind(P, c(x, y)); y <- r * x + k * rnorm(1); P <- rbind(P, c(x, y)) }; lines(P[, 1] * 1.5, P[, 2], lwd = 7, col = col["orange"]); points(P[, 1] * 1.5, P[, 2], pch = 19, cex = 2.4, col = col["orange"])
 }
+thumbs[["mcmc-convergence-diagnostics"]] <- function() {
+  set.seed(3); n <- 90; blank(c(1, n), c(-4.4, 4.4)); k <- col[c("blue", "orange", "green", "red")]; s <- c(4, -4, 2.6, -2.4)
+  for (i in 1:4) { z <- numeric(n); z[1] <- s[i]; for (t in 2:n) z[t] <- 0.9 * z[t - 1] + rnorm(1, 0, 0.42); lines(1:n, z, lwd = 6, col = a(k[i], 0.85)) }
+}
+thumbs[["ffbs-state-space-mcmc"]] <- function() {
+  set.seed(5); x <- as.numeric(Nile)[10:60]; n <- length(x); e <- 15000; h <- 1500; m <- P <- numeric(n); a0 <- 1100; R <- 1e5
+  for (t in 1:n) { K <- R / (R + e); m[t] <- a0 + K * (x[t] - a0); P[t] <- (1 - K) * R; a0 <- m[t]; R <- P[t] + h }
+  M <- replicate(22, { u <- numeric(n); u[n] <- rnorm(1, m[n], sqrt(P[n])); for (t in (n - 1):1) { J <- P[t] / (P[t] + h); u[t] <- rnorm(1, m[t] + J * (u[t + 1] - m[t]), sqrt((1 - J) * P[t])) }; u })
+  blank(c(1, n), range(x)); points(1:n, x, pch = 19, cex = 1.8, col = col["grey"]); for (i in 1:22) lines(1:n, M[, i], lwd = 3, col = a(col["orange"], 0.45)); lines(1:n, rowMeans(M), lwd = 11, col = col["blue"])
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))

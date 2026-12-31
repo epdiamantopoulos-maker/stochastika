@@ -1,0 +1,262 @@
+---
+title: "MCMC για μοντέλα χώρου-κατάστασης: ο αλγόριθμος FFBS"
+description: "Φίλτρο Kalman προς τα εμπρός, δειγματοληψία προς τα πίσω: πώς τραβάμε ολόκληρη την κρυφή τροχιά μονομιάς, πώς εκτιμάμε μαζί τις διακυμάνσεις και τι ερωτήσεις απαντάμε, με τον Νείλο σε R."
+date: 2027-11-10
+image: thumbnail.png
+categories: [Χρονοσειρές, Στοχαστικές διεργασίες, R, Διαδραστικό]
+keywords: [FFBS, MCMC, μοντέλα χώρου-κατάστασης, φίλτρο Kalman, δειγματολήπτης Gibbs, εξομάλυνση, τοπικό επίπεδο, Nile]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+fmm <- function(x, d = 2) gsub(",", "{,}", fmt(x, d), fixed = TRUE)
+```
+Ποια χρονιά ήταν το επίπεδο του Νείλου στο χαμηλότερο σημείο του; Η [εξομάλυνση Kalman](../kalman-smoothing/index.qmd) δίνει για κάθε έτος μια εκτίμηση και ένα διάστημα. Όμως η ερώτηση δεν αφορά ένα έτος. Αφορά **ολόκληρη την τροχιά**. Για να απαντήσουμε θέλουμε πολλές πιθανές τροχιές, όχι 100 ξεχωριστές καμπάνες. Αυτές μας δίνει ο αλγόριθμος **FFBS** (forward filtering, backward sampling), και μαζί τους λύνει το τελευταίο πρόβλημα της σειράς: μπεϋζιανή εκτίμηση ενός μοντέλου χώρου-κατάστασης με MCMC.
+
+## Gibbs με δύο κομμάτια
+
+Στο [τοπικό επίπεδο](../local-level-linear-trend-models/index.qmd) άγνωστα είναι οι 100 τιμές του επιπέδου $\mu_t$ και οι δύο διακυμάνσεις. Ο [δειγματολήπτης Gibbs](../gibbs-sampler/index.qmd) τα χωρίζει φυσικά:
+
+1. **Επίπεδο, αν ξέρουμε τις διακυμάνσεις.** Γραμμικό μοντέλο με κανονικό θόρυβο: περιοχή του Kalman.
+2. **Διακυμάνσεις, αν ξέρουμε το επίπεδο.** Τα σφάλματα $x_t - \mu_t$ και οι μεταβολές $\mu_{t+1} - \mu_t$ είναι τότε γνωστοί αριθμοί, οπότε εκτιμάμε δύο απλές διακυμάνσεις.
+
+Για το πρώτο θα μπορούσαμε να ανανεώνουμε ένα $\mu_t$ τη φορά. Όμως γειτονικά επίπεδα είναι ισχυρά συσχετισμένα, και ξέρουμε τι κάνει η συσχέτιση στον Gibbs: σκαλοπατάκια. Η λύση είναι να τραβήξουμε **όλη την τροχιά μαζί**. Τη δημοσίευσαν οι Carter και Kohn και, χωριστά, η Frühwirth-Schnatter [το 1994](https://core.ac.uk/download/15091161.pdf).
+
+## Μπροστά φιλτράρουμε, πίσω τραβάμε
+
+**Μπροστά.** Το [φίλτρο Kalman](../kalman-filter-recursions/index.qmd) δίνει για κάθε $t$ την εκτίμηση $\hat\mu_{t|t}$ και τη διακύμανση $P_{t|t}$.
+
+**Πίσω.** Στο τέλος της σειράς ξέρουμε ήδη τα πάντα, οπότε τραβάμε $\mu_n \sim N(\hat\mu_{n|n}, P_{n|n})$. Μετά γυρίζουμε προς τα πίσω. Αν έχουμε ήδη τραβήξει το $\mu_{t+1}$, οι μελλοντικές παρατηρήσεις δεν προσθέτουν τίποτα για το $\mu_t$. Μένει να συνδυάσουμε το φίλτρο με μία ακόμη «μέτρηση», το ίδιο το $\mu_{t+1}$. Η κατανομή είναι κανονική με
+
+$$E = \hat\mu_{t|t} + J_t\,(\mu_{t+1} - \hat\mu_{t|t})$$
+
+$$Var = (1 - J_t)\,P_{t|t}$$
+
+$$J_t = \frac{P_{t|t}}{P_{t|t} + \sigma_\eta^2}.$$
+
+Είναι ακριβώς μια ενημέρωση Kalman, με κέρδος $J_t$. Η εξομάλυνση χρησιμοποιεί το ίδιο $J_t$, βάζει όμως τον εξομαλυμένο μέσο στη θέση του $\mu_{t+1}$. Εδώ βάζουμε την τιμή που μόλις τραβήξαμε, κι έτσι κάθε τροχιά είναι συνεπής με τον εαυτό της.
+
+::: {.ix-panel}
+::: {.ix-title}
+Πιθανές τροχιές του επιπέδου
+:::
+
+```{ojs}
+//| echo: false
+viewof md184 = Inputs.radio(new Map([["Ολόκληρη τροχιά (FFBS)", 0], ["Κάθε έτος χωριστά", 1]]), {value: 0, label: "Τρόπος"})
+viewof np184 = Inputs.range([1, 200], {value: 5, step: 1, label: "Τροχιές που φαίνονται"})
+viewof se184 = Inputs.range([40, 250], {value: 122, step: 1, label: "σ_ε"})
+viewof sh184 = Inputs.range([2, 150], {value: 38, step: 1, label: "σ_η"})
+viewof ag184 = Inputs.button("Νέες τροχιές")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ",", f = (v, d = 0) => v.toFixed(d).replace("-", "−").replace(".", dec), x = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], n = 100, e2 = se184 ** 2, h2 = sh184 ** 2; let s = 37 + 7919 * ag184;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  // μπροστά: φίλτρο Kalman, πίσω: εξομάλυνση
+  const m = [], P = []; let a = 1000, R = 1e6; x.forEach((v, t) => { const K = R / (R + e2); m[t] = a + K * (v - a); P[t] = (1 - K) * R; a = m[t]; R = P[t] + h2; }); const B = P.map(p => p / (p + h2)), ms = m.slice(), Vs = P.slice(); for (let t = n - 2; t >= 0; t--) { ms[t] = m[t] + B[t] * (ms[t + 1] - m[t]); Vs[t] = P[t] + B[t] ** 2 * (Vs[t + 1] - P[t] - h2); }
+  const draw = () => { if (md184) return ms.map((v, t) => v + Math.sqrt(Vs[t]) * Z()); const u = new Array(n); u[n - 1] = m[n - 1] + Math.sqrt(P[n - 1]) * Z(); for (let t = n - 2; t >= 0; t--) u[t] = m[t] + B[t] * (u[t + 1] - m[t]) + Math.sqrt((1 - B[t]) * P[t]) * Z(); return u; }, D = d3.range(2000).map(draw), V = D.slice(0, np184);
+  const H = 260, g = svg(H), T = tx(g), X = d3.scaleLinear([1871, 1970], [46, W - 14]), Y = d3.scaleLinear([430, 1400], [H - 44, 10]).clamp(true); g.append("rect").attr("x", 46).attr("y", 10).attr("width", W - 60).attr("height", H - 54).attr("fill", "none").attr("stroke", "#c9d1da"); x.forEach((v, t) => g.append("circle").attr("cx", X(1871 + t)).attr("cy", Y(v)).attr("r", 2.2).attr("fill", "#9aa5b1")); const ln = d3.line((_, t) => X(1871 + t), v => Y(v)); V.forEach(v => g.append("path").attr("d", ln(v)).attr("fill", "none").attr("stroke", "#f28e2b").attr("stroke-width", 1.3).attr("opacity", Math.max(0.08, 0.8 / Math.sqrt(V.length)))); g.append("path").attr("d", ln(ms)).attr("fill", "none").attr("stroke", "#2c3e50").attr("stroke-width", 2.4); [1880, 1900, 1920, 1940, 1960].forEach(t => T(X(t), H - 24, t)); [600, 800, 1000, 1200].forEach(t => T(40, Y(t) + 5, t, "end")); T((W + 32) / 2, H - 5, "έτος");
+  const st = Math.sqrt(d3.mean(D, v => d3.mean(d3.range(1, n), t => (v[t] - v[t - 1]) ** 2))), mn = d3.sort(D.map(v => d3.min(v))), mb = d3.median(mn), dr = D.filter(v => v[24] - v[34] > 200).length / D.length;
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Τυπικό βήμα από έτος σε έτος</td><td><b>${f(st)}</b></td></tr><tr><td>Τιμή του μοντέλου (σ_η)</td><td>${f(sh184)}</td></tr><tr><td>Διάμεσο ελάχιστο των τροχιών</td><td>${f(mb)}</td></tr><tr><td>Ελάχιστο της εξομάλυνσης</td><td>${f(d3.min(ms))}</td></tr><tr><td>P(πτώση > 200 από 1895 ως 1905)</td><td><b>${f(100 * dr)}%</b></td></tr>`;
+  return html`<div><div class="ix-note">Δεδομένα (γκρίζο), τροχιές (πορτοκαλί), εξομάλυνση (σκούρο)</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+Η σκούρα γραμμή, η εξομάλυνση, είναι ο μέσος όρος των τροχιών. Καμία πραγματική τροχιά δεν είναι τόσο λεία. Αλλάξτε τώρα σε «Κάθε έτος χωριστά»: οι τιμές έχουν για κάθε έτος τη σωστή κατανομή, αλλά πηδούν πάνω κάτω χωρίς μνήμη. Το τυπικό βήμα από έτος σε έτος γίνεται πολύ μεγαλύτερο από το $\sigma_\eta$, και το ελάχιστο βγαίνει λίγο χαμηλότερο. Οι σωστές καμπάνες δεν αρκούν. Χρειάζεται και η σωστή εξάρτηση.
+
+## Σε R
+
+```{r}
+#| label: ffbs
+ffbs <- function(x, s2e, s2h) {
+  n <- length(x); m <- P <- mu <- numeric(n)
+  pred <- 1000; R <- 1e6
+  # μπροστά: φίλτρο Kalman
+  for (t in 1:n) {
+    K <- R / (R + s2e)
+    m[t] <- pred + K * (x[t] - pred)
+    P[t] <- (1 - K) * R
+    pred <- m[t]; R <- P[t] + s2h
+  }
+  # πίσω: δειγματοληψία
+  mu[n] <- rnorm(1, m[n], sqrt(P[n]))
+  for (t in (n - 1):1) {
+    J <- P[t] / (P[t] + s2h)
+    mu[t] <- rnorm(1, m[t] + J * (mu[t + 1] - m[t]),
+                   sqrt((1 - J) * P[t]))
+  }
+  mu
+}
+# έλεγχος με την εξομάλυνση της R
+x <- as.numeric(Nile)
+paths <- replicate(5000, ffbs(x, 15099, 1469))
+smooth <- tsSmooth(StructTS(Nile, "level"))
+round(max(abs(rowMeans(paths) - smooth)), 1)
+```
+
+Ο μέσος όρος 5000 τροχιών απέχει το πολύ λίγες μονάδες από την εξομάλυνση της R, σε μια σειρά με τιμές γύρω στο 900. Ο αλγόριθμος κάνει αυτό που πρέπει.
+
+Τώρα ολόκληρος ο Gibbs. Για τις διακυμάνσεις παίρνουμε αντίστροφες γάμμα ως εκ των προτέρων, με παραμέτρους $(2, 15000)$ και $(2, 1500)$. Είναι συζυγείς: στην πρώτη παράμετρο προσθέτουμε το μισό πλήθος των όρων και στη δεύτερη το μισό άθροισμα τετραγώνων.
+
+```{r}
+#| label: gibbs-state-space
+gibbs <- function(N, s2e, s2h) {
+  n <- length(x)
+  sig <- matrix(0, N, 2); mus <- matrix(0, N, n)
+  colnames(sig) <- c("s_eps", "s_eta")
+  for (i in 1:N) {
+    # η τροχιά, δεδομένων των διακυμάνσεων
+    mu <- ffbs(x, s2e, s2h)
+    # οι διακυμάνσεις, δεδομένης της τροχιάς
+    s2e <- 1 / rgamma(1, 2 + n / 2,
+                      15000 + sum((x - mu)^2) / 2)
+    s2h <- 1 / rgamma(1, 2 + (n - 1) / 2,
+                      1500 + sum(diff(mu)^2) / 2)
+    sig[i, ] <- sqrt(c(s2e, s2h)); mus[i, ] <- mu
+  }
+  list(sig = sig[-(1:1000), ], mus = mus[-(1:1000), ])
+}
+runs <- list(gibbs(6000, 5000, 20000),
+             gibbs(6000, 40000, 100))
+sapply(runs, function(r) round(apply(r$sig, 2, median), 1))
+sig <- rbind(runs[[1]]$sig, runs[[2]]$sig)
+round(apply(sig, 2, quantile, c(0.025, 0.5, 0.975)), 1)
+```
+
+Δύο αλυσίδες από πολύ διαφορετικές αφετηρίες δίνουν σχεδόν την ίδια απάντηση. Σε κανονική ανάλυση θα βάζαμε τουλάχιστον τέσσερις, με τα [διαγνωστικά](../mcmc-convergence-diagnostics/index.qmd) του προηγούμενου άρθρου.
+
+Το $\sigma_\eta$ όμως βγήκε χαμηλότερο από τα 45 περίπου που είχαμε βρει στο [πλέγμα](../bayesian-time-series-models/index.qmd). Δεν είναι λάθος του αλγορίθμου. Άλλαξε η **εκ των προτέρων**: εκεί ήταν ομοιόμορφη για το $\sigma_\eta$, εδώ η αντίστροφη γάμμα προτιμά μικρότερες τιμές. Τα δεδομένα λένε λίγα για το $\sigma_\eta$, οπότε η επιλογή μετράει και πρέπει να δηλώνεται.
+
+## Ερωτήσεις για την τροχιά
+
+```{r}
+#| label: path-questions
+mus <- rbind(runs[[1]]$mus, runs[[2]]$mus)
+colnames(mus) <- 1871:1970
+# P(πτώση πάνω από 200 από το 1895 ως το 1905)
+mean(mus[, "1895"] - mus[, "1905"] > 200)
+# ποιο έτος είχε το χαμηλότερο επίπεδο;
+low <- 1870 + max.col(-mus)
+freq <- sort(table(low), decreasing = TRUE) / nrow(mus)
+round(freq[1:4], 2)
+```
+
+Για κάθε ερώτηση απλώς μετράμε σε πόσες τροχιές ισχύει. Η αβεβαιότητα των διακυμάνσεων έχει ήδη συνυπολογιστεί. Και βλέπουμε ότι το έτος του ελαχίστου δεν είναι καθόλου βέβαιο.
+
+## Πού αλλού χρησιμεύει
+
+- **Πολυδιάστατη κατάσταση.** Τάση, κλίση και εποχικότητα: ίδιος αλγόριθμος, με πίνακες στη θέση των αριθμών.
+- **Στοχαστική μεταβλητότητα.** Προσθέτουμε βοηθητικές μεταβλητές που κάνουν το μοντέλο γραμμικό και κανονικό υπό συνθήκη, και εφαρμόζουμε FFBS μέσα στον Gibbs.
+- **Μη γραμμικά μοντέλα.** Το φίλτρο Kalman αντικαθίσταται από ένα [φίλτρο σωματιδίων](../particle-filters/index.qmd). Οι μέθοδοι λέγονται particle MCMC.
+
+## Σύνοψη
+
+- Ο Gibbs για μοντέλα χώρου-κατάστασης εναλλάσσει τροχιά και παραμέτρους.
+- Ο FFBS τραβά όλη την τροχιά μονομιάς: φίλτρο Kalman μπροστά, δειγματοληψία πίσω με κέρδος $J_t$.
+- Οι τροχιές απαντούν σε ερωτήσεις για ολόκληρη τη διαδρομή, που οι ξεχωριστές καμπάνες δεν μπορούν.
+- Όταν τα δεδομένα λένε λίγα για μια διακύμανση, η εκ των προτέρων επηρεάζει το αποτέλεσμα.
+
+## Ερωτήσεις εμπέδωσης
+
+**1. Γρήγορο κουίζ.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz184 = [
+  {q: 'Γιατί τραβάμε όλη την τροχιά μαζί και όχι ένα επίπεδο τη φορά;', opts: ['γειτονικά επίπεδα είναι ισχυρά συσχετισμένα', 'ο Gibbs απαγορεύει μεμονωμένες τιμές', 'χρειάζονται λιγότερα δεδομένα'], ans: 0, why: 'Η ανανέωση ένα τη φορά είναι σωστή αλλά αργή.'},
+  {q: 'Ποια είναι η σχέση FFBS και εξομάλυνσης;', opts: ['ο μέσος όρος των τροχιών είναι η εξομάλυνση', 'κάθε τροχιά είναι η εξομάλυνση', 'δεν έχουν καμία σχέση'], ans: 0, why: 'Οι τροχιές απλώνονται γύρω από την εξομαλυμένη γραμμή.'},
+  {q: 'Για ποια ερώτηση χρειαζόμαστε οπωσδήποτε τροχιές;', opts: ['ποιο έτος είχε το ελάχιστο επίπεδο', 'ποιο ήταν το μέσο επίπεδο του 1900', 'πόσο αβέβαιο είναι το επίπεδο του 1900'], ans: 0, why: 'Οι άλλες δύο αφορούν ένα μόνο έτος, και τις απαντά η εξομάλυνση.'},
+  {q: 'Τι κάνουμε στο βήμα των διακυμάνσεων;', opts: ['τις τραβάμε με δεδομένη την τροχιά', 'τις μεγιστοποιούμε', 'τις κρατάμε σταθερές'], ans: 0, why: 'Δεδομένης της τροχιάς, σφάλματα και μεταβολές είναι γνωστοί αριθμοί.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz184.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Σωστό.</span> ` : `<span class="ix-no">✗ Όχι ακριβώς.</span> `) + item.why;
+      score.innerHTML = `<b>Σωστές: ${[...done.values()].filter(x => x).length} από ${quiz184.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check184 = (exact) => {
+  const inp = html`<input type="text" placeholder="η απάντησή σας" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Έλεγχος</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Γράψτε έναν αριθμό ή ένα κλάσμα."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Σωστό.</span>` : `<span class="ix-no">✗ Όχι ακόμα.</span> Ξαναδείτε τη λύση σας ή ανοίξτε την παρακάτω.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+Για τις ερωτήσεις 2 και 3: στο τοπικό επίπεδο έχουμε $\hat\mu_{t|t} = 100$, $P_{t|t} = 30$, $\sigma_\eta^2 = 10$, και μόλις τραβήξαμε $\mu_{t+1} = 108$.
+
+**2.** Ποια είναι η μέση τιμή της κατανομής από όπου τραβάμε το $\mu_t$;
+
+```{ojs}
+//| echo: false
+check184(106)
+```
+
+**3.** Ποια είναι η διακύμανσή της;
+
+```{ojs}
+//| echo: false
+check184(7.5)
+```
+
+**4.** Για $n = 100$ παρατηρήσεις και εκ των προτέρων αντίστροφη γάμμα με πρώτη παράμετρο 2, ποια είναι η πρώτη παράμετρος της πλήρους δεσμευμένης του $\sigma_\varepsilon^2$;
+
+```{ojs}
+//| echo: false
+check184(52)
+```
+
+::: {.callout-tip collapse="true"}
+## Απαντήσεις
+
+2. $J_t = 30/40 = 0{,}75$ και $100 + 0{,}75 \cdot 8 = 106$.
+3. $(1 - 0{,}75) \cdot 30 = 7{,}5$.
+4. $2 + 100/2 = 52$.
+:::
+
+---
+
+Εδώ ολοκληρώνεται η σειρά για τις χρονοσειρές και τα μοντέλα χώρου-κατάστασης. **Από την αρχή:** [Τι είναι μια χρονοσειρά: στασιμότητα και αυτοσυσχέτιση](../time-series-stationarity-autocorrelation/index.qmd).

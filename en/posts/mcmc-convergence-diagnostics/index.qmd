@@ -1,0 +1,277 @@
+---
+title: "MCMC convergence diagnostics: trace plots, R-hat, effective sample size"
+description: "When can we trust an MCMC chain? Traces, several starting points, R-hat, effective sample size and Monte Carlo error, computed from scratch in R, and what they cannot see."
+date: 2027-11-08
+image: thumbnail.png
+categories: [Time series, Stochastic processes, R, Interactive]
+keywords: [MCMC, convergence diagnostics, R-hat, trace plot, effective sample size, Monte Carlo error, burn-in]
+---
+
+```{r}
+#| label: setup
+#| include: false
+set.seed(2026)
+invisible(Sys.setlocale("LC_CTYPE", "C.UTF-8"))
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ".", big.mark = ",")
+fmm <- function(x, d = 2) fmt(x, d)
+```
+An MCMC program never prints the message "I did not converge". It runs, finishes and gives numbers with three decimals, even when the chain has not moved from its corner. In the article on [Metropolis–Hastings](../metropolis-hastings/index.qmd) we saw a chain trapped at one peak with a flat, reassuring trace. How do we protect ourselves?
+
+The basic idea is simple: we send **several walkers from different points**. If they all describe the same landscape, we have a reason to believe them. If they disagree, at least one of them has not seen everything.
+
+## The trace
+
+The **trace plot** shows the value of the parameter at each iteration. We look at three things:
+
+- The chains **mix** with each other, like one fuzzy caterpillar.
+- There is no **trend**: the first half looks like the second.
+- There are no long **flat pieces** from consecutive rejections.
+
+## The R̂ statistic
+
+The eye gets tired with 50 parameters. **$\hat R$** (R-hat) compares two variances, like the [analysis of variance](../one-way-anova/index.qmd). We have $m$ chains with $n$ values each:
+
+- $W$: the average of the variances **within** the chains,
+- $B/n$: the variance of their means, that is, how much they differ **between** each other.
+
+$$\hat V = \frac{n - 1}{n}\,W + \frac{B}{n}$$
+
+$$\hat R = \sqrt{\hat V / W}.$$
+
+If the chains started far apart and have not yet mixed, $B$ is large and $\hat R > 1$. As they mix, $\hat R \to 1$. We also cut each chain in the middle and count the halves as separate chains (split $\hat R$). In this way we also catch a chain that is slowly rising.
+
+In the past $\hat R < 1.1$ was considered enough. The [newer recommendation](https://arxiv.org/abs/1903.08008) is stricter: at least four chains, $\hat R < 1.01$ and a total $ESS$ above 400. The same authors suggest computing it on the ranks of the values, so that it withstands heavy tails. Here we keep the simple form.
+
+::: {.ix-panel}
+::: {.ix-title}
+Four chains, one decision
+:::
+
+```{ojs}
+//| echo: false
+viewof tg183 = Inputs.radio(new Map([["Normal", 0], ["Two peaks", 1]]), {value: 0, label: "Target (mean 0)"})
+viewof sd183 = Inputs.range([0.05, 20], {value: 0.1, step: 0.05, transform: Math.log, label: "Step"})
+viewof nn183 = Inputs.range([100, 10000], {value: 1000, step: 100, transform: Math.log, label: "Iterations n"})
+viewof st183 = Inputs.radio(new Map([["Spread out", 0], ["All on the right", 1]]), {value: 0, label: "Starting points"})
+viewof ag183 = Inputs.button("New chains")
+```
+
+```{ojs}
+//| echo: false
+{
+  const dec = ".", n = nn183, c = tg183, f = (v, d = 2) => v.toFixed(d).replace("-", "−").replace(".", dec); let s = 31 + 7919 * ag183;
+  const U = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const Z = () => Math.sqrt(-2 * Math.log(1 - U())) * Math.cos(2 * Math.PI * U());
+  const W = 460, svg = H => d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).style("width", "100%").style("max-width", "580px"), tx = g => (u, v, t, q = "middle") => g.append("text").attr("x", u).attr("y", v).attr("text-anchor", q).style("font", "14px sans-serif").attr("fill", "#666").text(String(t).replace("-", "−").replace(".", dec));
+  d3.range(20).forEach(() => U());
+  const lp = c ? t => Math.log(Math.exp(-((t + 5) ** 2) / 2) + Math.exp(-((t - 5) ** 2) / 2) + 1e-300) : t => -t * t / 2, S0 = st183 ? [4, 4.5, 5, 5.5] : [-6, -2, 2, 6];
+  const C = S0.map(x0 => { let x = x0, l = lp(x); return d3.range(n).map(() => { const y = x + sd183 * Z(), q = lp(y); if (Math.log(1 - U()) < q - l) { x = y; l = q; } return x; }); });
+  // πετάμε το πρώτο μισό και κόβουμε κάθε αλυσίδα στα δύο
+  const h = Math.floor(n / 2), q = Math.floor((n - h) / 2), D = C.flatMap(v => [v.slice(h, h + q), v.slice(h + q, h + 2 * q)]), wv = d3.mean(D, v => d3.variance(v)), vp = (q - 1) / q * wv + d3.variance(D, v => d3.mean(v)), rh = wv > 0 ? Math.sqrt(vp / wv) : Infinity;
+  const M = D.map(v => { const m = d3.mean(v); return v.map(u => u - m); }); let sum = 0; for (let k = 1; k < q; k++) { let g = 0; for (const v of M) { let e = 0; for (let i = k; i < q; i++) e += v[i] * v[i - k]; g += e / q; } const r = 1 - (wv - g / M.length) / vp; if (r < 0.05) break; sum += r; }
+  const ess = 8 * q / (1 + 2 * sum), all = C.flatMap(v => v.slice(h)), mean = d3.mean(all), ok = rh < 1.01 && ess >= 400;
+  const H = 230, g = svg(H), T = tx(g), X = d3.scaleLinear([0, n - 1], [40, W - 14]), Y = d3.scaleLinear([-8, 8], [H - 40, 8]).clamp(true), k = Math.max(1, Math.floor(n / 700)); g.append("rect").attr("x", 40).attr("y", 8).attr("width", X(h) - 40).attr("height", H - 48).attr("fill", "#888").attr("opacity", 0.13); g.append("rect").attr("x", 40).attr("y", 8).attr("width", W - 54).attr("height", H - 48).attr("fill", "none").attr("stroke", "#c9d1da"); C.forEach((v, j) => g.append("path").attr("d", d3.line((_, i) => X(i * k), u => Y(u))(v.filter((_, i) => i % k === 0))).attr("fill", "none").attr("stroke", ["#4e79a7", "#f28e2b", "#59a14f", "#b07aa1"][j]).attr("stroke-width", 1.2).attr("opacity", 0.85)); [-6, -3, 0, 3, 6].forEach(t => T(34, Y(t) + 5, f(t, 0), "end")); T(40, H - 22, 0); T(W - 14, H - 22, n, "end"); T((W + 26) / 2, H - 6, "iteration");
+  const tab = html`<table class="ix-tbl"></table>`; tab.innerHTML = `<tr><td>Split R̂</td><td><b>${rh > 100 ? "> 100" : f(rh, rh < 2 ? 3 : 1)}</b></td></tr><tr><td>Total ESS</td><td><b>${f(ess, 0)}</b></td></tr><tr><td>Average</td><td>${f(mean)}</td></tr><tr><td>Monte Carlo error</td><td>${f(Math.sqrt(vp / ess), 3)}</td></tr><tr><td>R̂ < 1.01 and ESS ≥ 400</td><td>${ok ? "yes" : "no"}</td></tr>`;
+  return html`<div><div class="ix-note">The traces of four chains. The grey part is the burn-in we throw away</div>${g.node()}${tab}</div>`;
+}
+```
+:::
+
+With step 0.1 the four lines have no time to mix. First increase the iterations and then, separately, the step to 2.5: the second helps much more.
+
+Now choose "Two peaks" with step 1. With spread-out starting points $\hat R$ soars and warns us. With starting points **all on the right** and 10,000 iterations, the chains agree with each other and the checks pass, yet the average comes out near 5 instead of 0. All the walkers looked at the same side of the mountain.
+
+## From scratch in R
+
+```{r}
+#| label: chains
+set.seed(1)
+metropolis <- function(n, start, step, log_p) {
+  z <- numeric(n); cur <- start
+  for (i in 1:n) {
+    new <- cur + rnorm(1, 0, step)
+    if (log(runif(1)) < log_p(new) - log_p(cur)) cur <- new
+    z[i] <- cur
+  }
+  z
+}
+# drop the first half, cut the rest in two
+split_chains <- function(ch) {
+  ch <- ch[-(1:(nrow(ch) / 2)), ]
+  matrix(ch, nrow = nrow(ch) / 2)
+}
+rhat <- function(ch) {
+  s <- split_chains(ch); n <- nrow(s)
+  W <- mean(apply(s, 2, var))
+  B_n <- var(colMeans(s))
+  sqrt(((n - 1) / n * W + B_n) / W)
+}
+normal <- function(t) -t^2 / 2
+start <- c(-6, -2, 2, 6)
+steps <- c(0.05, 0.3, 2.4)
+runs <- lapply(steps, function(h)
+  sapply(start, function(s)
+    metropolis(4000, s, h, normal)))
+names(runs) <- steps
+round(sapply(runs, rhat), 3)
+```
+```{r}
+#| label: trace-plots
+#| fig-width: 7
+#| fig-height: 4.5
+par(mfrow = c(2, 1), mar = c(2, 4, 2, 1))
+cols <- c("#4e79a7", "#f28e2b", "#59a14f", "#b07aa1")
+for (h in c("0.05", "2.4"))
+  matplot(runs[[h]], type = "l", lty = 1, col = cols,
+          ylab = "", main = paste("step", h))
+```
+
+With step 0.05 the chains wander slowly and $\hat R$ is far above 1. With 2.4 the lines have become one dense band.
+
+## How many decimals should I believe?
+
+Convergence is not enough. We also need enough information. The [effective sample size](../markov-chains-for-mcmc/index.qmd) says how many independent values our sample is worth, and it gives the **Monte Carlo standard error**:
+
+$$MCSE = \frac{\text{standard deviation}}{\sqrt{ESS}}.$$
+
+```{r}
+#| label: ess-mcse
+ess <- function(ch) {
+  s <- split_chains(ch); n <- nrow(s)
+  W <- mean(apply(s, 2, var))
+  V <- (n - 1) / n * W + var(colMeans(s))
+  g <- rowMeans(apply(s, 2, function(u)
+    acf(u, n - 1, "covariance", plot = FALSE)$acf))
+  r <- (1 - (W - g) / V)[-1]
+  k <- match(TRUE, r < 0.05, nomatch = n) - 1
+  c(ESS = length(s) / (1 + 2 * sum(r[seq_len(k)])),
+    sd = sqrt(V))
+}
+tab <- sapply(runs, function(ch) {
+  e <- ess(ch)
+  # Monte Carlo error of the average
+  c(e["ESS"], MCSE = unname(e["sd"] / sqrt(e["ESS"])))
+})
+round(tab, 3)
+```
+
+Mind the difference: the posterior standard deviation measures our uncertainty about the parameter and does not shrink with more iterations. The $MCSE$ measures the error of the **computer**, and it does shrink. An $MCSE$ at 5% of the standard deviation, that is $ESS = 400$, is usually enough for the mean. The ends of a 95% interval need more, because there are few values in the tails.
+
+## What no statistic can see
+
+```{r}
+#| label: two-peaks
+peaks <- function(t) log(dnorm(t, -5) + dnorm(t, 5))
+four <- function(start)
+  sapply(start, function(s) metropolis(4000, s, 1, peaks))
+# spread-out starting points
+rhat(four(c(-6, -4, 4, 6)))
+# all at the same peak
+rhat(four(c(3, 4, 5, 6)))
+```
+
+In the second case $\hat R$ is almost 1 and the conclusion wrong. Diagnostics can prove that something **is going wrong**, never that all is well. This is why:
+
+- we start from points more spread out than we expect the target to be,
+- we check **every** parameter we will report, not just one,
+- we test the code on simulated data, where we know the answer,
+- if a statistic fails, we change the algorithm or the parametrisation before simply increasing the iterations.
+
+## Summary
+
+- We run at least four chains from spread-out starting points and look at the traces.
+- $\hat R$ compares the variance between the chains with that within them. We want it below 1.01.
+- The $ESS$ gives the Monte Carlo error, and so the decimals we are entitled to.
+- The statistics detect problems, they do not certify convergence.
+
+## Review questions
+
+**1. Quick quiz.**
+
+::: {.ix-panel}
+```{ojs}
+//| echo: false
+quiz183 = [
+  {q: 'Four chains, each stable at a different height. R̂ is:', opts: ['much larger than 1', 'about 1', 'close to 0'], ans: 0, why: 'The variance between the chains is much larger than that within them.'},
+  {q: 'We found R̂ = 1.00 with all starting points at the same place. What do we know?', opts: ['that no problem appeared, not that there is none', 'that the chain has certainly converged', 'that the target has one peak'], ans: 0, why: 'Perhaps no chain saw a distant region.'},
+  {q: 'We quadruple the iterations. What happens to the Monte Carlo error?', opts: ['about half', 'about a quarter', 'it stays the same'], ans: 0, why: 'It decreases like 1/√ESS.'},
+  {q: 'And what happens to the posterior standard deviation?', opts: ['essentially it does not change', 'it becomes half', 'it becomes zero'], ans: 0, why: 'It depends on the data, not on how long the computer runs.'}
+]
+{
+  const root = html`<div></div>`, score = html`<div class="ix-note"></div>`, done = new Map();
+  quiz183.forEach((item, k) => {
+    const fb = html`<div class="ix-note"></div>`;
+    // οι επιλογές εμφανίζονται με κυκλική μετατόπιση
+    const order = item.opts.map((_, i) => (i + k) % item.opts.length);
+    const btns = order.map(j => html`<button>${item.opts[j]}</button>`);
+    btns.forEach((b, i) => b.onclick = () => {
+      const good = order[i] === item.ans; done.set(k, good);
+      btns.forEach(x => x.className = "");
+      b.className = good ? "ix-picked-ok" : "ix-picked-no";
+      fb.innerHTML = (good ? `<span class="ix-ok">✓ Correct.</span> ` : `<span class="ix-no">✗ Not quite.</span> `) + item.why;
+      score.innerHTML = `<b>Score: ${[...done.values()].filter(x => x).length} out of ${quiz183.length}</b>`;
+    });
+    root.append(html`<div style="margin:12px 0"><div>${k + 1}. ${item.q}</div><div style="margin:4px 0 0 6px">${btns}</div>${fb}</div>`);
+  });
+  root.append(score);
+  return root;
+}
+```
+:::
+
+```{ojs}
+//| echo: false
+check183 = (exact) => {
+  const inp = html`<input type="text" placeholder="your answer" style="width:9em;padding:3px 6px;border:1px solid #9ecae1;border-radius:5px">`;
+  const btn = html`<button>Check</button>`, fb = html`<span class="ix-note" style="margin-left:8px"></span>`;
+  const parse = s => {
+    s = s.trim().replace(/\s/g, "").replace(/−/g, "-").replace(",", ".");
+    if (!s) return NaN;
+    if (s.endsWith("%")) return parseFloat(s) / 100;
+    if (s.includes("/")) { const [a, b] = s.split("/").map(Number); return a / b; }
+    return Number(s);
+  };
+  const run = () => {
+    const v = parse(inp.value);
+    if (!Number.isFinite(v)) { fb.innerHTML = "Enter a number or a fraction."; return; }
+    const good = Math.abs(v - exact) <= Math.max(0.002, 0.005 * Math.abs(exact));
+    fb.innerHTML = good ? `<span class="ix-ok">✓ Correct.</span>` : `<span class="ix-no">✗ Not yet.</span> Review your work or open the solutions below.`;
+  };
+  btn.onclick = run;
+  inp.onkeydown = e => { if (e.key === "Enter") run(); };
+  return html`<div class="ix-panel" style="padding:8px 12px">${inp} ${btn}${fb}</div>`;
+}
+```
+
+**2.** In four long chains we found $W = 4$ and $\hat V = 9$. What is $\hat R$?
+
+```{ojs}
+//| echo: false
+check183(1.5)
+```
+
+**3.** The posterior has standard deviation 12 and the $ESS$ is 900. What is the Monte Carlo error of the mean?
+
+```{ojs}
+//| echo: false
+check183(0.4)
+```
+
+**4.** The standard deviation is 2 and we want a Monte Carlo error of 0.05. What $ESS$ do we need?
+
+```{ojs}
+//| echo: false
+check183(1600)
+```
+
+::: {.callout-tip collapse="true"}
+## Answers
+
+2. $\sqrt{9/4} = 1.5$. The chains are far from convergence.
+3. $12 / \sqrt{900} = 0.4$.
+4. $ESS = (2 / 0.05)^2 = 1600$.
+:::
+
+---
+
+**Next article:** *MCMC for state-space models: forward filtering, backward sampling.*
