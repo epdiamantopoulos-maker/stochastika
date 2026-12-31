@@ -430,7 +430,8 @@
      "metropolis-hastings",
      "gibbs-sampler",
      "mcmc-convergence-diagnostics",
-     "ffbs-state-space-mcmc"
+     "ffbs-state-space-mcmc",
+     "bayes-mcmc-exercises"
     ]
    }
   ]

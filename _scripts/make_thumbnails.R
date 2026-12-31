@@ -1509,6 +1509,11 @@ thumbs[["ffbs-state-space-mcmc"]] <- function() {
   M <- replicate(22, { u <- numeric(n); u[n] <- rnorm(1, m[n], sqrt(P[n])); for (t in (n - 1):1) { J <- P[t] / (P[t] + h); u[t] <- rnorm(1, m[t] + J * (u[t + 1] - m[t]), sqrt((1 - J) * P[t])) }; u })
   blank(c(1, n), range(x)); points(1:n, x, pch = 19, cex = 1.8, col = col["grey"]); for (i in 1:22) lines(1:n, M[, i], lwd = 3, col = a(col["orange"], 0.45)); lines(1:n, rowMeans(M), lwd = 11, col = col["blue"])
 }
+thumbs[["bayes-mcmc-exercises"]] <- function() {
+  set.seed(9); u <- seq(-4, 4, 0.02); d <- function(t) dnorm(t, -0.2, 0.95) * 2.4; blank(c(-4, 4), c(-1.15, 1.15)); x <- numeric(1500); for (i in 2:1500) { y <- x[i - 1] + rnorm(1, 0, 1.6); x[i] <- if (runif(1) < d(y) / d(x[i - 1])) y else x[i - 1] }
+  h <- hist(x, breaks = seq(-5, 5, 0.4), plot = FALSE); rect(h$breaks[-26], 0, h$breaks[-1] - 0.05, h$density * 2.4, border = NA, col = a(col["blue"], 0.7)); lines(u, d(u), lwd = 11, col = col["orange"])
+  k <- seq_len(70); lines(-4 + 8 * (k - 1) / 69, -0.6 + 0.17 * x[k + 200], lwd = 5, col = col["green"]); segments(-4, 0, 4, 0, lwd = 6, col = ink)
+}
 
 slugs <- basename(list.dirs("el/posts", recursive = FALSE))
 missing <- setdiff(slugs, names(thumbs))
