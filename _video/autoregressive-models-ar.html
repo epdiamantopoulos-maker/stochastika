@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σήμερα έγινε κάτι απρόβλεπτο.</div>
+  <div class="big" id="q1" style="top:490px">Για πόσες μέρες θα το <span class="hl">θυμάται</span> η σειρά;</div>
+  <div class="mid" id="q2" style="top:850px">Το αποφασίζει ένας αριθμός.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τι μένει από το σημερινό σοκ</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Αυτοπαλίνδρομο μοντέλο <span style="text-transform:none">AR(1)</span></div>
+  <div class="mid" style="top:290px">σήμερα = σταθερά + <b class="hl">φ</b> · χθες + νέο σοκ</div>
+  <div class="mid" id="s3b" style="top:500px">Αν το φ είναι ανάμεσα στο −1 και το 1, κάθε σοκ σβήνει και η σειρά είναι <b class="blue">στάσιμη</b>.</div>
+  <div class="mid" id="s3c" style="top:830px">Αν είναι ακριβώς 1, δεν ξεχνά τίποτα: <b class="red">τυχαίος περίπατος</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Αυτοπαλίνδρομα μοντέλα AR(p):");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const F = [0.3, 0.8, 1], C = ["#4e79a7", "#f28e2b", "#c62828"], K = ["3%", "51%", "100%"], X = i => 130 + i * 52, Y = v => 640 - v * 560;
+function draw(t) {
+  op("q1", t, 1.5); op("q2", t, 3.6); const u = Math.max(0, Math.min(2, (t - 6) / 4.2)), k = Math.floor(u), f = k < 2 ? ease((u - k - 0.82) / 0.18) : 0, g = ease((t - 5.8) / 1), j = f > 0.5 ? k + 1 : k; let h = ln(120, 640, 920, 640); [0, 0.5, 1].forEach(v => h += tx(114, Y(v) + 12, v * 100 + "%", "end", 32)); [0, 5, 10, 15].forEach(v => h += tx(X(v) + 20, 682, v));
+  for (let i = 0; i < 15; i++) { const a = F[k] ** i, b = F[Math.min(2, k + 1)] ** i, v = (a + (b - a) * f) * g; h += `<rect x="${X(i)}" y="${Y(v)}" width="40" height="${v * 560}" fill="${i === 3 ? "#1f2d3d" : C[j]}"/>`; }
+  $("g").innerHTML = h + tx(520, 730, "μέρες μετά", "middle", 38, "#4a5a6b") + tx(910, 60, `φ = ${num(F[j], j < 2 ? 1 : 0)}`, "end", 64, C[j], 800, j === 2 ? 0 : 1); $("m1").innerHTML = `Με <b>φ = ${num(F[j], j < 2 ? 1 : 0)}</b>, μετά από 3 μέρες`; $("m2").innerHTML = `μένει το <b style="color:${C[j]}">${K[j]}</b> του σοκ.`; op("m1", t, 6.8); op("m2", t, 6.8); op("s3b", t, 21.3); op("s3c", t, 23.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

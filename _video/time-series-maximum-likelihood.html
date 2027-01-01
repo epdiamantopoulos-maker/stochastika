@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Πόσο θυμάται μια λίμνη την περσινή της στάθμη; Το μετρά ένας αριθμός, το φ.</div>
+  <div class="big" id="q1" style="top:580px">Ποιο φ κάνει τα δεδομένα σου <span class="hl">πιο πιθανά</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πόσο πιθανά γίνονται τα δεδομένα</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Μέγιστη πιθανοφάνεια</div>
+  <div class="mid" style="top:290px">Η <b class="hl">κορυφή</b> δίνει την εκτίμηση.</div>
+  <div class="mid" id="s3b" style="top:490px">Το <b class="blue">πλάτος</b> δίνει την αβεβαιότητα: μυτερή κορυφή, καλή εκτίμηση.</div>
+  <div class="mid" id="s3c" style="top:770px">Και όλα αυτά χωρίς ανεξάρτητα δεδομένα: ένας παράγοντας για κάθε βήμα, <b>δεδομένου του παρελθόντος</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μέγιστη πιθανοφάνεια σε χρονοσειρές:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// σχετική πιθανοφάνεια του φ, λίμνη Huron: 1875–1894 και 1875–1972
+const A = [0.0412,0.0468,0.053,0.06,0.0678,0.0765,0.0861,0.0968,0.1087,0.1217,0.1361,0.1519,0.1691,0.1878,0.2081,0.2301,0.2537,0.2791,0.3062,0.3349,0.3653,0.3973,0.4308,0.4656,0.5016,0.5386,0.5763,0.6146,0.653,0.6913,0.729,0.7659,0.8015,0.8354,0.8671,0.8964,0.9227,0.9457,0.965,0.9803,0.9914,0.998,1,0.9973,0.9898,0.9776,0.9609,0.9397,0.9143,0.885,0.8522,0.8162,0.7774,0.7364,0.6935,0.6492,0.6039,0.5582,0.5124,0.4669,0.422,0.3781,0.3354,0.2941,0.2542,0.2159,0.179,0.1431,0.1075,0.0696], B = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1e-04,2e-04,4e-04,7e-04,0.0012,0.0022,0.0039,0.0067,0.0112,0.0184,0.0295,0.0459,0.0697,0.1029,0.1476,0.2057,0.2782,0.3649,0.464,0.5717,0.6819,0.7872,0.8792,0.9495,0.9912,1,0.9746,0.9173,0.8336,0.7312,0.6188,0.5051,0.3974,0.3011,0.2194,0.1535,0.1027,0.0654,0.0391,0.0214,0.0098], X = p => 130 + (p - 0.3) * 1120, Y = v => 640 - v * 540, pt = V => V.map((v, i) => [X(0.3 + i * 0.01), Y(v)]);
+function draw(t) {
+  op("q1", t, 2.7); let h = ln(120, 640, 920, 640); [0.4, 0.6, 0.8, 1].forEach(v => h += tx(X(v), 684, num(v, 1))); const n = Math.round(70 * ease((t - 6) / 2.6)), m = Math.round(70 * ease((t - 11.6) / 2.6));
+  h += path(pt(A).slice(0, n), "#4e79a7", 10) + path(pt(B).slice(0, m), "#f28e2b", 10); const a = fadeIn(t, 8.6), b = fadeIn(t, 14.2); h += `<g opacity="${a}">${ln(X(0.72), Y(1), X(0.72), 640, "#4e79a7", 5, 'stroke-dasharray="14 10"')}<circle cx="${X(0.72)}" cy="${Y(1)}" r="17" fill="#4e79a7"/>${tx(X(0.72) - 26, 76, "20 χρόνια", "end", 46, "#4e79a7", 800)}</g><g opacity="${b}">${ln(X(0.84), Y(1), X(0.84), 640, "#f28e2b", 5, 'stroke-dasharray="14 10"')}<circle cx="${X(0.84)}" cy="${Y(1)}" r="17" fill="#f28e2b"/>${tx(918, 50, "98 χρόνια", "end", 46, "#f28e2b", 800)}</g>`;
+  $("g").innerHTML = h + tx(520, 730, "φ", "middle", 42, "#4a5a6b", 700); $("m1").innerHTML = t < 11.6 ? "Με 20 χρόνια: κορυφή στο <b class='blue'>0,72</b>, αλλά πλατιά. Ταιριάζει και το 0,5." : "Με 98 χρόνια: κορυφή στο <b class='hl'>0,84</b>, και πολύ πιο στενή."; $("m1").style.opacity = t < 11.6 ? fadeIn(t, 8.8) : fadeIn(t, 14.4); op("s3b", t, 20.8); op("s3c", t, 22.5);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
