@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Έχεις 98 χρόνια δεδομένων για μια λίμνη.</div>
+  <div class="big" id="q1" style="top:490px">Πόσο μακριά μπορείς να <span class="hl">προβλέψεις</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Η στάθμη της λίμνης <span style="text-transform:none">Huron</span></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Δύο είδη μέλλοντος</div>
+  <div class="mid" style="top:290px"><b class="hl">Στάσιμη σειρά:</b> η πρόβλεψη γυρίζει στον μέσο όρο και η αβεβαιότητα σταματά να μεγαλώνει.</div>
+  <div class="mid" id="s3b" style="top:640px"><b class="red">Τυχαίος περίπατος:</b> η αβεβαιότητα μεγαλώνει χωρίς όριο.</div>
+  <div class="mid" id="s3c" style="top:910px">Μια πρόβλεψη χωρίς διάστημα είναι μισή πρόβλεψη.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Προβλέψεις και διαστήματα πρόβλεψης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// AR(1) στη LakeHuron της R, σε μέτρα· για τον τυχαίο περίπατο η τυπική απόκλιση των ετήσιων μεταβολών
+const L = [176.9,177.35,177.08,177.03,176.72,176.9,176.91,177.03,177.21,177.19,177.22,177.3,177.14,176.95,176.79,176.76,176.52,176.53,176.65,176.68,176.31,176.25,176.51,176.51,176.59,176.42,176.58,176.48,176.48,176.72,176.73,176.7,176.75,176.79,176.59,176.38,176.23,176.38,176.65,176.45,176.2,176.59,176.82,176.83,176.63,176.55,176.38,176.44,176.19,176.11,175.79,175.79,176.12,176.37,176.96,176.63,175.99,175.84,175.85,175.64,175.82,175.82,175.84,176.11,176.23,176.03,175.94,176.3,176.67,176.49,176.56,176.55,176.6,176.51,176.16,176.21,176.71,177.04,176.91,176.77,176.67,176.41,176.23,175.93,175.91,176.51,176.25,176.15,175.84,175.55,175.81,176.08,176.29,176.33,176.7,176.57,176.75,176.77].slice(-50), M = [176.1, ...[176.73,176.695,176.666,176.641,176.62,176.603,176.589,176.577,176.567,176.558,176.551,176.545,176.54,176.536,176.532,176.529,176.527,176.525,176.523,176.522,176.521,176.52,176.519,176.518,176.517]], S = [0, ...[0.218,0.284,0.322,0.347,0.363,0.374,0.381,0.386,0.39,0.392,0.394,0.395,0.396,0.397,0.397,0.397,0.398,0.398,0.398,0.398,0.398,0.398,0.398,0.398,0.398]]; M[0] = L[49]; const dl = L.slice(1).map((v, i) => v - L[i]), q = Math.sqrt(dl.reduce((s, v) => s + v * v, 0) / 49), X = i => 130 + i * 10.6, Y = v => 340 - (v - 176.5) * 112;
+const fan = (m, s, n, c, o) => { const a = [], b = []; for (let i = 0; i <= n; i++) { a.push([X(49 + i), Y(m(i) + 1.96 * s(i))]); b.unshift([X(49 + i), Y(m(i) - 1.96 * s(i))]); } return n < 1 ? "" : `<path d="M${[...a, ...b].map(p => p.join(",")).join(" L")} Z" fill="${c}" opacity="${o}"/>` + path(a, c, 5) + path(b, c, 5); };
+function draw(t) {
+  op("q1", t, 2); let h = ln(120, 640, 920, 640); [175, 176, 177, 178].forEach(v => h += tx(108, Y(v) + 12, v, "end", 32) + ln(120, Y(v), 920, Y(v), "#e6eaee", 3)); h += tx(X(0), 684, 1923, "start") + tx(X(49), 684, 1972) + tx(X(74), 684, 1997, "end");
+  const n = Math.round(25 * ease((t - 8) / 2.6)), k = Math.round(25 * ease((t - 12.6) / 2.6)); h += fan(i => L[49], i => q * Math.sqrt(i), k, "#c62828", 0.13) + fan(i => M[i], i => S[i], n, "#f28e2b", 0.28) + path(M.slice(0, n + 1).map((v, i) => [X(49 + i), Y(v)]), "#f28e2b", 9) + path(L.slice(0, Math.round(50 * ease((t - 5.7) / 1.8))).map((v, i) => [X(i), Y(v)]), "#4e79a7", 7);
+  $("g").innerHTML = h + tx(140, 40, "μέτρα", "start", 36, "#4a5a6b"); $("m1").innerHTML = t < 12.6 ? "Μοντέλο AR(1): το διάστημα 95% ανοίγει και μετά <b class='hl'>σταθεροποιείται</b>." : "Αν ήταν τυχαίος περίπατος, θα άνοιγε <b class='red'>για πάντα</b>."; $("m1").style.opacity = t < 12.6 ? fadeIn(t, 10) : fadeIn(t, 14.8); op("s3b", t, 21.6); op("s3c", t, 23.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

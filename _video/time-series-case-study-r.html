@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">90 λεπτά δεδομένων: πόσοι χρήστες είναι συνδεδεμένοι σε έναν διακομιστή.</div>
+  <div class="big" id="q1" style="top:590px">Τι θα γίνει στα <span class="hl">επόμενα 10</span>;</div>
+  <div class="small" id="q2" style="top:840px">Κρύβουμε τα τελευταία λεπτά, για να ελέγξουμε την πρόβλεψη.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Η συνταγή</div>
+  <div class="mid" style="top:290px"><b class="hl">1.</b> Κράτα δεδομένα στην άκρη.</div>
+  <div class="mid" id="s3b" style="top:470px"><b class="hl">2.</b> Διαφορές, υποψήφια μοντέλα, έλεγχος υπολοίπων.</div>
+  <div class="mid" id="s3c" style="top:740px"><b class="hl">3.</b> Πρόβλεψη με διάστημα.</div>
+  <div class="mid" id="s3d" style="top:860px"><b class="hl">4.</b> Σύγκρινε με το απλοϊκό «ό,τι και τώρα». Αν δεν το νικάς, το μοντέλο δεν αξίζει.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πλήρης ανάλυση χρονοσειράς σε R:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// WWWusage της R, ARIMA(3,1,0) στα πρώτα 90 λεπτά
+const W = [88,84,85,85,84,85,83,85,88,89,91,99,104,112,126,138,146,151,150,148,147,149,143,132,131,139,147,150,148,145,140,134,131,131,129,126,126,132,137,140,142,150,159,167,170,171,172,172,174,175,172,172,174,174,169,165,156,142,131,121,112,104,102,99,99,95,88,84,84,87,89,88,85,86,89,91,91,94,101,110,121,135,145,149,156,165,171,175,177,182,193,204,208,210,215,222,228,226,222,220], M = [W[89], ...[187.6,191.5,194.2,196.4,198.6,200.5,202,203.2,204.2,205.1]], S = [0, ...[3.1,7.2,11.2,14.9,18.5,22.1,25.7,29.3,32.7,36]], X = m => 130 + (m - 40) * 13, Y = v => 640 - (v - 70) * 2.85;
+function draw(t) {
+  op("q1", t, 2.6); op("q2", t, 4); let h = ln(120, 640, 920, 640); [100, 150, 200, 250].forEach(v => h += tx(108, Y(v) + 12, v, "end", 32)); [40, 60, 80, 100].forEach(v => h += tx(X(v), 684, v)); const n = Math.round(50 * ease((t - 5.7) / 2)), k = Math.round(10 * ease((t - 9) / 1.8)), r = Math.round(10 * ease((t - 12.6) / 2));
+  h += ln(X(90), 40, X(90), 640, "#8796a8", 4, 'stroke-dasharray="14 10"'); if (k > 0) { const a = [], b = []; for (let i = 0; i <= k; i++) { a.push([X(90 + i), Y(M[i] + 1.96 * S[i])]); b.unshift([X(90 + i), Y(M[i] - 1.96 * S[i])]); } h += `<path d="M${[...a, ...b].map(p => p.join(",")).join(" L")} Z" fill="#f28e2b" opacity="0.25"/>` + path(M.slice(0, k + 1).map((v, i) => [X(90 + i), Y(v)]), "#f28e2b", 9); } h += path(W.slice(39, 40 + n).map((v, i) => [X(40 + i), Y(v)]), "#4e79a7", 8) + path(W.slice(89, 90 + r).map((v, i) => [X(90 + i), Y(v)]), "#3b8f3b", 9);
+  $("g").innerHTML = h + tx(520, 730, "λεπτά", "middle", 38, "#4a5a6b"); $("tg").textContent = t < 9 ? "Χρήστες ανά λεπτό" : t < 12.6 ? "Η πρόβλεψη του ARIMA(3,1,0)" : "Τι έγινε στην πραγματικότητα"; $("m1").innerHTML = t < 12.6 ? "Άνοδος που επιβραδύνεται." : "Τυπικό λάθος μοντέλου: <b class='hl'>17</b>"; $("m2").innerHTML = "Αν έλεγες «ό,τι και τώρα»: <b class='red'>34</b>"; $("m1").style.opacity = t < 12.6 ? fadeIn(t, 10.4) : fadeIn(t, 14.4); op("m2", t, 15.6); op("s3b", t, 20.4); op("s3c", t, 21.8); op("s3d", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

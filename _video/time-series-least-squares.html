@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Η στάθμη μιας λίμνης, κάθε χρόνο για 98 χρόνια.</div>
+  <div class="big" id="q1" style="top:490px">Μπορεί μια σειρά να προβλέψει τον <span class="hl">εαυτό της</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ελάχιστα τετράγωνα σε χρονοσειρά</div>
+  <div class="mid" style="top:290px">Απλή παλινδρόμηση: η φετινή τιμή πάνω στην περσινή.</div>
+  <div class="big" id="s3b" style="top:560px"><span class="hl nw">φ ≈ 0,84</span></div>
+  <div class="mid" id="s3c" style="top:730px">Αν πέρυσι η στάθμη ήταν 1 μέτρο πάνω από τον μέσο όρο, φέτος περιμένεις περίπου 84 εκατοστά.</div>
+  <div class="small" id="s3d" style="top:1080px">Δεδομένα: λίμνη Huron, 1875–1972.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ελάχιστα τετράγωνα σε χρονοσειρές:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// LakeHuron της R, σε μέτρα
+const L = [176.9,177.35,177.08,177.03,176.72,176.9,176.91,177.03,177.21,177.19,177.22,177.3,177.14,176.95,176.79,176.76,176.52,176.53,176.65,176.68,176.31,176.25,176.51,176.51,176.59,176.42,176.58,176.48,176.48,176.72,176.73,176.7,176.75,176.79,176.59,176.38,176.23,176.38,176.65,176.45,176.2,176.59,176.82,176.83,176.63,176.55,176.38,176.44,176.19,176.11,175.79,175.79,176.12,176.37,176.96,176.63,175.99,175.84,175.85,175.64,175.82,175.82,175.84,176.11,176.23,176.03,175.94,176.3,176.67,176.49,176.56,176.55,176.6,176.51,176.16,176.21,176.71,177.04,176.91,176.77,176.67,176.41,176.23,175.93,175.91,176.51,176.25,176.15,175.84,175.55,175.81,176.08,176.29,176.33,176.7,176.57,176.75,176.77], P = L.slice(1).map((v, i) => [L[i], v]), ma = P.reduce((s, p) => s + p[0], 0) / 97, mb = P.reduce((s, p) => s + p[1], 0) / 97, SS = b => P.reduce((s, p) => s + (p[1] - mb - b * (p[0] - ma)) ** 2, 0), X = v => 130 + (v - 175.5) * 410, Y = v => 640 - (v - 175.5) * 318, XT = i => 130 + i * 8.1;
+function draw(t) {
+  op("q1", t, 2); let h = ln(120, 640, 920, 640) + ln(120, 30, 120, 640); [176, 177].forEach(v => h += tx(108, Y(v) + 12, v, "end", 32)); const f = ease((t - 8.6) / 1.8);
+  if (f < 0.02) { h += path(L.slice(0, Math.round(98 * ease((t - 5.7) / 2))).map((v, i) => [XT(i), Y(v)]), "#4e79a7", 6) + tx(130, 684, 1875, "start") + tx(915, 684, 1972, "end"); } else { [176, 177].forEach(v => h += tx(X(v), 684, v, "middle", 34, "#8796a8", 400, f)); h += tx(520, 730, "περσινή στάθμη (m)", "middle", 38, "#4a5a6b", 400, f) + tx(140, 60, "φετινή στάθμη (m)", "start", 38, "#4a5a6b", 400, f); }
+  const b = 0.05 + 0.786 * ease((t - 11.2) / 4); if (f > 0) P.forEach((p, i) => h += `<circle cx="${XT(i + 1) + (X(p[0]) - XT(i + 1)) * f}" cy="${Y(p[1])}" r="11" fill="#4e79a7" opacity="0.7"/>`); if (t > 10.8) h += `<g opacity="${fadeIn(t, 10.8)}">${P.map(p => ln(X(p[0]), Y(p[1]), X(p[0]), Y(mb + b * (p[0] - ma)), "#c62828", 3, 'opacity="0.35"')).join("") + ln(X(175.56), Y(mb + b * (175.56 - ma)), X(177.4), Y(mb + b * (177.4 - ma)), "#f28e2b", 11)}</g>`;
+  $("g").innerHTML = h; $("tg").textContent = f < 0.5 ? "Η λίμνη Huron" : "Κάθε χρονιά με την προηγούμενη"; $("m1").innerHTML = `Κλίση: <b class="hl">${num(b, 2)}</b>`; $("m2").innerHTML = `Άθροισμα τετραγώνων: <b class="red">${num(SS(b), 1)}</b>`; op("m1", t, 11); op("m2", t, 11); op("s3b", t, 20.8); op("s3c", t, 21.8); op("s3d", t, 23.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

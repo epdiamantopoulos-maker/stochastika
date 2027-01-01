@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Τρία διαγράμματα. Άνοδοι, πτώσεις, κρίσεις.</div>
+  <div class="big" id="q1" style="top:490px">Ποιο είναι <span class="hl">πραγματική μετοχή</span>;</div>
+  <div class="big red" id="q2" style="top:850px">Κανένα.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Τυχαίος περίπατος</div>
+  <div class="mid" style="top:290px">Η καλύτερη πρόβλεψη για αύριο είναι η <b class="hl">σημερινή τιμή</b>.</div>
+  <div class="mid" id="s3b" style="top:560px">Το πόσο έξω θα πέσεις μεγαλώνει με τη <b>ρίζα του χρόνου</b>: τετραπλάσιος χρόνος, διπλάσιο σφάλμα.</div>
+  <div class="mid" id="s3c" style="top:910px">Πριν δεις μοτίβο, σκέψου πώς μοιάζει η τύχη.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Λευκός θόρυβος και τυχαίος περίπατος:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const r = rng(5), N = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()), W = [0, 1, 2].map(() => Array.from({length: 160}, N)), S = W.map(w => { let s = 0; return w.map(v => s += v); }), C = ["#4e79a7", "#f28e2b", "#3b8f3b"], X = i => 90 + i * 5.2;
+const bar = (w, n, y, k, c) => w.slice(0, n).map((v, i) => ln(X(i), y, X(i), y - v * k, c, 3.4)).join("");
+function draw(t) {
+  op("q1", t, 1.8); op("q2", t, 3.6); let h = "";
+  if (t < 10) { $("tg").textContent = "Φτιαγμένα από τύχη"; const n = Math.round(160 * ease((t - 5.7) / 2.8)); S.forEach((s, k) => { const a = Math.min(...s), b = Math.max(...s); h += `<rect x="80" y="${10 + k * 240}" width="840" height="220" rx="10" fill="#fff" stroke="#d5dbe1" stroke-width="3"/>` + path(s.slice(0, n).map((v, i) => [X(i), 212 + k * 240 - (v - a) / (b - a) * 184]), C[k], 7); }); $("m1").innerHTML = "Κάθε βήμα είναι ένας τυχαίος αριθμός. Καμία αιτία."; $("m1").style.opacity = fadeIn(t, 7.6);
+  } else { $("tg").textContent = "Από τον θόρυβο στον περίπατο"; const s = S[0], a = Math.min(...s), b = Math.max(...s), n = Math.round(160 * ease((t - 10.6) / 5)); h = tx(90, 40, "λευκός θόρυβος: τα βήματα", "start", 40, "#4e79a7", 800) + ln(80, 180, 920, 180, "#8796a8", 3) + bar(W[0], n, 180, 29, "#4e79a7") + tx(90, 380, "τυχαίος περίπατος: το άθροισμά τους", "start", 40, "#f28e2b", 800) + path(s.slice(0, n).map((v, i) => [X(i), 710 - (v - a) / (b - a) * 290]), "#f28e2b", 8); $("m1").innerHTML = "Ο θόρυβος ξεχνά αμέσως. Ο περίπατος <b class='hl'>δεν ξεχνά ποτέ</b>."; $("m1").style.opacity = fadeIn(t, 14); }
+  $("g").innerHTML = h; op("s3b", t, 21.2); op("s3c", t, 23.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

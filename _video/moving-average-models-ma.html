@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Απεργία στο λιμάνι. Άδεια ράφια αυτή την εβδομάδα και την επόμενη.</div>
+  <div class="big" id="q1" style="top:570px">Την τρίτη, <span class="hl">σαν να μην έγινε</span> τίποτα.</div>
+  <div class="mid" id="q2" style="top:930px">Ποιο μοντέλο ξεχνά έτσι;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τι μένει από το σοκ</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Πώς τα ξεχωρίζεις</div>
+  <div class="mid" style="top:290px">Κοίτα την αυτοσυσχέτιση.</div>
+  <div class="mid" id="s3b" style="top:420px"><b class="hl">Κόβεται</b> απότομα μετά από q βήματα: μοντέλο <b class="hl nw">MA(q)</b>.</div>
+  <div class="mid" id="s3c" style="top:690px"><b class="blue">Σβήνει</b> σιγά σιγά: μοντέλο <b class="blue">AR</b>.</div>
+  <div class="small" id="s3d" style="top:900px">Σε MA(1) η πρώτη αυτοσυσχέτιση δεν ξεπερνά ποτέ το 0,5.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μοντέλα κινητού μέσου MA(q):");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const M = [1, 0.5, 0, 0, 0, 0], X = i => 130 + i * 132, Y = v => 640 - v * 540;
+function draw(t) {
+  op("q1", t, 2.2); op("q2", t, 4.1); let h = ln(120, 640, 920, 640); [0, 0.5, 1].forEach(v => h += tx(114, Y(v) + 12, v * 100 + "%", "end", 32)); const b = ease((t - 12) / 1);
+  M.forEach((m, i) => { const o = ease((t - 6 - i * 0.7) / 0.6), v = m * o, a = 0.5 ** i * ease((t - 12 - i * 0.35) / 0.6); h += `<rect x="${X(i) + 4}" y="${Y(v)}" width="${104 - 54 * b}" height="${v * 540}" fill="#f28e2b"/>`; if (b > 0) h += `<rect x="${X(i) + 60}" y="${Y(a)}" width="50" height="${a * 540}" fill="#4e79a7"/>`; if (m === 0) h += tx(X(i) + 4 + (104 - 54 * b) / 2, 626, "0", "middle", 46, "#f28e2b", 800, o); h += tx(X(i) + 57, 684, i); });
+  h += `<g opacity="${fadeIn(t, 12.2)}"><rect x="500" y="30" width="44" height="44" fill="#f28e2b"/><rect x="500" y="100" width="44" height="44" fill="#4e79a7"/>${tx(562, 68, "MA: τελειώνει", "start", 44, "#1f2d3d", 700) + tx(562, 138, "AR: σβήνει", "start", 44, "#1f2d3d", 700)}</g>`; $("g").innerHTML = h + tx(520, 730, "εβδομάδες μετά", "middle", 38, "#4a5a6b");
+  $("m1").innerHTML = t < 12 ? "Μοντέλο κινητού μέσου: <b class='hl'>μνήμη που τελειώνει</b>." : "Στο αυτοπαλίνδρομο το σοκ μικραίνει, αλλά <b class='blue'>δεν μηδενίζεται ποτέ</b>."; $("m1").style.opacity = t < 12 ? fadeIn(t, 8.6) : fadeIn(t, 14); op("s3b", t, 20.2); op("s3c", t, 21.9); op("s3d", t, 23.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

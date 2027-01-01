@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Διάλεξες το καλύτερο μοντέλο από όσα δοκίμασες.</div>
+  <div class="big" id="q1" style="top:570px">Είναι όμως <span class="hl">αρκετά καλό</span>;</div>
+  <div class="mid" id="q2" style="top:820px">Ρώτα τα λάθη του.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Έλεγχος υπολοίπων</div>
+  <div class="mid" style="top:290px">Αν το χθεσινό λάθος προβλέπει το σημερινό, το μοντέλο άφησε <b class="hl">πληροφορία</b> ανεκμετάλλευτη.</div>
+  <div class="mid" id="s3b" style="top:720px">Ο έλεγχος <b class="blue">Ljung–Box</b> κρίνει όλες τις ράβδους μαζί.</div>
+  <div class="mid" id="s3c" style="top:930px">Μία στις 20 βγαίνει έξω από τύχη. Μη βιαστείς να την εξηγήσεις.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Διαγνωστικός έλεγχος χρονοσειρών:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// ACF υπολοίπων στη LakeHuron, n = 98, ζώνη ±0,198
+const R = [[0.832,0.61,0.458,0.371,0.326,0.285,0.265,0.264,0.258,0.183,0.095,0.044,0.029,0.041,0.045], [0.207,-0.129,-0.147,-0.06,0.008,-0.028,-0.031,0.033,0.193,0.027,-0.114,-0.108,-0.044,0.024,0.026], [0.005,-0.013,-0.063,0.002,0.05,-0.005,0.006,0,0.194,0.01,-0.076,-0.06,-0.029,0.03,0.002]], G = ["Χωρίς μοντέλο: μόνο ο μέσος όρος", "Υπόλοιπα του AR(1)", "Υπόλοιπα του ARMA(1,1)"], Q = ["Τα λάθη <b class='red'>θυμούνται</b>. Το μοντέλο δεν έμαθε σχεδόν τίποτα.", "Πολύ καλύτερα. Η πρώτη ράβδος βγαίνει <b class='red'>λίγο</b> έξω.", "Όλες μέσα στη ζώνη. Ό,τι έμεινε μοιάζει με <b class='green'>καθαρό θόρυβο</b>."], X = i => 150 + i * 51, Y = v => 510 - v * 520;
+function draw(t) {
+  op("q1", t, 1.9); op("q2", t, 3.6); const u = Math.max(0, Math.min(2, (t - 6) / 4.4)), k = Math.floor(u), f = k < 2 ? ease((u - k - 0.82) / 0.18) : 0, j = f > 0.5 ? k + 1 : k, g = ease((t - 5.8) / 1); let h = `<rect x="120" y="${Y(0.198)}" width="800" height="${Y(-0.198) - Y(0.198)}" fill="#4e79a7" opacity="0.15"/>` + ln(120, Y(0), 920, Y(0)); [0, 0.5].forEach(v => h += tx(108, Y(v) + 12, num(v, v ? 1 : 0), "end")); h += tx(912, Y(0.198) - 14, "ζώνη 95%", "end", 36, "#4e79a7", 700);
+  for (let i = 0; i < 15; i++) { const a = R[k][i], b = R[Math.min(2, k + 1)][i], v = (a + (b - a) * f) * g; h += ln(X(i), Y(0), X(i), Y(v), Math.abs(v) > 0.198 ? "#c62828" : "#4e79a7", 26); } [1, 5, 10, 15].forEach(v => h += tx(X(v - 1), 672, v));
+  $("g").innerHTML = h + tx(520, 724, "βήματα πίσω", "middle", 38, "#4a5a6b"); $("tg").textContent = G[j]; $("m1").innerHTML = Q[j]; op("m1", t, 7); op("s3b", t, 21.6); op("s3c", t, 23.3);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

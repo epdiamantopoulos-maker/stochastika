@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Το μεγαλύτερο μοντέλο ταιριάζει πάντα καλύτερα στα δεδομένα.</div>
+  <div class="big" id="q1" style="top:570px">Άρα είναι το <span class="hl">καλύτερο</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Κριτήρια <span style="text-transform:none">AIC</span> και <span style="text-transform:none">BIC</span></div>
+  <div class="mid" style="top:290px">Κάθε παράμετρος πληρώνει <b class="hl">πρόστιμο</b>. Κερδίζει η μικρότερη τιμή.</div>
+  <div class="mid" id="s3b" style="top:590px">Διαφορά μικρότερη από 2 μονάδες: πρακτικά <b class="blue">ισοπαλία</b>.</div>
+  <div class="mid" id="s3c" style="top:870px">Ο αριθμός μόνος του δεν λέει τίποτα. Μετρά μόνο η <b>διαφορά</b>, στα ίδια δεδομένα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ποιο μοντέλο ARIMA να διαλέξεις:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// LakeHuron: −2 ln L πάνω από το ελάχιστο, και 2k. AIC: 219,2 · 215,3 · 214,5 · 218,4
+const N = ["AR(1)", "AR(2)", "ARMA(1,1)", "ARMA(2,2)"], A = [6.79, 0.86, 0.08, 0], K = [3, 4, 4, 6], I = ["219,2", "215,3", "214,5", "218,4"], U = 50;
+function draw(t) {
+  op("q1", t, 2.4); let h = ""; N.forEach((s, i) => { const y = 50 + i * 175, a = A[i] * U * ease((t - 6 - i * 0.3) / 0.9), b = 2 * K[i] * U * ease((t - 10 - i * 0.3) / 0.9), w = i === 2 && t > 14; h += tx(80, y, s, "start", 46, w ? "#3b8f3b" : "#1f2d3d", 800) + `<rect x="80" y="${y + 18}" width="${Math.max(a, 5)}" height="80" fill="#4e79a7"/>` + (b > 0 ? `<rect x="${80 + a}" y="${y + 18}" width="${b}" height="80" fill="#f28e2b"/>` : "") + tx(80 + a + b + 18, y + 77, t < 10 ? "" : I[i], "start", 48, w ? "#3b8f3b" : "#1f2d3d", 800, fadeIn(t, 12)) + (w ? `<rect x="68" y="${y - 48}" width="660" height="160" rx="14" fill="none" stroke="#3b8f3b" stroke-width="6" opacity="${fadeIn(t, 14)}"/>` : ""); });
+  $("g").innerHTML = h; $("tg").textContent = t < 10 ? "Πόσο χειρότερα ταιριάζει το καθένα" : "Μαζί με το πρόστιμο: AIC"; $("m1").innerHTML = t < 10 ? "Το μεγαλύτερο, ARMA(2,2), ταιριάζει καλύτερα από όλα." : "Με το <b class='hl'>πρόστιμο</b> των παραμέτρων κερδίζει το <b class='green nw'>ARMA(1,1)</b>."; $("m1").style.opacity = t < 10 ? fadeIn(t, 7.6) : fadeIn(t, 14.2); op("s3b", t, 21.2); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
