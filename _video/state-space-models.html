@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μετράς κάθε μέρα τη στάθμη ενός ποταμού. Το όργανο κάνει λάθη.</div>
+  <div class="big" id="q1" style="top:590px">Άλλαξε το <span class="hl">ποτάμι</span> ή έκανε λάθος το <span class="blue">όργανο</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Δύο εξισώσεις</div>
+  <div class="mid" style="top:290px"><b class="blue">Ό,τι βλέπεις</b> = κρυφή στάθμη + σφάλμα μέτρησης</div>
+  <div class="mid" id="s3b" style="top:500px"><b class="hl">Αυριανή στάθμη</b> = σημερινή στάθμη + πραγματική μεταβολή</div>
+  <div class="mid" id="s3c" style="top:790px">Το σφάλμα χάνεται αμέσως. Η μεταβολή <b>μένει</b>.</div>
+  <div class="small" id="s3d" style="top:990px">Η κρυφή ποσότητα λέγεται κατάσταση.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μοντέλα χώρου-κατάστασης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// προσομοίωση: κρυφό επίπεδο και μετρήσεις
+const M = [50,50.19,49.75,50.36,51.56,51.58,51.84,50.92,51.44,51.47,50.74,51.95,51.12,51.58,51.32,50.9,50.94,52.14,51.37,51.17,52.71,53.07,52.09,53.5,52.67,52.8,51.98,51.96,53.61,54.58,54.19,53.72,54.06,53.24,52.5,53.29,53.18,53.62,54.75,54.62,53.49,52.87,52.57,52.28,52.16,52.33,51.81,51.62,52.89,52.9,53.03,53,53.32,52.9,53.79,52.98,53.74,52.67,51.57,51.49], V = [50.29,50.75,51.19,47.6,47.38,50.7,52.37,50.34,49.07,49.37,52.18,50.94,49.96,51.52,49.76,50.09,49.17,51.61,54.27,53.31,55.96,59.86,51.96,59.29,52.63,48.78,48.4,55.81,52.94,53.73,52.3,48.64,55.16,56.31,54.88,53.54,48.8,56.2,52.91,53.07,50.72,50.43,52.82,52.45,49.58,52.14,51.23,51.24,54.28,51.93,50.65,51.33,51.1,48.7,56.66,51.86,55.31,52.78,53.1,48.8], all = [...M, ...V], lo = Math.min(...all), hi = Math.max(...all), X = i => 100 + i * 13.7, Y = v => 640 - (v - lo) / (hi - lo) * 580;
+function draw(t) {
+  op("q1", t, 2.6); const n = Math.round(60 * ease((t - 5.7) / 2.6)), m = Math.round(60 * ease((t - 9.6) / 2.6)), o = fadeIn(t, 13.4); let h = ln(80, 660, 920, 660); if (o > 0) h += V.map((v, i) => ln(X(i), Y(v), X(i), Y(M[i]), "#4e79a7", 4, `opacity="${0.45 * o}"`)).join(""); h += path(M.slice(0, m).map((v, i) => [X(i), Y(v)]), "#f28e2b", 11) + V.slice(0, n).map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="11" fill="#4e79a7"/>`).join("");
+  $("g").innerHTML = h + tx(500, 716, "μέρες", "middle", 38, "#4a5a6b"); $("tg").textContent = t < 9.6 ? "Αυτό που βλέπεις" : "Αυτό που κρύβεται από πίσω"; $("m1").innerHTML = t < 9.6 ? "Ανεβοκατεβαίνει συνέχεια. Τι είναι αλήθεια;" : "Η <b class='hl'>πραγματική στάθμη</b> αλλάζει αργά. Οι μπλε αποστάσεις είναι λάθη του οργάνου."; $("m1").style.opacity = t < 9.6 ? fadeIn(t, 7.8) : fadeIn(t, 13.4); op("s3b", t, 20.6); op("s3c", t, 22.2); op("s3d", t, 23.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

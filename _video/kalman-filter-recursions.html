@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Το φίλτρο Kalman γεμίζει σελίδες με πίνακες.</div>
+  <div class="big" id="q1" style="top:490px">Κι όμως, κάνει μόνο <span class="hl">τρία πράγματα</span>.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ξανά και ξανά</div>
+  <div class="mid" style="top:290px"><b class="blue">1. Πρόβλεψε.</b> Η αβεβαιότητα μεγαλώνει.</div>
+  <div class="mid" id="s3b" style="top:490px"><b class="hl">2. Σύγκρινε</b> με τη μέτρηση.</div>
+  <div class="mid" id="s3c" style="top:620px"><b class="green">3. Διόρθωσε.</b> Η αβεβαιότητα μικραίνει.</div>
+  <div class="mid" id="s3d" style="top:820px">Από όλο το παρελθόν κρατά μόνο δύο πράγματα: την εκτίμηση και την αβεβαιότητά της.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Οι εξισώσεις του φίλτρου Kalman:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// τοπικό επίπεδο: εκτίμηση 20 με διακύμανση 3, μεταβολή 1, σφάλμα μέτρησης 4, μέτρηση 26 → P 4, K 1/2, 23, P 2
+const X = v => 130 + (v - 13) * 47, G = ["Πού βρισκόμαστε", "Βήμα 1: πρόβλεψη", "Βήμα 2: μέτρηση", "Βήμα 3: διόρθωση"], Q = ["Εκτίμηση 20, με διακύμανση <b>3</b>.", "Πέρασε μία μέρα. Η διακύμανση γίνεται <b class='blue nw'>3 + 1 = 4</b>.", "Το όργανο δείχνει <b class='hl'>26</b>. Έκπληξη: <b class='hl'>+6</b>.", "<span class='nw'>K = 4 / (4 + 4) = ½</span>. Νέα εκτίμηση <b class='green'>23</b>, διακύμανση <b class='green'>2</b>."];
+function draw(t) {
+  op("q1", t, 2); const k = t < 8 ? 0 : t < 10.8 ? 1 : t < 13.6 ? 2 : 3, a = ease((t - 8) / 1.2), c = ease((t - 13.6) / 1.4), m = 20 + 3 * c, v = 3 + a - 2 * c, p = []; for (let x = 13; x <= 29.9; x += 0.1) p.push([X(x), 560 - 720 / Math.sqrt(v) * Math.exp(-((x - m) ** 2) / 2 / v)]); const col = ["#4e79a7", "#4e79a7", "#4e79a7", "#3b8f3b"][k], o = fadeIn(t, 10.8); let h = ln(120, 560, 930, 560); [15, 20, 23, 26].forEach(x => h += tx(X(x), 612, x, "middle", 38));
+  h += `<path d="M${X(13)},560 L${p.map(q => q.join(",")).join(" L")} Z" fill="${col}" opacity="0.18"/>` + path(p, col, 10) + ln(X(m), 560, X(m), 560 - 720 / Math.sqrt(v), col, 5, 'stroke-dasharray="14 10"') + `<g opacity="${o}">${ln(X(26), 560, X(26), 220, "#f28e2b", 8)}<circle cx="${X(26)}" cy="210" r="24" fill="#f28e2b"/>${tx(X(26) - 50, 160, "μέτρηση", "start", 44, "#f28e2b", 800)}</g>`; $("g").innerHTML = `<g opacity="${fadeIn(t, 5.5)}">${h}</g>`; $("tg").textContent = G[k]; $("m1").innerHTML = Q[k]; op("m1", t, 6.2); op("s3b", t, 20.6); op("s3c", t, 21.9); op("s3d", t, 23.3);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

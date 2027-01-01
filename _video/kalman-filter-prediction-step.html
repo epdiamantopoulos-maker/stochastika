@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Περπατάς και κλείνεις τα μάτια.</div>
+  <div class="big" id="q1" style="top:500px">Πόσο καλά ξέρεις <span class="hl">πού βρίσκεσαι</span>;</div>
+  <div class="mid" id="q2" style="top:790px">Σε κάθε βήμα, λίγο χειρότερα.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Το βήμα της πρόβλεψης</div>
+  <div class="mid" style="top:290px">Η έλλειψη <b class="hl">τεντώνεται</b>: η αβεβαιότητα για την ταχύτητα γίνεται αβεβαιότητα για τη θέση.</div>
+  <div class="mid" id="s3b" style="top:640px">Και <b class="blue">γέρνει</b>: αν είσαι πιο μπροστά, μάλλον πήγαινες και πιο γρήγορα.</div>
+  <div class="mid" id="s3c" style="top:900px">Έτσι μια μέτρηση της θέσης θα διορθώσει και την ταχύτητα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Το βήμα πρόβλεψης στο φίλτρο Kalman:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// (θέση, ταχύτητα), αρχή (0, 2) με διακυμάνσεις 1 και 0,25, G = [[1, 1], [0, 1]]
+const X = p => 150 + (p + 3) * 47, Y = v => 340 - (v - 2) * 190, el = (k, c, o, w) => { const q = []; for (let i = 0; i <= 80; i++) { const a = i / 80 * 2 * Math.PI, z = 2.448, e = z * Math.cos(a), u = z * 0.5 * Math.sin(a); q.push([X(2 * k + e + k * u), Y(2 + u)]); } return `<path d="M${q.map(r => r.join(",")).join(" L")} Z" fill="${c}" fill-opacity="${o}" stroke="${c}" stroke-width="${w}"/>`; };
+function draw(t) {
+  op("q1", t, 1.5); op("q2", t, 3.7); const u = Math.max(0, Math.min(4, (t - 7) / 2)), k = Math.floor(u), s = k + (k < 4 ? ease((u - k) / 0.6) : 0); let h = ln(110, 640, 920, 640) + ln(110, 30, 110, 640); [0, 4, 8, 12].forEach(v => h += tx(X(v), 684, v)); [1, 2, 3].forEach(v => h += tx(98, Y(v) + 12, v, "end")); for (let i = 0; i < s; i++) h += el(i, "#8796a8", 0.05, 4); h += el(s, "#f28e2b", 0.28, 9) + `<circle cx="${X(2 * s)}" cy="${Y(2)}" r="14" fill="#1f2d3d"/>`;
+  $("g").innerHTML = `<g opacity="${fadeIn(t, 5.6)}">${h}</g>` + tx(515, 732, "θέση (m)", "middle", 38, "#4a5a6b") + tx(130, 60, "ταχύτητα (m/s)", "start", 38, "#4a5a6b"); const j = Math.round(s); $("tg").textContent = `${j} ${j === 1 ? "δευτερόλεπτο" : "δευτερόλεπτα"} με κλειστά μάτια`; $("m1").innerHTML = `Τυπική απόκλιση της θέσης: <b class="hl">${num(Math.sqrt(1 + 0.25 * j * j), 2)} m</b>`; op("m1", t, 6.5); op("s3b", t, 21.5); op("s3c", t, 23.3);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σβήνεις 40 από τα 100 χρόνια μετρήσεων του Νείλου.</div>
+  <div class="big" id="q1" style="top:570px">Τι κάνει το φίλτρο στα <span class="hl">κενά</span>;</div>
+  <div class="mid" id="q2" style="top:810px">Ένα if στην R αρκεί.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Περίπου 25 γραμμές <span style="text-transform:none">R</span></div>
+  <div class="mid" style="top:290px">Σε κάθε βήμα:</div>
+  <div class="mid" id="s3a" style="top:390px"><b class="blue">πρόβλεψη</b>, πάντα</div>
+  <div class="mid" id="s3b" style="top:490px"><b class="green">διόρθωση</b>, μόνο αν υπάρχει μέτρηση</div>
+  <div class="mid" id="s3c" style="top:690px">Κανένα γέμισμα κενών με το χέρι. Και η αβεβαιότητα βγαίνει <b class="hl">ειλικρινής</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Φίλτρο Kalman από το μηδέν σε R:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const N = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], X = i => 130 + i * 7.9, Y = v => 650 - (v - 400) * 0.58, pts = (n, c = "#8796a8", r = 7, f = () => 1) => N.slice(0, n).map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="${r}" fill="${c}" opacity="${f(i)}"/>`).join(""), axes = ln(120, 650, 920, 650) + [500, 1000].map(v => tx(108, Y(v) + 12, v, "end", 32)).join("") + [1871, 1900, 1930, 1970].map((y, k) => tx(X(y - 1871), 692, y, k === 3 ? "end" : k ? "middle" : "start", 32)).join(""), P = (v, a = 0, b = v.length) => v.slice(a, b).map((u, i) => [X(a + i), Y(u)]), band = (m, s, c, o = 0.22, a = 0, b = m.length) => { const u = [], w = []; for (let i = a; i < b; i++) { u.push([X(i), Y(m[i] + 1.96 * s[i])]); w.unshift([X(i), Y(m[i] - 1.96 * s[i])]); } return b - a < 2 ? "" : `<path d="M${[...u, ...w].map(p => p.join(",")).join(" L")} Z" fill="${c}" opacity="${o}"/>`; };
+const GM = [1118,1140,1072,1117,1130,1138,1049,1098,1171,1163,1118,1069,1080,1057,1047,1024,1066,994,985,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,1026,890,817,691,732,723,834,907,886,853,845,824,830,839,845,806,816,797,797,862,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,834,771,761,788,869,883,912,881,892,914,888,923,919,914,982,964,905,909,858,820,798], GP = [123,89,76,70,67,65,64,64,64,64,64,64,64,64,64,64,64,63,63,63,74,83,92,100,107,113,120,126,131,137,142,147,152,157,161,166,170,175,179,183,103,82,73,68,66,65,64,64,64,64,64,64,64,64,64,64,63,63,63,63,74,83,92,100,107,113,120,126,131,137,142,147,152,157,161,166,170,175,179,183,103,82,73,68,66,65,64,64,64,64,64,64,64,64,64,64,63,63,63,63];
+
+const gap = i => (i >= 20 && i < 40) || (i >= 60 && i < 80);
+function draw(t) {
+  op("q1", t, 2); op("q2", t, 3.9); const n = Math.round(100 * ease((t - 7.4) / 5)), q = fadeIn(t, 6.3); let h = axes; [[20, 40], [60, 80]].forEach(([a, b]) => h += `<rect x="${X(a) - 4}" y="40" width="${X(b) - X(a)}" height="610" fill="#8796a8" opacity="${0.13 * q}"/>`); h += band(GM, GP, "#f28e2b", 0.28, 0, n) + path(P(GM, 0, n), "#f28e2b", 10) + pts(100, "#4e79a7", 8, i => gap(i) ? 1 - q : 1);
+  $("g").innerHTML = h + tx(520, 735, "ετήσια παροχή του Νείλου", "middle", 36, "#4a5a6b"); $("tg").textContent = t < 7.4 ? "Οι μετρήσεις που μένουν" : "Εκτίμηση και ζώνη 95% για το επίπεδο"; $("m1").innerHTML = t < 15 ? "Χωρίς μέτρηση μόνο <b class='hl'>προβλέπει</b>: ίσια γραμμή, ζώνη που ανοίγει." : "Τυπικό σφάλμα: από 63 σε <b class='red'>183</b>. Με μία μέτρηση πέφτει στο <b class='green'>103</b>."; $("m1").style.opacity = t < 15 ? fadeIn(t, 10.5) : fadeIn(t, 15.2); op("s3a", t, 19.8); op("s3b", t, 20.8); op("s3c", t, 22.5);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

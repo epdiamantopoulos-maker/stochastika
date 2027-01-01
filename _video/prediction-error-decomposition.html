@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">100 μετρήσεις, όλες συσχετισμένες μεταξύ τους.</div>
+  <div class="big" id="q1" style="top:490px">Πόσο πιθανά είναι <span class="hl">όλα μαζί</span>;</div>
+  <div class="mid" id="q2" style="top:740px">Ο ευθύς δρόμος θέλει έναν πίνακα 100 × 100.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1220px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ένα βήμα τη φορά</div>
+  <div class="mid" style="top:290px">Πρόβλεψε την επόμενη τιμή, μέτρα το σφάλμα, προχώρα.</div>
+  <div class="mid" id="s3b" style="top:570px">Με <b>δεκαπλάσια</b> δεδομένα ο πίνακας θέλει <b class="red">χιλιαπλάσιες</b> πράξεις.</div>
+  <div class="mid" id="s3c" style="top:840px">Το βήμα-βήμα θέλει μόνο <b class="green">δεκαπλάσιες</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η ανάλυση σφαλμάτων πρόβλεψης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const N = [1120,1160,963,1210,1160,1160,813,1230,1370,1140,995,935,1110,994,1020,960,1180,799,958,1140,1100,1210,1150,1250,1260,1220,1030,1100,774,840,874,694,940,833,701,916,692,1020,1050,969,831,726,456,824,702,1120,1100,832,764,821,768,845,864,862,698,845,744,796,1040,759,781,865,845,944,984,897,822,1010,771,676,649,846,812,742,801,1040,860,874,848,890,744,749,838,1050,918,986,797,923,975,815,1020,906,901,1170,912,746,919,718,714,740], X = i => 130 + i * 7.9, Y = v => 650 - (v - 400) * 0.58, pts = (n, c = "#8796a8", r = 7, f = () => 1) => N.slice(0, n).map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="${r}" fill="${c}" opacity="${f(i)}"/>`).join(""), axes = ln(120, 650, 920, 650) + [500, 1000].map(v => tx(108, Y(v) + 12, v, "end", 32)).join("") + [1871, 1900, 1930, 1970].map((y, k) => tx(X(y - 1871), 692, y, k === 3 ? "end" : k ? "middle" : "start", 32)).join(""), P = (v, a = 0, b = v.length) => v.slice(a, b).map((u, i) => [X(a + i), Y(u)]), band = (m, s, c, o = 0.22, a = 0, b = m.length) => { const u = [], w = []; for (let i = a; i < b; i++) { u.push([X(i), Y(m[i] + 1.96 * s[i])]); w.unshift([X(i), Y(m[i] - 1.96 * s[i])]); } return b - a < 2 ? "" : `<path d="M${[...u, ...w].map(p => p.join(",")).join(" L")} Z" fill="${c}" opacity="${o}"/>`; };
+const PR = [0,1118,1140,1072,1117,1130,1138,1049,1098,1171,1163,1118,1069,1080,1057,1047,1024,1066,994,985,1026,1046,1090,1106,1144,1175,1187,1145,1133,1037,985,955,885,900,882,834,856,812,868,916,930,904,856,749,769,751,850,917,894,859,849,827,832,841,846,807,817,797,797,862,834,820,832,836,865,896,897,877,912,875,822,775,794,799,784,788,856,857,861,858,866,834,811,818,880,890,916,884,894,916,889,924,919,914,983,964,906,909,858,820];
+
+function draw(t) {
+  op("q1", t, 2); op("q2", t, 3.8); const n = Math.round(100 * ease((t - 5.7) / 5)), o = ease((t - 12) / 1.2); $("g").innerHTML = axes + `<g opacity="${1 - 0.0 * o}">${N.slice(1, n).map((v, i) => ln(X(i + 1), Y(v), X(i + 1), Y(PR[i + 1]), "#c62828", 5, 'opacity="0.55"')).join("") + path(P(PR, 1, Math.max(1, n)), "#f28e2b", 7)}${pts(n, "#4e79a7", 8)}</g>` + tx(520, 735, "ετήσια παροχή του Νείλου", "middle", 36, "#4a5a6b");
+  $("tg").textContent = "Πρόβλεψη, μέτρηση, σφάλμα"; $("m1").innerHTML = t < 12 ? "Κάθε <b class='red'>σφάλμα</b> περιέχει μόνο ό,τι νέο έφερε η χρονιά." : "Συσχέτιση με την προηγούμενη χρονιά, στις μετρήσεις: <b class='blue'>0,50</b>"; $("m1").style.opacity = t < 12 ? fadeIn(t, 8) : fadeIn(t, 12.2); $("m2").innerHTML = "Στα σφάλματα: <b class='green'>0,11</b>, κοντά στο μηδέν."; op("m2", t, 14.4); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
