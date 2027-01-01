@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Προσθέτεις στο μοντέλο σου 25 στήλες με <b>τυχαίους αριθμούς</b>.</div>
+  <div class="big" id="q1" style="top:640px">Και το R² <span class="hl">ανεβαίνει</span>. Πώς γίνεται;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">30 παρατηρήσεις, 1 χρήσιμη μεταβλητή</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1070px;font-size:54px"></div>
+  <div class="small" id="m2" style="top:1180px">Το προσαρμοσμένο R² χρεώνει κάθε νέα μεταβλητή και μένει στη θέση του.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:300px;font-size:84px">Το R² <span class="hl">δεν πέφτει ποτέ</span>, ό,τι κι αν προσθέσεις.</div>
+  <div class="mid" id="s3b" style="top:700px">Για να συγκρίνεις μοντέλα, κοίτα το <b class="blue">προσαρμοσμένο R²</b>.</div>
+  <div class="mid" id="s3c" style="top:980px">Κι αν δύο μεταβλητές κινούνται μαζί, οι συντελεστές τους γίνονται αβέβαιοι.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πολλαπλή παλινδρόμηση και συγγραμμικότητα:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// μέσοι όροι 1000 προσομοιώσεων σε R
+const R = [0.421,0.442,0.463,0.484,0.504,0.523,0.544,0.562,0.582,0.604,0.624,0.646,0.666,0.688,0.71,0.731,0.753,0.772,0.792,0.813,0.834,0.855,0.875,0.896,0.916,0.937], D = [0.401,0.4,0.401,0.402,0.401,0.399,0.398,0.395,0.394,0.395,0.395,0.396,0.395,0.396,0.399,0.399,0.402,0.398,0.398,0.398,0.397,0.399,0.397,0.398,0.389,0.39], X = k => 130 + k * 30.5, Y = v => 640 - v * 590;
+function draw(t) {
+  op("q1", t, 2.4); const k = Math.max(0, Math.min(25, (t - 7.5) / 0.33)), K = Math.floor(k); let h = `<line x1="130" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/>`;
+  [0, 0.5, 1].forEach(v => h += `<line x1="130" x2="920" y1="${Y(v)}" y2="${Y(v)}" stroke="#d5dbe1" stroke-width="3"/><text x="112" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${String(v).replace(".", ",")}</text>`); [0, 5, 10, 15, 20, 25].forEach(v => h += `<text x="${X(v)}" y="682" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`);
+  const p = v => v.slice(0, K + 1).map((a, i) => `${X(i)},${Y(a)}`).join(" L"); [[R, "#f28e2b", "R²", -28], [D, "#4e79a7", "προσαρμοσμένο R²", 58]].forEach(([v, c, s, d]) => { h += `<path d="M${p(v)}" fill="none" stroke="${c}" stroke-width="10"/><circle cx="${X(K)}" cy="${Y(v[K])}" r="16" fill="${c}"/>`; h += `<text x="150" y="${Y(v[0]) + d}" font-size="42" font-weight="800" fill="${c}">${s}</text>`; });
+  $("g").innerHTML = h + `<text x="525" y="730" text-anchor="middle" font-size="38" fill="#4a5a6b">άχρηστες μεταβλητές</text>`;
+  $("m1").innerHTML = `<span class="hl"><b>${R[K].toFixed(2).replace(".", ",")}</b></span> και <span class="blue"><b>${D[K].toFixed(2).replace(".", ",")}</b></span>`; op("m1", t, 6.5); op("m2", t, 15.8); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

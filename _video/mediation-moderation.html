@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Όσοι διαβάζουν περισσότερο γράφουν καλύτερα.</div>
+  <div class="big" id="q1" style="top:560px"><span class="hl">Πώς</span> συμβαίνει;</div>
+  <div class="big" id="q2" style="top:700px">Και ισχύει <span class="blue">για όλους</span>;</div>
+  <div class="mid" id="q3" style="top:980px">Δύο ερωτήσεις, δύο διαφορετικές αναλύσεις.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="700" viewBox="0 0 1080 700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1040px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="mid" style="top:300px"><b class="hl">Διαμεσολάβηση:</b> πώς ή γιατί;<br>Η τρίτη μεταβλητή είναι <b>πάνω</b> στη διαδρομή.</div>
+  <div class="mid" id="s3b" style="top:670px"><b class="blue">Ρύθμιση:</b> πότε ή για ποιον;<br>Η τρίτη μεταβλητή <b>αλλάζει</b> την κλίση.</div>
+  <div class="small" id="s3c" style="top:1000px">Στη ρύθμιση το μοντέλο έχει και το γινόμενο X · M.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Διαμεσολάβηση και ρύθμιση, με R:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const box = (x, y, w, s, c, o) => `<g opacity="${o}"><rect x="${x}" y="${y}" width="${w}" height="110" rx="18" fill="${c}"/><text x="${x + w / 2}" y="${y + 71}" text-anchor="middle" font-size="44" font-weight="800" fill="#fff">${s}</text></g>`;
+const arr = (x1, y1, x2, y2, c, f, s, sx, sy) => { const u = x1 + (x2 - x1) * f, v = y1 + (y2 - y1) * f, a = Math.atan2(y2 - y1, x2 - x1), p = d => `${u - 34 * Math.cos(a + d)},${v - 34 * Math.sin(a + d)}`; return f <= 0 ? "" : `<line x1="${x1}" y1="${y1}" x2="${u - 16 * Math.cos(a)}" y2="${v - 16 * Math.sin(a)}" stroke="${c}" stroke-width="11"/><polygon points="${u},${v} ${p(0.5)} ${p(-0.5)}" fill="${c}"/><text x="${sx}" y="${sy}" text-anchor="middle" font-size="50" font-weight="800" fill="${c}" opacity="${f}">${s}</text>`; };
+function draw(t) {
+  op("q1", t, 1.5); op("q2", t, 2.7); op("q3", t, 3.9); let h = "";
+  if (t < 12.5) { $("tg").textContent = "Διαμεσολάβηση: μέσα από τι;"; const f = a => ease((t - a) / 0.8);
+    h = arr(250, 460, 390, 235, "#f28e2b", f(7), "0,5", 255, 330) + arr(620, 235, 760, 460, "#f28e2b", f(8), "0,8", 755, 330) + arr(325, 520, 675, 520, "#4e79a7", f(9.4), "0,3", 500, 490) + box(80, 465, 245, "μελέτη", "#4e79a7", fadeIn(t, 5.8)) + box(680, 465, 240, "βαθμός", "#3b8f3b", fadeIn(t, 5.8)) + box(350, 115, 310, "ασκήσεις", "#f28e2b", fadeIn(t, 6.6));
+    $("m1").innerHTML = `Μέσα από τις ασκήσεις: <span class="hl nw">0,5 · 0,8 = 0,4</span><br>Άμεσα: <span class="blue">0,3</span>. Συνολικά: <b>0,7</b>`; $("m1").style.opacity = fadeIn(t, 10.2);
+  } else { $("tg").textContent = "Ρύθμιση: για ποιον;"; const f = ease((t - 13.3) / 1.2), g = ease((t - 14.6) / 1.2);
+    h = `<g opacity="${fadeIn(t, 12.5)}"><line x1="110" x2="920" y1="620" y2="620" stroke="#8796a8" stroke-width="4"/><line x1="110" x2="110" y1="40" y2="620" stroke="#8796a8" stroke-width="4"/><text x="515" y="674" text-anchor="middle" font-size="40" fill="#4a5a6b">ώρες ύπνου</text><text x="130" y="70" font-size="40" fill="#4a5a6b">διάθεση</text></g><line x1="130" y1="560" x2="${130 + 760 * f}" y2="${560 - 440 * f}" stroke="#3b8f3b" stroke-width="12"/><line x1="130" y1="530" x2="${130 + 760 * g}" y2="${530 - 80 * g}" stroke="#c62828" stroke-width="12"/><text x="560" y="180" text-anchor="middle" font-size="46" font-weight="800" fill="#3b8f3b" opacity="${f}">καλό στρώμα</text><text x="720" y="535" text-anchor="middle" font-size="46" font-weight="800" fill="#c62828" opacity="${g}">κακό στρώμα</text>`;
+    $("m1").innerHTML = "Ο ύπνος βοηθά πολύ, αλλά κυρίως όσους έχουν <b>καλό στρώμα</b>."; $("m1").style.opacity = fadeIn(t, 16); }
+  $("g").innerHTML = h; op("s3b", t, 21.3); op("s3c", t, 23.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

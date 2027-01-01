@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ο καφές σου κρυώνει. Γρήγορα στην αρχή, αργά μετά.</div>
+  <div class="big" id="q1" style="top:560px">Σε πόση ώρα πέφτει στη <span class="hl">μισή διαφορά</span> από το δωμάτιο;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μέθοδος <span style="text-transform:none">Gauss–Newton</span></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="small" id="m2" style="top:1190px">Ξεκινά από μια πρόχειρη καμπύλη και τη διορθώνει βήμα βήμα.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Τι βρήκε η <span style="text-transform:none">nls()</span></div>
+  <div class="mid" style="top:290px">Δωμάτιο: <b class="blue">18,9 °C</b></div>
+  <div class="mid" id="s3b" style="top:390px">Αρχή: <b class="hl">περίπου 91 °C</b></div>
+  <div class="big" id="s3c" style="top:520px;font-size:84px">Η διαφορά μισιάζει κάθε <span class="hl nw">2,8 λεπτά</span>.</div>
+  <div class="mid" id="s3d" style="top:860px">Μυστικό: δώσε λογικές αρχικές τιμές. Από κακή αφετηρία μπορεί να μη φτάσει ποτέ.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Προσαρμογή καμπυλών με nls() στην R:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const T = [0.5, 1, 2, 3, 4, 6, 8, 10, 12, 15], z = [83, 75.3, 65.1, 51.2, 49, 36.3, 27.1, 24.3, 23.6, 21.6], G = [[[35,40,0.15], 1944.8], [[25.269,65.4623,0.3181], 119.6], [[19.6031,71.0995,0.2241], 55], [[19.0838,72.3944,0.2442], 24.4], [[18.9052,72.5537,0.2434], 24.3]], X = v => 120 + v * 52, Y = v => 650 - v * 6.4, F = (p, t) => p[0] + p[1] * Math.exp(-p[2] * t);
+const path = p => { let s = ""; for (let v = 0; v <= 15.3; v += 0.2) s += `${s ? "L" : "M"}${X(v)},${Y(F(p, v))} `; return s; };
+function draw(t) {
+  op("q1", t, 2.2); const u = Math.max(0, (t - 8.5) / 1.8), k = Math.min(4, Math.floor(u)), f = k < 4 ? ease((u - k - 0.45) / 0.55) : 0, p = k < 4 ? G[k][0].map((a, i) => a + (G[k + 1][0][i] - a) * f) : G[4][0]; let h = `<line x1="100" x2="920" y1="650" y2="650" stroke="#8796a8" stroke-width="4"/><line x1="100" x2="100" y1="30" y2="650" stroke="#8796a8" stroke-width="4"/><text x="120" y="62" font-size="38" fill="#4a5a6b">°C</text><text x="510" y="716" text-anchor="middle" font-size="38" fill="#4a5a6b">λεπτά</text>`;
+  [0, 5, 10, 15].forEach(v => h += `<text x="${X(v)}" y="686" text-anchor="middle" font-size="32" fill="#8796a8">${v}</text>`); [20, 50, 80].forEach(v => h += `<text x="86" y="${Y(v) + 11}" text-anchor="end" font-size="32" fill="#8796a8">${v}</text>`);
+  for (let i = 0; i < k; i++) h += `<path d="${path(G[i][0])}" fill="none" stroke="#b8c2cc" stroke-width="5"/>`; h += `<path d="${path(p)}" fill="none" stroke="#f28e2b" stroke-width="10" opacity="${fadeIn(t, 7.6)}"/>`; T.forEach((v, i) => h += `<circle cx="${X(v)}" cy="${Y(z[i])}" r="16" fill="#4e79a7" opacity="${fadeIn(t, 5.9 + i * 0.12)}"/>`);
+  $("g").innerHTML = h; const S = G[k][1]; $("m1").innerHTML = `Βήμα ${k}: άθροισμα τετραγώνων <b class="${S < 25 ? "green" : "red"}">${S > 100 ? Math.round(S) : S.toFixed(1).replace(".", ",")}</b>`; op("m1", t, 7.8); op("m2", t, 9.5); op("s3b", t, 20.2); op("s3c", t, 21.3); op("s3d", t, 23.2);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Θα πληρώσει ο πελάτης το δάνειο; Ναι ή όχι.</div>
+  <div class="big" id="q1" style="top:560px">Μια ευθεία τού δίνει «πιθανότητα» <span class="hl">124%</span>.</div>
+  <div class="mid" id="q2" style="top:1050px">Κάτι δεν πάει καλά.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1070px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Λογιστική παλινδρόμηση</div>
+  <div class="mid" style="top:290px">Όχι ευθεία για την πιθανότητα, αλλά για τον λογάριθμο των <b class="hl">odds</b>:</div>
+  <div class="mid blue" id="s3b" style="top:570px"><span class="nw">odds = p / (1 − p)</span></div>
+  <div class="mid" id="s3c" style="top:690px">Κάθε μονάδα χρέους πολλαπλασιάζει τα odds <span class="nw">επί 1,29</span>.</div>
+  <div class="small" id="s3d" style="top:960px">Προσοχή: 29% μεγαλύτερα odds δεν σημαίνει 29% μεγαλύτερη πιθανότητα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Όταν η απάντηση είναι ναι ή όχι:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const d = [17, 6, 3, 10, 4, 2, 5, 10, 16, 9, 8, 6, 2, 9, 9, 20, 31, 17, 24, 16], q = [1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1], X = v => 120 + v * 24.5, Y = p => 560 - p * 370, S = v => 1 / (1 + Math.exp(2.978 - 0.2574 * v)), L = v => 0.0021 + 0.04 * v;
+function draw(t) {
+  op("q1", t, 1.8); op("q2", t, 3.9); const f = ease((t - 12) / 1.6), ln = ease((t - 7.6) / 1.4); let h = `<rect x="110" y="${Y(1)}" width="810" height="370" fill="#3b8f3b" opacity="0.08"/>`;
+  [[0, "0%"], [1, "100%"]].forEach(([p, s]) => h += `<line x1="110" x2="920" y1="${Y(p)}" y2="${Y(p)}" stroke="#8796a8" stroke-width="4"/><text x="${p ? 112 : 920}" y="${p ? Y(p) - 26 : Y(p) + 46}" text-anchor="${p ? "start" : "end"}" font-size="36" font-weight="700" fill="#8796a8">${s}</text>`);
+  let P = ""; for (let v = 0; v <= 31.5 * ln; v += 0.5) P += `${P ? "L" : "M"}${X(v)},${Y(L(v) + (S(v) - L(v)) * f)} `; h += `<path d="${P || "M0,0"}" fill="none" stroke="${f > 0.5 ? "#3b8f3b" : "#c62828"}" stroke-width="11" stroke-linecap="round"/>`;
+  d.forEach((v, i) => { const n = d.slice(0, i).filter((u, j) => u === v && q[j] === q[i]).length; h += `<circle cx="${X(v)}" cy="${Y(q[i]) + (q[i] ? n * 24 : -n * 24)}" r="13" fill="#4e79a7" opacity="${fadeIn(t, 5.8 + i * 0.06)}"/>`; });
+  h += `<text x="${X(30)}" y="${Y(1.24) - 26}" text-anchor="end" font-size="46" font-weight="800" fill="#c62828" opacity="${fadeIn(t, 9.2) * (1 - f)}">124%;</text><text x="515" y="660" text-anchor="middle" font-size="40" fill="#4a5a6b">χρέος (% του εισοδήματος)</text>`;
+  $("g").innerHTML = h; $("tg").textContent = f > 0.3 ? "Η λογιστική καμπύλη" : "20 πελάτες, μία ευθεία"; $("m1").innerHTML = t < 12 ? "Κάτω: πλήρωσαν. Πάνω: δεν πλήρωσαν." : `Μένει πάντα ανάμεσα στο 0 και το 1.<br>Χρέος 5%: <b class="green">16%</b>. Χρέος 31%: <b class="red">99%</b>.`; $("m1").style.opacity = t < 12 ? fadeIn(t, 6.5) : fadeIn(t, 13.8);
+  op("s3b", t, 21); op("s3c", t, 22.2); op("s3d", t, 24);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

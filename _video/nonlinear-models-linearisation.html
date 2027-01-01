@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Βακτήρια, κάθε ώρα: 12, 19, 35, 58, 104, 170, 310 χιλιάδες.</div>
+  <div class="big" id="q1" style="top:620px">Κάθε πόσο <span class="hl">διπλασιάζονται</span>;</div>
+  <div class="mid" id="q2" style="top:930px">Αρκεί ένας λογάριθμος.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1070px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Από την ευθεία πίσω στην καμπύλη</div>
+  <div class="mid" style="top:290px">Κλίση της ευθείας: <b>0,544</b></div>
+  <div class="mid" id="s3b" style="top:410px">Κάθε ώρα ο πληθυσμός πολλαπλασιάζεται επί <span class="blue nw">e<sup style="font-size:.65em">0,544</sup> ≈ 1,72</span>.</div>
+  <div class="big" id="s3c" style="top:700px">Διπλασιασμός: <span class="hl nw">ln 2 / 0,544</span> <span class="hl nw">≈ 1,27 ώρες</span></div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Εκθετικά μοντέλα και γραμμικοποίηση:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const N = [12, 19, 35, 58, 104, 170, 310], X = v => 130 + v * 125, Y1 = v => 640 - v * 1.85, Y2 = v => 640 - (Math.log(v) - 2) * 150, M = v => 11.575 * Math.exp(0.5438 * v);
+function draw(t) {
+  op("q1", t, 2.2); op("q2", t, 4); const f = ease((t - 11) / 2), g = ease((t - 14) / 1.5), Y = v => Y1(v) + (Y2(v) - Y1(v)) * f; let h = `<line x1="100" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/><line x1="100" x2="100" y1="30" y2="640" stroke="#8796a8" stroke-width="4"/><text x="120" y="62" font-size="42" font-weight="700" fill="#4a5a6b">${f < 0.5 ? "πλήθος" : "ln(πλήθος)"}</text><text x="510" y="722" text-anchor="middle" font-size="38" fill="#4a5a6b">ώρες</text>`;
+  let P = ""; const e = 6.15 * ease((t - 8.2) / 1.6); for (let v = 0; v <= e; v += 0.05) P += `${P ? "L" : "M"}${X(v)},${Y(M(v))} `; if (e > 0) h += `<path d="${P}" fill="none" stroke="#f28e2b" stroke-width="10"/>`;
+  N.forEach((v, i) => h += `<circle cx="${X(i)}" cy="${Y(v)}" r="18" fill="#4e79a7" opacity="${fadeIn(t, 5.9 + i * 0.25)}"/><text x="${X(i)}" y="682" text-anchor="middle" font-size="34" fill="#8796a8">${i}</text>`); $("g").innerHTML = h;
+  $("tg").textContent = f < 0.5 ? "Μια καμπύλη που εκτοξεύεται" : "Οι λογάριθμοι: μια ευθεία"; $("m1").innerHTML = t < 11 ? "Κάθε ώρα πολλαπλασιάζεται, δεν προστίθεται." : "Στην ευθεία ξέρουμε να βρίσκουμε την κλίση: <b class='hl'>ελάχιστα τετράγωνα</b>."; $("m1").style.opacity = t < 11 ? fadeIn(t, 8.5) : fadeIn(t, 13.6); op("s3b", t, 20.8); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
