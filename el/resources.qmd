@@ -38,7 +38,7 @@ toc: false
 - [**Our World in Data**](https://ourworldindata.org/): δεδομένα και γραφήματα για την υγεία, την οικονομία, το περιβάλλον και πολλά άλλα, ιδανικά για ασκήσεις.
 - [**Cross Validated**](https://stats.stackexchange.com/): κοινότητα ερωτήσεων και απαντήσεων για τη Στατιστική.
 
-## Αδελφά blogs
+## Ιστολόγια στην ίδια οικογένεια
 
 - [**Holomorphika**](https://www.holomorphika.com/el/){target="_blank" rel="noopener"}: Μιγαδική Ανάλυση, από τον αριθμό i έως τους μετασχηματισμούς Fourier και Laplace.
 - [**Apeirostika**](https://www.apeirostika.com/el/){target="_blank" rel="noopener"}: Ολοκληρωτικός Λογισμός, ακολουθίες και σειρές, έως τα αναπτύγματα Taylor.

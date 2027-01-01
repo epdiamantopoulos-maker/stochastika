@@ -24,7 +24,7 @@ The content is based on the teaching material of **Epameinondas Diamantopoulos**
 
 AI assistance is used to draft the posts, code and interactive elements. Every post is reviewed and approved by the author before publication.
 
-See also the sister blogs: [Holomorphika](https://www.holomorphika.com/en/){target="_blank" rel="noopener"} for Complex Analysis, and [Apeirostika](https://www.apeirostika.com/en/){target="_blank" rel="noopener"} for Integral Calculus, sequences and series.
+See also the blogs in the same family: [Holomorphika](https://www.holomorphika.com/en/){target="_blank" rel="noopener"} for Complex Analysis, and [Apeirostika](https://www.apeirostika.com/en/){target="_blank" rel="noopener"} for Integral Calculus, sequences and series.
 
 ## Follow new posts
 
