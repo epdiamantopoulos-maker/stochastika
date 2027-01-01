@@ -38,7 +38,7 @@ A short, curated list of free resources that complement the Stochastika posts. A
 - [**Our World in Data**](https://ourworldindata.org/): data and charts on health, the economy, the environment and much more, ideal for exercises.
 - [**Cross Validated**](https://stats.stackexchange.com/): a question-and-answer community for statistics.
 
-## Sister blogs
+## Blogs in the same family
 
 - [**Holomorphika**](https://www.holomorphika.com/en/){target="_blank" rel="noopener"}: Complex Analysis, from the number i to the Fourier and Laplace transforms.
 - [**Apeirostika**](https://www.apeirostika.com/en/){target="_blank" rel="noopener"}: Integral Calculus, sequences and series, up to Taylor expansions.

@@ -24,7 +24,7 @@ toc: false
 
 Για τη συγγραφή των άρθρων, τον κώδικα και τα διαδραστικά στοιχεία χρησιμοποιείται βοήθεια τεχνητής νοημοσύνης. Κάθε άρθρο ελέγχεται και εγκρίνεται από τον συγγραφέα πριν δημοσιευθεί.
 
-Δείτε και τα αδελφά blogs: [Holomorphika](https://www.holomorphika.com/el/){target="_blank" rel="noopener"} για Μιγαδική Ανάλυση, και [Apeirostika](https://www.apeirostika.com/el/){target="_blank" rel="noopener"} για Ολοκληρωτικό Λογισμό, ακολουθίες και σειρές.
+Δείτε και τα ιστολόγια στην ίδια οικογένεια: [Holomorphika](https://www.holomorphika.com/el/){target="_blank" rel="noopener"} για Μιγαδική Ανάλυση, και [Apeirostika](https://www.apeirostika.com/el/){target="_blank" rel="noopener"} για Ολοκληρωτικό Λογισμό, ακολουθίες και σειρές.
 
 ## Ενημέρωση για νέα άρθρα
 
