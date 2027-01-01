@@ -24,6 +24,8 @@ The content is based on the teaching material of **Epameinondas Diamantopoulos**
 
 AI assistance is used to draft the posts, code and interactive elements. Every post is reviewed and approved by the author before publication.
 
+See also the sister blogs: [Holomorphika](https://www.holomorphika.com/en/){target="_blank" rel="noopener"} for Complex Analysis, and [Apeirostika](https://www.apeirostika.com/en/){target="_blank" rel="noopener"} for Integral Calculus, sequences and series.
+
 ## Follow new posts
 
 New posts appear every day from Monday to Saturday. To follow them, add the [RSS feed](index.xml) (`https://www.stochastika.com/en/index.xml`) to a feed reader such as Feedly or Inoreader, or see the [Subscribe via RSS](subscribe.qmd) page, also linked from the <i class="bi bi-rss"></i> icon at the top right. New posts are also shared on our [Facebook page](https://www.facebook.com/stochastika/).
