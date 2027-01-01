@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ο καφές σου θέλει κατά μέσο όρο <b>1,2 λεπτά</b> για να γίνει.</div>
+  <div class="big" id="q1" style="top:570px">Εσύ πόση ώρα θα μείνεις στο <span class="hl">κατάστημα</span>;</div>
+  <div class="small" id="q2" style="top:930px">40 πελάτες την ώρα, ένας υπάλληλος που προλαβαίνει 50.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">100 πελάτες: πόσο περιμένουν;</div>
+  <svg id="g" width="1080" height="700" viewBox="0 0 1080 700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1030px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1115px;font-size:54px"></div>
+  <div class="mid" id="m3" style="top:1200px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Νόμος του <span style="text-transform:none">Little</span></div>
+  <div class="mid" style="top:290px">πλήθος = ρυθμός αφίξεων × χρόνος</div>
+  <div class="mid blue" id="s3b" style="top:470px"><span class="nw">4 = 40 · χρόνος</span></div>
+  <div class="big" id="s3c" style="top:590px">0,1 ώρες, δηλαδή <span class="hl nw">6 λεπτά</span>.</div>
+  <div class="mid" id="s3d" style="top:850px">Από αυτά, τα 4,8 είναι αναμονή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πόση ώρα θα περιμένεις στην ουρά:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// P(αναμονή 0) = 20%, P(πάνω από 10 λεπτά) = 0,8 e^(−10/6) = 15%
+const C = i => i < 20 ? "#3b8f3b" : i < 85 ? "#4e79a7" : "#c62828", O = (() => { const r = rng(8), a = Array.from({length: 100}, (_, i) => i); for (let i = 99; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+function draw(t) {
+  op("q1", t, 2); op("q2", t, 3.6); const f = ease((t - 12.5) / 2.2); let h = ""; for (let i = 0; i < 100; i++) { const p = O.indexOf(i), xy = n => [116 + (n % 10) * 85, 40 + Math.floor(n / 10) * 68], a = xy(p), b = xy(i), x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, o = fadeIn(t, 5.7 + p * 0.012); h += `<circle cx="${x}" cy="${y}" r="26" fill="${t > 8 ? C(i) : "#8796a8"}" opacity="${o}"/>`; }
+  $("g").innerHTML = h; $("m1").innerHTML = `<b class="green">20</b> δεν περιμένουν καθόλου`; $("m2").innerHTML = `<b class="blue">65</b> περιμένουν ως 10 λεπτά`; $("m3").innerHTML = `<b class="red">15</b> πάνω από 10 λεπτά`; op("m1", t, 8.2); op("m2", t, 9.4); op("m3", t, 10.6); op("s3b", t, 20.5); op("s3c", t, 21.6); op("s3d", t, 23.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

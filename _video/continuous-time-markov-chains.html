@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα μηχάνημα δεν περιμένει τα μεσάνυχτα για να χαλάσει.</div>
+  <div class="big" id="q1" style="top:560px">Χαλάει <span class="hl">οποιαδήποτε στιγμή</span>.</div>
+  <div class="mid" id="q2" style="top:940px">Πώς το περιγράφεις;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Τρεις καταστάσεις, 30 μέρες</div>
+  <svg id="g" width="1080" height="800" viewBox="0 0 1080 800" style="position:absolute;left:0;top:290px"></svg>
+  <div class="mid" id="m1" style="top:1120px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ρυθμοί αντί για πιθανότητες</div>
+  <div class="mid" style="top:290px">Από το «φθαρμένο» φεύγει με ρυθμό <span class="nw">0,2 + 0,4 = 0,6</span> τη μέρα.</div>
+  <div class="mid" id="s3b" style="top:580px"><b class="hl">Πόσο μένει;</b> Κατά μέσο όρο <span class="nw">1 / 0,6 ≈ 1,67</span> μέρες.</div>
+  <div class="mid" id="s3c" style="top:810px"><b class="hl">Πού πάει;</b> Συντήρηση με πιθανότητα <span class="nw">0,2 / 0,6 = 1/3</span>, βλάβη με <span class="nw">2/3</span>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Αλυσίδες Markov συνεχούς χρόνου:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const head = (x, y, a, c, o = 1) => `<polygon points="${x},${y} ${x - 34 * Math.cos(a - 0.45)},${y - 34 * Math.sin(a - 0.45)} ${x - 34 * Math.cos(a + 0.45)},${y - 34 * Math.sin(a + 0.45)}" fill="${c}" opacity="${o}"/>`;
+const edge = (p, q, R, c, w, b = 0, lab = "", o = 1) => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d, C = [(p[0] + q[0]) / 2 + nx * b, (p[1] + q[1]) / 2 + ny * b], u = Math.atan2(C[1] - p[1], C[0] - p[0]), v = Math.atan2(q[1] - C[1], q[0] - C[0]), s = [p[0] + R * Math.cos(u), p[1] + R * Math.sin(u)], e = [q[0] - (R + 6) * Math.cos(v), q[1] - (R + 6) * Math.sin(v)], k = [e[0] - 22 * Math.cos(v), e[1] - 22 * Math.sin(v)], L = Math.sign(b || 1);
+  return `<g opacity="${o}"><path d="M${s} Q${C} ${k}" fill="none" stroke="${c}" stroke-width="${w}"/>${head(e[0], e[1], v, c)}<text x="${(p[0] + q[0]) / 2 + nx * (b / 2 + L * (38 + 24 * Math.abs(nx)))}" y="${(p[1] + q[1]) / 2 + ny * (b / 2 + L * (38 + 24 * Math.abs(nx))) + 14}" text-anchor="middle" font-size="42" font-weight="800" fill="${c}" stroke="#f8faff" stroke-width="10" paint-order="stroke">${lab}</text></g>`; };
+const loop = (p, a, R, c, w, lab = "", o = 1) => { const s = [p[0] + R * Math.cos(a - 0.5), p[1] + R * Math.sin(a - 0.5)], e = [p[0] + (R + 6) * Math.cos(a + 0.5), p[1] + (R + 6) * Math.sin(a + 0.5)], D = R + 105, c1 = [p[0] + D * Math.cos(a - 0.5), p[1] + D * Math.sin(a - 0.5)], c2 = [p[0] + D * Math.cos(a + 0.5), p[1] + D * Math.sin(a + 0.5)], v = Math.atan2(e[1] - c2[1], e[0] - c2[0]);
+  return `<g opacity="${o}"><path d="M${s} C${c1} ${c2} ${e[0] - 20 * Math.cos(v)},${e[1] - 20 * Math.sin(v)}" fill="none" stroke="${c}" stroke-width="${w}"/>${head(e[0], e[1], v, c)}<text x="${p[0] + (R + 122) * Math.cos(a)}" y="${p[1] + (R + 122) * Math.sin(a) + 14}" text-anchor="middle" font-size="42" font-weight="800" fill="${c}" stroke="#f8faff" stroke-width="10" paint-order="stroke">${lab}</text></g>`; };
+const node = (p, R, s, c, o = 1) => `<g opacity="${o}"><circle cx="${p[0]}" cy="${p[1]}" r="${R}" fill="${c}"/><text x="${p[0]}" y="${p[1] + 19}" text-anchor="middle" font-size="54" font-weight="800" fill="#fff">${s}</text></g>`;
+
+// μία προσομοιωμένη τροχιά 30 ημερών
+const S = [1,2,1,2,1,2,1,2,3,1,2,1], T = [0,1.36,2.75,7.42,8.1,10.2,10.6,12.43,18.06,20.03,24.79,26.7], V = [[200, 130], [520, 130], [840, 130]], C = ["#3b8f3b", "#f28e2b", "#c62828"], N = ["καλό", "φθαρμένο", "χαλασμένο"], X = d => 302 + d * 20.5, Y = s => 400 + s * 100;
+function draw(t) {
+  op("q1", t, 2); op("q2", t, 3.9); const d = 30 * Math.max(0, Math.min(1, (t - 7.5) / 9)); let k = 0; T.forEach((v, i) => { if (v <= d) k = i; }); const now = S[k] - 1;
+  let h = edge(V[0], V[1], 60, "#4a5a6b", 8, -50, "0,3") + edge(V[1], V[0], 60, "#4a5a6b", 8, -50, "0,2") + edge(V[1], V[2], 60, "#4a5a6b", 8, 0, "0,4") + `<path d="M840,196 Q840,322 520,322 Q232,322 206,214" fill="none" stroke="#4a5a6b" stroke-width="8"/>` + head(203, 194, -Math.PI / 2 - 0.12, "#4a5a6b") + `<text x="520" y="304" text-anchor="middle" font-size="42" font-weight="800" fill="#4a5a6b">1</text>`; V.forEach((p, i) => h += (i === now ? `<circle cx="${p[0]}" cy="${p[1]}" r="74" fill="${C[i]}" opacity="0.28"/>` : "") + node(p, 60, i + 1, C[i], i === now ? 1 : 0.55) + `<text x="${p[0]}" y="40" text-anchor="middle" font-size="38" font-weight="700" fill="${C[i]}">${N[i]}</text>`);
+  N.forEach((s, i) => h += `<text x="286" y="${Y(i) + 13}" text-anchor="end" font-size="36" font-weight="700" fill="${C[i]}">${s}</text><line x1="302" x2="917" y1="${Y(i)}" y2="${Y(i)}" stroke="#d5dbe1" stroke-width="3"/>`); for (let i = 0; i <= k; i++) { const a = T[i], b = i < k ? T[i + 1] : d; h += `<line x1="${X(a)}" x2="${X(b)}" y1="${Y(S[i] - 1)}" y2="${Y(S[i] - 1)}" stroke="${C[S[i] - 1]}" stroke-width="18"/>`; if (i) h += `<line x1="${X(a)}" x2="${X(a)}" y1="${Y(S[i - 1] - 1)}" y2="${Y(S[i] - 1)}" stroke="#8796a8" stroke-width="4"/>`; }
+  [0, 10, 20, 30].forEach(v => h += `<text x="${X(v)}" y="672" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`); $("g").innerHTML = `<g opacity="${fadeIn(t, 5.5)}">${h}<text x="605" y="722" text-anchor="middle" font-size="38" fill="#4a5a6b">μέρες</text></g>`; $("m1").innerHTML = "Μένει σε κάθε κατάσταση <b class='hl'>τυχαίο χρόνο</b> και μετά πηδά σε άλλη."; op("m1", t, 11); op("s3b", t, 21); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

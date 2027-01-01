@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένας πληθυσμός θα σβήσει <b>σίγουρα</b>. Με πιθανότητα ½, από την πρώτη κιόλας γενιά.</div>
+  <div class="big" id="q1" style="top:640px">Πόσο θα αντέξει κατά μέσο όρο;</div>
+  <div class="big red" id="q2" style="top:870px">Άπειρο χρόνο.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πιθανότητα να ζει ακόμη</div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1050px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1140px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Βέβαιο τέλος, άπειρος μέσος χρόνος</div>
+  <div class="mid" style="top:290px">Ο μέσος χρόνος είναι <span class="nw">1 + ½ + ⅓ + ¼ + …</span></div>
+  <div class="big" id="s3b" style="top:490px">Και αυτό <span class="hl">δεν σταματά</span> πουθενά.</div>
+  <div class="mid" id="s3c" style="top:850px">Λίγοι πληθυσμοί αντέχουν τόσο πολύ, ώστε παρασύρουν τον μέσο όρο. Η <b class="blue">διάμεσος</b> είναι 1 γενιά.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ο χρόνος εξάλειψης ενός πληθυσμού:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// γεωμετρικοί απόγονοι με p = 1/2: P(T > n) = 1/(n + 1)
+const S = [[10, "2,9"], [100, "5,2"], [1000, "7,5"], [1000000, "14,4"]], X = n => 130 + n * 39, Y = v => 620 - v * 560;
+function draw(t) {
+  op("q1", t, 2.2); op("q2", t, 3.8); let h = `<line x1="120" x2="920" y1="620" y2="620" stroke="#8796a8" stroke-width="4"/>`; [0, 0.5, 1].forEach(v => h += `<text x="112" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${v * 100}%</text>`);
+  for (let n = 0; n < 20; n++) { const o = ease((t - 6 - n * 0.16) / 0.4), v = o / (n + 1); h += `<rect x="${X(n) + 3}" y="${Y(v)}" width="32" height="${v * 560}" fill="${n === 1 ? "#4e79a7" : "#f28e2b"}"/>`; if (n < 4) h += `<text x="${X(n) + 19 + (n ? 8 : 0)}" y="${Y(1 / (n + 1)) - 14}" text-anchor="middle" font-size="38" font-weight="800" fill="#1f2d3d" opacity="${o}">${["1", "½", "⅓", "¼"][n]}</text>`; } [0, 5, 10, 15].forEach(v => h += `<text x="${X(v) + 19}" y="662" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`);
+  $("g").innerHTML = h + `<text x="520" y="708" text-anchor="middle" font-size="38" fill="#4a5a6b">μετά από τόσες γενιές</text>`; const k = Math.max(0, Math.min(3, Math.floor((t - 11.2) / 1.9))); $("m1").innerHTML = `Οι πρώτες ${["10", "100", "1.000", "1.000.000"][k]} στήλες`; $("m2").innerHTML = `έχουν άθροισμα <b class="hl">${S[k][1]}</b>`; op("m1", t, 10.9); op("m2", t, 10.9); op("s3b", t, 20.8); op("s3c", t, 22.3);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

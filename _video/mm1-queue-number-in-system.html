@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σε ένα καφέ έρχονται 40 πελάτες την ώρα. Ο υπάλληλος μπορεί να εξυπηρετήσει 50.</div>
+  <div class="big" id="q1" style="top:620px">Του περισσεύει χρόνος. Γιατί έχει <span class="hl">ουρά</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Μέσο πλήθος πελατών</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Η ουρά <span style="text-transform:none">M/M/1</span></div>
+  <div class="mid" style="top:290px">Ο χαμένος χρόνος δεν αποθηκεύεται. Όταν δεν υπάρχει πελάτης, ο υπάλληλος δεν μπορεί να δουλέψει για αργότερα.</div>
+  <div class="big" id="s3b" style="top:680px;font-size:84px">Κοντά στο 100%, η ουρά <span class="hl">εκτοξεύεται</span>.</div>
+  <div class="mid" id="s3c" style="top:980px">Στο 100% δεν υπάρχει καν ισορροπία.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η ουρά M/M/1, πόσοι περιμένουν:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const X = r => 130 + r * 780, Y = v => 640 - v * 29, L = r => r / (1 - r), K = [[0.5, 1, 25], [0.8, 4, 40], [0.9, 9, 45], [0.95, 19, 47.5]];
+function draw(t) {
+  op("q1", t, 2.8); let h = `<line x1="120" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/><line x1="${X(1)}" x2="${X(1)}" y1="40" y2="640" stroke="#c62828" stroke-width="5" stroke-dasharray="14 10"/>`; [0, 10, 20].forEach(v => h += `<text x="112" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${v}</text>`); [0, 0.5, 0.8, 1].forEach(v => h += `<text x="${X(v)}" y="684" text-anchor="middle" font-size="34" fill="#8796a8">${v * 100}%</text>`);
+  const u = Math.max(0, Math.min(3, (t - 8.5) / 2.4)), k = Math.floor(u), f = k < 3 ? ease((u - k - 0.5) * 2) : 0, r = k < 3 ? K[k][0] + (K[k + 1][0] - K[k][0]) * f : 0.95, e = t < 8 ? 0.5 * ease((t - 6) / 1.8) : r; let P = ""; for (let s = 0; s <= e + 1e-9; s += 0.005) P += `${P ? "L" : "M"}${X(s)},${Y(L(s))} `; h += `<path d="${P}" fill="none" stroke="#4e79a7" stroke-width="11" stroke-linejoin="round"/><circle cx="${X(e)}" cy="${Y(L(e))}" r="20" fill="#f28e2b"/><text x="${X(e) - 34}" y="${Y(L(e)) - 22}" text-anchor="end" font-size="64" font-weight="800" fill="#f28e2b" opacity="${fadeIn(t, 8)}">${Math.round(L(e))}</text>`;
+  $("g").innerHTML = h + `<text x="520" y="730" text-anchor="middle" font-size="38" fill="#4a5a6b">πόσο απασχολημένος είναι ο υπάλληλος</text>`; const q = K[Math.min(3, f > 0.5 ? k + 1 : k)]; $("m1").innerHTML = `Αφίξεις: <b>${String(q[2]).replace(".", ",")} την ώρα</b> (${Math.round(q[0] * 100)}%)`; $("m2").innerHTML = `Μέσα στο κατάστημα: <b class="hl">${q[1]}</b>`; op("m1", t, 8); op("m2", t, 8); op("s3b", t, 21.8); op("s3c", t, 23.6);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

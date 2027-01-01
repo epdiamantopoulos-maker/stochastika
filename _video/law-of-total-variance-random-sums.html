@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Οι πωλήσεις ενός καταστήματος αλλάζουν από μέρα σε μέρα.</div>
+  <div class="big" id="q1" style="top:570px">Πόσο φταίει ο <span class="hl">καιρός</span> και πόσο η τύχη;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1050px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1140px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Νόμος ολικής διακύμανσης</div>
+  <div class="mid" style="top:290px"><span class="nw">8,4 + 256</span> <b class="nw">= 264,4</b></div>
+  <div class="big" id="s3b" style="top:410px">Το <span class="hl">97%</span> είναι ο καιρός.</div>
+  <div class="mid" id="s3c" style="top:690px">Συνολική διακύμανση = η μέση διακύμανση <b class="blue">μέσα</b> στις ομάδες + η διακύμανση <b class="hl">ανάμεσα</b> στους μέσους τους.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ολική διακύμανση και τυχαία αθροίσματα:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// 60 προσομοιωμένες μέρες: καλός καιρός 80%, μέση τιμή 50 και διακύμανση 10, κακός 20%, 10 και 2
+const D = [0,1,0,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,0,1,0,0,1], V = [7.6,50.3,11.1,52.3,44.3,47.9,11.1,11.2,10.4,56.2,48.1,48.3,52.2,49.5,54.3,46.6,53.4,45.8,56.5,11.4,49.3,48.7,52.8,51.7,49.5,11.5,48.5,47,50.6,52.3,48.8,50.8,47.9,47.5,49.8,54.1,49.3,48.2,45.3,46.7,45.9,47.3,46.4,51.2,49.4,46,47.5,12.2,51.9,52.2,49.9,57.4,48.2,7,49.1,10.5,49.6,8.7,8,50.1], X = i => 145 + i * 13, Y = v => 640 - v * 9.8, C = ["#4e79a7", "#f28e2b"];
+function draw(t) {
+  op("q1", t, 2); let h = `<line x1="120" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/>`; [0, 20, 40, 60].forEach(v => h += `<text x="106" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${v}</text>`);
+  const c = fadeIn(t, 9), b = fadeIn(t, 14); [[50, 1, "καλός καιρός: 50"], [10, 0, "κακός καιρός: 10"]].forEach(([m, k, s]) => h += `<g opacity="${c}"><line x1="130" x2="920" y1="${Y(m)}" y2="${Y(m)}" stroke="${C[k]}" stroke-width="7"/><text x="910" y="${k ? Y(m) - 112 : Y(m) - 50}" text-anchor="end" font-size="42" font-weight="800" fill="${C[k]}">${s}</text></g>`);
+  V.forEach((v, i) => { h += `<circle cx="${X(i)}" cy="${Y(v)}" r="11" fill="${c > 0.5 ? C[D[i]] : "#8796a8"}" opacity="${fadeIn(t, 5.7 + i * 0.045)}"/>`; });
+  h += `<g opacity="${b}"><line x1="130" x2="920" y1="${Y(42)}" y2="${Y(42)}" stroke="#1f2d3d" stroke-width="5" stroke-dasharray="14 10"/><text x="910" y="${Y(42) + 50}" text-anchor="end" font-size="42" font-weight="800" fill="#1f2d3d">συνολικά: 42</text></g>`;
+  $("g").innerHTML = h + `<text x="520" y="696" text-anchor="middle" font-size="38" fill="#4a5a6b">60 μέρες</text>`; $("tg").textContent = t < 9 ? "Οι πωλήσεις κάθε μέρας" : "Δύο είδη ημερών"; $("m1").innerHTML = `<span class="blue">Μέσα</span> σε κάθε είδος: <b>8,4</b>`; $("m2").innerHTML = `<span class="hl">Ανάμεσα</span> στα δύο είδη: <b>256</b>`; op("m1", t, 11); op("m2", t, 15); op("s3b", t, 20.5); op("s3c", t, 22);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

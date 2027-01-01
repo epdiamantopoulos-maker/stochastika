@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα μηχάνημα αλλάζει κατάσταση: καλό, φθαρμένο, χαλασμένο. Μία στις <b>τέσσερις</b> φορές μπαίνει στο «χαλασμένο».</div>
+  <div class="big" id="q1" style="top:720px">Άρα είναι χαλασμένο το <span class="hl">25%</span> του χρόνου;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="700" viewBox="0 0 1080 700" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1030px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Επισκέψεις ή χρόνος;</div>
+  <div class="big" style="top:290px">Μόνο το <span class="hl">12%</span>.</div>
+  <div class="mid" id="s3b" style="top:450px">Ζύγισε κάθε επίσκεψη με το πόσο κρατάει.</div>
+  <div class="mid" id="s3c" style="top:650px">Ή λύσε τις εξισώσεις ισορροπίας: όσο συχνά <b>φεύγεις</b> από μια κατάσταση, τόσο συχνά <b>μπαίνεις</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Στάσιμη κατανομή σε συνεχή χρόνο:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// επισκέψεις 3/8, 3/8, 2/8, διάρκειες 3,33, 1,67, 1, χρόνος 10/17, 5/17, 2/17
+const C = ["#3b8f3b", "#f28e2b", "#c62828"], N = ["καλό", "φθαρμένο", "χαλασμένο"], A = [0.375, 0.375, 0.25], B = [10 / 17, 5 / 17, 2 / 17], D = ["3,3 μέρες", "1,7 μέρες", "1 μέρα"], L1 = ["37,5%", "37,5%", "25%"], L2 = ["59%", "29%", "12%"];
+function draw(t) {
+  op("q1", t, 3); const f = ease((t - 12) / 2), g = ease((t - 6) / 1); let h = ""; N.forEach((s, i) => { const y = 60 + i * 205, w = (A[i] + (B[i] - A[i]) * f) * 1050 * g; h += `<text x="80" y="${y}" font-size="46" font-weight="800" fill="${C[i]}">${s}</text><rect x="80" y="${y + 22}" width="${w}" height="88" rx="8" fill="${C[i]}"/><text x="${80 + w + 22}" y="${y + 84}" font-size="52" font-weight="800" fill="#1f2d3d" opacity="${g}">${f < 0.5 ? L1[i] : L2[i]}</text><text x="920" y="${y}" text-anchor="end" font-size="42" font-weight="700" fill="#4a5a6b" opacity="${fadeIn(t, 9 + i * 0.4)}">κρατά ${D[i]}</text>`; });
+  $("g").innerHTML = h; $("tg").textContent = f < 0.5 ? "Ποσοστό επισκέψεων" : "Ποσοστό χρόνου"; $("m1").innerHTML = t < 12 ? "Οι επισκέψεις όμως δεν κρατούν όλες το ίδιο." : "Οι βλάβες είναι συχνές αλλά σύντομες."; $("m1").style.opacity = t < 12 ? fadeIn(t, 9) : fadeIn(t, 14.2); op("s3b", t, 20.7); op("s3c", t, 22.2);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
