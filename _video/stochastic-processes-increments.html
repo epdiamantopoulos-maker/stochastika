@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ρίχνεις νόμισμα. Κορώνα: ένα βήμα πάνω. Γράμματα: ένα κάτω.</div>
+  <div class="big" id="q1" style="top:600px">Πού θα είσαι μετά από <span class="hl nw">100 ρίψεις</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Ο τυχαίος περίπατος</div>
+  <div class="mid" style="top:290px">Κάθε βήμα είναι <b class="hl">ανεξάρτητο</b> από τα προηγούμενα.</div>
+  <div class="mid" id="s3b" style="top:560px">Δέκα βήματα σε πάνε το ίδιο μακριά, νωρίς ή αργά: <b class="blue">στάσιμες προσαυξήσεις</b>.</div>
+  <div class="mid" id="s3c" style="top:860px">Η <b>θέση</b> όμως δεν είναι στάσιμη. Η διακύμανσή της μεγαλώνει με κάθε βήμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Στοχαστικές διεργασίες και προσαυξήσεις:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const r = rng(21), W = Array.from({length: 40}, () => { let s = 0; return [0, ...Array.from({length: 100}, () => s += r() < 0.5 ? 1 : -1)]; }), X = n => 130 + n * 7.8, Y = v => 340 - v * 9.6, C = ["#4e79a7", "#3b8f3b", "#c62828"];
+const line = (w, n, c, k, o) => `<path d="M${w.slice(0, n + 1).map((v, i) => `${X(i)},${Y(v)}`).join(" L")}" fill="none" stroke="${c}" stroke-width="${k}" stroke-linejoin="round" opacity="${o}"/>`;
+function draw(t) {
+  op("q1", t, 2.4); const a = Math.floor(100 * Math.max(0, Math.min(1, (t - 6) / 4))), b = Math.floor(100 * Math.max(0, Math.min(1, (t - 10.8) / 2.5))), z = fadeIn(t, 14); let h = `<line x1="130" x2="920" y1="340" y2="340" stroke="#8796a8" stroke-width="4"/>`;
+  [-20, 20].forEach(v => h += `<line x1="130" x2="920" y1="${Y(v)}" y2="${Y(v)}" stroke="#d5dbe1" stroke-width="3"/>`); [-20, 0, 20].forEach(v => h += `<text x="116" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${String(v).replace("-", "−")}</text>`); [0, 50, 100].forEach(v => h += `<text x="${X(v)}" y="680" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`);
+  if (b > 0) W.slice(3).forEach(w => h += line(w, b, "#8796a8", 4, 0.45)); if (a > 0) W.slice(0, 3).forEach((w, i) => h += line(w, a, C[i], 8, 1 - 0.5 * z));
+  let P = ""; for (let n = 0; n <= 100; n += 2) P += `${P ? "L" : "M"}${X(n)},${Y(2 * Math.sqrt(n))} `; for (let n = 100; n >= 0; n -= 2) P += `L${X(n)},${Y(-2 * Math.sqrt(n))} `; h += `<path d="${P}Z" fill="#f28e2b" fill-opacity="0.14" stroke="#f28e2b" stroke-width="8" opacity="${z}"/>`;
+  $("g").innerHTML = h + `<text x="525" y="728" text-anchor="middle" font-size="38" fill="#4a5a6b">ρίψεις</text>`; $("tg").textContent = t < 10.8 ? "Τρεις περίπατοι" : "Σαράντα περίπατοι";
+  $("m1").innerHTML = t < 14 ? "Κανείς δεν ξέρει πού θα πάει ο καθένας." : "Για <b>όλους μαζί</b> ξέρουμε: στις 100 ρίψεις, πιθανότητα 96% να είσαι ανάμεσα στο −20 και το 20."; $("m1").style.opacity = t < 14 ? fadeIn(t, 7.5) : fadeIn(t, 14.6); op("s3b", t, 20.8); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
