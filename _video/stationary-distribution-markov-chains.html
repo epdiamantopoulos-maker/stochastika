@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ένα μηχάνημα χαλάει με πιθανότητα <b>10%</b> τη μέρα. Χαλασμένο, επισκευάζεται με <b>30%</b>.</div>
+  <div class="big" id="q1" style="top:660px">Τι ποσοστό των ημερών θα <span class="hl">λειτουργεί</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πιθανότητα να λειτουργεί</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Στάσιμη κατανομή</div>
+  <div class="mid" style="top:290px">Σε ισορροπία, όσες βλάβες τόσες επισκευές:</div>
+  <div class="mid blue" id="s3b" style="top:490px"><span class="nw">π · 0,1 = (1 − π) · 0,3</span></div>
+  <div class="big" id="s3c" style="top:620px"><span class="hl nw">π = 75%</span></div>
+  <div class="mid" id="s3d" style="top:810px">Και από μέρα βλάβης σε μέρα βλάβης περνούν κατά μέσο όρο <b class="nw">1 / 0,25 = 4</b> μέρες.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Στάσιμη και οριακή κατανομή:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const X = n => 140 + n * 52, Y = v => 620 - v * 540, A = [n => 0.75 + 0.25 * 0.6 ** n, n => 0.75 - 0.75 * 0.6 ** n], C = ["#3b8f3b", "#c62828"], L = ["σήμερα λειτουργεί", "σήμερα χαλασμένο"];
+function draw(t) {
+  op("q1", t, 2.6); let h = ""; [0, 0.5, 1].forEach(v => h += `<line x1="140" x2="920" y1="${Y(v)}" y2="${Y(v)}" stroke="${v ? "#d5dbe1" : "#8796a8"}" stroke-width="4"/><text x="118" y="${Y(v) + 12}" text-anchor="end" font-size="34" fill="#8796a8">${v * 100}%</text>`); [0, 5, 10, 15].forEach(v => h += `<text x="${X(v)}" y="664" text-anchor="middle" font-size="34" fill="#8796a8">${v}</text>`);
+  h += `<line x1="140" x2="920" y1="${Y(0.75)}" y2="${Y(0.75)}" stroke="#f28e2b" stroke-width="7" stroke-dasharray="18 12" opacity="${fadeIn(t, 13.4)}"/>`;
+  A.forEach((f, i) => { const u = Math.max(0, Math.min(15, (t - (i ? 9.6 : 6.2)) * 4.6)), k = Math.floor(u); if (t > (i ? 9.4 : 6)) { h += `<path d="M${Array.from({length: k + 1}, (_, j) => `${X(j)},${Y(f(j))}`).join(" L")}" fill="none" stroke="${C[i]}" stroke-width="7"/>`; for (let j = 0; j <= k; j++) h += `<circle cx="${X(j)}" cy="${Y(f(j))}" r="13" fill="${C[i]}"/>`; h += `<text x="${i ? 250 : 200}" y="${i ? Y(0.2) : Y(1) - 22}" font-size="44" font-weight="800" fill="${C[i]}">${L[i]}</text>`; } });
+  $("g").innerHTML = h + `<text x="530" y="716" text-anchor="middle" font-size="38" fill="#4a5a6b">μέρες</text>`; $("m1").innerHTML = "Όπως κι αν ξεκινήσει, καταλήγει στο <b class='hl'>75%</b>: τρεις στις τέσσερις μέρες."; op("m1", t, 14); op("s3b", t, 20.5); op("s3c", t, 21.8); op("s3d", t, 23.2);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
