@@ -1,18 +1,65 @@
 ---
 title: "R posts: full-text feed"
-description: "Full-text RSS feed of the English posts that use R, for R-bloggers."
+description: "Full-text RSS feed of selected English posts with R, for R-bloggers."
 # Σελίδα μόνο για τη ροή r-feed.xml (R-bloggers): δεν εμφανίζεται σε μενού ή αναζήτηση.
 search: false
 listing:
-  contents: posts
+  # Επιλεγμένα άρθρα, όπου η R έχει κεντρικό ρόλο (περίπου 20+ γραμμές κώδικα).
+  # Κάθε νέο άρθρο που ταιριάζει στο R-bloggers προστίθεται εδώ με το χέρι.
+  contents:
+    - posts/probability-definition/index.qmd
+    - posts/bertrand-paradox/index.qmd
+    - posts/conditional-probability/index.qmd
+    - posts/roc-auc/index.qmd
+    - posts/simulating-limit-theorems-r/index.qmd
+    - posts/maximum-likelihood-optim/index.qmd
+    - posts/p-hacking-multiple-testing/index.qmd
+    - posts/nonparametric-tests-wilcoxon-mann-whitney/index.qmd
+    - posts/correlation-regression-anscombe-quartet/index.qmd
+    - posts/simple-linear-regression-r/index.qmd
+    - posts/mediation-moderation/index.qmd
+    - posts/polynomial-regression-overfitting/index.qmd
+    - posts/nls-curve-fitting-r/index.qmd
+    - posts/multivariate-normal-distribution/index.qmd
+    - posts/extinction-probability-branching/index.qmd
+    - posts/continuous-time-markov-chains/index.qmd
+    - posts/time-series-least-squares/index.qmd
+    - posts/time-series-maximum-likelihood/index.qmd
+    - posts/time-series-forecasting-intervals/index.qmd
+    - posts/time-series-model-identification/index.qmd
+    - posts/time-series-residual-diagnostics/index.qmd
+    - posts/time-series-case-study-r/index.qmd
+    - posts/state-space-models/index.qmd
+    - posts/arma-state-space-form/index.qmd
+    - posts/local-level-linear-trend-models/index.qmd
+    - posts/prediction-error-decomposition/index.qmd
+    - posts/kalman-filter-intuition/index.qmd
+    - posts/kalman-filter-recursions/index.qmd
+    - posts/kalman-filter-prediction-step/index.qmd
+    - posts/kalman-filter-update-gain/index.qmd
+    - posts/kalman-filter-from-scratch-r/index.qmd
+    - posts/kalman-filter-applications/index.qmd
+    - posts/kalman-filter-steady-state/index.qmd
+    - posts/diffuse-initialisation/index.qmd
+    - posts/kalman-smoothing/index.qmd
+    - posts/forecasting-local-level/index.qmd
+    - posts/forecasting-local-linear-trend/index.qmd
+    - posts/non-gaussian-state-space-models/index.qmd
+    - posts/extended-unscented-kalman-filter/index.qmd
+    - posts/particle-filters/index.qmd
+    - posts/bayesian-statistics-prior-posterior/index.qmd
+    - posts/bayesian-time-series-models/index.qmd
+    - posts/markov-chains-for-mcmc/index.qmd
+    - posts/metropolis-hastings/index.qmd
+    - posts/gibbs-sampler/index.qmd
+    - posts/mcmc-convergence-diagnostics/index.qmd
+    - posts/ffbs-state-space-mcmc/index.qmd
   sort: "date desc"
   type: table
   fields: [date, title]
-  include:
-    categories: "R"
   feed:
     type: full
     items: 10
 ---
 
-This page exists for the full-text RSS feed of the posts that use R, [r-feed.xml](r-feed.xml), which is syndicated by [R-bloggers](https://www.r-bloggers.com/). For the whole blog, see the [home page](index.qmd).
+This page exists for the full-text RSS feed of selected posts where R plays a central role, [r-feed.xml](r-feed.xml), which is syndicated by [R-bloggers](https://www.r-bloggers.com/). For the whole blog, see the [home page](index.qmd).
