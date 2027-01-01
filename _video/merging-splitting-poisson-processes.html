@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Σε μια πιάτσα φτάνουν ταξί από δύο εταιρείες: <b class="blue">4 την ώρα</b> από την Α, <b class="hl">6 την ώρα</b> από τη Β.</div>
+  <div class="big" id="q1" style="top:640px">Ποια θα έρθει <span class="hl">πρώτη</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Δύο ροές γίνονται μία</div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1050px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1140px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Αγώνας δρόμου</div>
+  <div class="mid" style="top:290px">Τι είναι πιο πιθανό: 2 ταξί της <b class="blue">Α</b> ή 3 ταξί της <b class="hl">Β</b>;</div>
+  <div class="mid" id="s3b" style="top:500px">Κάθε άφιξη είναι μια ρίψη νομίσματος: Α με 40%, Β με 60%.</div>
+  <div class="big" id="s3c" style="top:790px">Προλαβαίνει η Α με <span class="blue nw">52%</span>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Συγχώνευση και διαίρεση ροών Poisson:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const TA = [17.4,26.4,33.2,54.1], TB = [3.3,9,13.6,22,29.7,43.5], X = m => 130 + m * 13, L = [[TA, 110, "#4e79a7", "Α"], [TB, 290, "#f28e2b", "Β"]];
+function draw(t) {
+  op("q1", t, 2.8); const n = 60 * Math.max(0, Math.min(1, (t - 6.3) / 3.5)), f = ease((t - 11) / 1.6); let h = ""; L.forEach(([a, y, c, s]) => { h += `<line x1="130" x2="910" y1="${y}" y2="${y}" stroke="#c5ced8" stroke-width="6"/><text x="92" y="${y + 17}" text-anchor="middle" font-size="52" font-weight="800" fill="${c}">${s}</text>`; });
+  h += `<line x1="130" x2="910" y1="540" y2="540" stroke="#8796a8" stroke-width="8" opacity="${fadeIn(t, 10.4)}"/><text x="130" y="470" font-size="42" font-weight="800" fill="#1f2d3d" opacity="${fadeIn(t, 10.4)}">στην πιάτσα</text>`; L.forEach(([a, y, c]) => a.forEach(m => { if (m <= n) { h += `<circle cx="${X(m)}" cy="${y}" r="17" fill="${c}" opacity="${f > 0 ? 0.3 : 1}"/>`; if (f > 0) h += `<circle cx="${X(m)}" cy="${y + (540 - y) * f}" r="19" fill="${c}" stroke="#fff" stroke-width="3"/>`; } })); [0, 30, 60].forEach(v => h += `<text x="${X(v)}" y="610" text-anchor="middle" font-size="34" fill="#8796a8">${v}΄</text>`);
+  $("g").innerHTML = `<g opacity="${fadeIn(t, 5.5)}">${h}</g>`; $("m1").innerHTML = `Ο ρυθμός: <span class="nw">4 + 6</span> <b class="nw">= 10 την ώρα</b>`; $("m2").innerHTML = `Επόμενο της Α: <span class="nw">4 / 10</span> <b class="blue nw">= 40%</b>`; op("m1", t, 12.8); op("m2", t, 14.8); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Κάθε κρούσμα μολύνει κατά μέσο όρο <b>1,5 άτομα</b>.</div>
+  <div class="big" id="q1" style="top:520px">Θα ξεσπάσει <span class="hl">οπωσδήποτε</span> επιδημία;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag"><span style="text-transform:none">Poisson</span> με μέσο όρο 1,5</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Πιθανότητα εξάλειψης</div>
+  <div class="big" style="top:290px;font-size:84px">Με πιθανότητα <span class="hl">42%</span> η αλυσίδα σβήνει μόνη της.</div>
+  <div class="mid" id="s3b" style="top:620px">Με 5 αρχικά κρούσματα πρέπει να σβήσουν και οι 5 αλυσίδες: μόλις <b class="red">1%</b>.</div>
+  <div class="mid" id="s3c" style="top:900px">Κάτω από 1 άτομο ανά κρούσμα, σβήνει <b class="green">πάντα</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Πότε σβήνει ένας πληθυσμός:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+// απόγονοι Poisson(1,5): G(s) = exp(1,5 (s − 1)), μικρότερη ρίζα 0,417
+const G = s => Math.exp(1.5 * (s - 1)), Q = [0,0.2231,0.3118,0.3562,0.3807,0.395,0.4035,0.4087,0.4119,0.4139,0.4151,0.4159,0.4164,0.4167,0.4169,0.417], X = s => 190 + s * 640, Y = s => 640 - s * 600;
+function draw(t) {
+  op("q1", t, 2.2); let h = `<line x1="190" x2="840" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/><line x1="190" x2="190" y1="30" y2="640" stroke="#8796a8" stroke-width="4"/>`; [0, 0.5, 1].forEach(v => h += `<text x="${X(v)}" y="684" text-anchor="middle" font-size="34" fill="#8796a8">${v * 100}%</text>`);
+  let P = ""; const e = ease((t - 6.3) / 1.4); for (let s = 0; s <= e; s += 0.02) P += `${P ? "L" : "M"}${X(s)},${Y(G(s))} `; h += `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(1)}" stroke="#8796a8" stroke-width="6" opacity="${fadeIn(t, 5.7)}"/>`; if (P) h += `<path d="${P}" fill="none" stroke="#4e79a7" stroke-width="10"/>`;
+  const u = Math.max(0, Math.min(14, (t - 8.4) / 0.42)), k = Math.floor(u), f = u - k; let S = `M${X(0)},${Y(0)}`; for (let i = 0; i < k; i++) S += ` L${X(Q[i])},${Y(Q[i + 1])} L${X(Q[i + 1])},${Y(Q[i + 1])}`; if (k < 14) { const a = Q[k], b = Q[k + 1]; S += f < 0.5 ? ` L${X(a)},${Y(a + (b - a) * 2 * f)}` : ` L${X(a)},${Y(b)} L${X(a + (b - a) * (2 * f - 1))},${Y(b)}`; } if (u > 0) h += `<path d="${S}" fill="none" stroke="#f28e2b" stroke-width="9" stroke-linejoin="round"/>`;
+  const o = fadeIn(t, 14.4); h += `<g opacity="${o}"><line x1="${X(0.417)}" x2="${X(0.417)}" y1="${Y(0.417)}" y2="640" stroke="#c62828" stroke-width="6" stroke-dasharray="14 10"/><circle cx="${X(0.417)}" cy="${Y(0.417)}" r="18" fill="#c62828"/><text x="${X(0.417) + 26}" y="${Y(0.06)}" font-size="50" font-weight="800" fill="#c62828">42%</text></g>`;
+  $("g").innerHTML = h + `<text x="510" y="730" text-anchor="middle" font-size="38" fill="#4a5a6b">πιθανότητα να έχει σβήσει</text>`; $("m1").innerHTML = t < 14.4 ? "Κάθε σκαλί είναι μία <b class='hl'>γενιά</b>: πόσο πιθανό είναι να έχει σβήσει ως τότε." : "Η σκάλα σταματά στην <b>πρώτη</b> τομή. Δεν φτάνει ποτέ το 100%."; $("m1").style.opacity = t < 14.4 ? fadeIn(t, 8.6) : fadeIn(t, 14.6); op("s3b", t, 21.2); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
