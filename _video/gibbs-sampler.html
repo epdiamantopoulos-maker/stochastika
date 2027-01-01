@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Πότε έπεσε η ροή του Νείλου; Και πόση ήταν πριν και μετά;</div>
+  <div class="big" id="q1" style="top:580px">Όλα άγνωστα, όλα <span class="hl">μπλεγμένα</span>.</div>
+  <div class="mid" id="q2" style="top:820px">Λύσε ένα τη φορά. Ξανά και ξανά.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Δειγματολήπτης <span style="text-transform:none">Gibbs</span></div>
+  <div class="mid" style="top:290px">Αν ήξερες το έτος, οι δύο μέσοι θα ήταν εύκολοι.</div>
+  <div class="mid" id="s3b" style="top:490px">Αν ήξερες τους μέσους, το έτος θα ήταν εύκολο.</div>
+  <div class="mid" id="s3c" style="top:690px">Προσποιήσου λοιπόν ότι τα ξέρεις, με τη σειρά. Δεν απορρίπτεις <b class="green">ποτέ</b> βήμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ο δειγματολήπτης Gibbs:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// πάνω: διμεταβλητή κανονική με ρ = 0,6. Μετά: έτος αλλαγής στον Νείλο, 19.500 επαναλήψεις
+const GX = [-2.6,-2.23,-2.23,-1.14,-1.14,0.99,0.99,-0.31,-0.31,-0.65,-0.65,0.82,0.82,-0.96,-0.96,-1.28,-1.28,-1,-1,-1.22,-1.22,0.16,0.16,1.68,1.68,1.6,1.6,1.57,1.57,0.76,0.76,0.12,0.12,2.35,2.35,2.61,2.61,0.59,0.59,-2.16,-2.16,0.39,0.39,-0.3,-0.3,0.44,0.44,-0.28,-0.28,-0.9,-0.9], GY = [-2.6,-2.6,-0.23,-0.23,-0.63,-0.63,0.11,0.11,-0.69,-0.69,-0.28,-0.28,-0.15,-0.15,-0.7,-0.7,-0.88,-0.88,-2.35,-2.35,-0.94,-0.94,0.85,0.85,1.58,1.58,0.73,0.73,2.14,2.14,-0.23,-0.23,0.96,0.96,2.38,2.38,2.33,2.33,-1.25,-1.25,-1.41,-1.41,-0.41,-0.41,1.33,1.33,0.71,0.71,-0.54,-0.54,-0.6], YR = [0,2e-04,0.0025,0.0569,0.1233,0.7597,0.0455,0.0086,0.0032,0,0], X = v => 500 + v * 130, Y = v => 350 - v * 105;
+function draw(t) {
+  op("q1", t, 2.1); op("q2", t, 3.7); let h = "";
+  if (t < 12.4) { [1, 2, 2.6].forEach(r => { const p = []; for (let a = 0; a <= 6.3; a += 0.05) { const u = r * Math.cos(a), v = r * Math.sin(a); p.push([X(u), Y(0.6 * u + 0.8 * v)]); } h += path(p, "#c5ced8", 5); }); const n = Math.max(0, Math.min(50, (t - 6.4) * 9)), k = Math.floor(n), P = GX.slice(0, k + 1).map((v, i) => [X(v), Y(GY[i])]); if (k < 50) P.push([X(GX[k] + (GX[k + 1] - GX[k]) * (n - k)), Y(GY[k] + (GY[k + 1] - GY[k]) * (n - k))]); h += path(P, "#4e79a7", 6, 'opacity="0.75"'); for (let i = 0; i <= k; i += 2) h += `<circle cx="${X(GX[i])}" cy="${Y(GY[i])}" r="11" fill="#f28e2b"/>`; const q = P[P.length - 1]; h += `<circle cx="${q[0]}" cy="${q[1]}" r="17" fill="#c62828"/>`; h += tx(500, 728, "πρώτη παράμετρος", "middle", 38, "#4a5a6b") + `<text transform="translate(70 350) rotate(-90)" text-anchor="middle" font-size="38" fill="#4a5a6b">δεύτερη παράμετρος</text>`; h = `<g opacity="${fadeIn(t, 5.6)}">${h}</g>`; }
+  else { h = ln(80, 620, 920, 620); YR.forEach((v, i) => { const y = v * 720 * ease((t - 12.6) / 1.4); h += `<rect x="${92 + i * 75}" y="${620 - y}" width="62" height="${y}" fill="${i === 5 ? "#f28e2b" : "#4e79a7"}"/>` + (i % 5 === 0 ? tx(123 + i * 75, 666, 1893 + i) : ""); }); h += tx(123 + 5 * 75, 54, "76%", "middle", 56, "#f28e2b", 800, fadeIn(t, 14)) + tx(500, 728, "τελευταία χρονιά με την παλιά ροή", "middle", 38, "#4a5a6b"); }
+  $("g").innerHTML = h; $("tg").textContent = t < 12.4 ? "Μόνο οριζόντια και κάθετα βήματα" : "Η απάντηση για τον Νείλο"; $("m1").innerHTML = t < 12.4 ? "Κάθε κίνηση αλλάζει <b>μία</b> παράμετρο, με την άλλη σταθερή." : "Η ροή έπεσε μετά το <b class='hl'>1898</b>: από 1097 σε 851 κατά μέσο όρο."; $("m1").style.opacity = t < 12.4 ? fadeIn(t, 7) : fadeIn(t, 14.2); op("s3b", t, 20.8); op("s3c", t, 22.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

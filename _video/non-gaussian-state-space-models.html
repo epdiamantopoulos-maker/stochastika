@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Το θερμόμετρο έγραφε 20, 21, 20. Ξαφνικά γράφει <b class="red">60</b>.</div>
+  <div class="big" id="q1" style="top:510px">Θα το <span class="hl">πιστέψεις</span>;</div>
+  <div class="mid" id="q2" style="top:670px">Το κλασικό φίλτρο Kalman το παίρνει στα σοβαρά. Πάντα.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πόσο μετακινείται η εκτίμηση</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Πέρα από την καμπάνα</div>
+  <div class="mid" style="top:290px"><b class="blue">Κανονικός θόρυβος:</b> όσο πιο ακραία η τιμή, τόσο περισσότερο σε τραβά.</div>
+  <div class="mid" id="s3b" style="top:580px"><b class="hl">Βαριές ουρές:</b> πολύ ακραία τιμή, άρα μάλλον λάθος του οργάνου.</div>
+  <div class="mid" id="s3c" style="top:870px">Η κρυφή κατάσταση μένει. Αλλάζει μόνο το σχήμα των κατανομών.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μη γκαουσιανά μοντέλα χώρου-κατάστασης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// πρόβλεψη N(0, 1)· θόρυβος με διακύμανση 3: κανονικός (K = 1/4) ή t με 3 βαθμούς ελευθερίας
+const M = [0,0.119,0.237,0.352,0.462,0.567,0.664,0.751,0.828,0.893,0.945,0.982,1.005,1.014,1.009,0.994,0.97,0.94,0.905,0.868,0.831,0.795,0.76,0.727,0.696,0.667,0.64,0.616,0.592,0.571,0.551,0.532,0.515,0.498,0.483,0.469,0.455,0.442,0.43,0.419,0.408,0.398,0.388,0.378,0.37,0.361,0.353,0.345,0.338,0.331,0.324,0.318,0.311,0.305,0.3,0.294,0.289,0.283,0.278,0.274,0.269], X = v => 130 + v * 52, Y = v => 640 - v * 152;
+function draw(t) {
+  op("q1", t, 1.9); op("q2", t, 3.3); let h = ln(120, 640, 920, 640) + ln(120, 30, 120, 640); [0, 5, 10, 15].forEach(v => h += tx(X(v), 684, v)); [0, 1, 2, 3].forEach(v => h += tx(108, Y(v) + 12, v, "end")); const a = 15 * ease((t - 6.3) / 2.6), n = Math.round(60 * ease((t - 11) / 3.4)); if (a > 0) h += ln(X(0), Y(0), X(a), Y(a / 4), "#4e79a7", 11) + `<circle cx="${X(a)}" cy="${Y(a / 4)}" r="17" fill="#4e79a7"/>` + tx(X(7.6), Y(2.9), "Kalman", "middle", 48, "#4e79a7", 800, fadeIn(t, 8)); if (n > 0) h += path(M.slice(0, n + 1).map((v, i) => [X(i / 4), Y(v)]), "#f28e2b", 11) + `<circle cx="${X(n / 4)}" cy="${Y(M[n])}" r="17" fill="#f28e2b"/>` + tx(X(11), Y(0.72), "βαριές ουρές", "middle", 48, "#f28e2b", 800, fadeIn(t, 13));
+  $("g").innerHTML = h + tx(520, 732, "πόσο απέχει η μέτρηση από την πρόβλεψη", "middle", 38, "#4a5a6b"); $("m1").innerHTML = t < 11 ? "Το Kalman ακολουθεί πάντα, σε ευθεία γραμμή." : "Στην αρχή ακολουθεί. Μετά <b class='hl'>γυρίζει πίσω</b>: τόσο ακραία τιμή μάλλον είναι λάθος."; $("m1").style.opacity = t < 11 ? fadeIn(t, 8) : fadeIn(t, 14.2); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
