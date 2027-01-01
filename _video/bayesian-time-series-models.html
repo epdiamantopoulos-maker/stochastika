@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Από 15 χρόνια μετρήσεων, ο υπολογιστής λέει ότι το επίπεδο του Νείλου δεν αλλάζει <b>ποτέ</b>.</div>
+  <div class="big" id="q1" style="top:670px">Από <span class="hl">15 τιμές</span>; Τόσο σίγουρος;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Μπεϋζιανή πρόβλεψη</div>
+  <div class="mid" style="top:290px">Μη διαλέγεις <b class="red">μία</b> τιμή για τις παραμέτρους.</div>
+  <div class="mid" id="s3b" style="top:490px">Πάρε τον μέσο όρο από <b class="hl">όλες</b>, με βάρος το πόσο πιθανή είναι η καθεμία.</div>
+  <div class="mid" id="s3c" style="top:780px">Η διαφορά είναι μεγάλη σε σύντομες σειρές. Με πολλά δεδομένα σβήνει.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μπεϋζιανά μοντέλα χρονοσειρών:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// τα 15 πρώτα χρόνια του Νείλου· μισά πλάτη διαστημάτων 95% από την R
+const N = [1120, 1160, 963, 1210, 1160, 1160, 813, 1230, 1370, 1140, 995, 935, 1110, 994, 1020], HB = [318.7,340.3,360.5,379.7,397.9,415.3,432.1,448.2,463.7,478.8,493.4], HM = 283.4, X = i => 130 + i * 32, Y = v => 640 - (v - 480) * 0.52;
+function draw(t) {
+  op("q1", t, 3); const a = 10 * ease((t - 7) / 2), b = 10 * ease((t - 11.6) / 2); let h = ln(120, 640, 930, 640); [600, 1000, 1400].forEach(v => h += tx(108, Y(v) + 12, v, "end", 32)); [[0, 1871], [14, 1885], [24, 1895]].forEach(([i, y]) => h += tx(X(i), 684, y, i ? "middle" : "start", 32)); h += ln(X(14.5), 40, X(14.5), 640, "#8796a8", 4, 'stroke-dasharray="14 10"'); if (b > 0) { const u = [], w = []; for (let i = 0; i <= 10; i++) { const s = Math.min(i, b), k = Math.floor(s), r = HB[k] + ((HB[Math.min(10, k + 1)] - HB[k]) * (s - k)); u.push([X(14 + s), Y(1055 + r)]); w.unshift([X(14 + s), Y(1055 - r)]); } h += `<path d="M${[...u, ...w].map(p => p.join(",")).join(" L")} Z" fill="#f28e2b" fill-opacity="0.28" stroke="#f28e2b" stroke-width="5"/>`; } if (a > 0) h += `<rect x="${X(14)}" y="${Y(1092 + HM)}" width="${X(14 + a) - X(14)}" height="${Y(1092 - HM) - Y(1092 + HM)}" fill="#c62828" fill-opacity="0.13" stroke="#c62828" stroke-width="5"/>`; h += N.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="13" fill="#4e79a7" opacity="${fadeIn(t, 5.6 + i * 0.05)}"/>`).join("");
+  $("g").innerHTML = h + tx(520, 732, "ετήσια παροχή του Νείλου", "middle", 38, "#4a5a6b"); $("tg").textContent = t < 11.6 ? "Με την καλύτερη εκτίμηση" : "Με όλες τις πιθανές τιμές"; $("m1").innerHTML = t < 11.6 ? "Ίδιο πλάτος για του χρόνου και για σε 10 χρόνια: <b class='red'>±283</b>" : "Από <b class='hl'>±340</b> του χρόνου ως <b class='hl'>±493</b> σε 10 χρόνια. Πιο ειλικρινές."; $("m1").style.opacity = t < 11.6 ? fadeIn(t, 8.6) : fadeIn(t, 13.4); op("s3b", t, 20.8); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Εστιατόριο Α: <b class="blue">3 στις 3</b> θετικές κριτικές.<br>Εστιατόριο Β: <b class="hl">180 στις 200</b>.</div>
+  <div class="big" id="q1" style="top:670px">Πού θα έτρωγες;</div>
+  <div class="mid" id="q2" style="top:830px">100% έναντι 90%. Κι όμως διαλέγεις το Β.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Θεώρημα του <span style="text-transform:none">Bayes</span></div>
+  <div class="mid" style="top:290px">Ό,τι πίστευες <b>πριν</b>, επί ό,τι λένε τα <b class="hl">δεδομένα</b>, δίνει ό,τι πιστεύεις <b>μετά</b>.</div>
+  <div class="mid" id="s3b" style="top:590px">Πιθανότητα να είναι καλύτερο το Β: <b class="hl">65%</b>. Μάλλον, όχι σίγουρα.</div>
+  <div class="mid" id="s3c" style="top:870px">Με λίγα δεδομένα μετρά η αρχική γνώση. Με πολλά σβήνει.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Μπεϋζιανή στατιστική:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// επίπεδη εκ των προτέρων: Beta(4, 1) και Beta(181, 21)
+const X = v => 130 + v * 780, lB = (v, a, b, m) => Math.exp((a - 1) * Math.log(v / m) + (b - 1) * Math.log((1 - v) / (1 - m))), dA = v => 4 * v ** 3, dB = v => 18.9 * lB(v, 181, 21, 0.9), Y = d => 640 - d * 29;
+function draw(t) {
+  op("q1", t, 2.6); op("q2", t, 3.8); let h = ln(120, 640, 920, 640); [0, 0.25, 0.5, 0.75, 1].forEach(v => h += tx(X(v), 684, v * 100 + "%")); const a = ease((t - 7.8) / 1.5), b = ease((t - 11.2) / 1.5), cv = (f, c, e) => { const p = []; for (let v = 0.002; v < 0.9995; v += 0.002) p.push([X(v), Y(1 + (f(v) - 1) * e)]); return `<path d="M${X(0)},640 L${p.map(q => q.join(",")).join(" L")} L${X(1)},640 Z" fill="${c}" opacity="0.18"/>` + path(p, c, 9); };
+  h += `<g opacity="${fadeIn(t, 5.8)}">${cv(dA, a > 0 ? "#4e79a7" : "#8796a8", a)}</g>` + (b > 0 ? `<g opacity="${Math.min(1, 3 * b)}">${cv(dB, "#f28e2b", b)}</g>` : "") + tx(X(0.42), Y(4.6), "Α: 3 στις 3", "middle", 48, "#4e79a7", 800, fadeIn(t, 8.6)) + tx(X(0.55), 150, "Β: 180 στις 200", "middle", 48, "#f28e2b", 800, fadeIn(t, 12)); $("g").innerHTML = h + tx(520, 732, "πιθανότητα ευχαριστημένου πελάτη", "middle", 38, "#4a5a6b");
+  $("tg").textContent = t < 7.8 ? "Πριν από τις κριτικές: όλα πιθανά" : "Τι πιστεύεις μετά τις κριτικές"; $("m1").innerHTML = "Α: μάλλον από <b class='blue'>40% ως 99%</b>"; $("m2").innerHTML = "Β: μάλλον από <b class='hl'>85% ως 93%</b>"; op("m1", t, 9); op("m2", t, 12.6); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

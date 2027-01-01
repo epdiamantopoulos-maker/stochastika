@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Μια καμπάνα γύρω από το μηδέν περνά από την καμπύλη <b class="nw">y = x²</b>.</div>
+  <div class="big" id="q1" style="top:590px">Τι βγαίνει από την <span class="hl">άλλη πλευρά</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Δύο ιδέες για μη γραμμικά μοντέλα</div>
+  <div class="mid" style="top:290px"><b class="red">Επεκταμένο</b> φίλτρο: βάζει στη θέση της καμπύλης την εφαπτομένη της.</div>
+  <div class="mid" id="s3b" style="top:580px"><b class="green">Unscented</b> φίλτρο: στέλνει λίγα σημεία μέσα από την πραγματική καμπύλη.</div>
+  <div class="mid" id="s3c" style="top:870px">Όσο μικραίνει η αβεβαιότητα, τα δύο συμπίπτουν.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Επεκταμένο και unscented φίλτρο Kalman:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// x ~ N(0, 1), y = x²: μέση τιμή 1, τυπική απόκλιση √2. Σημεία 0 και ±√3 με βάρη 2/3, 1/6, 1/6
+const X = v => 560 + v * 125, Y = v => 480 - v * 110;
+function draw(t) {
+  op("q1", t, 2.6); let h = ln(210, 480, 920, 480) + ln(210, 30, 210, 480); const e = ease((t - 6.4) / 1.5), c = []; for (let v = -2.05; v <= -2.05 + 4.1 * e; v += 0.05) c.push([X(v), Y(v * v)]); h += path(c, "#1f2d3d", 9); const b = []; for (let v = -2.8; v <= 2.8; v += 0.05) b.push([X(v), 660 - 130 * Math.exp(-v * v / 2)]); h += `<g opacity="${fadeIn(t, 5.6)}"><path d="M${X(-2.8)},660 L${b.map(p => p.join(",")).join(" L")} Z" fill="#4e79a7" opacity="0.2"/>${path(b, "#4e79a7", 8)}</g>`; [-2, -1, 1, 2].forEach(v => h += tx(X(v), 706, v < 0 ? "−" + -v : v, "middle", 32)); h += tx(X(0), 706, 0, "middle", 32); [0, 1, 2, 3].forEach(v => h += tx(178, Y(v) + 12, v, "end", 32));
+  const a = fadeIn(t, 8.8) * (1 - fadeIn(t, 12.4)), u = fadeIn(t, 12.4), m = ease((t - 13) / 1.6); if (a > 0) h += `<g opacity="${a}">${ln(X(-2.2), Y(0), X(2.2), Y(0), "#c62828", 10)}<circle cx="210" cy="${Y(0)}" r="20" fill="#c62828"/></g>`;
+  if (u > 0) { [-1.732, 0, 1.732].forEach(v => { const y = v * v, gx = X(v), y0 = 660 - 130 * Math.exp(-v * v / 2); h += `<g opacity="${u}">${ln(gx, y0, gx, y0 + (Y(y) - y0) * m, "#3b8f3b", 5, 'stroke-dasharray="12 9"')}<circle cx="${gx}" cy="${y0 + (Y(y) - y0) * m}" r="${v ? 15 : 25}" fill="#3b8f3b"/></g>`; }); const z = fadeIn(t, 14.6); h += `<g opacity="${z}">${ln(210, Y(2.414), 210, Y(-0.0), "#3b8f3b", 14)}<circle cx="210" cy="${Y(1)}" r="20" fill="#3b8f3b"/></g>`; }
+  $("g").innerHTML = h; $("tg").textContent = t < 8.8 ? "Η καμπάνα και η καμπύλη" : t < 12.4 ? "Με την εφαπτομένη" : "Με τρία σημεία"; $("m1").innerHTML = t < 12.4 ? "Η εφαπτομένη είναι οριζόντια: απάντηση 0, με τυπική απόκλιση <b class='red'>μηδέν</b>. Λάθος, και βέβαιο!" : "Απάντηση 1, με τυπική απόκλιση <b class='green'>1,41</b>. Ακριβώς η σωστή."; $("m1").style.opacity = t < 12.4 ? fadeIn(t, 9.2) : fadeIn(t, 14.8); op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
