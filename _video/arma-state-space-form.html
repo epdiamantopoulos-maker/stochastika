@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Θέλεις να προβλέψεις το αύριο.</div>
+  <div class="big" id="q1" style="top:500px">Τι πρέπει να <span class="hl">θυμάσαι</span> από το παρελθόν;</div>
+  <div class="mid" id="q2" style="top:850px">Λιγότερα απ' όσα νομίζεις.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">AR(2): μνήμη δύο θέσεων</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Η κατάσταση είναι η μνήμη</div>
+  <div class="mid" style="top:290px">Ό,τι δεν χωράει στη μνήμη, δεν χρειάζεται για το μέλλον.</div>
+  <div class="mid" id="s3b" style="top:570px">Κάθε μοντέλο <b class="blue">ARMA</b> γράφεται έτσι. Το μέρος MA κρατά και ένα κομμάτι από τον σημερινό θόρυβο.</div>
+  <div class="mid" id="s3c" style="top:910px">Το κέρδος: ένας αλγόριθμος, το <b class="hl">φίλτρο Kalman</b>, δουλεύει για όλα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "ARMA σε μορφή χώρου-κατάστασης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// X(t+1) = 0,5 X(t) + 0,4 X(t−1) + w· τιμές 4, 10, 7, 8, 6 με w = 0,4 · 0,5 · −0,8
+const V = [4, 10, 7, 8, 6], W = ["+ 0,4", "+ 0,5", "− 0,8"], C = ["#8796a8", "#4e79a7", "#f28e2b", "#3b8f3b", "#c62828"];
+const box = (x, y, v, c, o = 1) => `<g opacity="${o}"><rect x="${x - 85}" y="${y - 75}" width="170" height="150" rx="20" fill="${c}"/>${tx(x, y + 30, v, "middle", 88, "#fff", 800)}</g>`;
+function draw(t) {
+  op("q1", t, 1.5); op("q2", t, 3.7); const u = Math.max(0, Math.min(2.999, (t - 6.6) / 3.1)), k = Math.floor(u), f = u - k, a = ease(f / 0.3), b = ease((f - 0.62) / 0.25), XA = 200, XB = 480, XN = 790, y = 230; let h = `<rect x="85" y="70" width="520" height="260" rx="24" fill="none" stroke="#1f2d3d" stroke-width="6" stroke-dasharray="18 12"/>` + tx(345, 42, "μνήμη", "middle", 46, "#1f2d3d", 800) + tx(XA, 386, "χθες", "middle", 42, "#4a5a6b", 700) + tx(XB, 386, "σήμερα", "middle", 42, "#4a5a6b", 700) + tx(XN, 386, "αύριο", "middle", 42, "#4a5a6b", 700);
+  h += box(XA - 260 * b, y, V[k], C[k], 1 - b) + box(XB + (XA - XB) * b, y, V[k + 1], C[k + 1]) + box(XN + (XB - XN) * b, y, V[k + 2], C[k + 2], a) + (k === 2 ? box(XN, y, ";", "#c5ced8", b) : ""); h += `<text x="500" y="520" text-anchor="middle" font-size="52" font-weight="800" opacity="${a * (1 - b)}"><tspan fill="${C[k + 1]}">0,5 · ${V[k + 1]}</tspan><tspan fill="#1f2d3d"> + </tspan><tspan fill="${C[k]}">0,4 · ${V[k]}</tspan><tspan fill="#1f2d3d"> ${W[k]} = </tspan><tspan fill="${C[k + 2]}">${V[k + 2]}</tspan></text>` + tx(500, 590, "ο τελευταίος αριθμός είναι τυχαίος θόρυβος", "middle", 36, "#8796a8", 400, a * (1 - b));
+  $("g").innerHTML = `<g opacity="${fadeIn(t, 5.5)}">${h}</g>`; $("m1").innerHTML = "Δύο αριθμοί αρκούν. Σε κάθε βήμα το σήμερα γίνεται χθες και <b class='hl'>το παλιό χθες φεύγει</b>."; op("m1", t, 9); op("s3b", t, 20.8); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

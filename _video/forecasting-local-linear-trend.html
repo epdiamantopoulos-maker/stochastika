@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Οι πωλήσεις ανεβαίνουν εδώ και μήνες.</div>
+  <div class="big" id="q1" style="top:490px">Θα <span class="hl">συνεχίσουν</span>;</div>
+  <div class="mid" id="q2" style="top:650px">Η ευθεία λέει ναι. Πόσο να την πιστέψεις;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Έλεγχος σε 71 αφετηρίες</div>
+  <div class="mid" style="top:290px"><b class="green">Κοντά</b> (2 βήματα): η τάση κάνει μικρότερο λάθος από την οριζόντια πρόβλεψη.</div>
+  <div class="mid" id="s3b" style="top:610px"><b class="red">Μακριά</b> (20 βήματα): κάνει μεγαλύτερο.</div>
+  <div class="mid" id="s3c" style="top:820px">Η λύση στη μέση: <b class="hl">φθίνουσα τάση</b>, που σιγά σιγά ισιώνει.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Προβλέψεις με γραμμική τάση:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// BJsales της R, αφετηρία 94, StructTS(type = "trend")
+const B = [200.1,199.5,199.4,198.9,199,200.2,198.6,200,200.3,201.2,201.6,201.5,201.5,203.5,204.9,207.1,210.5,210.5,209.8,208.8,209.5,213.2,213.7,215.1,218.7,219.8,220.5,223.8,222.8,223.8,221.7,222.3,220.8,219.4,220.1,220.6,218.9,217.8,217.7,215,215.3,215.9,216.7,216.7,217.7,218.7,222.9,224.9,222.2,220.7,220,218.7,217,215.9,215.8,214.1,212.3,213.9,214.6,213.6,212.1,211.4,213.1,212.9,213.3,211.5,212.3,213,211,210.7,210.1,211.4,210,209.7,208.8,208.8,208.8,210.6,211.9,212.8,212.5,214.8,215.3,217.5,218.8,220.7,222.2,226.7,228.4,233.2,235.7,237.1,240.6,243.8,245.3,246,246.3,247.7,247.6,247.8,249.4,249,249.9,250.5,251.5,249,247.6,248.8,250.4,250.7,253,253.7,255,256.2,256,257.4,260.4,260,261.3,260.4,261.6,260.8,259.8,259,258.9,257.4,257.7,257.9,257.4,257.3,257.6,258.9,257.8,257.7,257.2,257.5,256.8,257.5,257,257.6,257.3,257.5,259.6,261.1,262.9,263.3,262.8,261.8,262.2,262.7], M = [B[93], ...[246.6,249.3,252.1,254.9,257.6,260.4,263.2,265.9,268.7,271.5,274.2,277,279.8,282.5,285.3,288.1,290.8,293.6,296.4,299.1]], S = [0, ...[1.47,2.35,3.2,4.09,5.01,5.97,6.98,8.03,9.12,10.25,11.42,12.63,13.88,15.16,16.48,17.84,19.22,20.65,22.1,23.59]], X = i => 130 + (i - 60) * 14.4, Y = v => 640 - (v - 190) * 4.3;
+function draw(t) {
+  op("q1", t, 1.9); op("q2", t, 3.2); const n = 60 + Math.round(34 * ease((t - 5.7) / 1.8)), k = Math.round(20 * ease((t - 8.2) / 2)), r = Math.round(20 * ease((t - 12.4) / 2.4)); let h = ln(120, 640, 930, 640) + ln(X(94), 40, X(94), 640, "#8796a8", 4, 'stroke-dasharray="14 10"'); [200, 250, 300].forEach(v => h += tx(108, Y(v) + 12, v, "end", 32)); [60, 80, 94, 114].forEach(v => h += tx(X(v), 684, v, v === 114 ? "end" : "middle", 32)); if (k > 0) { const u = [], w = []; for (let i = 0; i <= k; i++) { u.push([X(94 + i), Math.max(20, Y(M[i] + 1.96 * S[i]))]); w.unshift([X(94 + i), Math.min(640, Y(M[i] - 1.96 * S[i]))]); } h += `<path d="M${[...u, ...w].map(p => p.join(",")).join(" L")} Z" fill="#f28e2b" opacity="0.25"/>` + path(M.slice(0, k + 1).map((v, i) => [X(94 + i), Y(v)]), "#f28e2b", 10); } h += path(B.slice(59, n).map((v, i) => [X(60 + i), Y(v)]), "#4e79a7", 9) + path(B.slice(93, 94 + r).map((v, i) => [X(94 + i), Y(v)]), "#3b8f3b", 10);
+  $("g").innerHTML = h + tx(520, 732, "χρονική περίοδος", "middle", 38, "#4a5a6b"); $("tg").textContent = t < 12.4 ? "Η ευθεία προεκτείνει την άνοδο" : "Τι έγινε στην πραγματικότητα"; $("m1").innerHTML = t < 12.4 ? "Ένα μικρό λάθος στην κλίση <b class='hl'>πολλαπλασιάζεται</b> σε κάθε βήμα." : "Η άνοδος <b class='green'>επιβράδυνε</b> και η ευθεία ξέφυγε."; $("m1").style.opacity = t < 12.4 ? fadeIn(t, 9.6) : fadeIn(t, 14.2); op("s3b", t, 21.4); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

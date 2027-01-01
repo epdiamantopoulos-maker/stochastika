@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Η νέα μέτρηση διαφέρει από αυτό που περίμενες.</div>
+  <div class="big" id="q1" style="top:490px">Πόσο πρέπει να <span class="hl">αλλάξεις γνώμη</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Αβεβαιότητα μετά τη διόρθωση</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Κέρδος <span style="text-transform:none">Kalman</span></div>
+  <div class="mid" style="top:290px"><span class="nw">K = 9 / (9 + 3) = <b class="green">0,75</b></span></div>
+  <div class="mid" id="s3b" style="top:420px">Αβέβαιη πρόβλεψη ή καλό όργανο: <b>μεγάλο</b> K.</div>
+  <div class="mid" id="s3c" style="top:620px">Σίγουρη πρόβλεψη ή κακό όργανο: <b>μικρό</b> K.</div>
+  <div class="mid" id="s3d" style="top:820px">Η απόδειξη δεν χρειάζεται καν κανονική κατανομή.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Το κέρδος Kalman:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// P = 9, σ² = 3: (1 − K)² · 9 + K² · 3, ελάχιστο 2,25 στο K = 0,75
+const V = k => (1 - k) ** 2 * 9 + k * k * 3, X = k => 130 + k * 770, Y = v => 640 - v * 62;
+function draw(t) {
+  op("q1", t, 2); const e = ease((t - 5.8) / 1.6); let h = ln(120, 640, 920, 640); [0, 0.5, 1].forEach(k => h += tx(X(k), 684, num(k, k % 1 ? 1 : 0))); [0, 3, 9].forEach(v => h += tx(108, Y(v) + 12, v, "end")); const p = []; for (let k = 0; k <= e + 1e-9; k += 0.01) p.push([X(k), Y(V(k))]); h += path(p, "#4e79a7", 10); const k = t < 10.4 ? 0 : t < 13.2 ? ease((t - 10.4) / 1.4) : 1 - 0.25 * ease((t - 13.2) / 1.4), c = t < 13.2 ? "#c62828" : "#3b8f3b"; if (t > 7.6) h += `<g opacity="${fadeIn(t, 7.6)}">${ln(X(k), 640, X(k), Y(V(k)), c, 5, 'stroke-dasharray="14 10"')}<circle cx="${X(k)}" cy="${Y(V(k))}" r="22" fill="${c}"/>${tx(Math.max(190, Math.min(X(k), 830)) + (k < 0.1 ? 40 : 0), Y(V(k)) - (k < 0.1 ? -14 : 44), num(V(k), 2), k < 0.1 ? "start" : "middle", 56, c, 800)}</g>`;
+  $("g").innerHTML = h + tx(515, 732, "K: πόσο διορθώνεις προς τη μέτρηση", "middle", 38, "#4a5a6b"); $("m1").innerHTML = t < 10.4 ? "<b>K = 0</b>: αγνοείς τη μέτρηση." : t < 13.2 ? "<b>K = 1</b>: πετάς την πρόβλεψη." : "<b class='green'>K = 0,75</b>: η χρυσή τομή, καλύτερη και από τα δύο άκρα."; $("m1").style.opacity = t < 10.4 ? fadeIn(t, 7.8) : t < 13.2 ? fadeIn(t, 11) : fadeIn(t, 14); op("s3b", t, 20.4); op("s3c", t, 21.8); op("s3d", t, 23.4);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

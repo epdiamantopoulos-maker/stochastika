@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Ο υπολογισμός λέει ότι είσαι στα <b class="blue">100 m</b>. Το GPS λέει <b class="hl">106 m</b>.</div>
+  <div class="big" id="q1" style="top:590px">Ποιον πιστεύεις;</div>
+  <div class="mid" id="q2" style="top:750px">Και τους δύο, όσο αξίζει στον καθένα.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1150px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Φίλτρο <span style="text-transform:none">Kalman</span></div>
+  <div class="mid" style="top:290px">πρόβλεψη + <b class="hl">K</b> · (μέτρηση − πρόβλεψη)</div>
+  <div class="mid" id="s3b" style="top:490px"><span class="nw">K = 4 / (4 + 2) = 2/3</span><br><span class="nw">100 + 2/3 · 6 = <b class="green">104 m</b></span></div>
+  <div class="mid" id="s3c" style="top:730px">Το αποτέλεσμα είναι <b>πιο ακριβές</b> και από τις δύο πληροφορίες χωριστά.</div>
+  <div class="small" id="s3d" style="top:1000px">Έτσι συνεχίζει ο χάρτης και μέσα στη σήραγγα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Το φίλτρο Kalman με απλά λόγια:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+const X = v => 130 + (v - 93) * 39, D = (v, m, s2) => Math.exp(-((v - m) ** 2) / 2 / s2) / Math.sqrt(s2), Y = d => 640 - d * 640, bell = (m, s2, c, o) => { const p = []; for (let v = 93; v <= 113; v += 0.1) p.push([X(v), Y(D(v, m, s2))]); return o <= 0 ? "" : `<g opacity="${o}"><path d="M${X(93)},640 L${p.map(q => q.join(",")).join(" L")} L${X(113)},640 Z" fill="${c}" opacity="0.18"/>${path(p, c, 9)}</g>`; };
+function draw(t) {
+  op("q1", t, 2.5); op("q2", t, 3.8); const a = fadeIn(t, 5.8), b = fadeIn(t, 8.2), c = fadeIn(t, 11.5), e = ease((t - 11.5) / 1.5); let h = ln(120, 640, 920, 640); [95, 100, 104, 106, 110].forEach(v => h += tx(X(v), 686, v)); h += bell(100, 4, "#4e79a7", a) + bell(106, 2, "#f28e2b", b) + (c > 0 ? bell(104, 4 + (4 / 3 - 4) * e, "#3b8f3b", c) : "") + tx(X(97.6), 290, "πρόβλεψη", "middle", 42, "#4e79a7", 800, a) + tx(X(109.4), 230, "μέτρηση", "middle", 42, "#f28e2b", 800, b) + tx(X(104), 60, "μαζί: 104", "middle", 48, "#3b8f3b", 800, c);
+  $("g").innerHTML = h + tx(520, 732, "θέση (m)", "middle", 38, "#4a5a6b"); $("tg").textContent = "Κάθε πληροφορία είναι μια καμπάνα"; $("m1").innerHTML = "Διακύμανση: <span class='blue'>4</span> και <span class='hl'>2</span>"; $("m2").innerHTML = "Του συνδυασμού: <b class='green'>1,33</b>"; op("m1", t, 9); op("m2", t, 13.2); op("s3b", t, 20.6); op("s3c", t, 22.2); op("s3d", t, 24);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

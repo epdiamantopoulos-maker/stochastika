@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Το φίλτρο παίρνει νέα δεδομένα κάθε χρόνο, για πάντα.</div>
+  <div class="big" id="q1" style="top:570px">Θα γίνει κάποτε <span class="hl">τέλεια</span> σίγουρο;</div>
+  <div class="big red" id="q2" style="top:820px">Όχι.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Πόσο ακούει κάθε νέα μέτρηση</div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Σταθερή κατάσταση</div>
+  <div class="mid" style="top:290px">Κάθε πρόβλεψη <b class="red">προσθέτει</b> αβεβαιότητα. Κάθε μέτρηση <b class="green">αφαιρεί</b>.</div>
+  <div class="mid" id="s3b" style="top:590px">Κάπου στη μέση ισοφαρίζονται, όπου κι αν ξεκίνησες.</div>
+  <div class="mid" id="s3c" style="top:860px">Από εκεί και πέρα το φίλτρο είναι απλή <b class="hl">εκθετική εξομάλυνση</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η σταθερή κατάσταση του φίλτρου:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const tx = (x, y, s, a = "middle", z = 34, c = "#8796a8", w = 400, o = 1) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z}" font-weight="${w}" fill="${c}" opacity="${o}">${s}</text>`, num = (v, d) => v.toFixed(d).replace("-", "−").replace(".", ",");
+const ln = (x1, y1, x2, y2, c = "#8796a8", w = 4, e = "") => `<line x1="${x1}" x2="${x2}" y1="${y1}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${e}/>`, path = (p, c, w, e = "") => p.length < 2 ? "" : `<path d="M${p.map(q => q.join(",")).join(" L")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${e}/>`;
+
+// κέρδος Kalman στον Νείλο από τέσσερις αρχικές διακυμάνσεις, όριο 0,267
+const K = [[0.9985,0.5229,0.3828,0.3244,0.2966,0.2826,0.2753,0.2714,0.2694,0.2683,0.2677,0.2674,0.2672,0.2671,0.2671,0.2671,0.2671,0.267,0.267,0.267],[0.7331,0.4537,0.3552,0.3115,0.2902,0.2793,0.2736,0.2705,0.2689,0.268,0.2676,0.2673,0.2672,0.2671,0.2671,0.2671,0.2671,0.267,0.267,0.267],[0.3854,0.3256,0.2972,0.2829,0.2755,0.2715,0.2694,0.2683,0.2677,0.2674,0.2672,0.2671,0.2671,0.2671,0.2671,0.267,0.267,0.267,0.267,0.267],[0.0887,0.1568,0.2026,0.2307,0.247,0.2561,0.2611,0.2638,0.2653,0.2661,0.2665,0.2668,0.2669,0.267,0.267,0.267,0.267,0.267,0.267,0.267]], C = ["#c62828", "#f28e2b", "#3b8f3b", "#4e79a7"], X = i => 130 + i * 41, Y = v => 640 - v * 560;
+function draw(t) {
+  op("q1", t, 2); op("q2", t, 3.9); let h = ln(120, 640, 920, 640); [0, 0.5, 1].forEach(v => h += tx(108, Y(v) + 12, v * 100 + "%", "end", 32)); [1, 5, 10, 15, 20].forEach(v => h += tx(X(v - 1), 684, v)); K.forEach((k, j) => { const n = Math.floor(20 * Math.max(0, Math.min(1, (t - 6 - j * 1.1) / 3))); h += path(k.slice(0, n).map((v, i) => [X(i), Y(v)]), C[j], 8) + k.slice(0, n).map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="10" fill="${C[j]}"/>`).join(""); }); h += `<g opacity="${fadeIn(t, 12.6)}">${ln(120, Y(0.267), 920, Y(0.267), "#1f2d3d", 6, 'stroke-dasharray="18 12"') + tx(912, Y(0.267) - 34, "27%", "end", 64, "#1f2d3d", 800)}</g>`;
+  $("g").innerHTML = h + tx(520, 732, "χρόνια", "middle", 38, "#4a5a6b"); $("m1").innerHTML = t < 12.6 ? "Τέσσερις αφετηρίες, από «δεν ξέρω τίποτα» ως «είμαι βέβαιος»." : "Σε 10 χρόνια όλες δίνουν σε κάθε νέα μέτρηση βάρος <b>27%</b>."; $("m1").style.opacity = t < 12.6 ? fadeIn(t, 7.5) : fadeIn(t, 13); op("s3b", t, 21.2); op("s3c", t, 22.9);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
