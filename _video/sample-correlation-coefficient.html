@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Όσο περισσότερα παγωτά πουλιούνται, τόσο περισσότεροι πνιγμοί γίνονται.</div>
+  <div class="big" id="q1" style="top:680px">Φταίει το <span class="hl">παγωτό</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Ο συντελεστής συσχέτισης <span style="text-transform:none">r</span></div>
+  <svg id="g" width="1080" height="720" viewBox="0 0 1080 720" style="position:absolute;left:0;top:300px"></svg>
+  <div class="big" id="m1" style="top:1050px"></div>
+  <div class="mid" id="m2" style="top:1170px;font-size:54px"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:300px;font-size:84px">Συσχέτιση δεν σημαίνει <span class="hl">αιτία</span>.</div>
+  <div class="mid" id="s3b" style="top:600px">Παγωτά και πνιγμοί ανεβαίνουν μαζί, επειδή είναι <b>καλοκαίρι</b>.</div>
+  <div class="mid" id="s3c" style="top:850px">Και ο r βλέπει μόνο <b>ευθείες</b>. Κοίτα πάντα και το διάγραμμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Ο δειγματικός συντελεστής συσχέτισης:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const r0 = rng(5), Z = () => Math.sqrt(-2 * Math.log(1 - r0())) * Math.cos(2 * Math.PI * r0()), n = 40;
+// ακριβές r: κανονικοποίηση του x και του ανεξάρτητου μέρους
+const nm = v => { const m = v.reduce((a, b) => a + b) / n, s = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / n); return v.map(x => (x - m) / s); };
+const x = nm(Array.from({length: n}, Z)); let e = Array.from({length: n}, Z); { const c = nm(e), k = c.reduce((s, v, i) => s + v * x[i], 0) / n; e = nm(c.map((v, i) => v - k * x[i])); }
+const F = [[0.9, "ανεβαίνουν μαζί"], [0, "καμία σχέση"], [-0.9, "το ένα ανεβαίνει, το άλλο πέφτει"]].map(([r, s]) => ({r, s, p: x.map((v, i) => [v, r * v + Math.sqrt(1 - r * r) * e[i]])}));
+F.push({r: 0, s: "τέλεια καμπύλη, κι όμως r = 0!", p: Array.from({length: n}, (_, i) => { const u = -2.4 + 4.8 * i / (n - 1); return [u, 2 - 0.75 * u * u]; })});
+const T0 = [5.5, 8.8, 12, 15.2];
+function draw(t) {
+  op("q1", t, 2.6); let k = 0; T0.forEach((a, i) => { if (t >= a) k = i; }); const f = ease((t - T0[k]) / 0.9), A = F[Math.max(0, k - 1)].p, B = F[k].p;
+  let h = `<rect x="80" y="20" width="840" height="680" rx="16" fill="#fff" stroke="#c9d3df" stroke-width="4"/>`;
+  B.forEach((b, i) => { const u = A[i][0] + (b[0] - A[i][0]) * f, v = A[i][1] + (b[1] - A[i][1]) * f; h += `<circle cx="${500 + Math.max(-3.3, Math.min(3.3, u)) * 122}" cy="${360 - Math.max(-3.3, Math.min(3.3, v)) * 98}" r="14" fill="${k === 3 ? "#f28e2b" : "#4e79a7"}" opacity="0.85"/>`; });
+  $("g").innerHTML = h; $("m1").innerHTML = `<span class="${k === 3 ? "hl" : "blue"}">r = ${F[k].r.toFixed(1).replace("-", "−").replace(".", ",").replace("0,0", "0")}</span>`; $("m2").textContent = F[k].s;
+  op("s3b", t, 21); op("s3c", t, 23);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

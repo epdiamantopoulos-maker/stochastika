@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+  .line { position: absolute; left: 80px; font-size: 62px; font-weight: 700; display: flex; align-items: center; white-space: nowrap; gap: 16px; }
+  .mx { display: inline-flex; flex-direction: column; border-left: 6px solid; border-right: 6px solid; border-radius: 12px; padding: 4px 14px; }
+  .rw { display: flex; } .c { min-width: 82px; text-align: center; font-size: 56px; line-height: 1.32; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Με μία μεταβλητή λύνεις ένα σύστημα 2×2. Με δέκα, 11×11.</div>
+  <div class="big" id="q1" style="top:640px">Κι αν ο τύπος ήταν <span class="hl">πάντα ο ίδιος</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <div id="mx"></div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Για όσες μεταβλητές θέλεις</div>
+  <div class="big" style="top:310px;font-size:100px"><span class="hl nw">b = (X′X)⁻¹X′Y</span></div>
+  <div class="mid" id="s3b" style="top:540px">Κάθε νέα μεταβλητή είναι απλώς μία ακόμη <b>στήλη</b> στον X.</div>
+  <div class="mid" id="s3c" style="top:790px">Αν μια στήλη προκύπτει από τις άλλες, ο X′X δεν αντιστρέφεται. Αυτό είναι η <b>συγγραμμικότητα</b>.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Η γραμμική παλινδρόμηση με πίνακες:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const M = (rows, col = "#1f2d3d") => `<span class="mx" style="color:${col}">${rows.map(r => `<span class="rw">${r.map(v => `<span class="c">${v}</span>`).join("")}</span>`).join("")}</span>`;
+const R = [["Τα δεδομένα σε πίνακες", `X = ${M([[1, 1], [1, 2], [1, 3]], "#4e79a7")}&nbsp; Y = ${M([[3], [5], [10]], "#3b8f3b")}`, 290], ["", `X′X = ${M([[3, 6], [6, 14]], "#4e79a7")}`, 590], ["", `X′Y = ${M([[18], [43]], "#3b8f3b")}`, 800], ["", `b = (X′X)⁻¹X′Y = ${M([["−1"], ["3,5"]], "#f28e2b")}`, 1010], ["", `<b class="hl">ŷ = −1 + 3,5x</b>`, 1220]], T0 = [6, 8.8, 11, 13.2, 15.6];
+$("mx").innerHTML = R.map((r, i) => `<div id="r${i}" class="line" style="top:${r[2]}px">${r[1]}</div>`).join("");
+function draw(t) { op("q1", t, 2.6); $("tg").textContent = t < 8.8 ? "Σημεία (1, 3), (2, 5), (3, 10)" : t < 13.2 ? "Δύο πολλαπλασιασμοί" : "Μία αντιστροφή, και τέλος"; T0.forEach((a, i) => { op("r" + i, t, a); $("r" + i).style.transform = `translateX(${(1 - ease((t - a) / 0.5)) * 50}px)`; }); op("s3b", t, 20.8); op("s3c", t, 22.8); }
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

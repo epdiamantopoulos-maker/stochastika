@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Πήρες <span class="hl" style="font-weight:800">6</span> στην πρόοδο.</div>
+  <div class="big" id="q1" style="top:480px">Τι βαθμό να περιμένεις στην <span class="hl">εξέταση</span>;</div>
+  <div class="mid" id="q2" style="top:900px">Κοίτα τι έγραψαν οι άλλοι.</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag" id="tg"></div>
+  <svg id="g" width="1080" height="740" viewBox="0 0 1080 740" style="position:absolute;left:0;top:300px"></svg>
+  <div class="mid" id="m1" style="top:1060px;font-size:54px"></div>
+  <div class="mid" id="m2" style="top:1160px;font-size:54px">Για 6 στην πρόοδο, η ευθεία προβλέπει <span class="hl" style="font-weight:800">7,3</span>.</div>
+</div>
+<div class="scene" id="s3">
+  <div class="tag">Παλινδρόμηση</div>
+  <div class="big" style="top:300px;font-size:84px">Προβλέπει τον <span class="hl">μέσο όρο</span>, όχι εσένα.</div>
+  <div class="mid" id="s3b" style="top:640px">Όσοι παίρνουν 6 γράφουν κατά μέσο όρο γύρω στο 7,3.</div>
+  <div class="mid" id="s3c" style="top:860px">Και δεν λέει ότι η πρόοδος <b>προκαλεί</b> τον βαθμό. Μπορεί να φταίει το διάβασμα.</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Τι είναι η παλινδρόμηση;");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const P = [[4, 7], [3, 6], [7, 8], [8, 7], [10, 9]], X = v => 130 + v * 74, Y = v => 640 - v * 58, S = (a, b) => P.reduce((s, [x, y]) => s + (y - a - b * x) ** 2, 0);
+function draw(t) {
+  op("q1", t, 1.8); op("q2", t, 3.8);
+  const f = ease((t - 9.5) / 4), a = 9 + (5.241 - 9) * f, b = -0.35 + 0.6873 * f, ln = fadeIn(t, 8.3), z = fadeIn(t, 15);
+  let h = `<line x1="130" x2="920" y1="640" y2="640" stroke="#8796a8" stroke-width="4"/><line x1="130" x2="130" y1="40" y2="640" stroke="#8796a8" stroke-width="4"/><text x="525" y="715" text-anchor="middle" font-size="40" fill="#4a5a6b">βαθμός προόδου</text><text x="150" y="70" font-size="40" fill="#4a5a6b">βαθμός εξέτασης</text>`;
+  [2, 4, 6, 8, 10].forEach(v => h += `<text x="${X(v)}" y="676" text-anchor="middle" font-size="32" fill="#8796a8">${v}</text><text x="112" y="${Y(v) + 11}" text-anchor="end" font-size="32" fill="#8796a8">${v}</text>`);
+  P.forEach(([x, y]) => h += `<line x1="${X(x)}" x2="${X(x)}" y1="${Y(y)}" y2="${Y(a + b * x)}" stroke="#c62828" stroke-width="6" stroke-dasharray="10 7" opacity="${ln * (1 - z)}"/>`);
+  h += `<line x1="${X(0.5)}" y1="${Y(a + b * 0.5)}" x2="${X(10.6)}" y2="${Y(a + b * 10.6)}" stroke="#f28e2b" stroke-width="9" opacity="${ln}"/><g opacity="${z}"><path d="M${X(6)},640 L${X(6)},${Y(7.265)} L130,${Y(7.265)}" fill="none" stroke="#3b8f3b" stroke-width="6" stroke-dasharray="14 9"/><circle cx="${X(6)}" cy="${Y(7.265)}" r="16" fill="#3b8f3b"/></g>`;
+  P.forEach(([x, y], i) => h += `<circle cx="${X(x)}" cy="${Y(y)}" r="19" fill="#4e79a7" opacity="${fadeIn(t, 6 + i * 0.35)}"/>`); $("g").innerHTML = h;
+  $("tg").textContent = t < 8.3 ? "Πέντε φοιτητές" : t < 15 ? "Ψάχνουμε την καλύτερη ευθεία" : "Η πρόβλεψη";
+  $("m1").innerHTML = `Τετράγωνα σφαλμάτων: <span class="nw"><b class="${f > 0.99 ? "green" : "red"}">${S(a, b).toFixed(1).replace(".", ",")}</b></span>`; op("m1", t, 8.6); op("m2", t, 15.5); op("s3b", t, 20.8); op("s3c", t, 22.8);
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>

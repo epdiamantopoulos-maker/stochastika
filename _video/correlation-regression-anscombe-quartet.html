@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .nw { white-space: nowrap; }
+  svg text { font-family: Inter, sans-serif; }
+</style></head>
+<body>
+<div class="scene" id="s1">
+  <div class="tag">Στατιστική σε 30″</div>
+  <div class="mid" style="top:290px">Τέσσερα σύνολα δεδομένων. Ίδιος μέσος όρος, ίδια διακύμανση, ίδια συσχέτιση, ίδια ευθεία.</div>
+  <div class="big" id="q1" style="top:760px">Άρα είναι και τα ίδια <span class="hl">δεδομένα</span>;</div>
+</div>
+<div class="scene" id="s2">
+  <div class="tag">Το κουαρτέτο του <span style="text-transform:none">Anscombe</span></div>
+  <svg id="g" width="1080" height="860" viewBox="0 0 1080 860" style="position:absolute;left:0;top:280px"></svg>
+  <div class="mid" id="m1" style="top:1160px;font-size:50px">Και στα τέσσερα: <span class="nw blue">ȳ = 7,50</span>, <span class="nw blue">r = 0,82</span>, <span class="nw hl">ŷ = 3 + 0,5x</span></div>
+</div>
+<div class="scene" id="s3">
+  <div class="big" style="top:300px">Πρώτα το <span class="hl">γράφημα</span>, μετά οι αριθμοί.</div>
+  <div class="mid" id="s3b" style="top:640px"><b>I:</b> εδώ η ευθεία ταιριάζει</div>
+  <div class="mid" id="s3c" style="top:740px"><b>II:</b> είναι καμπύλη</div>
+  <div class="mid" id="s3d" style="top:840px"><b>III:</b> μία ακραία τιμή</div>
+  <div class="mid" id="s3e" style="top:940px"><b>IV:</b> όλα κρέμονται από ένα σημείο</div>
+</div>
+<div class="brand" id="brand">stochastika.com</div>
+<script src="common.js"></script>
+<script>
+endCard("s4", "Συσχέτιση, παλινδρόμηση και Anscombe:");
+const $ = id => document.getElementById(id), op = (id, t, a) => $(id).style.opacity = fadeIn(t, a);
+const x1 = [10, 8, 13, 9, 11, 14, 6, 4, 12, 7, 5], x4 = [8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 8], D = [[x1, [8.04, 6.95, 7.58, 8.81, 8.33, 9.96, 7.24, 4.26, 10.84, 4.82, 5.68]], [x1, [9.14, 8.14, 8.74, 8.77, 9.26, 8.1, 6.13, 3.1, 9.13, 7.26, 4.74]], [x1, [7.46, 6.77, 12.74, 7.11, 7.81, 8.84, 6.08, 5.39, 8.15, 6.42, 5.73]], [x4, [6.58, 5.76, 7.71, 8.84, 8.47, 7.04, 5.25, 12.5, 5.56, 7.91, 6.89]]];
+function draw(t) {
+  op("q1", t, 3); let h = "";
+  D.forEach(([a, b], k) => { const ox = 80 + (k % 2) * 430, oy = 20 + Math.floor(k / 2) * 420, t0 = 6 + k * 2.3, X = v => ox + 20 + (v - 3) * 21.8, Y = v => oy + 375 - (v - 2) * 31;
+    h += `<g opacity="${fadeIn(t, t0)}"><rect x="${ox}" y="${oy}" width="410" height="400" rx="14" fill="#fff" stroke="#c9d3df" stroke-width="4"/><text x="${ox + 22}" y="${oy + 56}" font-size="46" font-weight="800" fill="#4a5a6b">${["I", "II", "III", "IV"][k]}</text><line x1="${X(3.6)}" y1="${Y(4.8)}" x2="${X(20)}" y2="${Y(13)}" stroke="#f28e2b" stroke-width="7"/></g>`;
+    a.forEach((v, i) => { const red = (k === 2 && i === 2) || (k === 3 && i === 7); h += `<circle cx="${X(v)}" cy="${Y(b[i])}" r="${red ? 15 : 12}" fill="${red ? "#c62828" : "#4e79a7"}" opacity="${fadeIn(t, t0 + 0.4 + i * 0.08, 0.2)}"/>`; }); });
+  $("g").innerHTML = h; op("m1", t, 14.2); ["b", "c", "d", "e"].forEach((c, i) => op("s3" + c, t, 20.6 + i * 1.1));
+}
+window.render = t => {
+  showScenes(t, [["s1", 0, 5.5], ["s2", 5.5, 19], ["s3", 19, 26.5], ["s4", 26.5, 30.5]]);
+  $("brand").style.opacity = t < 26.5 ? 1 : 0;
+  draw(t);
+};
+render(0);
+</script>
+</body></html>
