@@ -1,0 +1,26 @@
+# Έλεγχος των εξωτερικών συνδέσμων, μία φορά τον μήνα.
+# Αν βρεθεί σπασμένος σύνδεσμος, ο έλεγχος αποτυγχάνει και το GitHub στέλνει email.
+# Χειροκίνητα: Actions → Links → Run workflow.
+# Δεν αλλάζει τίποτα στο site και δεν χρησιμοποιεί κανένα μυστικό.
+name: Links
+
+on:
+  schedule:
+    - cron: "20 5 3 * *"   # 3 κάθε μήνα, 05:20 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - _scripts/check_links.py
+      - .github/workflows/links.yml
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Έλεγχος εξωτερικών συνδέσμων
+        run: python3 _scripts/check_links.py
